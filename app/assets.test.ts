@@ -24,5 +24,37 @@ describe('asset server conditional requests', () => {
 
     assert.equal(revalidated.status, 304, 'strong validator should match the weak ETag')
     assert.equal(revalidated.headers.get('ETag'), etag, '304 should echo the asset ETag')
+    let cacheControl = first.headers.get('Cache-Control')
+    assert.ok(cacheControl, 'asset server should emit a cache policy')
+    assert.equal(
+      revalidated.headers.get('Cache-Control'),
+      cacheControl,
+      '304 should repeat the cache policy from the 200 response',
+    )
+  })
+
+  it('advertises the emitted body length on GET and HEAD responses', async () => {
+    let entry = await assetServer.getScriptEntry('app/assets/entry.tsx')
+    let url = `${BASE}${entry.href}`
+
+    let get = await router.fetch(url)
+    assert.equal(get.status, 200, 'asset should be served')
+    let contentLength = get.headers.get('Content-Length')
+    assert.ok(contentLength, 'asset 200 response should emit Content-Length')
+    let body = new Uint8Array(await get.arrayBuffer())
+    assert.equal(
+      Number(contentLength),
+      body.byteLength,
+      'Content-Length should describe the emitted asset bytes',
+    )
+
+    let head = await router.fetch(url, { method: 'HEAD' })
+    assert.equal(head.status, 200, 'asset HEAD should be served')
+    assert.equal(head.body, null, 'HEAD should not include a body')
+    assert.equal(
+      head.headers.get('Content-Length'),
+      contentLength,
+      'HEAD should advertise the same asset length as GET',
+    )
   })
 })
