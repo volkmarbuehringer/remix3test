@@ -8,6 +8,7 @@ import { createNewappRouter } from './app/router.ts'
 import { initializeAppDatabase, closeAppDatabase } from './app/db.ts'
 import { createServerHandler, handleServerError } from './app/utils/server-handler.ts'
 import { configuredPublicOrigin } from './app/utils/public-origin.ts'
+import { multiInstanceWarning } from './app/utils/multi-instance.ts'
 import { startSessionMaintenance, stopSessionMaintenance } from './app/middleware/session.ts'
 
 await initializeAppDatabase()
@@ -39,6 +40,11 @@ const handler = createRequestListener(
 )
 
 const isProduction = process.env.NODE_ENV === 'production'
+
+const multiInstance = multiInstanceWarning()
+if (multiInstance) {
+  console.warn(multiInstance)
+}
 
 if (isProduction && configuredPublicOrigin() === undefined) {
   console.warn(

@@ -9,6 +9,7 @@ import { createNewappRouter } from './app/router.ts'
 import { initializeAppDatabase, closeAppDatabase } from './app/db.ts'
 import { createServerHandler, renderServerError } from './app/utils/server-handler.ts'
 import { configuredPublicOrigin } from './app/utils/public-origin.ts'
+import { multiInstanceWarning } from './app/utils/multi-instance.ts'
 
 await initializeAppDatabase()
 
@@ -24,6 +25,11 @@ const handleRequest = createServerHandler(router)
 
 const port = process.env.PORT ? Number.parseInt(process.env.PORT, 10) : 44100
 const isProduction = process.env.NODE_ENV === 'production'
+
+const multiInstance = multiInstanceWarning()
+if (multiInstance) {
+  console.warn(multiInstance)
+}
 
 if (isProduction && configuredPublicOrigin() === undefined) {
   console.warn(
