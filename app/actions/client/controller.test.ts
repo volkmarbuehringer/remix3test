@@ -1,12 +1,13 @@
+import * as fs from 'node:fs'
+
 import * as assert from 'remix/assert'
 import { describe, it, before } from 'remix/test'
 
 import { router } from '../../test-router.ts'
-import { db, initializeAppDatabase } from '../../db.ts'
+import { initializeAppDatabase } from '../../db.ts'
 import { createAuthCookieWithCsrf } from '../../../test/utils.ts'
 import { pool } from '../../../test/pool.ts'
 import { routes } from '../../routes.ts'
-import { seed } from '../../data/seed.ts'
 import { clientErrorMap } from './controller.tsx'
 
 const BASE = 'https://remix.run'
@@ -87,7 +88,7 @@ describe('Client lab controller', () => {
     )
   })
 
-  it('normalizes legacy demo client names and dates when the seed runs', async () => {
+  it('normalizes legacy demo client names and dates via the migration', async () => {
     // Use a high index so the date arithmetic exercises the bigint path; the
     // old int4 expression overflowed for indexes above ~24.
     let existing = await pool.query('SELECT name, registered FROM clients WHERE id = 150')
@@ -98,7 +99,16 @@ describe('Client lab controller', () => {
     ])
 
     try {
-      await seed(db)
+      let upSql = fs.readFileSync(
+        new URL(
+          '../../../db/migrations/20261129160000_normalize_seed_clients/up.sql',
+          import.meta.url,
+        ),
+        'utf8',
+      )
+      // node-postgres' simple query protocol handles the two statements;
+      // db.exec() expects a single result set.
+      await pool.query(upSql)
       let result = await pool.query('SELECT name, registered FROM clients WHERE id = 150')
       let normalized = result.rows[0]!
       assert.equal(normalized.name, 'User 050')

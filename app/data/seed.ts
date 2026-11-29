@@ -3,10 +3,48 @@ import type { Database } from 'remix/data-table'
 
 import { appointofferings, clients, messages, offeringConfigs, resources, users } from './schema.ts'
 import { hashPassword } from '../utils/password-hash.ts'
-import { isUniqueViolation } from '../utils/db-errors.ts'
 import { requireEnv } from '../config.ts'
 
-export async function seed(db: Database): Promise<void> {
+export interface SeedOptions {
+  /**
+   * Seed the demo dataset (customer account, messages, clients, resources,
+   * offerings). Defaults to {@link shouldSeedDemoData}.
+   */
+  demoData?: boolean
+}
+
+/**
+ * Whether the demo dataset may be written.
+ *
+ * Development and test always seed the demo rows (the test suite and the local
+ * login flow depend on them). Production only seeds them when
+ * `SEED_DEMO_DATA` is explicitly enabled — a production first boot should
+ * create the bootstrap admin, not 200 demo clients.
+ */
+export function shouldSeedDemoData(
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+  demoFlag: string | undefined = process.env.SEED_DEMO_DATA,
+): boolean {
+  if (nodeEnv !== 'production') return true
+  let value = demoFlag?.trim().toLowerCase()
+  return value === '1' || value === 'true' || value === 'yes' || value === 'on'
+}
+
+/**
+ * Idempotent seed. Runs in one transaction under a Postgres advisory lock so
+ * concurrent cold boots cannot both pass the emptiness checks and duplicate
+ * rows: the lock serializes them, the second transaction then sees the first
+ * one's committed data.
+ */
+export async function seed(database: Database, options: SeedOptions = {}): Promise<void> {
+  let demoData = options.demoData ?? shouldSeedDemoData()
+  await database.transaction(async (tx) => {
+    await tx.exec(`SELECT pg_advisory_xact_lock(hashtext('newapp:seed'))`)
+    await seedRows(tx, demoData)
+  })
+}
+
+async function seedRows(db: Database, demoData: boolean): Promise<void> {
   let usersCount = Number(await db.count(users))
   if (usersCount === 0) {
     let adminPassword = requireEnv(
@@ -14,42 +52,42 @@ export async function seed(db: Database): Promise<void> {
       'SEED_ADMIN_PASSWORD environment variable is required for seeding. ' +
         'Set it in .env to a strong password (min 12 chars).',
     )
-    let userPassword = requireEnv(
-      'SEED_USER_PASSWORD',
-      'SEED_USER_PASSWORD environment variable is required for seeding. ' +
-        'Set it in .env to a strong password (min 12 chars).',
-    )
-    try {
-      await db.createMany(users, [
-        {
-          email: 'admin@newapp.com',
-          password_hash: await hashPassword(adminPassword),
-          name: 'Admin User',
-          role: 'admin',
-          email_verified: 1,
-          token_version: 1,
-          created_at: new Date('2024-01-15').getTime(),
-        },
-        {
-          email: 'user@newapp.com',
-          password_hash: await hashPassword(userPassword),
-          name: 'John Doe',
-          role: 'customer',
-          email_verified: 1,
-          token_version: 1,
-          created_at: new Date('2024-03-01').getTime(),
-        },
-      ])
-      console.log('✅ Seeded 2 default users')
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        console.log('ℹ️ Skipping seed, users already present')
-      } else {
-        throw error
-      }
+    let userRows = [
+      {
+        email: 'admin@newapp.com',
+        password_hash: await hashPassword(adminPassword),
+        name: 'Admin User',
+        role: 'admin',
+        email_verified: 1,
+        token_version: 1,
+        created_at: new Date('2024-01-15').getTime(),
+      },
+    ]
+    if (demoData) {
+      let userPassword = requireEnv(
+        'SEED_USER_PASSWORD',
+        'SEED_USER_PASSWORD environment variable is required for demo seeding. ' +
+          'Set it in .env to a strong password (min 12 chars).',
+      )
+      userRows.push({
+        email: 'user@newapp.com',
+        password_hash: await hashPassword(userPassword),
+        name: 'John Doe',
+        role: 'customer',
+        email_verified: 1,
+        token_version: 1,
+        created_at: new Date('2024-03-01').getTime(),
+      })
     }
+    await db.createMany(users, userRows)
+    console.log(demoData ? '✅ Seeded 2 default users' : '✅ Seeded bootstrap admin user')
   } else {
     console.log('ℹ️ Skipping seed, users already present')
+  }
+
+  if (!demoData) {
+    console.log('ℹ️ Demo data seeding disabled (SEED_DEMO_DATA); bootstrap users only')
+    return
   }
 
   let messagesCount = Number(await db.count(messages))
@@ -102,33 +140,6 @@ export async function seed(db: Database): Promise<void> {
     console.log('✅ Seeded 200 clients')
   } else {
     console.log('ℹ️ Skipping client seed, clients already present')
-  }
-
-  // Legacy demo rows were seeded as "User 7" (7 chars), which fails the
-  // controller's 8-character name rule. Normalize only rows matching the
-  // seeded email/name pattern so existing dev databases stay editable.
-  let normalizedNames = await db.exec(sql`
-    UPDATE clients
-       SET name = 'User ' || lpad(substring(name from 6), 3, '0')
-     WHERE email ~ '^user[0-9]+@example[.]com$'
-       AND name ~ '^User [0-9]{1,2}$'
-  `)
-  if ((normalizedNames.affectedRows ?? 0) > 0) {
-    console.log(`✅ Normalized ${normalizedNames.affectedRows} legacy client name(s)`)
-  }
-
-  // The old relative-date seed reached back into 2025 for later rows. Bring
-  // only seeded rows outside 2026 into a deterministic 2026 window so they
-  // stay editable under the registered-date rule.
-  let normalizedDates = await db.exec(sql`
-    UPDATE clients
-       SET registered = 1767225600000
-         + ((substring(email from 5 for position('@' in email) - 5)::bigint - 1) * 86400000)
-     WHERE email ~ '^user[0-9]+@example[.]com$'
-       AND (registered < 1767225600000 OR registered >= 1798761600000)
-  `)
-  if ((normalizedDates.affectedRows ?? 0) > 0) {
-    console.log(`✅ Normalized ${normalizedDates.affectedRows} legacy client date(s)`)
   }
 
   let resourcesCount = Number(await db.count(resources))
