@@ -152,6 +152,11 @@ async function runDatabaseMaintenance(db: Database): Promise<void> {
   }
   try {
     let swept = await sweepOrphanedUploadFiles(db, uploadFilesDirectory)
+    if (swept.skipped) {
+      console.warn(
+        `upload_files orphan sweep skipped (${swept.skipped}); ` + 'index rows were left untouched',
+      )
+    }
     deleted.uploadFileRows = swept.rows
     deleted.uploadFiles = swept.files
     deleted.uploadTempFiles = swept.temporaryFiles

@@ -175,4 +175,73 @@ describe('upload_files orphan sweep', () => {
     await assert.rejects(fsp.access(paths.data))
     await assert.rejects(fsp.access(paths.meta))
   })
+
+  it('does not delete rows when the storage root is missing', async () => {
+    let old = Date.now() - 2 * HOUR_MS
+    let key = `uplsweep-missing-root-${crypto.randomUUID()}`
+
+    await storage.set(key, testFile('missing-root'))
+    await index(key, 'missing-root', old)
+    let paths = await pathsFor(key)
+    await age([paths.data, paths.meta], new Date(old))
+
+    // A missing volume must never authorize deleting the index.
+    await fsp.rm(directory, { recursive: true, force: true })
+
+    let result = await sweepOrphanedUploadFiles(db, directory, { graceMs: HOUR_MS })
+
+    assert.equal(result.skipped, 'root-missing')
+    assert.equal(result.rows, 0, 'no index row is deleted without storage')
+    assert.deepEqual(
+      (await testRows()).map((row) => row.storage_key),
+      [key],
+      'the row survives the aborted sweep',
+    )
+  })
+
+  it('does not delete rows when the storage root is empty', async () => {
+    let old = Date.now() - 2 * HOUR_MS
+    let key = `uplsweep-empty-root-${crypto.randomUUID()}`
+
+    await storage.set(key, testFile('empty-root'))
+    await index(key, 'empty-root', old)
+    let paths = await pathsFor(key)
+    await age([paths.data, paths.meta], new Date(old))
+
+    // Root exists, but no hash directory does: indistinguishable from a
+    // freshly mounted (but not populated) volume.
+    await fsp.rm(paths.directory, { recursive: true, force: true })
+
+    let result = await sweepOrphanedUploadFiles(db, directory, { graceMs: HOUR_MS })
+
+    assert.equal(result.skipped, 'empty-storage')
+    assert.equal(result.rows, 0, 'no index row is deleted from an empty root')
+    assert.equal((await testRows()).length, 1, 'the row survives')
+  })
+
+  it('refuses a pass whose missing share exceeds the mass-delete guard', async () => {
+    let old = Date.now() - 2 * HOUR_MS
+    let healthyKey = `uplsweep-guard-healthy-${crypto.randomUUID()}`
+    let missingKey = `uplsweep-guard-missing-${crypto.randomUUID()}`
+
+    await storage.set(healthyKey, testFile('guard-healthy'))
+    await index(healthyKey, 'guard-healthy', old)
+    await index(missingKey, 'guard-missing', old)
+    let healthyPaths = await pathsFor(healthyKey)
+    await age([healthyPaths.data, healthyPaths.meta], new Date(old))
+
+    // minRows 1 / ratio 0 makes any missing row trip the guard, so the test
+    // does not need to manufacture a 50-row table.
+    let result = await sweepOrphanedUploadFiles(db, directory, {
+      graceMs: HOUR_MS,
+      massDeleteMinRows: 1,
+      maxMissingRatio: 0,
+    })
+
+    assert.equal(result.skipped, 'mass-delete-guard')
+    assert.equal(result.rows, 0, 'a suspicious pass deletes nothing')
+    let keys = (await testRows()).map((row) => row.storage_key)
+    assert.ok(keys.includes(healthyKey), 'the healthy row survives')
+    assert.ok(keys.includes(missingKey), 'the questionable row is left for inspection')
+  })
 })

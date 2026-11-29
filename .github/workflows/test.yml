@@ -1,0 +1,64 @@
+# Pull-request test gate: server + browser suites.
+#
+# `preflight.yml` stays the cheap lint/type/format guard. This workflow adds the
+# two suites that can actually catch behavioural regressions (server ~3-4 min,
+# browser ~2 min) so a change cannot merge on typecheck alone. E2E remains in
+# the manual `ci.yml` (full ~30 min run) and runs nightly once scheduled there.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server-and-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      SESSION_SECRET: ci-session-secret-not-for-production
+      SEED_ADMIN_PASSWORD: ci-admin-password
+      SEED_USER_PASSWORD: ci-user-password
+      PUBLIC_ORIGIN: http://localhost:44100
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+        with:
+          # Must match package.json "packageManager"; v6 fails when they differ.
+          version: 12.23.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - run: pnpm check:pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium firefox
+
+      - name: Server suite
+        run: pnpm test:server
+      - name: Browser suite
+        run: pnpm test:browser

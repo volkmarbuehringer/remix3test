@@ -1,0 +1,25 @@
+# Dependency-update PRs. The Remix preview pin is a pair of release-asset URLs
+# (see package.json) and is deliberately not updated here; use
+# `pnpm update:remix` for that. This config covers GitHub Actions and the
+# registry dependencies (Mastra, zod, tooling) that `pnpm update:deps` also
+# touches.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types: ['minor', 'patch']

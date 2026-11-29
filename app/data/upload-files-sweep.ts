@@ -6,14 +6,19 @@ import { sql, rawSql, type Database } from 'remix/data-table'
 import { z } from 'zod/v4'
 
 import { envPositiveNumber } from '../config.ts'
+import { createLogger } from '../utils/logger.ts'
 import { queryRows } from './rows.ts'
 
 const HOUR_MS = 60 * 60 * 1000
 const DEFAULT_GRACE_MS = HOUR_MS
 const DEFAULT_BATCH_SIZE = 1000
+const DEFAULT_MASS_DELETE_MIN_ROWS = 50
+const DEFAULT_MAX_MISSING_RATIO = 0.25
 const DATA_SUFFIX = '.dat'
 const META_SUFFIX = '.meta.json'
 const TEMP_SUFFIX = '.upload'
+
+const log = createLogger('[upload-files-sweep]')
 
 /**
  * Counts from one orphan sweep. `files` counts published `.dat`/`.meta.json`
@@ -24,7 +29,21 @@ export type UploadFileSweepResult = {
   rows: number
   files: number
   temporaryFiles: number
+  /**
+   * Set when the sweep deliberately did not delete index rows. Callers should
+   * treat this as a warning: the reconciliation did not run, so orphaned rows
+   * will remain until the cause is fixed and the next pass succeeds.
+   */
+  skipped?: UploadFileSweepSkipReason
 }
+
+export type UploadFileSweepSkipReason =
+  /** The configured storage directory is missing or is not a directory. */
+  | 'root-missing'
+  /** The directory exists but contains no hash subdirectories while stale rows do. */
+  | 'empty-storage'
+  /** More rows look orphaned than the mass-delete guard allows. */
+  | 'mass-delete-guard'
 
 export type UploadFileSweepOptions = {
   /** Clock override for tests; defaults to `Date.now()`. */
@@ -33,6 +52,19 @@ export type UploadFileSweepOptions = {
   graceMs?: number
   /** Maximum rows checked (and ids deleted) per statement. */
   batchSize?: number
+  /**
+   * Rows below which the missing-ratio guard is not applied. The guard is
+   * skipped for small tables so ordinary cleanup (a handful of deleted files)
+   * still works. Defaults to 50.
+   */
+  massDeleteMinRows?: number
+  /**
+   * Fraction of scanned rows that may be missing before the sweep aborts row
+   * deletion. Defaults to 0.25. A missing/empty storage mount classifies every
+   * row as missing, so this guard is what prevents a volume incident from
+   * wiping the index.
+   */
+  maxMissingRatio?: number
 }
 
 /**
@@ -54,6 +86,14 @@ export type UploadFileSweepOptions = {
  *
  * The grace period protects in-flight uploads: files written seconds ago are
  * never candidates, even when their row has not been inserted yet.
+ *
+ * Destructive safety: when the storage root is missing or unreadable, or when
+ * the root has no hash directories but stale rows do, the sweep returns
+ * `skipped` instead of deleting rows. A large pass whose "missing" share
+ * exceeds {@link UploadFileSweepOptions.maxMissingRatio} is aborted for the
+ * same reason. The filesystem is the authority for bytes, but an unavailable
+ * filesystem is indistinguishable from an empty one — never let it authorize
+ * deleting the index.
  */
 export async function sweepOrphanedUploadFiles(
   db: Database,
@@ -68,9 +108,56 @@ export async function sweepOrphanedUploadFiles(
   )
   let cutoff = now - graceMs
   let batchSize = Math.max(1, Math.floor(options.batchSize ?? DEFAULT_BATCH_SIZE))
+  let massDeleteMinRows = Math.max(
+    1,
+    Math.floor(options.massDeleteMinRows ?? DEFAULT_MASS_DELETE_MIN_ROWS),
+  )
+  let maxMissingRatio = Math.min(
+    1,
+    Math.max(0, options.maxMissingRatio ?? DEFAULT_MAX_MISSING_RATIO),
+  )
+
+  // An unreadable/missing root makes every row look orphaned. Abort before
+  // touching either side: `sweepStorageFiles` would be a no-op, but the row
+  // pass would delete the whole index and then a later pass would delete the
+  // bytes once the volume is restored.
+  let rootStats = await statOrNull(root)
+  if (rootStats == null || !rootStats.isDirectory()) {
+    log.error(`storage root is missing or not a directory (${root}); skipping the sweep`)
+    return { rows: 0, files: 0, temporaryFiles: 0, skipped: 'root-missing' }
+  }
 
   let storage = await sweepStorageFiles(db, root, cutoff, batchSize)
-  let rows = await deleteRowsMissingFiles(db, root, cutoff, batchSize)
+  let scan = await scanRowsMissingFiles(db, root, cutoff, batchSize)
+
+  if (scan.scanned > 0 && storage.hashDirectories === 0) {
+    log.error(
+      `storage root has no hash directories but ${scan.scanned} stale row(s) exist (${root}); ` +
+        'skipping row deletion',
+    )
+    return {
+      rows: 0,
+      files: storage.files,
+      temporaryFiles: storage.temporaryFiles,
+      skipped: 'empty-storage',
+    }
+  }
+
+  if (scan.scanned >= massDeleteMinRows && scan.missing.length / scan.scanned > maxMissingRatio) {
+    log.error(
+      `refusing to delete ${scan.missing.length}/${scan.scanned} rows ` +
+        `(ratio ${(scan.missing.length / scan.scanned).toFixed(2)} > ${maxMissingRatio}); ` +
+        'verify the storage mount before retrying',
+    )
+    return {
+      rows: 0,
+      files: storage.files,
+      temporaryFiles: storage.temporaryFiles,
+      skipped: 'mass-delete-guard',
+    }
+  }
+
+  let rows = await deleteRowsByIds(db, scan.missing, batchSize)
   return { rows, files: storage.files, temporaryFiles: storage.temporaryFiles }
 }
 
@@ -79,7 +166,10 @@ type HashGroup = {
   meta?: string
 }
 
-type StorageSweepResult = Pick<UploadFileSweepResult, 'files' | 'temporaryFiles'>
+type StorageSweepResult = Pick<UploadFileSweepResult, 'files' | 'temporaryFiles'> & {
+  /** Hash subdirectories found under the root (empty storage = 0). */
+  hashDirectories: number
+}
 
 async function sweepStorageFiles(
   db: Database,
@@ -87,12 +177,13 @@ async function sweepStorageFiles(
   cutoff: number,
   batchSize: number,
 ): Promise<StorageSweepResult> {
-  let result: StorageSweepResult = { files: 0, temporaryFiles: 0 }
+  let result: StorageSweepResult = { files: 0, temporaryFiles: 0, hashDirectories: 0 }
   let subdirectories = await readDirectory(root)
   if (subdirectories == null) return result
 
   for (let subdirectory of subdirectories) {
     if (!subdirectory.isDirectory()) continue
+    result.hashDirectories++
     let directory = path.join(root, subdirectory.name)
     let entries = await readDirectory(directory)
     if (entries == null) continue
@@ -191,13 +282,19 @@ async function referencedStorageKeys(
   return referenced
 }
 
-async function deleteRowsMissingFiles(
+/**
+ * Classifies every stale index row as present or missing on disk. Returns the
+ * counts plus the ids to delete; deletion is a separate step so the caller can
+ * apply the mass-delete guard before touching the index.
+ */
+async function scanRowsMissingFiles(
   db: Database,
   root: string,
   cutoff: number,
   batchSize: number,
-): Promise<number> {
-  let deleted = 0
+): Promise<{ scanned: number; missing: number[] }> {
+  let scanned = 0
+  let missing: number[] = []
   let cursor = 0
 
   for (;;) {
@@ -211,9 +308,9 @@ async function deleteRowsMissingFiles(
     )
     if (rows.length === 0) break
 
-    let missing: number[] = []
     for (let row of rows) {
       cursor = row.id
+      scanned++
       let hash = await sha256Hex(row.storage_key)
       let directory = path.join(root, hash.slice(0, 2))
       let dataPath = path.join(directory, `${hash}${DATA_SUFFIX}`)
@@ -222,15 +319,19 @@ async function deleteRowsMissingFiles(
       if (data == null || meta == null) missing.push(row.id)
     }
 
-    for (let offset = 0; offset < missing.length; offset += batchSize) {
-      let chunk = missing.slice(offset, offset + batchSize)
-      let result = await db.exec('DELETE FROM upload_files WHERE id = ANY($1::int[])', [chunk])
-      deleted += result.affectedRows ?? 0
-    }
-
     if (rows.length < batchSize) break
   }
 
+  return { scanned, missing }
+}
+
+async function deleteRowsByIds(db: Database, ids: number[], batchSize: number): Promise<number> {
+  let deleted = 0
+  for (let offset = 0; offset < ids.length; offset += batchSize) {
+    let chunk = ids.slice(offset, offset + batchSize)
+    let result = await db.exec('DELETE FROM upload_files WHERE id = ANY($1::int[])', [chunk])
+    deleted += result.affectedRows ?? 0
+  }
   return deleted
 }
 

@@ -33,6 +33,7 @@ import { loadAuth } from './auth.ts'
 import { mailer } from './mailer.ts'
 import { frameRedirects } from './frame-redirect.ts'
 import { viewportClass } from './viewport-class.ts'
+import { adminAreaBoundary } from './admin-area.ts'
 
 import { assetServer } from '../assets.ts'
 
@@ -140,6 +141,10 @@ export function createNewappMiddleware(cookie: Cookie, storage: SessionStorage) 
         console.error(error)
       },
     }),
+    // One authorization choke point for /admin and /verwaltung. Runs after
+    // render() so the 403 page has a renderer and CSP nonce; per-controller
+    // requireAdmin() calls remain as defense in depth.
+    adminAreaBoundary(),
     json(),
   )
 }

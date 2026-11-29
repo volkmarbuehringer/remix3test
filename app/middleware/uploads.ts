@@ -20,6 +20,50 @@ import {
 
 export { uploadLimitErrorCode }
 
+/**
+ * Body cap for ordinary (non-upload) form posts.
+ *
+ * The form parser is global because every urlencoded form reads
+ * `context.formData`, and its default `maxTotalSize` is
+ * `maxFiles * maxFileSize + 1 MiB` (~1 GiB with the upload constants). Without
+ * an explicit cap, any unauthenticated multipart/urlencoded POST can make the
+ * server buffer a gigabyte before routing, auth or CSRF run. Ordinary forms are
+ * a few KiB, so 64 MiB is a generous ceiling.
+ */
+export const MAX_FORM_BODY_BYTES = 64 * 1024 * 1024
+
+/** Upload action budget: every allowed file plus multipart framing overhead. */
+const MAX_UPLOAD_REQUEST_BYTES = MAX_UPLOAD_FILES * MAX_UPLOAD_BYTES + 1024 * 1024
+
+/** A request body that the global form parser would read (method + media type). */
+function isFormRequest(request: Request): boolean {
+  if (request.method === 'GET' || request.method === 'HEAD') return false
+  let contentType = request.headers.get('Content-Type')?.toLowerCase() ?? ''
+  return (
+    contentType.startsWith('multipart/form-data') ||
+    contentType.startsWith('application/x-www-form-urlencoded')
+  )
+}
+
+/** Declared body length, or null when it is absent/not a non-negative integer. */
+function declaredContentLength(request: Request): number | null {
+  let value = request.headers.get('Content-Length')
+  if (value == null) return null
+  let length = Number(value)
+  return Number.isFinite(length) && length >= 0 ? length : null
+}
+
+/** Reject before the parser allocates anything for the body. */
+function payloadTooLargeResponse(): Response {
+  return new Response('Anfrage zu groß.', {
+    status: 413,
+    headers: {
+      'Cache-Control': 'no-store',
+      'Content-Type': 'text/plain; charset=utf-8',
+    },
+  })
+}
+
 /** A malformed form body is a client error; keep it out of the 500 boundary. */
 function invalidFormDataResponse(): Response {
   let headers = new Headers({
@@ -155,6 +199,7 @@ export function uploadFormData(): Middleware<{
   let parseUploadForm = formData({
     uploadHandler,
     maxFileSize: MAX_UPLOAD_BYTES,
+    maxTotalSize: MAX_UPLOAD_REQUEST_BYTES,
     // Explicit so the advertised "bis zu 20 Dateien" and the parser's limit
     // cannot drift apart if the shared constant changes.
     maxFiles: MAX_UPLOAD_FILES,
@@ -167,6 +212,8 @@ export function uploadFormData(): Middleware<{
   let parseForm = formData({
     maxFileSize: MAX_UPLOAD_BYTES,
     maxFiles: MAX_UPLOAD_FILES,
+    // See MAX_FORM_BODY_BYTES: never inherit the parser's ~1 GiB default.
+    maxTotalSize: MAX_FORM_BODY_BYTES,
   })
 
   // Guide chapter 11, future entrypoint: each upload streams from the request
@@ -177,6 +224,16 @@ export function uploadFormData(): Middleware<{
     let isUploadAction = context.url.pathname === uploadsActionPath
     let isUploadNewAction = context.url.pathname === uploadNewActionPath
     let isUploadRequest = isUploadAction || isUploadNewAction
+
+    // Fast, pre-allocation rejection for a lying (or merely huge) Content-Length.
+    // The parser's maxTotalSize still enforces the real size for chunked bodies.
+    if (isFormRequest(context.request)) {
+      let limit = isUploadRequest ? MAX_UPLOAD_REQUEST_BYTES : MAX_FORM_BODY_BYTES
+      let declared = declaredContentLength(context.request)
+      if (declared != null && declared > limit) {
+        return payloadTooLargeResponse()
+      }
+    }
 
     // The parser is global because it also feeds `context.formData` to every
     // urlencoded form. On an upload action, reject an unauthenticated
@@ -223,6 +280,11 @@ export function uploadFormData(): Middleware<{
           let indexUrl = isUploadNewAction ? uploadNewIndexUrl : uploadsIndexUrl
           return redirect(`${indexUrl}?uploadError=${code}`, 303)
         }
+      }
+      // A size cap on a non-upload form is a client error, not a malformed body.
+      // `uploadLimitErrorCode` maps every parser limit error the vendor throws.
+      if (uploadLimitErrorCode(error) != null) {
+        return payloadTooLargeResponse()
       }
       // `parseFormData()` wraps an invalid multipart stream in a
       // `FormDataParseError` (the underlying `MultipartParseError` is its
