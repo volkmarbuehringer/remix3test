@@ -2,7 +2,8 @@
 
 **Extracted:** 2026-08-25
 
-**Re-validated:** 2026-11-15 (§06 re-audit) — the resolver inventory, the redirecting `show` shape, and the download marker guard were checked against `app/routes.ts` and the owning controllers.
+**Re-validated:** 2026-11-29 — the resolver inventory was re-checked against
+`app/routes.ts`; four missing `verwaltung.offerings` twins were found and fixed.
 
 ## Problem
 
@@ -96,3 +97,15 @@ The contract is the same for every frame-targeted write; the shape can vary:
 - **Render in place** — `verwaltung.appointments.show` (`GET /:id` renders the edit panel), the chatlog/messages/uploads `*Resolve` routes (render the grid/list), and the admin `toggleDisabledResolve` (render the grid).
 - **Redirect to the canonical page** — `admin.users.show` and `admin.lists.show` (`GET /admin/{users,lists}/:id`) and `lists.copyResolve`/`destroyResolve` (`GET /lists/:id/{copy,delete}`) return `303` to the grid/edit-panel URL. A reload only needs the stale path to land somewhere valid; the extra hop is cheaper than duplicating the index's data loading. The delete and update forms share `/admin/:collection/:id`, so the panel must tolerate a missing row after a delete.
 - **One-shot marker for a download** — a framed request to a PDF/binary endpoint must not redirect to the *same* URL while still carrying `X-Remix-Frame` (fetch re-sends it and loops). Add `?frameDownload=1` on the first pass and answer the marked request with a page; see `verwaltung/{pdf,users-pdf}/controller.tsx` (`verwaltung/users-export` uses the same marker).
+
+## Enforced by a fitness test (2026-11-29)
+
+`app/route-contract.test.ts` now enforces this contract statically: every unsafe
+route leaf needs a same-path GET twin or an entry in its transport-classified
+exemption table (see `references/remix3-testing/architecture-fitness-tests.md`).
+Run it before hand-auditing a new collection. The 2026-11-29 pass found
+`verwaltung.offerings` missing four twins — `PUT`/`DELETE /:id` and
+`POST /config` + `POST /week` — because the grid's row and panel forms all carry
+`data-rmx-target={getSelfFrameTarget()}`. Fixed with `show` (→ `?editing=<id>`),
+`configResolve`, and `weekResolve`; their handlers call the shared
+`renderOfferingsIndex(context)` rather than repeating the index parsing.

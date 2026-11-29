@@ -29,8 +29,10 @@ When moving a route from one tree to another (e.g. `adminRoutes.admin.foo` → `
 
 - [ ] Add to target nav: main navbar (`NAV_SECTIONS`), sidebar, or both
 - [ ] Remove from old nav location
-- [ ] Remove from old `AdminNavItem` type union if applicable
-- [ ] Update `route-labels.ts` — it maps URL paths to breadcrumb labels
+- [ ] Remove from the old nav registry if applicable (`ADMIN_NAV_GROUPS` in `app/ui/navigation.ts`;
+      its `AdminNavItem` union and icon `Record` derive from it)
+- [ ] Update `app/ui/navigation.ts` — `ROUTE_LABELS` maps URL paths to breadcrumb labels and is
+      derived from `ADMIN_NAV_GROUPS` for every sidebar page
 
 ### 4. URL String Audit
 
@@ -75,7 +77,8 @@ After route relocation + validation upgrade, verify:
 - [ ] Every text input has `inputErrorStyle` + `fieldErrorStyle`
 - [ ] Required DB fields have corresponding `minLength(1)` in schema
 - [ ] DB error catch blocks re-render with user-friendly message (no re-throw)
-- [ ] `route-labels.ts` entry updated for the new path
+- [ ] `app/ui/navigation.ts` entry updated for the new path (sidebar page: `ADMIN_NAV_GROUPS`;
+      otherwise the explicit `ROUTE_LABELS` map)
 - [ ] Preserve each handler's redirect status: `redirect(url)` from `remix/response/redirect`
       defaults to **302**. A frame-PRG handler that previously returned an explicit **303** must
       keep it (`new Response(null, { status: 303, ... })`); a status assertion in the test catches
@@ -94,9 +97,13 @@ When REMOVING a route entirely (not moving it), the reference sweep is wider tha
 - [ ] `app/routes.ts` — remove the route tree AND its frame name from the `frames` const
 - [ ] `app/router.ts` — remove `router.map(...)`
 - [ ] `app/actions/admin/controller.tsx` — remove the re-export
-- [ ] `app/ui/admin-layout.tsx` — nav item, icon case, `AdminNavItem` union member, `contentOnlyTargets`, `fullHeightTargets`
+- [ ] `app/ui/navigation.ts` — nav item (`ADMIN_NAV_GROUPS`; the `AdminNavItem` union and label
+      derive from it)
+- [ ] `app/ui/admin-layout.tsx` — icon `Record` entry (typecheck fails until it exists),
+      `contentOnlyTargets`, `fullHeightTargets`
 - [ ] `app/middleware/frame-redirect.ts` — remove the frame from `IN_FRAME_REDIRECT_TARGETS`
-- [ ] `app/route-labels.ts` — remove the `ROUTE_LABELS` entry
+- [ ] `app/ui/navigation.ts` — remove the `ROUTE_LABELS` entry (and the nav group item if it is a
+      sidebar page)
 - [ ] `app/ui/verwaltung-layout.tsx` — remove the frame from `FRAME_TARGETS`
 - [ ] `app/utils/frame-target.ts` — remove the frame from `getSelfFrameTarget`
 - [ ] `app/middleware/skip-csrf.ts` — remove the path from `AGENT_PATHS` (SSE/agent routes)

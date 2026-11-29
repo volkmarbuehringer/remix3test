@@ -118,7 +118,7 @@ Do not read pattern internals (`route.pattern._parts`, `route.pattern.pathname.t
 - `route.pattern.toJSON()` — serialized `protocol`/`hostname`/`port`/`pathname`/`search` parts
 - `getRoutePatternCaptures(route.pattern)` — `{ part, type, name, optional }[]` for variables/wildcards, in source order
 
-The app's `routeParentPath()` (`app/route-labels.ts`) derives a parent path without token walking:
+The app's `routeParentPath()` (`app/ui/navigation.ts`) derives a parent path without token walking:
 
 ```ts
 function routeParentPath(route: { pattern: { source: string } }): string {
