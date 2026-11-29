@@ -119,6 +119,12 @@ Re-audit workflow: `docs/guide-chapter-audit.md`. Per-bump pin history: `docs/re
 - Keep route-owned page modules next to the route that owns them.
 - Move shared UI to `app/ui/`, not `app/actions/`.
 
+## Route Contract Invariants
+
+- **Every mutation route needs a same-path GET twin.** A frame-targeted form's action path becomes the frame's `src` after submission, so a later reload (or the SSE invalidate reload) GETs it. Add a `*Resolve` route (or a natural `show`) plus a handler that re-renders the page, or the reload 404s. `app/route-contract.test.ts` enforces this against an exemption table; an exemption must name the transport that keeps the path out of the frame (`native-form`, `client-fetch`, `machine-endpoint`, `no-submit-site`).
+- **Dependency direction is enforced by `app/layering.test.ts`.** `app/data` is a leaf (never imports `ui`/`actions`/`middleware`/`router`); `app/ui` and `app/assets` may import action code only through `public/`; a middleware never imports `app/actions` or `app/router.ts` (AppContext derives from `createNewappMiddleware`).
+- When either test fails, fix the code. Do not widen the rule, and add an exemption only with a reason a reviewer can re-check.
+
 ## `remix doctor` Action Conventions
 
 - The `actions` suite only checks that the entry-point paths above exist; it does not inspect their contents.

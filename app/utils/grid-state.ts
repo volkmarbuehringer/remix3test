@@ -1,5 +1,7 @@
 import { redirect } from 'remix/response/redirect'
 
+import { parseId } from './ids.ts'
+
 export interface GridState {
   offset: string
   sort: string
@@ -66,6 +68,18 @@ export function editingRedirect(
   let qs = params.toString()
   let url = base + (qs ? '?' + qs : '')
   return redirect(url, status)
+}
+
+/**
+ * GET twin for a PUT/DELETE row-action path (`…/:id`). The frame commits that
+ * path as its src, so a reload lands here; send it to the grid's edit panel, or
+ * to the plain grid when the id is unusable or the row was just deleted (the
+ * edit panel then renders nothing and the grid shows alone).
+ */
+export function editPanelRedirect(indexHref: string, rawId: string | undefined): Response {
+  let id = parseId(rawId)
+  if (id === undefined || id < 1) return redirect(indexHref, 303)
+  return redirect(indexHref + '?editing=' + id, 303)
 }
 
 function gridStateOffset(state: GridState): number | undefined {

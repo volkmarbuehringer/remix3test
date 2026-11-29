@@ -18,6 +18,7 @@ import { offeringSaveSchema, OFFERING_FORM_KEYS } from '../../../utils/offering-
 import { issuesToFieldErrors, readFormFieldValues } from '../../../utils/schema-utils.ts'
 import { parseSort } from '../../../utils/sort-params.ts'
 import {
+  editPanelRedirect,
   editingRedirect,
   gridStateFromFormData,
   gridStateToParams,
@@ -206,6 +207,17 @@ function renderOfferingsPage(
   })
 }
 
+/**
+ * The offerings grid as the index route renders it. `index` and the two panel
+ * resolve twins share this entry point so a frame reload of a committed POST
+ * path shows the same page as a fresh GET (query parsing lives here once).
+ */
+async function renderOfferingsIndex(
+  context: Pick<AppContext, 'db' | 'render' | 'session' | 'url'>,
+): Promise<Response> {
+  return renderOfferingsPage(context, await loadOfferingPageData(context))
+}
+
 /** Builds the offerings grid index URL from the submitted grid-state form fields. */
 function offeringsGridUrl(formData: FormData): string {
   let params = gridStateToParams(gridStateFromFormData(formData))
@@ -296,8 +308,26 @@ export default createController(routes.verwaltung.offerings, {
 
   actions: {
     async index(context) {
-      let data = await loadOfferingPageData(context)
-      return renderOfferingsPage(context, data)
+      return renderOfferingsIndex(context)
+    },
+
+    // Form action == frame src: the frame commits the PUT/DELETE row-action
+    // path (`/verwaltung/offerings/:id`) as its address, so a later reload GETs
+    // it. Send the reload to the grid's edit panel (or the plain grid when the
+    // row was just deleted) instead of 404ing.
+    async show(context) {
+      return editPanelRedirect(routes.verwaltung.offerings.index.href(), context.params.id)
+    },
+
+    // GET twins for the two panel POST paths. Their POSTs PRG-redirect to the
+    // grid, and the frame keeps the action path as its src, so a reload must
+    // re-render that same grid rather than fall to a 404.
+    async configResolve(context) {
+      return renderOfferingsIndex(context)
+    },
+
+    async weekResolve(context) {
+      return renderOfferingsIndex(context)
     },
 
     async create(context) {

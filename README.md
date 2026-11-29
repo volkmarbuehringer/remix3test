@@ -4,11 +4,11 @@ A full-featured Remix 3 web application — no React, built with Remix UI compon
 
 ## Tech Stack
 
-- **Framework:** [Remix 3](https://github.com/remix-run/remix) via retained `preview/main` tarballs (`t/<sha>/<pkg>.tgz`)
+- **Framework:** [Remix 3](https://github.com/remix-run/remix), pinned to one `remix-run/previews` release (`remix.tgz` / `ui.tgz` assets — see `package.json` and `docs/remix-pin-history.md`)
 - **UI:** Remix UI (not React) — frame-based server-rendered components
 - **Database:** PostgreSQL via `pg`
 - **AI SDK:** `ai` + `@ai-sdk/openai-compatible` (chat, agent, workflow)
-- **Testing:** Playwright (E2E + server integration tests)
+- **Testing:** `remix test` (server / browser / e2e) with Playwright projects (Chromium + Firefox, WebKit opt-in)
 - **Language:** TypeScript (Node ≥26.2, pnpm)
 
 ## Feature Overview
@@ -34,19 +34,21 @@ All of this is wired together by a middleware pipeline that handles session mana
 ## Architecture
 
 ```
-app/routes.ts          → Route contract definitions (routes, authRoutes, adminRoutes, etc.)
-app/router.ts          → createNewappRouter() wires routes → controller modules via router.map()
-app/actions/           → Route action controllers organized by domain
-app/middleware/        → Middleware stack (session, auth, csrf, render, database, etc.)
-app/ui/                → Shared document shell, layouts, page components
-app/assets/            → Client entry points and interactive components (browser-side modules)
-app/assets.ts          → Asset server configuration (remix/assets)
-app/data/              → Data access layer (database queries, models, migrations, seeding)
-app/lib/               → Shared utilities (SSE, math, chatlog)
-app/utils/             → Helper functions (context, DB, auth, rate limiting, pagination, etc.)
-app/types/             → Shared TypeScript types (AppContext, etc.)
-app/workflows/         → AI workflow definitions and engine
+app/routes.ts    → typed route contract (get/post/put/del/form/resources): the one place a URL is declared
+app/router.ts    → createNewappRouter(): the composition root; maps each route tree to its controller
+app/actions/     → route controllers, one directory per route map; browser source under <route>/public/
+app/middleware/  → the request pipeline, ordered in app/middleware/root.ts
+app/ui/          → shared document shell, layouts, page components, theme tokens, css() mixins
+app/assets/      → always-loaded browser runtime (entry.tsx) and the frame/client primitives
+app/assets.ts    → asset server configuration (remix/assets)
+app/data/        → data access layer: schema, seed, one module per aggregate (queries only)
+app/utils/       → shared helpers (ids, query params, flash, SSE, grid state, …)
+app/types/       → AppContext, derived from the middleware chain
+db/migrations/   → journalled SQL migrations (checksummed — never edit an applied one)
+test/            → global test setup and shared harness helpers
 ```
+
+**[`AGENTS.md`](./AGENTS.md) is the maintained source of truth** for conventions, invariants, commands, and pinned vendor behaviour. This section only maps the code; it deliberately does not restate those rules, so it cannot drift from them.
 
 ### Request Lifecycle
 
@@ -55,14 +57,11 @@ app/workflows/         → AI workflow definitions and engine
 3. **`app/actions/*`** — Controllers handle requests, access context, and return Remix UI trees.
 4. **Conventional `render()` middleware** (`remix/middleware/render`, wired in `app/middleware/root.ts`) — Renders Remix UI nodes into HTML streams, resolving client entries and frame content.
 
-Routes are organized into named trees:
+The route trees are `assets`, `home`, `health`, `api` (token JSON), `apiLists`, `lists`, `auth`, `settings`, `notifications`, `chat`, `appointment(+types)`, `appointmentsNew`, `admin` (dashboard, clients, chatlog, messages, lists, users, uploads, uploadnew, webhook-requests, fragments, agent-events, support-agent), `verwaltung` (offerings, appointments, resources, offering-configs, report1, pdf, users-pdf, users-export) and the development-only `ui` gallery. `legal` and `system` export the public legal pages and the machine endpoints that `router.ts` mounts directly.
 
-- **Main routes** — `home`, `ui`, `client` (data lab)
-- **Auth routes** — `login`, `register`, `logout`
-- **Admin routes** — dashboard with stats/recent-activity/user-detail fragments, CRUD for users, resources, offering configs, lists, messages, appointments, offerings
-- **Mastra routes** — Mastra chat with tool-using support agent
-- **Appointment routes** — appointment management with event sourcing
-- **Lists routes** — list CRUD with data views
+`remix doctor` expects a `controller.tsx` entry point for every route map at the path derived from its key path (`routes.admin.users` → `app/actions/admin/users/controller.tsx`); `app/actions/admin/controller.tsx` re-exports the admin tree's controllers.
+
+> **Route-contract invariant:** the frame runtime commits an intercepted form's action path as the frame's `src`, so every mutation route needs a same-path GET twin (a `*Resolve` route, or a natural `show`) — otherwise a reload 404s. [`app/route-contract.test.ts`](./app/route-contract.test.ts) enforces this against an exemption table that documents each transport (native form, clientEntry fetch, machine endpoint), and [`app/layering.test.ts`](./app/layering.test.ts) enforces the dependency direction — notably that `app/data` is a leaf and `app/ui` may only reach action code through `public/`.
 
 ### Admin Page / Form Base
 
@@ -79,84 +78,13 @@ The reference implementation is `app/actions/admin/users/controller.tsx` + `app/
 
 ## Directory Structure
 
-```
-app/
-├── routes.ts                  # Route contract definitions
-├── router.ts                  # Router setup and middleware wiring
-├── assets.ts                  # Asset server configuration
-├── theme.tsx                  # Theme configuration
-├── actions/                   # Route controllers by domain
-│   ├── controller.tsx         #   Top-level routes
-│   ├── admin/                 #   Admin route controllers
-│   ├── auth/                  #   Auth route controllers
-│   ├── mastra/                #   Mastra chat controller, agent, tools
-│   ├── appointment/           #   Appointment controllers
-│   ├── lists/                 #   List controllers
-│   └── client/controller.tsx
-├── assets/                    # Browser-side entry point & components
-│   ├── entry.tsx              #   Browser entry point (Remix UI)
-│   ├── theme-toggle.tsx
-│   ├── connection-indicator.tsx
-│   └── ...
-├── data/                      # Data access layer
-│   ├── connection.ts          #   PostgreSQL connection pool
-│   ├── schema.ts              #   Database schema
-│   ├── migrate.ts             #   Migration runner
-│   ├── seed.ts                #   Seed data
-│   ├── setup.ts               #   DB initialization
-│   └── ...                    #   Model queries
-├── middleware/                 # Middleware stack
-│   ├── render.tsx             #   Request-scoped Remix UI renderer
-│   ├── session.ts             #   Session cookie & storage
-│   ├── auth.ts                #   Authentication middleware
-│   ├── admin.ts               #   Admin authorization
-│   ├── database.ts            #   Database context
-│   ├── security-headers.ts    #   CORS, CSP, security
-│   └── asset-entry.ts         #   Asset entry point loader
-├── ui/                        # Shared UI components & pages
-│   ├── document.tsx           #   HTML document shell
-│   ├── layout.tsx             #   Main layout
-│   ├── admin-layout.tsx       #   Admin layout
-│   ├── ai-layout.tsx          #   AI dashboard layout
-│   ├── nav.ts / nav-link.tsx  #   Navigation
-│   ├── admin-*.tsx            #   Admin page components
-│   ├── appointment-*.tsx      #   Appointment UI
-│   ├── admin-mastra-chat-page.tsx
-│   └── showcase-*             #   UI component showcase
-├── lib/                       # Shared utilities
-│   ├── sse.ts                 #   Server-Sent Events
-│   ├── messages-sse.ts
-│   ├── appointments-sse.ts
-│   └── math.ts
-├── utils/                     # Helper functions
-│   ├── context.ts             #   App context helpers
-│   ├── redirect.ts            #   Auth redirect helpers
-│   ├── password-hash.ts       #   Password hashing
-│   ├── rate-limiter.ts
-│   ├── pagination.ts
-│   ├── sort-params.ts
-│   ├── date-utils.ts
-│   ├── ids.ts                 #   ID generation
-│   ├── error-handling.ts
-│   ├── message-content.ts     #   Mastra message content extraction
-│   ├── mastra-memory.ts       #   Mastra memory helpers
-│   ├── thread-id.ts           #   Thread ID validation
-│   └── ai-provider.ts         #   AI provider config
-└── types/context.ts            # Shared AppContext type
-tests/
-├── e2e/                        # Playwright E2E tests
-│   ├── auth.test.ts
-│   ├── home.test.ts
-│   ├── navigation.test.ts
-│   ├── showcase.test.ts
-│   └── theme.test.browser.ts
-└── fixtures/                   # Test fixtures
-server.ts                       # Server entry point (Node.js fetch, port 44100)
-scripts/
-└── postinstall.ts              # Post-install script (Playwright browsers)
-docs/
-└── DELETION_LOG.md
-```
+The map in [§ Architecture](#architecture) is the maintained tree; this section only records the placement rules that do not fit in a tree.
+
+- **Controllers follow the route key.** `routes.admin.users` → `app/actions/admin/users/controller.tsx`. A nested map is registered separately in `router.ts`, and a flat group's `controller.tsx` may re-export a colocated top-level controller.
+- **Browser source is colocated.** A page's client modules live under `app/actions/<route>/public/` (or `app/assets/` for shell-wide runtime); `remix.json` → `assets.allowFiles` permits exactly those paths plus `app/ui/`, `app/utils/` and `app/routes.ts`.
+- **`app/ui/` is shared view code only.** The document shell (`document.tsx`), layouts (`sidebar-layout.tsx`, `admin-layout.tsx`, `verwaltung-layout.tsx`), page components, theme tokens (`theme/`), `css()` mixins (`mixins/`) and the overlay/toast shell.
+- **Tests sit next to the code they cover.** `*.test.ts` is the server suite, `*.test.browser.tsx` drives components/frames through `render()`/`run()`, `*.test.e2e.ts` covers the real browser boundaries listed in [`docs/e2e-boundary-inventory.md`](./docs/e2e-boundary-inventory.md).
+- **Entry points at the repo root.** `server.ts` (Node) and `server.bun.ts` (Bun) share `app/utils/server-handler.ts`; `hmr.ts` is the dev HMR proxy.
 
 ## Commands
 
@@ -268,7 +196,7 @@ Copy `.env.example` to `.env` and configure:
 
 ## Testing
 
-Tests use Playwright and the `remix` test runner. They run against a real server instance and a test database.
+Tests use the `remix` test runner and Playwright. The server and browser legs run in-process against an ephemeral Postgres database created by `test/setup.ts`; e2e drives a real server with Playwright.
 
 ```sh
 npm test                    # Full suite: server + browser + e2e (Chromium + Firefox)
@@ -277,8 +205,8 @@ npm run test:quick          # typecheck + server + browser; skips e2e
 npm run test:e2e:parallel   # e2e on Chromium and Firefox in parallel
 npm run test:e2e:chromium   # e2e on Chromium only
 npm run test:e2e:firefox    # e2e on Firefox only
-npm run test:server -- app/actions/lists/lists-ux.test.ts
-npm run test:e2e:chromium -- app/actions/lists/lists-ux.test.e2e.ts
+npm run test:server -- app/actions/lists/controller.test.ts
+npm run test:e2e:chromium -- app/actions/lists/lists-client-edit.test.e2e.ts
 ```
 
 `test:e2e:parallel` starts Chromium and Firefox as separate runner processes. Each
@@ -290,7 +218,8 @@ within each e2e process; raising it in one shared-database run makes timing-sens
 tests flaky. Use a single browser and targeted file paths while iterating, then run
 `test:parallel` or the full suite before pushing.
 
-Tests cover:
+The three legs cover different boundaries (see [`docs/e2e-boundary-inventory.md`](./docs/e2e-boundary-inventory.md)):
 
-- **E2E:** authentication flow, navigation, home page, showcase, theme toggle
-- **Server integration:** admin controllers (users, resources, offerings, appointments, chat logs, messages, fragments), auth (login, register, logout), AI (chat, agent, fragments), appointments, lists, client controller
+- **Server:** controllers, data modules, middleware, and the architecture fitness tests (`app/route-contract.test.ts`, `app/layering.test.ts`, `app/router.test.ts`, `app/html-conformance.test.ts`).
+- **Browser (`*.test.browser.tsx`):** component/frame behaviour through `render()`/`run()` — focus, keyboard, geometry, hydration, frame reloads.
+- **E2E (`*.test.e2e.ts`):** only what a browser fixture cannot reproduce — real HTTP/SSR, frame navigation and history, persistence bytes, CSP/SSE, viewport, and real pointer/keyboard modality. Chromium + Firefox by default; WebKit via `npm run test:webkit`.

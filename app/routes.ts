@@ -286,11 +286,20 @@ export const routes = route({
 
     offerings: route('offerings', {
       index: get('/'),
+      // Form action == frame src: a frame-targeted form commits its action path
+      // as the frame's address, so every mutation path must also resolve as a
+      // GET for a later reload (or the SSE invalidate reload). `show` is the
+      // twin for the PUT/DELETE row actions; `configResolve`/`weekResolve` are
+      // the twins for the two panel POSTs. See admin/lists for the same
+      // contract.
+      show: get('/:id'),
       create: post('/'),
       update: put('/:id'),
       destroy: del('/:id'),
       configSave: post('/config'),
+      configResolve: get('/config'),
       weekGenerate: post('/week'),
+      weekResolve: get('/week'),
       deletePast: post('/delete-past'),
     }),
 
