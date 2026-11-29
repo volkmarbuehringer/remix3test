@@ -389,6 +389,9 @@ export const legal = route({
 })
 
 export const system = {
+  // Prometheus scrape endpoint. Disabled (404) in production unless
+  // METRICS_TOKEN is set; open in development/test.
+  metrics: get('/metrics'),
   webhook: post('/webhook'),
   // Browser-generated CSP reports (Reporting API / legacy report-uri).
   cspReports: post('/csp-reports'),

@@ -29,6 +29,7 @@ import {
   webhookRequestsLegacyRoot,
 } from './actions/admin/webhook-requests/controller.tsx'
 import callbackReceive from './actions/callback/controller.tsx'
+import metrics from './actions/metrics/controller.tsx'
 import { sessionCookie, sessionStorage } from './middleware/session.ts'
 import { legal, routes, system } from './routes.ts'
 import { createNewappMiddleware } from './middleware/root.ts'
@@ -105,6 +106,7 @@ export function createNewappRouter(options?: NewappRouterOptions) {
   router.map(legal, legalController)
 
   // Webhook routes
+  router.get(system.metrics, metrics)
   router.post(system.webhook, webhookReceive)
   router.post(system.appWebhook, appWebhookReceive)
   router.post(system.callback, callbackReceive)

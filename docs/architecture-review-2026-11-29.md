@@ -4,7 +4,7 @@
 
 **Assumption:** this review judges the app as a _production_ modular monolith. If it is primarily a Remix 3 showcase, several "demo surface" findings are acceptable and should simply be labelled as such.
 
-**Status (same day):** P0-1 (upload-sweep guard), P0-2 (pre-auth form-body cap), P0-3 (structural admin boundary + tests) and P0-4 (PR test gate + dependency automation) were fixed after this review. P1-1 (production demo seeding) and P1-4 (single-node ADR + boot warning) are now addressed; P1-2, P1-3, P1-5 and P1-6 remain open.
+**Status (same day):** P0-1 (upload-sweep guard), P0-2 (pre-auth form-body cap), P0-3 (structural admin boundary + tests) and P0-4 (PR test gate + dependency automation) were fixed after this review. P1-1 (production demo seeding), P1-4 (single-node ADR + boot warning) and the first P1-5 slice (request IDs, JSON request logs, `/metrics`) are now addressed; OTel spans, error aggregation and alerting remain, as do P1-2, P1-3 and P1-6.
 
 ---
 

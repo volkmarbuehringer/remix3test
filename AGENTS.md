@@ -110,6 +110,7 @@ Re-audit workflow: `docs/guide-chapter-audit.md`. Per-bump pin history: `docs/re
 - `app/ui/` holds the shared document shell and home page UI
 - `app/assets.ts` owns the server-side asset pipeline used by the asset route and renderer
 - `public/` contains static files served from the app root
+- Observability: every response carries `X-Request-Id` (`app/middleware/request-id.ts`) and every request emits one JSON `http.request` line from `requestLogger()` in `app/middleware/root.ts`; `/metrics` serves the in-process Prometheus registry (open in dev/test, `METRICS_TOKEN` required in production).
 
 ## Route Ownership
 

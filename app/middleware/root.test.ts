@@ -2,7 +2,7 @@ import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 import type { RequestContext } from 'remix/router'
 
-import { skipAssetsLogger } from './root.ts'
+import { requestLogger } from './root.ts'
 
 function context(url: string): RequestContext {
   let log = console.log
@@ -19,7 +19,7 @@ function context(url: string): RequestContext {
   } as unknown as RequestContext
 }
 
-describe('skipAssetsLogger', () => {
+describe('requestLogger', () => {
   it('logs non-asset requests', async () => {
     let lines: string[] = []
     let origLog = console.log
@@ -27,12 +27,17 @@ describe('skipAssetsLogger', () => {
       lines.push(String(msg))
     }
 
-    let mw = skipAssetsLogger()
+    let mw = requestLogger()
     await mw(context('https://test/admin/users'), async () => new Response('ok', { status: 200 }))
 
     console.log = origLog
     assert.equal(lines.length, 1)
     assert.ok(lines[0]!.includes('/admin/users'))
+    let entry = JSON.parse(lines[0]!) as Record<string, unknown>
+    assert.equal(entry.event, 'http.request')
+    assert.equal(entry.method, 'GET')
+    assert.equal(entry.path, '/admin/users')
+    assert.equal(entry.status, 200)
   })
 
   it('skips logging for successful asset requests', async () => {
@@ -42,7 +47,7 @@ describe('skipAssetsLogger', () => {
       lines.push(String(msg))
     }
 
-    let mw = skipAssetsLogger()
+    let mw = requestLogger()
     await mw(
       context('https://test/assets/app/ui/main.js'),
       async () => new Response('ok', { status: 200 }),
@@ -59,7 +64,7 @@ describe('skipAssetsLogger', () => {
       logs.push(String(msg))
     }
 
-    let mw = skipAssetsLogger()
+    let mw = requestLogger()
     let ctx = context('https://test/assets/missing.js')
     await mw(ctx, async () => new Response('Not Found', { status: 404 }))
 

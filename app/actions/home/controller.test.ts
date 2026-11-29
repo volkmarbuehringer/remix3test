@@ -197,15 +197,23 @@ describe('HEAD requests served by the GET fallback', () => {
       let logSpy = t.mock.method(console, 'log')
       try {
         let response = await router.fetch(url, method === 'HEAD' ? { method } : undefined)
-        let marker = `${method} ${path} →`
         let matching = logSpy.mock.calls
           .flatMap((call) => call.arguments)
           .filter((arg): arg is string => typeof arg === 'string')
-          // logger() colorizes %method/%status when terminal color detection
-          // allows, and Bun can enable colors even in a piped run. Strip SGR
-          // sequences so this asserts the request line, not the renderer.
-          .map((arg) => arg.replace(/\x1b\[[0-9;]*m/g, ''))
-          .filter((arg) => arg.includes(marker))
+          .filter((arg) => {
+            try {
+              let entry = JSON.parse(arg) as {
+                event?: string
+                method?: string
+                path?: string
+              }
+              return (
+                entry.event === 'http.request' && entry.method === method && entry.path === path
+              )
+            } catch {
+              return false
+            }
+          })
         assert.equal(
           matching.length,
           1,
@@ -222,7 +230,7 @@ describe('HEAD requests served by the GET fallback', () => {
     // header, proving the body strip happens after router middleware.
     function stableHeaders(response: Response): Array<[string, string]> {
       return [...response.headers.entries()]
-        .filter(([name]) => name !== 'set-cookie')
+        .filter(([name]) => name !== 'set-cookie' && name !== 'x-request-id')
         .map(([name, value]) => [
           name,
           name === 'content-security-policy' ? value.replace(/nonce-[^']+/g, 'nonce-*') : value,
@@ -231,13 +239,13 @@ describe('HEAD requests served by the GET fallback', () => {
 
     for (let path of ['/', '/health']) {
       let url = `${BASE}${path}${probe}`
-      let get = await fetchAndCount('GET', url, path + probe)
+      let get = await fetchAndCount('GET', url, path)
       assert.equal(get.status, 200, `GET ${path} should succeed`)
       let getHeaders = stableHeaders(get)
       // The home document is a stream; release it before the HEAD request.
       await get.body?.cancel()
 
-      let head = await fetchAndCount('HEAD', url, path + probe)
+      let head = await fetchAndCount('HEAD', url, path)
       assert.equal(head.status, get.status, `HEAD ${path} must reuse the GET status`)
       assert.deepEqual(
         stableHeaders(head),

@@ -7,7 +7,7 @@ import { uploadFormData } from './uploads.ts'
 import { uploadFilesScope } from './upload-files.ts'
 import { envPositiveNumberOrUndefined } from '../config.ts'
 import { uploadClaimScope } from './upload-claim.ts'
-import { logger, Logger, type LoggerFunction } from 'remix/middleware/logger'
+import { Logger, type LoggerFunction } from 'remix/middleware/logger'
 import { methodOverride } from 'remix/middleware/method-override'
 import { session } from 'remix/middleware/session'
 import { staticFiles } from 'remix/middleware/static'
@@ -34,36 +34,103 @@ import { mailer } from './mailer.ts'
 import { frameRedirects } from './frame-redirect.ts'
 import { viewportClass } from './viewport-class.ts'
 import { adminAreaBoundary } from './admin-area.ts'
+import { getRequestId, requestId } from './request-id.ts'
+import { getAuthState } from '../utils/context.ts'
+import { connectionIp, sourceIp } from '../utils/request-ip.ts'
+import { recordHttpRequest, recordRequestStart } from '../utils/metrics.ts'
 
 import { assetServer } from '../assets.ts'
 
+/** Emit one JSON line so logs can be parsed without a vendor-specific format. */
+function writeLog(payload: Record<string, unknown>): void {
+  console.log(JSON.stringify({ time: new Date().toISOString(), ...payload }))
+}
+
 /**
- * Logs requests via the built-in logger for non-asset routes, suppresses
- * successful asset requests (status < 400), and warns on asset errors.
+ * Structured request logging and metrics.
+ *
+ * One line per document/page request; successful assets are skipped, failing
+ * assets are logged. The line carries the request id, method, pathname (never
+ * the query string), status, duration, trusted client IP and — once auth has
+ * resolved — the user id. The same hook feeds the process-local Prometheus
+ * registry.
  */
-export function skipAssetsLogger(): Middleware<{
+export function requestLogger(): Middleware<{
   key: typeof Logger
   value: LoggerFunction
   property: 'logger'
 }> {
   return async (context, next) => {
-    if (context.url.pathname.startsWith('/assets/')) {
-      context.set(Logger, console.log, { property: 'logger' })
-      let response = await next()
-      if (response.status >= 400) {
-        context.get(Logger)?.(
-          `${context.request.method} ${context.url.pathname} → ${response.status}`,
-        )
+    let started = performance.now()
+    let method = context.request.method
+    let path = context.url.pathname
+    let isAsset = path.startsWith('/assets/')
+    let currentRequestId = getRequestId(context.request)
+
+    let log: LoggerFunction = (message) => {
+      // App code (CSP reports, webhooks, …) logs structured JSON through
+      // `context.logger`. Preserve that shape instead of nesting it as a
+      // string, so log processors still see the original event.
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(message)
+      } catch {
+        parsed = undefined
       }
-      return response
+      if (parsed != null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        writeLog({ request_id: currentRequestId, ...(parsed as Record<string, unknown>) })
+      } else {
+        writeLog({
+          level: 'info',
+          event: 'app.log',
+          request_id: currentRequestId,
+          message,
+        })
+      }
     }
-    return logger({ format: '[%date] %method %path → %status (%duration)' })(context, next)
+    context.set(Logger, log, { property: 'logger' })
+
+    recordRequestStart()
+    let status = 500
+    let thrown: unknown
+    try {
+      let response = await next()
+      status = response.status
+      return response
+    } catch (error) {
+      thrown = error
+      throw error
+    } finally {
+      let durationMs = Math.round(performance.now() - started)
+      recordHttpRequest(method, status, durationMs)
+
+      if (!isAsset || status >= 400) {
+        let auth = getAuthState(context)
+        writeLog({
+          level: status >= 500 ? 'error' : 'info',
+          event: 'http.request',
+          request_id: currentRequestId,
+          method,
+          path,
+          status,
+          duration_ms: durationMs,
+          // Trusted socket address when the server boundary stamped it; the
+          // logging-only fallback covers test/embedded runners.
+          ip: connectionIp(context.request) || sourceIp(context.request) || undefined,
+          user_id: auth?.ok ? auth.identity.id : undefined,
+          ...(thrown == null
+            ? {}
+            : { error: thrown instanceof Error ? thrown.message : String(thrown) }),
+        })
+      }
+    }
   }
 }
 
 export function createNewappMiddleware(cookie: Cookie, storage: SessionStorage) {
   return createMiddleware(
-    skipAssetsLogger(),
+    requestId(),
+    requestLogger(),
     securityHeaders(),
     // Vendor CSP middleware owns the request nonce and policy. `render()`
     // inherits the nonce for generated import maps, module preloads, and CSS
