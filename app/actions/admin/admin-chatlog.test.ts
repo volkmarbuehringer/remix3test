@@ -2,7 +2,7 @@ import { describe, it, before } from 'remix/test'
 import * as assert from 'remix/assert'
 
 import { initializeAppDatabase } from '../../db.ts'
-import { createAuthCookieWithCsrf } from '../../../test/utils.ts'
+import { createAuthCookieWithCsrf, normalizeGridHtml } from '../../../test/utils.ts'
 import { router } from '../../test-router.ts'
 import { mastra } from '../mastra/index.ts'
 
@@ -115,6 +115,31 @@ describe('Admin Chatlog controller', () => {
     assert.ok(
       html.includes('Noch keine Konversationen gespeichert.'),
       'should fall back to offset 0 for non-numeric input',
+    )
+  })
+
+  // -----------------------------------------------------------------------
+  // GET /admin/chatlog/:id/delete — frame action-path resolver
+  // -----------------------------------------------------------------------
+
+  it('GET /admin/chatlog/:id/delete renders the same grid as the index', async () => {
+    // The frame commits the POST delete action path as its src, so a reload GETs
+    // it. The resolver must render exactly what the index renders for the same
+    // query — a drift here means the handler re-implemented the index parsing.
+    let index = await adminChatlogGet('offset=0&source=all')
+    let resolve = await router.fetch(
+      `${ADMIN_CHATLOG_URL}/test-thread/delete?offset=0&source=all`,
+      {
+        headers: { Cookie: await getAdminSessionCookie() },
+      },
+    )
+
+    assert.equal(resolve.status, 200, 'the action path must resolve as a GET')
+
+    assert.equal(
+      normalizeGridHtml(await resolve.text()),
+      normalizeGridHtml(await index.text()),
+      'the resolver must render the index grid, not a copy that can drift',
     )
   })
 

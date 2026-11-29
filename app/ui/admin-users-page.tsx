@@ -2,7 +2,6 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 import { panelEntrance } from './mixins/panel-entrance.ts'
 import { theme } from '../ui/theme/theme.ts'
-import { rotatedGlyphCss } from './mixins/icon.ts'
 import { buttonLink } from '../ui/theme/button.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 
@@ -28,7 +27,7 @@ import {
 import { AdminUsersContextMenu } from '../actions/admin/public/admin-users-context-menu.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
 import { GridStateScript } from './grid-state-script.tsx'
-import { PageSizeControl } from './page-size-control.tsx'
+import { GridPagination } from './grid-pagination.tsx'
 import { dataGridFill } from './mixins/data-grid.ts'
 import { PASSWORD_MIN_LENGTH } from '../utils/password-complexity.ts'
 import type { UserStatus } from '../utils/user-status.ts'
@@ -228,16 +227,6 @@ const dateMainStyle = css({
 const dateTimeStyle = css({
   fontSize: theme.fontSize.xxxs,
   color: theme.colors.text.muted,
-  whiteSpace: 'nowrap',
-})
-
-const pageBadgeStyle = css({
-  padding: `${theme.space.xs} ${theme.space.sm}`,
-  borderRadius: theme.radius.full,
-  background: theme.surface.lvl2,
-  color: theme.colors.text.secondary,
-  fontSize: theme.fontSize.xs,
-  fontWeight: theme.fontWeight.semibold,
   whiteSpace: 'nowrap',
 })
 
@@ -1090,47 +1079,37 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
 
         {/* Pagination */}
         {(offset > 0 || hasMore || rows.length > 0) && (
-          <div mix={table.pagination}>
-            <span mix={css({ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' })}>
-              {rows.length > 0 ? (
-                <span mix={table.paginationInfo}>
+          <GridPagination
+            info={
+              rows.length > 0 ? (
+                <>
                   Zeige {pageStart}–{pageEnd}
                   {typeof total === 'number' ? ` von ${total}` : ''}
-                </span>
-              ) : null}
-              {currentPage > 0 ? (
-                <span mix={pageBadgeStyle} aria-label={`Seite ${currentPage}`}>
-                  Seite {currentPage}
-                </span>
-              ) : null}
-            </span>
-            <div mix={table.flexGapSm}>
-              {offset > 0 ? (
-                <a
-                  href={buildPaginationUrl(
-                    ADMIN_BASE,
-                    prevOffset,
-                    sortColumn,
-                    sortDirection,
-                    filter,
-                    undefined,
-                    activeStatus,
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                  aria-label="Vorherige Seite"
-                >
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} /> Zurück
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} /> Zurück
-                </span>
-              )}
-              {hasMore ? (
-                <a
-                  href={buildPaginationUrl(
+                </>
+              ) : undefined
+            }
+            badge={currentPage > 0 ? `Seite ${currentPage}` : undefined}
+            badgeAriaLabel={currentPage > 0 ? `Seite ${currentPage}` : undefined}
+            prev={{
+              href:
+                offset > 0
+                  ? buildPaginationUrl(
+                      ADMIN_BASE,
+                      prevOffset,
+                      sortColumn,
+                      sortDirection,
+                      filter,
+                      undefined,
+                      activeStatus,
+                    )
+                  : undefined,
+              ariaLabel: 'Vorherige Seite',
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            next={{
+              href: hasMore
+                ? buildPaginationUrl(
                     ADMIN_BASE,
                     nextOffset,
                     sortColumn,
@@ -1138,28 +1117,20 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
                     filter,
                     undefined,
                     activeStatus,
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                  aria-label="Nächste Seite"
-                >
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </span>
-              )}
-              <PageSizeControl
-                action={routes.admin.pageSize.href()}
-                pageKey={pageKey}
-                pageSize={pageSize}
-                pageSizeOverride={pageSizeOverride}
-                controlId="users-page-size"
-              />
-            </div>
-          </div>
+                  )
+                : undefined,
+              ariaLabel: 'Nächste Seite',
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            pageSizeControl={{
+              action: routes.admin.pageSize.href(),
+              pageKey,
+              pageSize,
+              pageSizeOverride,
+              controlId: 'users-page-size',
+            }}
+          />
         )}
 
         {/* Context menu data and clientEntry */}

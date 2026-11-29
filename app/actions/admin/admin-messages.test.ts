@@ -5,7 +5,11 @@ import { CacheControl, ContentType } from 'remix/headers'
 import { initializeAppDatabase } from '../../db.ts'
 import { pool } from '../../../test/pool.ts'
 import { router } from '../../test-router.ts'
-import { createAuthCookieWithCsrf, createAuthCookieWithCsrfForUser } from '../../../test/utils.ts'
+import {
+  createAuthCookieWithCsrf,
+  createAuthCookieWithCsrfForUser,
+  normalizeGridHtml,
+} from '../../../test/utils.ts'
 import { routes } from '../../routes.ts'
 
 // ---------------------------------------------------------------------------
@@ -76,6 +80,23 @@ describe('Admin Messages controller', () => {
       headers: { Cookie: adminCookie },
     })
     assert.equal(response.status, 200)
+  })
+
+  it('GET /admin/messages/:id/delete renders the same grid as the index', async () => {
+    // The frame commits the POST delete action path as its src, so a reload GETs
+    // it. The resolver must render exactly what the index renders for the same
+    // query (including the filter and sort), or the two implementations drift.
+    let index = await adminMessagesGet('offset=0')
+    let resolve = await router.fetch(`${ADMIN_MESSAGES_URL}/1/delete?offset=0`, {
+      headers: { Cookie: adminCookie },
+    })
+
+    assert.equal(resolve.status, 200, 'the action path must resolve as a GET')
+    assert.equal(
+      normalizeGridHtml(await resolve.text()),
+      normalizeGridHtml(await index.text()),
+      'the resolver must render the index grid, not a copy that can drift',
+    )
   })
 
   it('GET /admin/messages returns 403 for non-admin user', async () => {

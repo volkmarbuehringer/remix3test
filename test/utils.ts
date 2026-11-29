@@ -149,3 +149,24 @@ export function isFirefox(page: {
 }): boolean {
   return page.context().browser()?.browserType().name() === 'firefox'
 }
+
+/**
+ * Strip the per-render volatile bits from a full-page HTML response so two
+ * renders can be compared for equivalence.
+ *
+ * Used by the frame action-path resolver tests: a `*Resolve` GET must render
+ * exactly what the index renders for the same query, and only the CSP nonce,
+ * the per-session CSRF token, the hydration boundary markers, and the script
+ * payloads (client-entry ids, import map) differ between two renders — plus
+ * `returnTo`, which is derived from the request URL and legitimately points at
+ * the action path a resolver stands in for.
+ */
+export function normalizeGridHtml(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/nonce="[^"]*"/g, 'nonce=""')
+    .replace(/(name="csrf-token" content=")[^"]*(")/g, '$1csrf$2')
+    .replace(/(name="_csrf" value=")[^"]*(")/g, '$1csrf$2')
+    .replace(/(name="returnTo" value=")[^"]*(")/g, '$1returnTo$2')
+}

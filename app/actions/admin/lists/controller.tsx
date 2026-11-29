@@ -24,6 +24,7 @@ import { routes } from '../../../routes.ts'
 import { getAdminIdentity } from '../../../utils/context.ts'
 import type { AppContext } from '../../../types/context.ts'
 import {
+  editPanelRedirect,
   gridStateFromForm,
   gridStateFromFormData,
   gridStateToParams,
@@ -272,9 +273,7 @@ export default createController(routes.admin.lists, {
     // address, so a reload GETs it. Open the grid's edit panel for a surviving
     // row; a deleted row falls back to the plain grid.
     async show(context) {
-      let id = parseId(context.params.id)
-      if (id === undefined || id < 1) return redirect(routes.admin.lists.index.href(), 303)
-      return redirect(routes.admin.lists.index.href() + '?editing=' + id, 303)
+      return editPanelRedirect(routes.admin.lists.index.href(), context.params.id)
     },
 
     async create(context) {

@@ -61,6 +61,19 @@ type UploadQuota = {
   limitBytes: number
 }
 
+/**
+ * The uploads page as the index route renders it. `index` and `destroyResolve`
+ * share this entry point so a frame reload of the committed delete path shows
+ * the same page (including the `uploadError` banner) as a fresh GET.
+ */
+async function renderUploadNewIndex(
+  context: Pick<AppContext, 'render' | 'db' | 'url'>,
+): Promise<Response> {
+  return renderUploadNewPage(context, {
+    error: uploadErrorFromParam(context.url.searchParams.get('uploadError')),
+  })
+}
+
 export default createController(routes.admin.uploadnew, {
   // The streaming parser runs globally (before route middleware), so the
   // admin half of this check is duplicated there to reject the request before
@@ -69,9 +82,7 @@ export default createController(routes.admin.uploadnew, {
 
   actions: {
     async index(context) {
-      return renderUploadNewPage(context, {
-        error: uploadErrorFromParam(context.url.searchParams.get('uploadError')),
-      })
+      return renderUploadNewIndex(context)
     },
 
     async action(context) {
@@ -106,7 +117,7 @@ export default createController(routes.admin.uploadnew, {
     // The frame commits the POST delete form action path as its address after
     // submission; a stale reload GETs it, so render the page instead of 404ing.
     async destroyResolve(context) {
-      return renderUploadNewPage(context)
+      return renderUploadNewIndex(context)
     },
 
     async destroy(context) {

@@ -18,7 +18,7 @@ import { FilterAutoSubmit } from './filter-autosubmit.browser.tsx'
 import { FormErrorFocus } from './form-error-focus.browser.tsx'
 import { PendingSubmitButton } from './pending-submit.browser.tsx'
 import { table } from './mixins/admin-table.ts'
-import { rotatedGlyphCss } from './mixins/icon.ts'
+import { GridPagination } from './grid-pagination.tsx'
 import { isListItemFilter, type ListRow } from '../data/admin-lists.ts'
 import {
   sortArrow,
@@ -31,10 +31,8 @@ import {
   buildFilterParams,
   formatTimestamp,
 } from './mixins/admin-urls.ts'
-import { PageSizeControl } from './page-size-control.tsx'
 import { dataGridFill, dataGridWrap } from './mixins/data-grid.ts'
 import { formatCompactDateDE } from '../utils/date-utils.ts'
-import { paginationWindow } from '../utils/pagination-window.ts'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
 
 const ADMIN_BASE = routes.admin.lists.index.href()
@@ -479,44 +477,6 @@ const paginationControlsStyle = css({
     marginLeft: 0,
     justifyContent: 'space-between',
   },
-})
-
-const pageNavStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: '0.25rem',
-})
-
-const pageNumbersStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '0.25rem',
-})
-
-const pageCurrentStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  minWidth: '1.75rem',
-  height: '1.75rem',
-  padding: '0 0.375rem',
-  borderRadius: theme.radius.md,
-  background: theme.colors.action.primary.background,
-  color: theme.colors.action.primary.foreground,
-  fontSize: theme.fontSize.xs,
-  fontWeight: theme.fontWeight.semibold,
-})
-
-const pageNumberLinkStyle = css({
-  minWidth: '1.75rem',
-  justifyContent: 'center',
-})
-
-const pageGapStyle = css({
-  padding: '0 0.125rem',
-  color: theme.colors.text.muted,
-  fontSize: theme.fontSize.xs,
 })
 
 /** Close affordance in the editor header; the action row's Abbrechen stays the
@@ -1340,23 +1300,16 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
         </div>
 
         {(total > 0 || stalePage) && (
-          <div mix={[table.pagination, paginationBarStyle]}>
-            {/* data-pagination-info is mirrored into the document shell's live
-                region (GridStatusAnnouncer), so a frame navigation announces
-                the new range/page to screen readers. */}
-            <span mix={table.paginationInfo} data-pagination-info>
-              {pageInfo}
-            </span>
-            <div mix={paginationControlsStyle}>
-              {/* Prev/next are viewport-prefetched because they only enter view
-                  once the user reaches the grid footer; the runtime's scroll
-                  settle avoids warming the links a fast scroll passes over.
-                  Page numbers stay intent-only so a visible pager does not warm
-                  every page in its window. */}
-              <nav mix={pageNavStyle} aria-label="Seitennavigation">
-                {offset > 0 ? (
-                  <a
-                    href={buildPaginationUrl(
+          <GridPagination
+            // `data-pagination-info` is mirrored into the document shell's live
+            // region (GridStatusAnnouncer), so a frame navigation announces the
+            // new range/page to screen readers.
+            info={pageInfo}
+            announce
+            prev={{
+              href:
+                offset > 0
+                  ? buildPaginationUrl(
                       ADMIN_BASE,
                       stalePage ? Math.max(0, (totalPages - 1) * pageSize) : prevOffset,
                       sortColumn,
@@ -1364,79 +1317,62 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
                       filter,
                       undefined,
                       activeItemFilter,
-                    )}
-                    data-rmx-target={getSelfFrameTarget()}
-                    data-rmx-prefetch="viewport"
-                    aria-label="Vorherige Seite"
-                    mix={table.pageLink}
-                  >
-                    <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} />{' '}
-                    Zurück
-                  </a>
-                ) : null}
-                {totalPages > 1 && !stalePage ? (
-                  <span mix={pageNumbersStyle}>
-                    {paginationWindow(currentPage, totalPages).map((entry, index) =>
-                      entry === 'gap' ? (
-                        <span key={'gap-' + index} aria-hidden="true" mix={pageGapStyle}>
-                          …
-                        </span>
-                      ) : entry === currentPage ? (
-                        <span key={'page-' + entry} aria-current="page" mix={pageCurrentStyle}>
-                          {entry}
-                        </span>
-                      ) : (
-                        <a
-                          key={'page-' + entry}
-                          href={buildPaginationUrl(
-                            ADMIN_BASE,
-                            (entry - 1) * pageSize,
-                            sortColumn,
-                            sortDirection,
-                            filter,
-                            undefined,
-                            activeItemFilter,
-                          )}
-                          data-rmx-target={getSelfFrameTarget()}
-                          data-rmx-prefetch="intent"
-                          aria-label={'Seite ' + entry}
-                          mix={[table.pageLink, pageNumberLinkStyle]}
-                        >
-                          {entry}
-                        </a>
+                    )
+                  : undefined,
+              ariaLabel: 'Vorherige Seite',
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            next={{
+              href: hasMore
+                ? buildPaginationUrl(
+                    ADMIN_BASE,
+                    nextOffset,
+                    sortColumn,
+                    sortDirection,
+                    filter,
+                    undefined,
+                    activeItemFilter,
+                  )
+                : undefined,
+              ariaLabel: 'Nächste Seite',
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            // Prev/next are viewport-prefetched because they only enter view once
+            // the user reaches the grid footer; page numbers stay intent-only so
+            // a visible pager does not warm every page in its window.
+            unavailable="hide"
+            pageWindow={
+              totalPages > 1 && !stalePage
+                ? {
+                    current: currentPage,
+                    total: totalPages,
+                    href: (page) =>
+                      buildPaginationUrl(
+                        ADMIN_BASE,
+                        (page - 1) * pageSize,
+                        sortColumn,
+                        sortDirection,
+                        filter,
+                        undefined,
+                        activeItemFilter,
                       ),
-                    )}
-                  </span>
-                ) : null}
-                {hasMore ? (
-                  <a
-                    href={buildPaginationUrl(
-                      ADMIN_BASE,
-                      nextOffset,
-                      sortColumn,
-                      sortDirection,
-                      filter,
-                      undefined,
-                      activeItemFilter,
-                    )}
-                    data-rmx-target={getSelfFrameTarget()}
-                    data-rmx-prefetch="viewport"
-                    aria-label="Nächste Seite"
-                    mix={table.pageLink}
-                  >
-                    Weiter <Glyph name="chevronRight" width={14} height={14} />
-                  </a>
-                ) : null}
-              </nav>
-              <PageSizeControl
-                action={routes.admin.pageSize.href()}
-                pageKey={pageKey}
-                pageSize={pageSize}
-                pageSizeOverride={pageSizeOverride}
-                controlId="lists-page-size"
-              />
-            </div>
-          </div>
+                    frameTarget: getSelfFrameTarget(),
+                  }
+                : undefined
+            }
+            navLabel="Seitennavigation"
+            pageSizeControl={{
+              action: routes.admin.pageSize.href(),
+              pageKey,
+              pageSize,
+              pageSizeOverride,
+              controlId: 'lists-page-size',
+            }}
+            mix={paginationBarStyle}
+            controlsMix={paginationControlsStyle}
+          />
         )}
       </div>
     )

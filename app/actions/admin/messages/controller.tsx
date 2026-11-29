@@ -217,19 +217,30 @@ async function renderMessagesError(
   })
 }
 
+/**
+ * The messages grid as the index route renders it. `index` and
+ * `destroyResolve` share this entry point so the resolve twin cannot drift from
+ * the page it stands in for (the query parsing lives here once).
+ */
+async function renderMessagesIndex(
+  context: Pick<AppContext, 'db' | 'render' | 'session' | 'url'>,
+): Promise<Response> {
+  let offset = parseOffsetParam(context.url.searchParams.get('offset'))
+  let filter = parseFilter(context.url.searchParams.get('filter'))
+  let { column, direction } = parseSort(context.url, {
+    allowedColumns: SORTABLE_FIELDS,
+    defaultColumn: 'created_at',
+    defaultDirection: 'desc',
+  })
+  return renderMessagesPage(context, { offset, filter, column, direction })
+}
+
 export default createController(routes.admin.messages, {
   middleware: [requireAuth(), requireAdmin()],
 
   actions: {
     async index(context) {
-      let offset = parseOffsetParam(context.url.searchParams.get('offset'))
-      let filter = parseFilter(context.url.searchParams.get('filter'))
-      let { column, direction } = parseSort(context.url, {
-        allowedColumns: SORTABLE_FIELDS,
-        defaultColumn: 'created_at',
-        defaultDirection: 'desc',
-      })
-      return renderMessagesPage(context, { offset, filter, column, direction })
+      return renderMessagesIndex(context)
     },
 
     // The frame commits the POST delete form action path (form action == frame
@@ -237,14 +248,7 @@ export default createController(routes.admin.messages, {
     // reloads it on invalidate. Render the list so that GET of the action path
     // resolves instead of falling to a 404 (POST-only route).
     async destroyResolve(context) {
-      let offset = parseOffsetParam(context.url.searchParams.get('offset'))
-      let filter = parseFilter(context.url.searchParams.get('filter'))
-      let { column, direction } = parseSort(context.url, {
-        allowedColumns: SORTABLE_FIELDS,
-        defaultColumn: 'created_at',
-        defaultDirection: 'desc',
-      })
-      return renderMessagesPage(context, { offset, filter, column, direction })
+      return renderMessagesIndex(context)
     },
 
     async action(context) {

@@ -29,6 +29,7 @@ import {
   gridSortDirection,
 } from '../../../utils/grid-params.ts'
 import {
+  editPanelRedirect,
   gridStateFromForm,
   gridStateFromFormData,
   gridStateToParams,
@@ -342,9 +343,7 @@ export default createController(routes.admin.users, {
     // share the path, so render the grid's edit panel when the row still exists
     // and the plain grid after a delete (no matching row).
     async show(context) {
-      let id = parseId(context.params.id)
-      if (id === undefined || id < 1) return redirect(routes.admin.users.index.href(), 303)
-      return redirect(routes.admin.users.index.href() + '?editing=' + id, 303)
+      return editPanelRedirect(routes.admin.users.index.href(), context.params.id)
     },
 
     // The frame commits the POST toggle action path as its src after a

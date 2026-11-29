@@ -245,24 +245,32 @@ async function renderChatLogPage(
   }
 }
 
+/**
+ * The chatlog grid as the index route renders it. `index` and `destroyResolve`
+ * share this entry point so the resolve twin cannot drift from the page it
+ * stands in for (the query parsing lives here once).
+ */
+async function renderChatLogIndex(
+  context: Pick<AppContext, 'render' | 'session' | 'url'>,
+): Promise<Response> {
+  let offset = parseOffsetParam(context.url.searchParams.get('offset'))
+  let selectedId = parseSelectedId(context.url.searchParams.get('detail'))
+  let source = parseSourceFilter(context.url.searchParams.get('source'))
+  return renderChatLogPage(context, offset, selectedId, source)
+}
+
 export const adminChatlog = createController(routes.admin.chatlog, {
   middleware: [requireAuth(), requireAdmin()],
   actions: {
     async index(context) {
-      let offset = parseOffsetParam(context.url.searchParams.get('offset'))
-      let selectedId = parseSelectedId(context.url.searchParams.get('detail'))
-      let source = parseSourceFilter(context.url.searchParams.get('source'))
-      return renderChatLogPage(context, offset, selectedId, source)
+      return renderChatLogIndex(context)
     },
 
     // The frame commits the POST delete form action path as its src after
     // submission; render the list so a reload of that path resolves instead of
     // 404ing on the POST-only delete route.
     async destroyResolve(context) {
-      let offset = parseOffsetParam(context.url.searchParams.get('offset'))
-      let selectedId = parseSelectedId(context.url.searchParams.get('detail'))
-      let source = parseSourceFilter(context.url.searchParams.get('source'))
-      return renderChatLogPage(context, offset, selectedId, source)
+      return renderChatLogIndex(context)
     },
 
     async destroy(context) {
