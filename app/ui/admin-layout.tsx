@@ -2,94 +2,32 @@ import type { RemixNode } from 'remix/component'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 
 import { routes, frames } from '../routes.ts'
-import { createSidebarLayout, type NavGroup } from './sidebar-layout.tsx'
-
-type AdminNavItem =
-  | 'dashboard'
-  | 'chatlog'
-  | 'messages'
-  | 'lists'
-  | 'support'
-  | 'clients'
-  | 'users'
-  | 'uploads'
-  | 'uploadnew'
-  | 'webhooks'
-  | 'agentevents'
-
-// ── Nav data ────────────────────────────────────────────────────
-
-const NAV_GROUPS: NavGroup<AdminNavItem>[] = [
-  {
-    items: [{ id: 'dashboard', label: 'Dashboard', route: routes.admin.index }],
-  },
-  {
-    label: 'Daten',
-    items: [
-      { id: 'chatlog', label: 'Chat-Protokolle', route: routes.admin.chatlog.index },
-      { id: 'messages', label: 'Nachrichten', route: routes.admin.messages.index },
-      { id: 'lists', label: 'Listen', route: routes.admin.lists.index },
-      { id: 'support', label: 'Support-Agent', route: routes.admin.supportAgent.index },
-      { id: 'clients', label: 'Client-Test', route: routes.admin.clients.index },
-      { id: 'users', label: 'Benutzer', route: routes.admin.users.index },
-      { id: 'uploads', label: 'Uploads', route: routes.admin.uploads.index },
-      {
-        id: 'uploadnew',
-        label: 'Upload (Dateisystem)',
-        route: routes.admin.uploadnew.index,
-      },
-      { id: 'webhooks', label: 'Webhooks', route: routes.admin.webhookRequests.index },
-      {
-        id: 'agentevents',
-        label: 'Agent-Events',
-        route: routes.admin.agentEvents.index,
-      },
-    ],
-  },
-]
+import { createSidebarLayout } from './sidebar-layout.tsx'
+import { ADMIN_NAV_GROUPS, type AdminNavItem } from './navigation.ts'
 
 // ── Icons ───────────────────────────────────────────────────────
 
+/**
+ * One icon per sidebar entry. Typed as a complete Record so adding an item to
+ * `ADMIN_NAV_GROUPS` fails typecheck until it has an icon (the old `switch`
+ * had a `default`, which silently gave every new entry the same glyph).
+ */
+const NAV_ICONS: Record<AdminNavItem, () => RemixNode> = {
+  dashboard: () => <Glyph name="menu" width={16} height={16} />,
+  chatlog: chatSvg,
+  messages: mailSvg,
+  lists: () => <Glyph name="menu" width={16} height={16} />,
+  support: supportSvg,
+  clients: usersSvg,
+  users: usersSvg,
+  uploads: uploadSvg,
+  uploadnew: uploadSvg,
+  webhooks: webhookSvg,
+  agentevents: agentEventsSvg,
+}
+
 function navIcon(id: AdminNavItem): RemixNode {
-  switch (id) {
-    case 'dashboard':
-      return <Glyph name="menu" width={16} height={16} />
-    case 'chatlog':
-      return chatSvg()
-    case 'messages':
-      return mailSvg()
-    case 'lists':
-      return <Glyph name="menu" width={16} height={16} />
-    case 'support':
-      return (
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="12" cy="12" r="10" />
-          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-          <line x1="12" y1="17" x2="12.01" y2="17" />
-        </svg>
-      )
-    case 'clients':
-      return usersSvg()
-    case 'users':
-      return usersSvg()
-    case 'uploads':
-      return uploadSvg()
-    case 'uploadnew':
-      return uploadSvg()
-    case 'webhooks':
-      return webhookSvg()
-    default:
-      return agentEventsSvg()
-  }
+  return NAV_ICONS[id]()
 }
 
 function sidebarHeaderIcon(): RemixNode {
@@ -100,6 +38,25 @@ function sidebarHeaderIcon(): RemixNode {
 
 function chatSvg(): RemixNode {
   return <Glyph name="chat" width={16} height={16} />
+}
+
+function supportSvg(): RemixNode {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+      <line x1="12" y1="17" x2="12.01" y2="17" />
+    </svg>
+  )
 }
 
 function mailSvg(): RemixNode {
@@ -207,7 +164,7 @@ export const { renderPage: renderAdminPage, Layout: AdminLayout } =
       routes.admin.supportAgent.index.href(),
       routes.admin.uploads.index.href(),
     ],
-    navGroups: NAV_GROUPS,
+    navGroups: ADMIN_NAV_GROUPS,
     navIcon,
     headerIcon: sidebarHeaderIcon(),
     headerLabel: 'Admin',

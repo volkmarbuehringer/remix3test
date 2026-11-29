@@ -22,9 +22,9 @@ type NavItem<ID extends string> = BaseNavItem & {
   iframeNav?: boolean
 }
 
-export type NavGroup<ID extends string> = {
+type NavGroup<ID extends string> = {
   label?: string
-  items: NavItem<ID>[]
+  items: readonly NavItem<ID>[]
 }
 
 type SidebarLayoutConfig<ID extends string> = {
@@ -35,7 +35,7 @@ type SidebarLayoutConfig<ID extends string> = {
   /** Frame targets that render only the page content, without the sidebar shell. */
   contentOnlyTargets?: string[]
   /** Navigation groups to render in the sidebar. */
-  navGroups: NavGroup<ID>[]
+  navGroups: readonly NavGroup<ID>[]
   /** Function that returns an icon RemixNode for a given nav item ID. */
   navIcon: (id: ID) => RemixNode
   /** Icon to display in the sidebar header. */

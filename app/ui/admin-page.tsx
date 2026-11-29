@@ -7,6 +7,7 @@ import { FrameFallback } from './frame-fallback.browser.tsx'
 
 import { frames, routes } from '../routes.ts'
 import type { DashboardStats } from '../data/admin-dashboard.ts'
+import { adminNavLabel } from './navigation.ts'
 
 interface AdminDashboardContentProps {
   stats?: DashboardStats
@@ -241,25 +242,25 @@ export function AdminDashboardContent(handle: Handle<AdminDashboardContentProps>
     let navCards: NavCardProps[] = [
       {
         icon: 'chat',
-        title: 'Chat-Protokolle',
+        title: adminNavLabel('chatlog'),
         desc: 'Zeigt den Verlauf der KI-Konversationen aus Chat und Agent.',
         href: routes.admin.chatlog.index.href(),
       },
       {
         icon: 'menu',
-        title: 'Listen',
+        title: adminNavLabel('lists'),
         desc: 'Listeneinträge aus der gesamten App anzeigen und verwalten.',
         href: routes.admin.lists.index.href(),
       },
       {
         icon: 'shield',
-        title: 'Support-Agent',
+        title: adminNavLabel('support'),
         desc: 'Frage zu Benutzern, Terminen und Systemdaten.',
         href: routes.admin.supportAgent.index.href(),
       },
       {
         icon: 'user',
-        title: 'Client-Test',
+        title: adminNavLabel('clients'),
         desc: 'CRUD-Tabelle mit Paginierung, Sortierung und Filterung.',
         href: routes.admin.clients.index.href(),
       },
