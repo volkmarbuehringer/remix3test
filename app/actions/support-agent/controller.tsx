@@ -408,6 +408,8 @@ export const supportAgentChat = createController(routes.admin.supportAgent, {
           onSettled: () => {
             let authIdentity = getAdminIdentity(context.auth)
             if (authIdentity) {
+              // Best-effort: the SSE run has already settled and no request
+              // transaction exists to roll the streamed turn back.
               void logAdminAction(context.db, {
                 admin_user_id: authIdentity.id,
                 admin_email: authIdentity.email,
@@ -470,6 +472,8 @@ export const supportAgentChat = createController(routes.admin.supportAgent, {
           onDecision: (runId) => {
             let authIdentity = getAdminIdentity(context.auth)
             if (authIdentity) {
+              // Best-effort: Mastra records the decision asynchronously; there
+              // is no app mutation transaction to join from this callback.
               void logAdminAction(context.db, {
                 admin_user_id: authIdentity.id,
                 admin_email: authIdentity.email,

@@ -297,6 +297,8 @@ export const adminChatlog = createController(routes.admin.chatlog, {
 
       let authIdentity = getAdminIdentity(context.auth)
       if (authIdentity) {
+        // Best-effort: Mastra's thread store uses its own pool, so this trail
+        // cannot share the app DB transaction that would roll the delete back.
         void logAdminAction(context.db, {
           admin_user_id: authIdentity.id,
           admin_email: authIdentity.email,
@@ -361,6 +363,8 @@ export const adminChatlog = createController(routes.admin.chatlog, {
 
           let authIdentity = getAdminIdentity(context.auth)
           if (authIdentity) {
+            // Best-effort: the ownership transfer lives in Mastra's store,
+            // outside the app DB transaction boundary.
             await logAdminAction(context.db, {
               admin_user_id: authIdentity.id,
               admin_email: authIdentity.email,

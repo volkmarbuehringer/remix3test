@@ -8,7 +8,7 @@ import {
 import { sourceIp } from '../../../../utils/request-ip.ts'
 import { requireAuth } from '../../../../middleware/auth.ts'
 import { requireAdmin } from '../../../../middleware/admin.ts'
-import { logAdminAction } from '../../../../data/audit-log.ts'
+import { logAdminActionStrict } from '../../../../data/audit-log.ts'
 import { getAdminIdentity } from '../../../../utils/context.ts'
 import { webhookChannel } from '../../../../utils/sse-events.ts'
 import { renderAdminPage } from '../../../../ui/admin-layout.tsx'
@@ -37,13 +37,26 @@ export default createController(routes.admin.webhookRequests.create, {
         )
       }
 
+      let authIdentity = getAdminIdentity(context.auth)
       let id: string
       try {
-        id = await insertWebhookRequest(context.db, {
-          payload: JSON.stringify(parsed.payload),
-          headers: '{}',
-          sourceIp: sourceIp(context.request),
-          now: Date.now(),
+        id = await context.db.transaction(async (tx) => {
+          let created = await insertWebhookRequest(tx, {
+            payload: JSON.stringify(parsed.payload),
+            headers: '{}',
+            sourceIp: sourceIp(context.request),
+            now: Date.now(),
+          })
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'create',
+              target_type: 'webhook_requests',
+              target_id: created,
+            })
+          }
+          return created
         })
       } catch (error) {
         if (process.env.NODE_ENV !== 'test') {
@@ -62,17 +75,6 @@ export default createController(routes.admin.webhookRequests.create, {
           />,
           { status: 500 },
         )
-      }
-
-      let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        await logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'create',
-          target_type: 'webhook_requests',
-          target_id: id,
-        })
       }
 
       webhookChannel.broadcast('invalidate')

@@ -4,7 +4,7 @@ import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 import type { Database } from 'remix/data-table'
 
-import { logAdminAction } from '../../../data/audit-log.ts'
+import { logAdminActionStrict } from '../../../data/audit-log.ts'
 import { messages } from '../../../data/schema.ts'
 import { listMessages, countMessages, type AdminMessageRow } from '../../../data/admin-messages.ts'
 import {
@@ -302,23 +302,25 @@ export default createController(routes.admin.messages, {
       }
 
       let now = Date.now()
-      let row = await db.create(
-        messages,
-        {
-          sender_id: user.id,
-          content,
-          created_at: now,
-        },
-        { returnRow: true },
-      )
+      await db.transaction(async (tx) => {
+        let created = await tx.create(
+          messages,
+          {
+            sender_id: user.id,
+            content,
+            created_at: now,
+          },
+          { returnRow: true },
+        )
 
-      void logAdminAction(context.db, {
-        admin_user_id: user.id,
-        admin_email: user.email,
-        action_type: 'create',
-        target_type: 'messages',
-        target_id: row.id as number,
-        details: { content_preview: content.slice(0, 100) },
+        await logAdminActionStrict(tx, {
+          admin_user_id: user.id,
+          admin_email: user.email,
+          action_type: 'create',
+          target_type: 'messages',
+          target_id: created.id as number,
+          details: { content_preview: content.slice(0, 100) },
+        })
       })
 
       flashSuccess(context.session, 'Nachricht gesendet.')
@@ -336,15 +338,16 @@ export default createController(routes.admin.messages, {
         return new Response('Invalid message ID', { status: 400 })
       }
 
-      await db.delete(messages, { id: messageId })
-
       let user = getCurrentUser()
-      void logAdminAction(context.db, {
-        admin_user_id: user.id,
-        admin_email: user.email,
-        action_type: 'destroy',
-        target_type: 'messages',
-        target_id: messageId,
+      await db.transaction(async (tx) => {
+        await tx.delete(messages, { id: messageId })
+        await logAdminActionStrict(tx, {
+          admin_user_id: user.id,
+          admin_email: user.email,
+          action_type: 'destroy',
+          target_type: 'messages',
+          target_id: messageId,
+        })
       })
 
       flashSuccess(context.session, 'Nachricht gelöscht.')

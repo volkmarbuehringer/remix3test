@@ -1,7 +1,7 @@
 import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 import { isConstraintViolation, isExclusionConstraintError } from '../../../utils/db-errors.ts'
-import { logAdminAction } from '../../../data/audit-log.ts'
+import { logAdminActionStrict } from '../../../data/audit-log.ts'
 import type { AppContext } from '../../../types/context.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
 import { requireAdmin } from '../../../middleware/admin.ts'
@@ -417,25 +417,29 @@ export default createController(routes.verwaltung.appointments, {
       let newId: number
 
       try {
-        newId = await adminCreateAppointment(context.db, {
-          title: trimmedTitle,
-          userId: user_id,
-          resourceId: resource_id,
-          date: dayMs,
-          during,
-        })
-
-        let authIdentity = getAdminIdentity(context.auth)
-        if (authIdentity) {
-          void logAdminAction(context.db, {
-            admin_user_id: authIdentity.id,
-            admin_email: authIdentity.email,
-            action_type: 'create',
-            target_type: 'appointment',
-            target_id: newId,
-            details: { resource_id, user_id, title: date, during },
+        newId = await context.db.transaction(async (tx) => {
+          let created = await adminCreateAppointment(tx, {
+            title: trimmedTitle,
+            userId: user_id,
+            resourceId: resource_id,
+            date: dayMs,
+            during,
           })
-        }
+
+          let authIdentity = getAdminIdentity(context.auth)
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'create',
+              target_type: 'appointment',
+              target_id: created,
+              details: { resource_id, user_id, title: date, during },
+            })
+          }
+
+          return created
+        })
       } catch (error: unknown) {
         if (isExclusionConstraintError(error)) {
           let data = await loadAppointmentPageData(context, {
@@ -564,29 +568,33 @@ export default createController(routes.verwaltung.appointments, {
       let during = `[${start_min},${end_min})`
 
       try {
-        let updated = await adminUpdateAppointment(context.db, id, {
-          title: trimmedTitle,
-          userId: user_id,
-          resourceId: resource_id,
-          date: dayMs,
-          during,
+        let updated = await context.db.transaction(async (tx) => {
+          let changed = await adminUpdateAppointment(tx, id, {
+            title: trimmedTitle,
+            userId: user_id,
+            resourceId: resource_id,
+            date: dayMs,
+            during,
+          })
+          if (!changed) return false
+
+          let authIdentity = getAdminIdentity(context.auth)
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'update',
+              target_type: 'appointment',
+              target_id: id,
+              details: { resource_id, user_id, title: date, during },
+            })
+          }
+          return true
         })
 
         if (!updated) {
           flashError(context.session, 'Eintrag nicht gefunden.')
           return redirect(appointmentsGridUrl(formData), 303)
-        }
-
-        let authIdentity = getAdminIdentity(context.auth)
-        if (authIdentity) {
-          void logAdminAction(context.db, {
-            admin_user_id: authIdentity.id,
-            admin_email: authIdentity.email,
-            action_type: 'update',
-            target_type: 'appointment',
-            target_id: id,
-            details: { resource_id, user_id, title: date, during },
-          })
         }
       } catch (error: unknown) {
         if (isExclusionConstraintError(error)) {
@@ -628,22 +636,26 @@ export default createController(routes.verwaltung.appointments, {
       }
 
       try {
-        let deleted = await adminDeleteAppointment(context.db, id)
+        let deleted = await context.db.transaction(async (tx) => {
+          let removed = await adminDeleteAppointment(tx, id)
+          if (!removed) return false
+
+          let authIdentity = getAdminIdentity(context.auth)
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'destroy',
+              target_type: 'appointment',
+              target_id: id,
+            })
+          }
+          return true
+        })
 
         if (!deleted) {
           flashError(context.session, 'Eintrag nicht gefunden.')
           return redirect(appointmentsGridUrl(formData), 303)
-        }
-
-        let authIdentity = getAdminIdentity(context.auth)
-        if (authIdentity) {
-          void logAdminAction(context.db, {
-            admin_user_id: authIdentity.id,
-            admin_email: authIdentity.email,
-            action_type: 'destroy',
-            target_type: 'appointment',
-            target_id: id,
-          })
         }
       } catch (error: unknown) {
         if (isConstraintViolation(error)) {

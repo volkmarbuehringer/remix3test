@@ -7,7 +7,7 @@ import type { Database, TableRow } from 'remix/data-table'
 
 import { parseId } from '../../../utils/ids.ts'
 import { parseOffsetParam } from '../../../utils/query-params.ts'
-import { logAdminAction } from '../../../data/audit-log.ts'
+import { logAdminActionStrict } from '../../../data/audit-log.ts'
 import { lists } from '../../../data/schema.ts'
 import {
   countLists,
@@ -304,27 +304,31 @@ export default createController(routes.admin.lists, {
       }
       let fields = parseResult.value
 
-      let row = await db.create(
-        lists,
-        {
-          title: fields.title.trim(),
-          description: fields.description.trim(),
-          list: [],
-        },
-        { returnRow: true },
-      )
-
       let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        await logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'create',
-          target_type: 'lists',
-          target_id: row.id as number,
-          details: { title: fields.title.trim() },
-        })
-      }
+      let row = await db.transaction(async (tx) => {
+        let created = await tx.create(
+          lists,
+          {
+            title: fields.title.trim(),
+            description: fields.description.trim(),
+            list: [],
+          },
+          { returnRow: true },
+        )
+
+        if (authIdentity) {
+          await logAdminActionStrict(tx, {
+            admin_user_id: authIdentity.id,
+            admin_email: authIdentity.email,
+            action_type: 'create',
+            target_type: 'lists',
+            target_id: created.id as number,
+            details: { title: fields.title.trim() },
+          })
+        }
+
+        return created
+      })
 
       flashSuccess(context.session, 'Liste erstellt.')
 
@@ -377,19 +381,21 @@ export default createController(routes.admin.lists, {
       if (fields.description !== undefined) {
         changes.description = fields.description.trim()
       }
-      await db.updateMany(lists, changes, { where: { id } })
 
       let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        await logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'update',
-          target_type: 'lists',
-          target_id: id,
-          details: { changes },
-        })
-      }
+      await db.transaction(async (tx) => {
+        await tx.updateMany(lists, changes, { where: { id } })
+        if (authIdentity) {
+          await logAdminActionStrict(tx, {
+            admin_user_id: authIdentity.id,
+            admin_email: authIdentity.email,
+            action_type: 'update',
+            target_type: 'lists',
+            target_id: id,
+            details: { changes },
+          })
+        }
+      })
 
       flashSuccess(context.session, 'Liste gespeichert.')
 
@@ -415,8 +421,20 @@ export default createController(routes.admin.lists, {
         return redirect(listsGridUrl(formData), 303)
       }
 
+      let authIdentity = getAdminIdentity(context.auth)
       try {
-        await db.delete(lists, { id })
+        await db.transaction(async (tx) => {
+          await tx.delete(lists, { id })
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'destroy',
+              target_type: 'lists',
+              target_id: id,
+            })
+          }
+        })
       } catch (err) {
         if (process.env.NODE_ENV !== 'test') {
           logEvent(context.logger, 'error', 'admin.list_delete_failed', {
@@ -426,17 +444,6 @@ export default createController(routes.admin.lists, {
         }
         flashError(context.session, 'Liste wird noch verwendet und kann nicht gelöscht werden.')
         return redirect(listsGridUrl(formData), 303)
-      }
-
-      let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        await logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'destroy',
-          target_type: 'lists',
-          target_id: id,
-        })
       }
 
       flashSuccess(context.session, 'Liste gelöscht.')

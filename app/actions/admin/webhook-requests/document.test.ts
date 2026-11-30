@@ -1,5 +1,6 @@
 import * as assert from 'remix/assert'
 import { describe, it, before, afterEach } from 'remix/test'
+import type { Database } from 'remix/data-table'
 
 import { router } from '../../../test-router.ts'
 import { db, initializeAppDatabase } from '../../../db.ts'
@@ -198,17 +199,33 @@ describe('Admin webhook requests', () => {
   })
 
   it('POST /admin/webhook-requests/create renders a 500 admin page when the insert fails', async (t) => {
-    let originalExec = db.exec.bind(db)
-    t.mock.method(db, 'exec', async (statement: unknown) => {
-      let text =
-        typeof statement === 'string'
-          ? statement
-          : statement && typeof statement === 'object' && 'text' in statement
-            ? String((statement as { text: unknown }).text)
-            : ''
-      if (text.includes('INSERT INTO webhook_requests')) throw new Error('insert failed')
-      return originalExec(statement as Parameters<typeof db.exec>[0])
-    })
+    function insertFailingDb(tx: Database): Database {
+      return new Proxy(tx, {
+        get(target, prop, receiver) {
+          if (prop === 'exec') {
+            return async (statement: unknown, values?: unknown[]) => {
+              let text =
+                typeof statement === 'string'
+                  ? statement
+                  : statement && typeof statement === 'object' && 'text' in statement
+                    ? String((statement as { text: unknown }).text)
+                    : ''
+              if (text.includes('INSERT INTO webhook_requests')) throw new Error('insert failed')
+              return (target.exec as (s: unknown, v?: unknown[]) => Promise<unknown>)(
+                statement,
+                values,
+              )
+            }
+          }
+          let value = Reflect.get(target, prop, receiver)
+          return typeof value === 'function' ? value.bind(target) : value
+        },
+      }) as Database
+    }
+
+    let realTransaction = db.transaction.bind(db)
+    t.mock.method(db, 'transaction', (async (callback: (tx: Database) => Promise<unknown>) =>
+      realTransaction(async (tx) => callback(insertFailingDb(tx)))) as typeof db.transaction)
 
     let body = new URLSearchParams({
       _csrf: csrfToken,

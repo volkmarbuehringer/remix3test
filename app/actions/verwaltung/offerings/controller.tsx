@@ -4,7 +4,8 @@ import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 
 import { isConstraintViolation, isExclusionConstraintError } from '../../../utils/db-errors.ts'
-import { logAdminAction } from '../../../data/audit-log.ts'
+import { logAdminAction, logAdminActionStrict } from '../../../data/audit-log.ts'
+import type { Database } from 'remix/data-table'
 import type { AppContext } from '../../../types/context.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
 import { requireAdmin } from '../../../middleware/admin.ts'
@@ -284,17 +285,35 @@ function validateOfferingForm(
 }
 
 type OfferingAuditEntry = Omit<
-  Parameters<typeof logAdminAction>[1],
+  Parameters<typeof logAdminActionStrict>[1],
   'admin_user_id' | 'admin_email'
 >
 
-/** Fire-and-forget audit trail entry, attributed to the acting admin when present. */
-function logOfferingAction(
+/** Write the audit row inside the caller's mutation transaction. */
+async function logOfferingAction(
+  tx: Database,
+  context: Pick<AppContext, 'auth'>,
+  entry: OfferingAuditEntry,
+): Promise<void> {
+  let authIdentity = getAdminIdentity(context.auth)
+  if (authIdentity) {
+    await logAdminActionStrict(tx, {
+      admin_user_id: authIdentity.id,
+      admin_email: authIdentity.email,
+      ...entry,
+    })
+  }
+}
+
+/** Bulk week generation has no single transaction to join (see its call site). */
+function logOfferingActionBestEffort(
   context: Pick<AppContext, 'db' | 'auth'>,
   entry: OfferingAuditEntry,
 ): void {
   let authIdentity = getAdminIdentity(context.auth)
   if (authIdentity) {
+    // Best-effort: generation tolerates per-resource insert errors, so there
+    // is no single mutation transaction for the trail to share.
     void logAdminAction(context.db, {
       admin_user_id: authIdentity.id,
       admin_email: authIdentity.email,
@@ -350,13 +369,21 @@ export default createController(routes.verwaltung.offerings, {
       let newId: number
 
       try {
-        newId = await createOffering(context.db, { dayMs, resourceId: resource_id, during })
+        newId = await context.db.transaction(async (tx) => {
+          let created = await createOffering(tx, {
+            dayMs,
+            resourceId: resource_id,
+            during,
+          })
 
-        logOfferingAction(context, {
-          action_type: 'create',
-          target_type: 'appointoffering',
-          target_id: newId,
-          details: { resource_id, day, during },
+          await logOfferingAction(tx, context, {
+            action_type: 'create',
+            target_type: 'appointoffering',
+            target_id: created,
+            details: { resource_id, day, during },
+          })
+
+          return created
         })
       } catch (error: unknown) {
         if (isExclusionConstraintError(error)) {
@@ -400,23 +427,27 @@ export default createController(routes.verwaltung.offerings, {
       let { resource_id, day, dayMs, during } = validated.value
 
       try {
-        let updated = await updateOffering(context.db, id, {
-          dayMs,
-          resourceId: resource_id,
-          during,
+        let updated = await context.db.transaction(async (tx) => {
+          let changed = await updateOffering(tx, id, {
+            dayMs,
+            resourceId: resource_id,
+            during,
+          })
+          if (!changed) return false
+
+          await logOfferingAction(tx, context, {
+            action_type: 'update',
+            target_type: 'appointoffering',
+            target_id: id,
+            details: { resource_id, day, during },
+          })
+          return true
         })
 
         if (!updated) {
           flashError(context.session, 'Eintrag nicht gefunden.')
           return redirect(offeringsGridUrl(formData), 303)
         }
-
-        logOfferingAction(context, {
-          action_type: 'update',
-          target_type: 'appointoffering',
-          target_id: id,
-          details: { resource_id, day, during },
-        })
       } catch (error: unknown) {
         if (isExclusionConstraintError(error)) {
           let editRow = await fetchOfferingEditRow(context.db, id)
@@ -443,18 +474,22 @@ export default createController(routes.verwaltung.offerings, {
       }
 
       try {
-        let deleted = await deleteOffering(context.db, id)
+        let deleted = await context.db.transaction(async (tx) => {
+          let removed = await deleteOffering(tx, id)
+          if (!removed) return false
+
+          await logOfferingAction(tx, context, {
+            action_type: 'destroy',
+            target_type: 'appointoffering',
+            target_id: id,
+          })
+          return true
+        })
 
         if (!deleted) {
           flashError(context.session, 'Eintrag nicht gefunden.')
           return redirect(offeringsGridUrl(formData), 303)
         }
-
-        logOfferingAction(context, {
-          action_type: 'destroy',
-          target_type: 'appointoffering',
-          target_id: id,
-        })
       } catch (error: unknown) {
         if (isConstraintViolation(error)) {
           flashError(
@@ -518,13 +553,15 @@ export default createController(routes.verwaltung.offerings, {
         return redirect(offeringsGridUrl(formData), 303)
       }
 
-      await upsertConfig(context.db, resourceId, rules)
+      await context.db.transaction(async (tx) => {
+        await upsertConfig(tx, resourceId, rules)
 
-      logOfferingAction(context, {
-        action_type: 'config_save',
-        target_type: 'offering_configs',
-        target_id: resourceId,
-        details: { rules },
+        await logOfferingAction(tx, context, {
+          action_type: 'config_save',
+          target_type: 'offering_configs',
+          target_id: resourceId,
+          details: { rules },
+        })
       })
 
       return redirect(offeringsGridUrl(formData), 303)
@@ -582,7 +619,7 @@ export default createController(routes.verwaltung.offerings, {
         )
       }
 
-      logOfferingAction(context, {
+      logOfferingActionBestEffort(context, {
         action_type: 'week_generate',
         target_type: 'appointoffering',
         details: { year, week, totalCreated, totalSkipped },
@@ -594,12 +631,16 @@ export default createController(routes.verwaltung.offerings, {
     async deletePast(context) {
       let formData = context.formData
 
-      let count = await deletePastOfferings(context.db)
+      let count = await context.db.transaction(async (tx) => {
+        let deleted = await deletePastOfferings(tx)
 
-      logOfferingAction(context, {
-        action_type: 'delete_past',
-        target_type: 'appointoffering',
-        details: { deletedCount: count },
+        await logOfferingAction(tx, context, {
+          action_type: 'delete_past',
+          target_type: 'appointoffering',
+          details: { deletedCount: deleted },
+        })
+
+        return deleted
       })
 
       flashSuccess(context.session, `${count} vergangene Angebote gelöscht.`)

@@ -7,7 +7,7 @@ import { redirect } from 'remix/response/redirect'
 import { parseId } from '../../../utils/ids.ts'
 import { parseOffsetParam } from '../../../utils/query-params.ts'
 import { isConstraintViolation } from '../../../utils/db-errors.ts'
-import { logAdminAction } from '../../../data/audit-log.ts'
+import { logAdminActionStrict } from '../../../data/audit-log.ts'
 import { offeringConfigs, resources } from '../../../data/schema.ts'
 import type { AppContext } from '../../../types/context.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
@@ -469,11 +469,25 @@ export default createController(routes.verwaltung.offeringConfigs, {
 
         let row: Record<string, unknown>
         try {
-          row = await db.create(
-            offeringConfigs,
-            { resource_id: resourceId, rules },
-            { returnRow: true },
-          )
+          let authIdentity = getAdminIdentity(context.auth)
+          row = await db.transaction(async (tx) => {
+            let created = await tx.create(
+              offeringConfigs,
+              { resource_id: resourceId, rules },
+              { returnRow: true },
+            )
+            if (authIdentity) {
+              await logAdminActionStrict(tx, {
+                admin_user_id: authIdentity.id,
+                admin_email: authIdentity.email,
+                action_type: 'create',
+                target_type: 'offering_configs',
+                target_id: created.id as number,
+                details: { resource_id: resourceId, rules },
+              })
+            }
+            return created
+          })
         } catch (error) {
           if (isConstraintViolation(error)) {
             if (process.env.NODE_ENV !== 'test')
@@ -491,18 +505,6 @@ export default createController(routes.verwaltung.offeringConfigs, {
             )
           }
           throw error
-        }
-
-        let authIdentity = getAdminIdentity(context.auth)
-        if (authIdentity) {
-          void logAdminAction(context.db, {
-            admin_user_id: authIdentity.id,
-            admin_email: authIdentity.email,
-            action_type: 'create',
-            target_type: 'offering_configs',
-            target_id: row.id as number,
-            details: { resource_id: resourceId, rules },
-          })
         }
 
         return context.json({
@@ -534,14 +536,28 @@ export default createController(routes.verwaltung.offeringConfigs, {
 
       let row: Record<string, unknown>
       try {
-        row = await db.create(
-          offeringConfigs,
-          {
-            resource_id: resourceId,
-            rules,
-          },
-          { returnRow: true },
-        )
+        let authIdentity = getAdminIdentity(context.auth)
+        row = await db.transaction(async (tx) => {
+          let created = await tx.create(
+            offeringConfigs,
+            {
+              resource_id: resourceId,
+              rules,
+            },
+            { returnRow: true },
+          )
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'create',
+              target_type: 'offering_configs',
+              target_id: created.id as number,
+              details: { resource_id: resourceId, rules },
+            })
+          }
+          return created
+        })
       } catch (error) {
         if (isConstraintViolation(error)) {
           if (process.env.NODE_ENV !== 'test')
@@ -558,18 +574,6 @@ export default createController(routes.verwaltung.offeringConfigs, {
           return renderOfferingConfigPage(context, data, { status: 400 })
         }
         throw error
-      }
-
-      let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        void logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'create',
-          target_type: 'offering_configs',
-          target_id: row.id as number,
-          details: { resource_id: resourceId, rules },
-        })
       }
 
       let redirectState = gridStateFromForm(parsed)
@@ -618,7 +622,24 @@ export default createController(routes.verwaltung.offeringConfigs, {
       let { parsed, resourceId, rules } = validation
 
       try {
-        await db.updateMany(offeringConfigs, { resource_id: resourceId, rules }, { where: { id } })
+        let authIdentity = getAdminIdentity(context.auth)
+        await db.transaction(async (tx) => {
+          await tx.updateMany(
+            offeringConfigs,
+            { resource_id: resourceId, rules },
+            { where: { id } },
+          )
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'update',
+              target_type: 'offering_configs',
+              target_id: id,
+              details: { resource_id: resourceId, rules },
+            })
+          }
+        })
       } catch (error) {
         if (isConstraintViolation(error)) {
           if (process.env.NODE_ENV !== 'test')
@@ -635,18 +656,6 @@ export default createController(routes.verwaltung.offeringConfigs, {
           return renderOfferingConfigPage(context, data, { status: 400 })
         }
         throw error
-      }
-
-      let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        void logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'update',
-          target_type: 'offering_configs',
-          target_id: id,
-          details: { resource_id: resourceId, rules },
-        })
       }
 
       let redirectState = gridStateFromForm(parsed)
@@ -673,7 +682,19 @@ export default createController(routes.verwaltung.offeringConfigs, {
       }
 
       try {
-        await db.deleteMany(offeringConfigs, { where: { id } })
+        let authIdentity = getAdminIdentity(context.auth)
+        await db.transaction(async (tx) => {
+          await tx.deleteMany(offeringConfigs, { where: { id } })
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'destroy',
+              target_type: 'offering_configs',
+              target_id: id,
+            })
+          }
+        })
       } catch (error: unknown) {
         if (isConstraintViolation(error)) {
           if (process.env.NODE_ENV !== 'test')
@@ -688,17 +709,6 @@ export default createController(routes.verwaltung.offeringConfigs, {
           return redirect(offeringConfigsGridUrl(formData), 303)
         }
         throw error
-      }
-
-      let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        void logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'destroy',
-          target_type: 'offering_configs',
-          target_id: id,
-        })
       }
 
       let redirectState = gridStateFromFormData(formData)

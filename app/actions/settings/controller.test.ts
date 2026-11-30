@@ -1,6 +1,7 @@
 import { describe, it, before } from 'remix/test'
 import * as assert from 'remix/assert'
 import { SetCookie } from 'remix/headers'
+import type { Database } from 'remix/data-table'
 
 import { router } from '../../test-router.ts'
 import { createAuthCookieWithCsrfForUser } from '../../../test/utils.ts'
@@ -691,20 +692,35 @@ describe('Settings controller', () => {
       let session = await createAuthCookieWithCsrfForUser(deleteUserEmail)
       if (!session) throw new Error('Could not create auth session')
 
-      let originalExec = db.exec.bind(db) as (...args: unknown[]) => Promise<unknown>
-      t.mock.method(db, 'exec', (async (...args: unknown[]) => {
-        let statement = args[0]
-        let text =
-          typeof statement === 'string'
-            ? statement
-            : statement && typeof statement === 'object' && 'text' in statement
-              ? String((statement as { text: unknown }).text)
-              : ''
-        if (text.includes('DELETE FROM users WHERE id = $1')) {
-          return { rows: [], affectedRows: 0 }
-        }
-        return originalExec(...args)
-      }) as typeof db.exec)
+      function noOpDeleteDb(tx: Database): Database {
+        return new Proxy(tx, {
+          get(target, prop, receiver) {
+            if (prop === 'exec') {
+              return async (statement: unknown, values?: unknown[]) => {
+                let text =
+                  typeof statement === 'string'
+                    ? statement
+                    : statement && typeof statement === 'object' && 'text' in statement
+                      ? String((statement as { text: unknown }).text)
+                      : ''
+                if (text.includes('DELETE FROM users WHERE id = $1')) {
+                  return { rows: [], affectedRows: 0 }
+                }
+                return (target.exec as (s: unknown, v?: unknown[]) => Promise<unknown>)(
+                  statement,
+                  values,
+                )
+              }
+            }
+            let value = Reflect.get(target, prop, receiver)
+            return typeof value === 'function' ? value.bind(target) : value
+          },
+        }) as Database
+      }
+
+      let realTransaction = db.transaction.bind(db)
+      t.mock.method(db, 'transaction', (async (callback: (tx: Database) => Promise<unknown>) =>
+        realTransaction(async (tx) => callback(noOpDeleteDb(tx)))) as typeof db.transaction)
 
       let response = await router.fetch(`${BASE}${routes.settings.action.href()}`, {
         method: 'POST',

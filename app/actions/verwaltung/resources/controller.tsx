@@ -9,7 +9,7 @@ import { redirect } from 'remix/response/redirect'
 import { parseId } from '../../../utils/ids.ts'
 import { parseOffsetParam } from '../../../utils/query-params.ts'
 import { isConstraintViolation } from '../../../utils/db-errors.ts'
-import { logAdminAction } from '../../../data/audit-log.ts'
+import { logAdminActionStrict } from '../../../data/audit-log.ts'
 import { resources, type Resource } from '../../../data/schema.ts'
 import { likePattern } from '../../../data/rows.ts'
 import type { AppContext } from '../../../types/context.ts'
@@ -271,30 +271,33 @@ export default createController(routes.verwaltung.resources, {
           )
         }
         let parsed = result.value
-        let row = await db.create(
-          resources,
-          {
-            name: parsed.name.trim(),
-            description: parsed.description.trim(),
-            capabilities: parsed.capabilities.trim(),
-          },
-          { returnRow: true },
-        )
         let authIdentity = getAdminIdentity(context.auth)
-        if (authIdentity) {
-          void logAdminAction(context.db, {
-            admin_user_id: authIdentity.id,
-            admin_email: authIdentity.email,
-            action_type: 'create',
-            target_type: 'resources',
-            target_id: row.id as number,
-            details: {
+        let row = await db.transaction(async (tx) => {
+          let created = await tx.create(
+            resources,
+            {
               name: parsed.name.trim(),
               description: parsed.description.trim(),
               capabilities: parsed.capabilities.trim(),
             },
-          })
-        }
+            { returnRow: true },
+          )
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'create',
+              target_type: 'resources',
+              target_id: created.id as number,
+              details: {
+                name: parsed.name.trim(),
+                description: parsed.description.trim(),
+                capabilities: parsed.capabilities.trim(),
+              },
+            })
+          }
+          return created
+        })
         return context.json({
           status: 'created',
           data: {
@@ -323,32 +326,36 @@ export default createController(routes.verwaltung.resources, {
       }
 
       let parsed = result.value
-
-      let row = await db.create(
-        resources,
-        {
-          name: parsed.name.trim(),
-          description: parsed.description.trim(),
-          capabilities: parsed.capabilities.trim(),
-        },
-        { returnRow: true },
-      )
-
       let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        void logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'create',
-          target_type: 'resources',
-          target_id: row.id as number,
-          details: {
+
+      let row = await db.transaction(async (tx) => {
+        let created = await tx.create(
+          resources,
+          {
             name: parsed.name.trim(),
             description: parsed.description.trim(),
             capabilities: parsed.capabilities.trim(),
           },
-        })
-      }
+          { returnRow: true },
+        )
+
+        if (authIdentity) {
+          await logAdminActionStrict(tx, {
+            admin_user_id: authIdentity.id,
+            admin_email: authIdentity.email,
+            action_type: 'create',
+            target_type: 'resources',
+            target_id: created.id as number,
+            details: {
+              name: parsed.name.trim(),
+              description: parsed.description.trim(),
+              capabilities: parsed.capabilities.trim(),
+            },
+          })
+        }
+
+        return created
+      })
 
       let params = gridStateToParams(gridValues)
       params.set('editing', String(row.id))
@@ -383,35 +390,39 @@ export default createController(routes.verwaltung.resources, {
       }
 
       let parsed = result.value
-
-      let updateResult = await db.updateMany(
-        resources,
-        {
-          name: parsed.name.trim(),
-          description: parsed.description.trim(),
-          capabilities: parsed.capabilities.trim(),
-        },
-        { where: { id } },
-      )
-      if ((updateResult.affectedRows ?? 0) === 0) {
-        flashError(context.session, 'Eintrag nicht gefunden.')
-        return redirect(resourcesGridUrl(formData), 303)
-      }
-
       let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        void logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'update',
-          target_type: 'resources',
-          target_id: id,
-          details: {
+
+      let updated = await db.transaction(async (tx) => {
+        let updateResult = await tx.updateMany(
+          resources,
+          {
             name: parsed.name.trim(),
             description: parsed.description.trim(),
             capabilities: parsed.capabilities.trim(),
           },
-        })
+          { where: { id } },
+        )
+        if ((updateResult.affectedRows ?? 0) === 0) return false
+
+        if (authIdentity) {
+          await logAdminActionStrict(tx, {
+            admin_user_id: authIdentity.id,
+            admin_email: authIdentity.email,
+            action_type: 'update',
+            target_type: 'resources',
+            target_id: id,
+            details: {
+              name: parsed.name.trim(),
+              description: parsed.description.trim(),
+              capabilities: parsed.capabilities.trim(),
+            },
+          })
+        }
+        return true
+      })
+      if (!updated) {
+        flashError(context.session, 'Eintrag nicht gefunden.')
+        return redirect(resourcesGridUrl(formData), 303)
       }
 
       return redirect(resourcesGridUrl(formData), 303)
@@ -433,8 +444,20 @@ export default createController(routes.verwaltung.resources, {
         return redirect(resourcesGridUrl(formData), 303)
       }
 
+      let authIdentity = getAdminIdentity(context.auth)
       try {
-        await db.deleteMany(resources, { where: { id } })
+        await db.transaction(async (tx) => {
+          await tx.deleteMany(resources, { where: { id } })
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'destroy',
+              target_type: 'resources',
+              target_id: id,
+            })
+          }
+        })
       } catch (error: unknown) {
         if (isConstraintViolation(error)) {
           if (process.env.NODE_ENV !== 'test')
@@ -449,17 +472,6 @@ export default createController(routes.verwaltung.resources, {
           return redirect(resourcesGridUrl(formData), 303)
         }
         throw error
-      }
-
-      let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        void logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'destroy',
-          target_type: 'resources',
-          target_id: id,
-        })
       }
 
       return redirect(resourcesGridUrl(formData), 303)

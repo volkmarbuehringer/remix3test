@@ -13,7 +13,7 @@ import {
   WEBHOOK_REQUESTS_SORTABLE_FIELDS,
   type WebhookRequestRow,
 } from '../../../data/webhook-requests.ts'
-import { logAdminAction } from '../../../data/audit-log.ts'
+import { logAdminActionStrict } from '../../../data/audit-log.ts'
 import { webhookChannel } from '../../../utils/sse-events.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
 import { requireAdmin } from '../../../middleware/admin.ts'
@@ -241,9 +241,23 @@ export const webhookRequests = createController(routes.admin.webhookRequests, {
         })
       }
 
+      let authIdentity = getAdminIdentity(context.auth)
       let updated = false
       try {
-        updated = await updateWebhookRequestPayload(context.db, id, JSON.stringify(parsed.payload))
+        updated = await context.db.transaction(async (tx) => {
+          let changed = await updateWebhookRequestPayload(tx, id, JSON.stringify(parsed.payload))
+          if (!changed) return false
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'update',
+              target_type: 'webhook_requests',
+              target_id: id,
+            })
+          }
+          return true
+        })
       } catch (error) {
         if (process.env.NODE_ENV !== 'test') {
           console.error('Failed to update webhook request: ' + String(error))
@@ -255,17 +269,6 @@ export const webhookRequests = createController(routes.admin.webhookRequests, {
       if (!updated) {
         flashError(context.session, 'Webhook nicht gefunden.')
         return redirectToGrid(context.url)
-      }
-
-      let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        await logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'update',
-          target_type: 'webhook_requests',
-          target_id: id,
-        })
       }
 
       webhookChannel.broadcast('invalidate')
@@ -325,19 +328,20 @@ export const webhookRequests = createController(routes.admin.webhookRequests, {
         hermesStatusText = context.request.signal.aborted ? 'aborted' : 'error'
       }
 
-      await updateWebhookRequestHermesStatus(context.db, id, hermesStatusText)
-
       let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        await logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'resend',
-          target_type: 'webhook_requests',
-          target_id: id,
-          details: { status: hermesStatusText },
-        })
-      }
+      await context.db.transaction(async (tx) => {
+        await updateWebhookRequestHermesStatus(tx, id, hermesStatusText)
+        if (authIdentity) {
+          await logAdminActionStrict(tx, {
+            admin_user_id: authIdentity.id,
+            admin_email: authIdentity.email,
+            action_type: 'resend',
+            target_type: 'webhook_requests',
+            target_id: id,
+            details: { status: hermesStatusText },
+          })
+        }
+      })
 
       webhookChannel.broadcast('invalidate')
 

@@ -13,7 +13,7 @@ import { requireAdmin } from '../../middleware/admin.ts'
 import { routes } from '../../routes.ts'
 import { clients } from '../../data/schema.ts'
 import type { Client } from '../../data/schema.ts'
-import { logAdminAction } from '../../data/audit-log.ts'
+import { logAdminActionStrict } from '../../data/audit-log.ts'
 import { getAdminIdentity } from '../../utils/context.ts'
 import type { AppContext } from '../../types/context.ts'
 import { renderAdminPage } from '../../ui/admin-layout.tsx'
@@ -452,8 +452,23 @@ export default createController(routes.admin.clients, {
       let registered = parseDate(fields.registered)
       if (registered !== undefined) changes.registered = registered
 
-      let result = await db.updateMany(clients, changes, { where: { id } })
-      if (result.affectedRows === 0) {
+      let authIdentity = getAdminIdentity(context.auth)
+      let updated = await db.transaction(async (tx) => {
+        let result = await tx.updateMany(clients, changes, { where: { id } })
+        if (result.affectedRows === 0) return false
+        if (authIdentity) {
+          await logAdminActionStrict(tx, {
+            admin_user_id: authIdentity.id,
+            admin_email: authIdentity.email,
+            action_type: 'update',
+            target_type: 'clients',
+            target_id: id,
+            details: { changes },
+          })
+        }
+        return true
+      })
+      if (!updated) {
         flashError(context.session, 'Kunde nicht gefunden.')
         return editingRedirect(
           routes.admin.clients.index.href(),
@@ -461,18 +476,6 @@ export default createController(routes.admin.clients, {
           gridStateFromForm(rawValues),
           303,
         )
-      }
-
-      let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        await logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'update',
-          target_type: 'clients',
-          target_id: id,
-          details: { changes },
-        })
       }
 
       flashSuccess(context.session, 'Kunde gespeichert.')
@@ -496,8 +499,22 @@ export default createController(routes.admin.clients, {
         return editingRedirect(routes.admin.clients.index.href(), null, redirectState, 303)
       }
 
+      let authIdentity = getAdminIdentity(context.auth)
       try {
-        let deleted = await db.delete(clients, { id })
+        let deleted = await db.transaction(async (tx) => {
+          let removed = await tx.delete(clients, { id })
+          if (!removed) return false
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'destroy',
+              target_type: 'clients',
+              target_id: id,
+            })
+          }
+          return true
+        })
         if (!deleted) {
           flashError(context.session, 'Kunde nicht gefunden.')
           return editingRedirect(routes.admin.clients.index.href(), null, redirectState, 303)
@@ -508,17 +525,6 @@ export default createController(routes.admin.clients, {
           : 'Löschen fehlgeschlagen. Bitte erneut versuchen.'
         flashError(context.session, message)
         return editingRedirect(routes.admin.clients.index.href(), null, redirectState, 303)
-      }
-
-      let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        await logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'destroy',
-          target_type: 'clients',
-          target_id: id,
-        })
       }
 
       flashSuccess(context.session, 'Kunde gelöscht.')
@@ -559,19 +565,20 @@ export default createController(routes.admin.clients, {
       // after a lost response is a no-op instead of flipping the row back.
       let newStatus = desiredStatus ?? (client.status === 'Active' ? 'Inactive' : 'Active')
       if (client.status !== newStatus) {
-        await db.updateMany(clients, { status: newStatus }, { where: { id } })
-
         let authIdentity = getAdminIdentity(context.auth)
-        if (authIdentity) {
-          await logAdminAction(context.db, {
-            admin_user_id: authIdentity.id,
-            admin_email: authIdentity.email,
-            action_type: 'update',
-            target_type: 'clients',
-            target_id: id,
-            details: { status: newStatus },
-          })
-        }
+        await db.transaction(async (tx) => {
+          await tx.updateMany(clients, { status: newStatus }, { where: { id } })
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'update',
+              target_type: 'clients',
+              target_id: id,
+              details: { status: newStatus },
+            })
+          }
+        })
       }
 
       flashSuccess(
@@ -613,34 +620,38 @@ export default createController(routes.admin.clients, {
       }
 
       let fields = parsed.value
-      let row = await db.create(
-        clients,
-        {
-          name: fields.name,
-          email: fields.email,
-          role: fields.role ?? 'Viewer',
-          status: fields.status ?? 'Active',
-          registered: parseDate(fields.registered) ?? Date.now(),
-        },
-        { returnRow: true },
-      )
-
       let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        await logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'create',
-          target_type: 'clients',
-          target_id: row.id as number,
-          details: {
-            name: (row as Row).name,
-            email: (row as Row).email,
-            role: (row as Row).role,
-            status: (row as Row).status,
+      let row = await db.transaction(async (tx) => {
+        let created = await tx.create(
+          clients,
+          {
+            name: fields.name,
+            email: fields.email,
+            role: fields.role ?? 'Viewer',
+            status: fields.status ?? 'Active',
+            registered: parseDate(fields.registered) ?? Date.now(),
           },
-        })
-      }
+          { returnRow: true },
+        )
+
+        if (authIdentity) {
+          await logAdminActionStrict(tx, {
+            admin_user_id: authIdentity.id,
+            admin_email: authIdentity.email,
+            action_type: 'create',
+            target_type: 'clients',
+            target_id: created.id as number,
+            details: {
+              name: (created as Row).name,
+              email: (created as Row).email,
+              role: (created as Row).role,
+              status: (created as Row).status,
+            },
+          })
+        }
+
+        return created
+      })
 
       flashSuccess(context.session, 'Kunde angelegt.')
       let redirectState = gridStateFromForm(rawValues)

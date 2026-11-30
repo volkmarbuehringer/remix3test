@@ -17,7 +17,7 @@ import { hashPassword, verifyPassword } from '../../utils/password-hash.ts'
 import { getCurrentUser } from '../../utils/context.ts'
 import { createRateLimiter } from '../../utils/rate-limiter.ts'
 import { getPageSize, pageSizeFormSchema, PAGE_SIZE_DEFAULT } from '../../utils/get-page-size.ts'
-import { logAdminAction } from '../../data/audit-log.ts'
+import { logAdminActionStrict } from '../../data/audit-log.ts'
 import { logSecurityEvent } from '../../data/security-events.ts'
 import { connectionIp } from '../../utils/request-ip.ts'
 import { deleteUser } from '../../data/settings.ts'
@@ -146,17 +146,21 @@ export default createController(routes.settings, {
           )
         }
 
-        await logAdminAction(context.db, {
-          admin_user_id: user.id,
-          admin_email: user.email,
-          action_type: 'self-delete',
-          target_type: 'users',
-          target_id: user.id,
-        })
-
         try {
-          let deleted = await deleteUser(context.db, user.id)
-          if (!deleted) throw new Error('Account deletion removed no rows')
+          await context.db.transaction(async (tx) => {
+            // The audit row references the acting user, so it must be inserted
+            // before that user is deleted in this transaction.
+            await logAdminActionStrict(tx, {
+              admin_user_id: user.id,
+              admin_email: user.email,
+              action_type: 'self-delete',
+              target_type: 'users',
+              target_id: user.id,
+            })
+
+            let deleted = await deleteUser(tx, user.id)
+            if (!deleted) throw new Error('Account deletion removed no rows')
+          })
         } catch (error) {
           logEvent(context.logger, 'error', 'settings.account_delete_failed', {
             error: String(error),
