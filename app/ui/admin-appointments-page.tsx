@@ -1,7 +1,6 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
-import { rotatedGlyphCss } from './mixins/icon.ts'
 import { segmentedButton } from './mixins/segmented.ts'
 import button, { buttonLink } from '../ui/theme/button.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
@@ -40,7 +39,7 @@ import type {
   AppointmentUserOption,
 } from '../data/appointments.ts'
 import { formatDuring } from '../utils/during.ts'
-import { PageSizeControl } from './page-size-control.tsx'
+import { GridPagination } from './grid-pagination.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
 
 const ADMIN_BASE = routes.verwaltung.appointments.index.href()
@@ -687,38 +686,31 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
 
         {/* Pagination */}
         {rows.length > 0 && (
-          <div mix={table.pagination}>
-            {rows.length > 0 && (
-              <span mix={table.paginationInfo}>
+          <GridPagination
+            info={
+              <>
                 Zeige {pageStart}–{pageEnd}
-              </span>
-            )}
-            <div mix={table.flexGapSm}>
-              {offset > 0 ? (
-                <a
-                  href={buildPaginationUrl(
-                    ADMIN_BASE,
-                    prevOffset,
-                    sortColumn,
-                    sortDirection,
-                    filter,
-                    period,
-                    status,
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                >
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} /> Zurück
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} /> Zurück
-                </span>
-              )}
-              {hasMore ? (
-                <a
-                  href={buildPaginationUrl(
+              </>
+            }
+            prev={{
+              href:
+                offset > 0
+                  ? buildPaginationUrl(
+                      ADMIN_BASE,
+                      prevOffset,
+                      sortColumn,
+                      sortDirection,
+                      filter,
+                      period,
+                      status,
+                    )
+                  : undefined,
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            next={{
+              href: hasMore
+                ? buildPaginationUrl(
                     ADMIN_BASE,
                     nextOffset,
                     sortColumn,
@@ -726,27 +718,19 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
                     filter,
                     period,
                     status,
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                >
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </span>
-              )}
-              <PageSizeControl
-                action={routes.verwaltung.pageSize.href()}
-                pageKey={pageKey}
-                pageSize={Math.max(1, nextOffset - offset)}
-                pageSizeOverride={pageSizeOverride}
-                controlId="appointments-page-size"
-              />
-            </div>
-          </div>
+                  )
+                : undefined,
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            pageSizeControl={{
+              action: routes.verwaltung.pageSize.href(),
+              pageKey,
+              pageSize: Math.max(1, nextOffset - offset),
+              pageSizeOverride,
+              controlId: 'appointments-page-size',
+            }}
+          />
         )}
 
         {/* Context menu data and clientEntry */}

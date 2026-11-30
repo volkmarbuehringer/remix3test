@@ -43,11 +43,11 @@ interface GridPaginationPageWindowProps {
  * `announce` is set the info element carries `data-pagination-info`, which the
  * shell's `GridStatusAnnouncer` mirrors into its persistent live region.
  *
- * Migrated so far: the users grid (ends-only), the lists grid (page window),
- * and the resources grid (ends + page-size control). The other grids still
- * hand-roll the footer; migrate one when you touch it — the props above already
- * express every shape in the tree (see the variants in `admin-messages-page`,
- * `admin-offerings-page`, `uploads/controller`, `admin-report1-page`).
+ * Migrated: every admin/customer data-grid footer (users, lists, resources,
+ * messages, offerings, appointments, offering-configs, webhook-requests,
+ * chatlog, uploads, report1, client grid). The client grid calls
+ * {@link gridPagination} directly because its unit tests inspect the returned
+ * node tree.
  */
 
 export interface GridPaginationProps {
@@ -79,72 +79,73 @@ export interface GridPaginationProps {
 }
 
 export function GridPagination(handle: Handle<GridPaginationProps>) {
-  return () => {
-    let {
-      info,
-      announce = false,
-      badge,
-      badgeAriaLabel,
-      prev,
-      next,
-      unavailable = 'disable',
-      pageWindow,
-      navLabel,
-      pageSizeControl,
-      pageSizeSlotMix,
-      mix,
-      containerMix,
-      controlsMix,
-    } = handle.props
+  return () => gridPagination(handle.props)
+}
 
-    let infoNode =
-      info !== undefined ? (
-        <span mix={table.paginationInfo} {...(announce ? { 'data-pagination-info': true } : {})}>
-          {info}
-        </span>
-      ) : null
+/**
+ * The plain renderer behind {@link GridPagination}. Pages whose unit tests
+ * inspect the returned node tree (the client grid) call this directly so the
+ * footer's links and labels stay visible without rendering nested components.
+ */
+export function gridPagination(props: GridPaginationProps): RemixNode {
+  let {
+    info,
+    announce = false,
+    badge,
+    badgeAriaLabel,
+    prev,
+    next,
+    unavailable = 'disable',
+    pageWindow,
+    navLabel,
+    pageSizeControl,
+    pageSizeSlotMix,
+    mix,
+    containerMix,
+    controlsMix,
+  } = props
 
-    let ends = (
-      <>
-        {renderEnd(prev, 'prev', unavailable)}
-        {pageWindow ? renderPageWindow(pageWindow) : null}
-        {renderEnd(next, 'next', unavailable)}
-      </>
-    )
+  let infoNode =
+    info !== undefined ? (
+      <span mix={table.paginationInfo} {...(announce ? { 'data-pagination-info': true } : {})}>
+        {info}
+      </span>
+    ) : null
 
-    let pageSize = pageSizeControl ? <PageSizeControl {...pageSizeControl} /> : null
+  let ends = (
+    <>
+      {renderEnd(prev, 'prev', unavailable)}
+      {pageWindow ? renderPageWindow(pageWindow) : null}
+      {renderEnd(next, 'next', unavailable)}
+    </>
+  )
 
-    return (
-      <div mix={[containerMix ?? table.pagination, mix]}>
-        {badge ? (
-          <span mix={infoGroupStyle}>
-            {infoNode}
-            <span mix={pageBadgeStyle} aria-label={badgeAriaLabel}>
-              {badge}
-            </span>
+  let pageSize = pageSizeControl ? <PageSizeControl {...pageSizeControl} /> : null
+
+  return (
+    <div mix={[containerMix ?? table.pagination, mix]}>
+      {badge ? (
+        <span mix={infoGroupStyle}>
+          {infoNode}
+          <span mix={pageBadgeStyle} aria-label={badgeAriaLabel}>
+            {badge}
           </span>
+        </span>
+      ) : (
+        infoNode
+      )}
+      <div mix={controlsMix ?? table.flexGapSm}>
+        {navLabel ? (
+          <nav mix={pageNavStyle} aria-label={navLabel}>
+            {ends}
+          </nav>
         ) : (
-          infoNode
+          ends
         )}
-        <div mix={controlsMix ?? table.flexGapSm}>
-          {navLabel ? (
-            <nav mix={pageNavStyle} aria-label={navLabel}>
-              {ends}
-            </nav>
-          ) : (
-            ends
-          )}
-          {pageSize ? (
-            pageSizeSlotMix ? (
-              <div mix={pageSizeSlotMix}>{pageSize}</div>
-            ) : (
-              pageSize
-            )
-          ) : null}
-        </div>
+        {pageSize ? pageSizeSlotMix ? <div mix={pageSizeSlotMix}>{pageSize}</div> : pageSize : null}
       </div>
-    )
-  }
+    </div>
+  )
 }
 
 function renderEnd(

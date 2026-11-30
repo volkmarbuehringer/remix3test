@@ -9,7 +9,7 @@ import { table } from './mixins/admin-table.ts'
 import { sortArrow, sortRule } from './mixins/admin-urls.ts'
 import type { Report1Row, Report1UserOption } from '../data/report1.ts'
 import { Report1FilterAutoSubmit } from './report1-filter-autosubmit.browser.tsx'
-import { PageSizeControl } from './page-size-control.tsx'
+import { GridPagination } from './grid-pagination.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
 
 const REPORT_COLUMNS: [field: string, label: string, hint?: string][] = [
@@ -324,38 +324,22 @@ function Report1Pagination(
   let page = pageSize > 0 ? Math.floor(offset / pageSize) + 1 : 1
 
   return (
-    <div mix={table.pagination}>
-      <span mix={table.paginationInfo}>
-        Seite {page} · {visibleRows} Benutzer
-      </span>
-      <div mix={table.flexGapSm}>
-        {offset > 0 ? (
-          <a href={listUrl(state, String(prevOffset))} mix={table.pageLink}>
-            Zurück
-          </a>
-        ) : (
-          <span mix={table.pageLinkDisabled} aria-disabled="true">
-            Zurück
-          </span>
-        )}
-        {hasMore ? (
-          <a href={listUrl(state, String(nextOffset))} mix={table.pageLink}>
-            Vor
-          </a>
-        ) : (
-          <span mix={table.pageLinkDisabled} aria-disabled="true">
-            Vor
-          </span>
-        )}
-        <PageSizeControl
-          action={routes.verwaltung.pageSize.href()}
-          pageKey={pageKey}
-          pageSize={Math.max(1, pageSize)}
-          pageSizeOverride={pageSizeOverride}
-          controlId="report1-page-size"
-        />
-      </div>
-    </div>
+    <GridPagination
+      info={
+        <>
+          Seite {page} · {visibleRows} Benutzer
+        </>
+      }
+      prev={{ href: offset > 0 ? listUrl(state, String(prevOffset)) : undefined }}
+      next={{ href: hasMore ? listUrl(state, String(nextOffset)) : undefined }}
+      pageSizeControl={{
+        action: routes.verwaltung.pageSize.href(),
+        pageKey,
+        pageSize: Math.max(1, pageSize),
+        pageSizeOverride,
+        controlId: 'report1-page-size',
+      }}
+    />
   )
 }
 

@@ -1,12 +1,12 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
-import { rotatedGlyphCss } from './mixins/icon.ts'
 import { segmentedButton } from './mixins/segmented.ts'
 import button, { buttonLink } from '../ui/theme/button.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 
 import { table } from './mixins/admin-table.ts'
+import { GridPagination } from './grid-pagination.tsx'
 import {
   sortArrow,
   buildSortUrl,
@@ -512,37 +512,32 @@ export function AppointmentsNewPage(handle: Handle<AppointmentsNewPageProps>) {
         </div>
 
         {(offset > 0 || hasMore) && (
-          <div mix={table.pagination}>
-            {rows.length > 0 && (
-              <span mix={table.paginationInfo}>
-                Zeige {pageStart}–{pageEnd}
-              </span>
-            )}
-            <div mix={table.flexGapSm}>
-              {offset > 0 ? (
-                <a
-                  href={buildPaginationUrl(
-                    BASE,
-                    prevOffset,
-                    sortColumn,
-                    sortDirection,
-                    filter,
-                    period,
-                    status,
-                  )}
-                  data-rmx-target={frames.appointmentsNewContent}
-                  mix={table.pageLink}
-                >
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} /> Zurück
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} /> Zurück
-                </span>
-              )}
-              {hasMore ? (
-                <a
-                  href={buildPaginationUrl(
+          <GridPagination
+            info={
+              rows.length > 0 ? (
+                <>
+                  Zeige {pageStart}–{pageEnd}
+                </>
+              ) : undefined
+            }
+            prev={{
+              href:
+                offset > 0
+                  ? buildPaginationUrl(
+                      BASE,
+                      prevOffset,
+                      sortColumn,
+                      sortDirection,
+                      filter,
+                      period,
+                      status,
+                    )
+                  : undefined,
+              frameTarget: frames.appointmentsNewContent,
+            }}
+            next={{
+              href: hasMore
+                ? buildPaginationUrl(
                     BASE,
                     nextOffset,
                     sortColumn,
@@ -550,19 +545,11 @@ export function AppointmentsNewPage(handle: Handle<AppointmentsNewPageProps>) {
                     filter,
                     period,
                     status,
-                  )}
-                  data-rmx-target={frames.appointmentsNewContent}
-                  mix={table.pageLink}
-                >
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </span>
-              )}
-            </div>
-          </div>
+                  )
+                : undefined,
+              frameTarget: frames.appointmentsNewContent,
+            }}
+          />
         )}
       </div>
     )

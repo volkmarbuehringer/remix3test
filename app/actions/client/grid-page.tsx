@@ -1,7 +1,5 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
-import { theme } from '../../ui/theme/theme.ts'
-import { rotatedGlyphCss } from '../../ui/mixins/icon.ts'
 import { buttonLink } from '../../ui/theme/button.ts'
 import { Glyph } from '../../ui/theme/glyph/glyph.tsx'
 
@@ -22,7 +20,7 @@ import {
   buildFilterParams,
 } from '../../ui/mixins/admin-urls.ts'
 import { GridStateScript } from '../../ui/grid-state-script.tsx'
-import { PageSizeControl } from '../../ui/page-size-control.tsx'
+import { gridPagination } from '../../ui/grid-pagination.tsx'
 import { dataGridFill, dataGridWrap } from '../../ui/mixins/data-grid.ts'
 import { PAGE_SIZE_KEYS, type PageSizeKey } from '../../utils/get-page-size.ts'
 import { formatUtcDateDE } from '../../utils/date-utils.ts'
@@ -69,16 +67,6 @@ const smallBtnStyle = css({
   minHeight: '1.75rem',
   paddingInline: '0.5rem',
   fontSize: '0.75rem',
-})
-
-const pageBadgeStyle = css({
-  padding: `${theme.space.xs} ${theme.space.sm}`,
-  borderRadius: theme.radius.full,
-  background: theme.surface.lvl2,
-  color: theme.colors.text.secondary,
-  fontSize: theme.fontSize.xs,
-  fontWeight: theme.fontWeight.semibold,
-  whiteSpace: 'nowrap',
 })
 
 // ---------------------------------------------------------------------------
@@ -546,33 +534,26 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
         )}
 
         {/* Pagination */}
-        {(offset > 0 || hasNext || rows.length > 0) && (
-          <div mix={table.pagination}>
-            <span mix={css({ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' })}>
-              {rows.length > 0 ? (
-                <span mix={table.paginationInfo}>
+        {(offset > 0 || hasNext || rows.length > 0) &&
+          gridPagination({
+            info:
+              rows.length > 0 ? (
+                <>
                   Zeige {pageStart}–{pageEnd}
                   {total != null ? ` von ${total}` : ''}
-                </span>
-              ) : null}
-              {currentPage > 0 ? (
-                <span
-                  mix={pageBadgeStyle}
-                  aria-label={
-                    totalPages > 0
-                      ? `Seite ${currentPage} von ${totalPages}`
-                      : `Seite ${currentPage}`
-                  }
-                >
-                  Seite {currentPage}
-                  {totalPages > 0 ? ` von ${totalPages}` : ''}
-                </span>
-              ) : null}
-            </span>
-            <div mix={table.flexGapSm}>
-              {hasPrev ? (
-                <a
-                  href={preservePanel(
+                </>
+              ) : undefined,
+            badge:
+              currentPage > 0
+                ? `Seite ${currentPage}${totalPages > 0 ? ` von ${totalPages}` : ''}`
+                : undefined,
+            badgeAriaLabel:
+              currentPage > 0
+                ? `Seite ${currentPage}${totalPages > 0 ? ` von ${totalPages}` : ''}`
+                : undefined,
+            prev: {
+              href: hasPrev
+                ? preservePanel(
                     buildPaginationUrl(
                       ADMIN_BASE,
                       offset - pageSize,
@@ -582,21 +563,14 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                       undefined,
                       statusFilter,
                     ),
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                >
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} /> Zurück
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} /> Zurück
-                </span>
-              )}
-              {hasNext ? (
-                <a
-                  href={preservePanel(
+                  )
+                : undefined,
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            },
+            next: {
+              href: hasNext
+                ? preservePanel(
                     buildPaginationUrl(
                       ADMIN_BASE,
                       offset + pageSize,
@@ -606,28 +580,19 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                       undefined,
                       statusFilter,
                     ),
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                >
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </span>
-              )}
-              <PageSizeControl
-                action={routes.admin.pageSize.href()}
-                pageKey={pageKey}
-                pageSize={pageSize}
-                pageSizeOverride={pageSizeOverride}
-                controlId="clients-page-size"
-              />
-            </div>
-          </div>
-        )}
+                  )
+                : undefined,
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            },
+            pageSizeControl: {
+              action: routes.admin.pageSize.href(),
+              pageKey,
+              pageSize,
+              pageSizeOverride,
+              controlId: 'clients-page-size',
+            },
+          })}
 
         {/* Context menu data and clientEntry */}
         <GridStateScript

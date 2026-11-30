@@ -2,7 +2,6 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 import { panelEntrance } from './mixins/panel-entrance.ts'
 import { theme } from '../ui/theme/theme.ts'
-import { rotatedGlyphCss } from './mixins/icon.ts'
 import { buttonLink } from '../ui/theme/button.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 import { PageSection } from './page-primitives.tsx'
@@ -41,7 +40,7 @@ import { DirtyFormGuard } from './dirty-form-guard.browser.tsx'
 import { WeekRulePresets } from './week-rule-presets.browser.tsx'
 import { AdminOfferingConfigsContextMenu } from '../actions/admin/public/admin-offering-configs-context-menu.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
-import { PageSizeControl } from './page-size-control.tsx'
+import { GridPagination } from './grid-pagination.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
 
 interface AdminOfferingConfigsPageProps {
@@ -278,22 +277,6 @@ const emptyActionsStyle = css({
   display: 'flex',
   flexWrap: 'wrap',
   justifyContent: 'center',
-  gap: theme.space.sm,
-})
-
-const pageBadgeStyle = css({
-  padding: `${theme.space.xs} ${theme.space.sm}`,
-  borderRadius: theme.radius.full,
-  background: theme.surface.lvl2,
-  color: theme.colors.text.secondary,
-  fontSize: theme.fontSize.xs,
-  fontWeight: theme.fontWeight.semibold,
-  whiteSpace: 'nowrap',
-})
-
-const paginationInfoGroupStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
   gap: theme.space.sm,
 })
 
@@ -828,73 +811,42 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
         </div>
 
         {(rows.length > 0 || offset > 0) && (
-          <div mix={table.pagination}>
-            <span mix={paginationInfoGroupStyle}>
-              {rows.length > 0 ? (
-                <span mix={table.paginationInfo} data-pagination-info>
-                  Zeige {pageStart}
-                  {'–'}
-                  {pageEnd} von {total}
-                </span>
-              ) : null}
-              <span mix={pageBadgeStyle} aria-label={`Seite ${currentPage}`}>
-                Seite {currentPage}
-              </span>
-            </span>
-            <div mix={table.flexGapSm}>
-              {offset > 0 ? (
-                <a
-                  href={buildPaginationUrl(
-                    ADMIN_BASE,
-                    prevOffset,
-                    sortColumn,
-                    sortDirection,
-                    filter,
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                  aria-label="Vorherige Seite"
-                >
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} />{' '}
-                  {'Zurück'}
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} />{' '}
-                  {'Zurück'}
-                </span>
-              )}
-              {hasMore ? (
-                <a
-                  href={buildPaginationUrl(
-                    ADMIN_BASE,
-                    nextOffset,
-                    sortColumn,
-                    sortDirection,
-                    filter,
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                  aria-label="Nächste Seite"
-                >
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </span>
-              )}
-              <PageSizeControl
-                action={routes.verwaltung.pageSize.href()}
-                pageKey={pageKey}
-                pageSize={pageSize}
-                pageSizeOverride={pageSizeOverride}
-                controlId="offering-configs-page-size"
-              />
-            </div>
-          </div>
+          <GridPagination
+            info={
+              rows.length > 0 ? (
+                <>
+                  Zeige {pageStart}–{pageEnd} von {total}
+                </>
+              ) : undefined
+            }
+            announce
+            badge={`Seite ${currentPage}`}
+            badgeAriaLabel={`Seite ${currentPage}`}
+            prev={{
+              href:
+                offset > 0
+                  ? buildPaginationUrl(ADMIN_BASE, prevOffset, sortColumn, sortDirection, filter)
+                  : undefined,
+              ariaLabel: 'Vorherige Seite',
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            next={{
+              href: hasMore
+                ? buildPaginationUrl(ADMIN_BASE, nextOffset, sortColumn, sortDirection, filter)
+                : undefined,
+              ariaLabel: 'Nächste Seite',
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            pageSizeControl={{
+              action: routes.verwaltung.pageSize.href(),
+              pageKey,
+              pageSize,
+              pageSizeOverride,
+              controlId: 'offering-configs-page-size',
+            }}
+          />
         )}
       </div>
     )

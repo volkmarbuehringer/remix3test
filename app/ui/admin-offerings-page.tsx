@@ -1,7 +1,6 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
-import { rotatedGlyphCss } from './mixins/icon.ts'
 import { segmentedButton } from './mixins/segmented.ts'
 import button, { buttonLink } from '../ui/theme/button.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
@@ -37,7 +36,7 @@ import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
 import { DeletePastButton } from '../actions/admin/public/admin-delete-past-button.tsx'
 import type { OfferingRow, OfferingsResourceOption } from '../data/offerings-queries.ts'
 import { formatDuring } from '../utils/during.ts'
-import { PageSizeControl } from './page-size-control.tsx'
+import { GridPagination } from './grid-pagination.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
 
 interface AdminOfferingsPageProps {
@@ -81,17 +80,6 @@ const contextHintStyle = css({
   whiteSpace: 'nowrap',
   '@media (hover: none)': { display: 'none' },
   '@media (max-width: 768px)': { display: 'none' },
-})
-
-// Page number pill in the pagination footer.
-const pageBadgeStyle = css({
-  padding: `${theme.space.xs} ${theme.space.sm}`,
-  borderRadius: theme.radius.full,
-  background: theme.surface.lvl2,
-  color: theme.colors.text.secondary,
-  fontSize: theme.fontSize.xs,
-  fontWeight: theme.fontWeight.semibold,
-  whiteSpace: 'nowrap',
 })
 
 function buildEditUrl(
@@ -747,43 +735,33 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
 
         {/* Pagination */}
         {rows.length > 0 && (
-          <div mix={table.pagination}>
-            <span mix={css({ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' })}>
-              {rows.length > 0 && (
-                <span mix={table.paginationInfo}>
-                  Zeige {pageStart}–{pageEnd}
-                </span>
-              )}
-              <span mix={pageBadgeStyle} aria-label={`Seite ${currentPage}`}>
-                Seite {currentPage}
-              </span>
-            </span>
-            <div mix={table.flexGapSm}>
-              {offset > 0 ? (
-                <a
-                  href={buildPaginationUrl(
-                    ADMIN_BASE,
-                    prevOffset,
-                    sortColumn,
-                    sortDirection,
-                    filter,
-                    period,
-                    status,
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                >
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} /> Zurück
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} /> Zurück
-                </span>
-              )}
-              {hasMore ? (
-                <a
-                  href={buildPaginationUrl(
+          <GridPagination
+            info={
+              <>
+                Zeige {pageStart}–{pageEnd}
+              </>
+            }
+            badge={`Seite ${currentPage}`}
+            badgeAriaLabel={`Seite ${currentPage}`}
+            prev={{
+              href:
+                offset > 0
+                  ? buildPaginationUrl(
+                      ADMIN_BASE,
+                      prevOffset,
+                      sortColumn,
+                      sortDirection,
+                      filter,
+                      period,
+                      status,
+                    )
+                  : undefined,
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            next={{
+              href: hasMore
+                ? buildPaginationUrl(
                     ADMIN_BASE,
                     nextOffset,
                     sortColumn,
@@ -791,27 +769,19 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
                     filter,
                     period,
                     status,
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                >
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </span>
-              )}
-              <PageSizeControl
-                action={routes.verwaltung.pageSize.href()}
-                pageKey={pageKey}
-                pageSize={pageSize}
-                pageSizeOverride={pageSizeOverride}
-                controlId="offerings-page-size"
-              />
-            </div>
-          </div>
+                  )
+                : undefined,
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            pageSizeControl={{
+              action: routes.verwaltung.pageSize.href(),
+              pageKey,
+              pageSize,
+              pageSizeOverride,
+              controlId: 'offerings-page-size',
+            }}
+          />
         )}
 
         {/* Context menu data and clientEntry */}

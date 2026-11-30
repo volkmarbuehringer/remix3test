@@ -75,11 +75,6 @@ import {
   kindCountCss,
   kindCountActiveCss,
   filenameLinkCss,
-  pageNavCss,
-  pageNumbersCss,
-  pageNumberLinkCss,
-  pageCurrentCss,
-  pageGapCss,
   pdfExportCss,
 } from './uploads-grid-css.ts'
 import { routes } from '../../../routes.ts'
@@ -118,12 +113,11 @@ import {
   type PageSizeKey,
 } from '../../../utils/get-page-size.ts'
 import { takeUploadedIds, takeUploadError } from '../../../middleware/upload-claim.ts'
-import { PageSizeControl } from '../../../ui/page-size-control.tsx'
+import { GridPagination } from '../../../ui/grid-pagination.tsx'
 import { table } from '../../../ui/mixins/admin-table.ts'
 import { sortArrow, sortRule } from '../../../ui/mixins/admin-urls.ts'
 import { parseSort } from '../../../utils/sort-params.ts'
 import { getSelfFrameTarget } from '../../../utils/frame-target.ts'
-import { paginationWindow } from '../../../utils/pagination-window.ts'
 import {
   formatCompactDateDE,
   formatIsoDateUtc,
@@ -1256,80 +1250,53 @@ function UploadsContent(handle: { props: UploadsContentProps }) {
             </div>
           )}
 
-          <div mix={paginationCss}>
-            <span mix={table.paginationInfo} data-pagination-info>
-              {total === 0 ? 'Keine Dateien' : `${total} Dateien · Seite ${page} von ${totalPages}`}
-            </span>
-            <div mix={paginationButtonsCss}>
-              {total > 0 ? (
-                <nav mix={pageNavCss} aria-label="Seitennavigation">
-                  {page > 1 ? (
-                    <a
-                      href={uploadsPageHref(page - 1, sortColumn, sortDirection, filter, kind)}
-                      data-rmx-target={getSelfFrameTarget()}
-                      data-rmx-prefetch="viewport"
-                      mix={table.pageLink}
-                      aria-label="Vorherige Seite"
-                    >
-                      Zurück
-                    </a>
-                  ) : (
-                    <span mix={table.pageLinkDisabled}>Zurück</span>
-                  )}
-                  {/* Direct page links: jumping to a page should not require
-                      stepping through every page with "Vor". The window shrinks
-                      to a few neighbours plus the first/last page. */}
-                  {totalPages > 1 ? (
-                    <span mix={pageNumbersCss}>
-                      {paginationWindow(page, totalPages).map((entry, index) =>
-                        entry === 'gap' ? (
-                          <span key={`gap-${index}`} aria-hidden="true" mix={pageGapCss}>
-                            …
-                          </span>
-                        ) : entry === page ? (
-                          <span key={`page-${entry}`} aria-current="page" mix={pageCurrentCss}>
-                            {entry}
-                          </span>
-                        ) : (
-                          <a
-                            key={`page-${entry}`}
-                            href={uploadsPageHref(entry, sortColumn, sortDirection, filter, kind)}
-                            data-rmx-target={getSelfFrameTarget()}
-                            aria-label={`Seite ${entry}`}
-                            mix={[table.pageLink, pageNumberLinkCss]}
-                          >
-                            {entry}
-                          </a>
-                        ),
-                      )}
-                    </span>
-                  ) : null}
-                  {page < totalPages ? (
-                    <a
-                      href={uploadsPageHref(page + 1, sortColumn, sortDirection, filter, kind)}
-                      data-rmx-target={getSelfFrameTarget()}
-                      data-rmx-prefetch="viewport"
-                      mix={table.pageLink}
-                      aria-label="Nächste Seite"
-                    >
-                      Vor
-                    </a>
-                  ) : (
-                    <span mix={table.pageLinkDisabled}>Vor</span>
-                  )}
-                </nav>
-              ) : null}
-              <div mix={pageSizeSlotCss}>
-                <PageSizeControl
-                  action={routes.admin.pageSize.href()}
-                  pageKey={pageKey}
-                  pageSize={pageSize}
-                  pageSizeOverride={pageSizeOverride}
-                  controlId="uploads-page-size"
-                />
-              </div>
-            </div>
-          </div>
+          <GridPagination
+            info={
+              total === 0 ? 'Keine Dateien' : `${total} Dateien · Seite ${page} von ${totalPages}`
+            }
+            announce
+            prev={{
+              href:
+                total > 0 && page > 1
+                  ? uploadsPageHref(page - 1, sortColumn, sortDirection, filter, kind)
+                  : undefined,
+              ariaLabel: 'Vorherige Seite',
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            next={{
+              href:
+                total > 0 && page < totalPages
+                  ? uploadsPageHref(page + 1, sortColumn, sortDirection, filter, kind)
+                  : undefined,
+              ariaLabel: 'Nächste Seite',
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            unavailable={total > 0 ? 'disable' : 'hide'}
+            pageWindow={
+              totalPages > 1
+                ? {
+                    current: page,
+                    total: totalPages,
+                    href: (pageNumber) =>
+                      uploadsPageHref(pageNumber, sortColumn, sortDirection, filter, kind),
+                    frameTarget: getSelfFrameTarget(),
+                  }
+                : undefined
+            }
+            navLabel="Seitennavigation"
+            pageSizeControl={{
+              action: routes.admin.pageSize.href(),
+              pageKey,
+              pageSize,
+              pageSizeOverride,
+              controlId: 'uploads-page-size',
+            }}
+            containerMix={paginationCss}
+            controlsMix={paginationButtonsCss}
+            pageSizeSlotMix={pageSizeSlotCss}
+          />
         </div>
 
         <AdminRowActionsOverlay />

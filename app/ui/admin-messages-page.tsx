@@ -2,13 +2,11 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
-import { rotatedGlyphCss } from './mixins/icon.ts'
 import { table } from './mixins/admin-table.ts'
 import { buttonLink } from '../ui/theme/button.ts'
 import { formatTimestamp, sortArrow, sortRule } from './mixins/admin-urls.ts'
 import { formatCompactDateDE } from '../utils/date-utils.ts'
 import { messagesGridHref } from '../utils/messages-grid-url.ts'
-import { paginationWindow } from '../utils/pagination-window.ts'
 
 import { routes } from '../routes.ts'
 import { getSelfFrameTarget } from '../utils/frame-target.ts'
@@ -19,7 +17,7 @@ import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { MessageExpand } from './message-expand.browser.tsx'
 import { MessageCompose } from './message-compose.browser.tsx'
 import { FilterAutoSubmit } from './filter-autosubmit.browser.tsx'
-import { PageSizeControl } from './page-size-control.tsx'
+import { GridPagination } from './grid-pagination.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
 import { PendingSubmitButton } from './pending-submit.browser.tsx'
 import { dataGridFill, dataGridWrap } from './mixins/data-grid.ts'
@@ -372,44 +370,6 @@ const paginationControlsStyle = css({
   '@media (max-width: 900px)': { justifyContent: 'space-between' },
 })
 
-const pageNavStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: theme.space.xs,
-})
-
-const pageNumbersStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: '2px',
-})
-
-const pageNumberLinkStyle = css({
-  justifyContent: 'center',
-  minWidth: '28px',
-})
-
-const pageCurrentStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  minWidth: '28px',
-  padding: theme.space.xs + ' ' + theme.space.sm,
-  background: theme.colors.action.primary.background,
-  color: theme.colors.action.primary.foreground,
-  borderRadius: theme.radius.md,
-  fontSize: theme.fontSize.xs,
-  fontWeight: theme.fontWeight.semibold,
-})
-
-const pageGapStyle = css({
-  padding: '0 2px',
-  fontSize: theme.fontSize.xs,
-  color: theme.colors.text.muted,
-})
-
 const pageSizeSlotStyle = css({
   marginLeft: 'auto',
   '@media (max-width: 720px)': {
@@ -580,71 +540,44 @@ function MessagesPagination(handle: Handle<MessagesPaginationProps>) {
       : Math.max(0, offset - pageSize)
 
     return (
-      <div mix={[table.pagination, paginationBarStyle]}>
-        <span mix={table.paginationInfo} data-pagination-info>
-          {pageInfo}
-        </span>
-        <div mix={paginationControlsStyle}>
-          <nav mix={pageNavStyle} aria-label="Seitennavigation">
-            {offset > 0 ? (
-              <a
-                href={pageHref(previousOffset)}
-                data-rmx-target={getSelfFrameTarget()}
-                data-rmx-prefetch="viewport"
-                mix={table.pageLink}
-                aria-label="Vorherige Seite"
-              >
-                <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} /> Zurück
-              </a>
-            ) : null}
-            {totalPages > 1 && !stalePage ? (
-              <span mix={pageNumbersStyle}>
-                {paginationWindow(currentPage, totalPages).map((entry, index) =>
-                  entry === 'gap' ? (
-                    <span key={`gap-${index}`} aria-hidden="true" mix={pageGapStyle}>
-                      …
-                    </span>
-                  ) : entry === currentPage ? (
-                    <span key={`page-${entry}`} aria-current="page" mix={pageCurrentStyle}>
-                      {entry}
-                    </span>
-                  ) : (
-                    <a
-                      key={`page-${entry}`}
-                      href={pageHref((entry - 1) * pageSize)}
-                      data-rmx-target={getSelfFrameTarget()}
-                      aria-label={`Seite ${entry}`}
-                      mix={[table.pageLink, pageNumberLinkStyle]}
-                    >
-                      {entry}
-                    </a>
-                  ),
-                )}
-              </span>
-            ) : null}
-            {hasMore ? (
-              <a
-                href={pageHref(offset + pageSize)}
-                data-rmx-target={getSelfFrameTarget()}
-                data-rmx-prefetch="viewport"
-                mix={table.pageLink}
-                aria-label="Nächste Seite"
-              >
-                Weiter <Glyph name="chevronRight" width={14} height={14} />
-              </a>
-            ) : null}
-          </nav>
-          <div mix={pageSizeSlotStyle}>
-            <PageSizeControl
-              action={routes.admin.pageSize.href()}
-              pageKey={pageKey}
-              pageSize={pageSize}
-              pageSizeOverride={pageSizeOverride}
-              controlId="messages-page-size"
-            />
-          </div>
-        </div>
-      </div>
+      <GridPagination
+        info={pageInfo}
+        announce
+        prev={{
+          href: offset > 0 ? pageHref(previousOffset) : undefined,
+          ariaLabel: 'Vorherige Seite',
+          frameTarget: getSelfFrameTarget(),
+          prefetch: 'viewport',
+        }}
+        next={{
+          href: hasMore ? pageHref(offset + pageSize) : undefined,
+          ariaLabel: 'Nächste Seite',
+          frameTarget: getSelfFrameTarget(),
+          prefetch: 'viewport',
+        }}
+        unavailable="hide"
+        pageWindow={
+          totalPages > 1 && !stalePage
+            ? {
+                current: currentPage,
+                total: totalPages,
+                href: (page) => pageHref((page - 1) * pageSize),
+                frameTarget: getSelfFrameTarget(),
+              }
+            : undefined
+        }
+        navLabel="Seitennavigation"
+        pageSizeControl={{
+          action: routes.admin.pageSize.href(),
+          pageKey,
+          pageSize,
+          pageSizeOverride,
+          controlId: 'messages-page-size',
+        }}
+        mix={paginationBarStyle}
+        controlsMix={paginationControlsStyle}
+        pageSizeSlotMix={pageSizeSlotStyle}
+      />
     )
   }
 }

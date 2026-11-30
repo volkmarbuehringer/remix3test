@@ -10,7 +10,7 @@ import { sortArrow, buildEditUrl } from './mixins/admin-urls.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { ConnectionIndicator } from '../ui/connection-indicator.browser.tsx'
 import { WebhookComposer } from '../actions/admin/webhook-requests/public/webhook-composer.tsx'
-import { PageSizeControl } from './page-size-control.tsx'
+import { GridPagination } from './grid-pagination.tsx'
 import { tryGetCsrfToken } from './csrf-token-input.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
 import { dataGridFill, dataGridWrap } from './mixins/data-grid.ts'
@@ -382,54 +382,45 @@ export function AdminWebhookRequestsPage(handle: Handle<AdminWebhookRequestsPage
         </div>
 
         {p.rows.length > 0 && (
-          <div mix={table.pagination}>
-            <span mix={table.paginationInfo}>
-              Zeile {curOffset + 1}–{curOffset + p.rows.length}
-            </span>
-            <div mix={table.flexGapSm}>
-              {curOffset > 0 ? (
-                <a
-                  href={buildUrl({
-                    offset: String(p.prevOffset),
-                    sort: curSort,
-                    order: curOrder,
-                    filter: curFilter || undefined,
-                  })}
-                  data-rmx-target={frameTarget}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                >
-                  Zurück
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>Zurück</span>
-              )}
-              {p.hasMore ? (
-                <a
-                  href={buildUrl({
+          <GridPagination
+            info={
+              <>
+                Zeile {curOffset + 1}–{curOffset + p.rows.length}
+              </>
+            }
+            prev={{
+              href:
+                curOffset > 0
+                  ? buildUrl({
+                      offset: String(p.prevOffset),
+                      sort: curSort,
+                      order: curOrder,
+                      filter: curFilter || undefined,
+                    })
+                  : undefined,
+              frameTarget,
+              prefetch: 'viewport',
+            }}
+            next={{
+              href: p.hasMore
+                ? buildUrl({
                     offset: String(p.nextOffset),
                     sort: curSort,
                     order: curOrder,
                     filter: curFilter || undefined,
-                  })}
-                  data-rmx-target={frameTarget}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                >
-                  Vor
-                </a>
-              ) : (
-                <span mix={table.pageLinkDisabled}>Vor</span>
-              )}
-              <PageSizeControl
-                action={routes.admin.pageSize.href()}
-                pageKey={p.pageKey}
-                pageSize={p.pageSize}
-                pageSizeOverride={p.pageSizeOverride}
-                controlId="webhook-requests-page-size"
-              />
-            </div>
-          </div>
+                  })
+                : undefined,
+              frameTarget,
+              prefetch: 'viewport',
+            }}
+            pageSizeControl={{
+              action: routes.admin.pageSize.href(),
+              pageKey: p.pageKey,
+              pageSize: p.pageSize,
+              pageSizeOverride: p.pageSizeOverride,
+              controlId: 'webhook-requests-page-size',
+            }}
+          />
         )}
       </div>
     )

@@ -2,7 +2,6 @@ import type { Handle } from 'remix/component'
 import { css, Fragment, Frame } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
-import { rotatedGlyphCss } from './mixins/icon.ts'
 import { table } from './mixins/admin-table.ts'
 import { formatTimestamp } from './mixins/admin-urls.ts'
 import { decodeHtml } from '../utils/decode-html-entities.ts'
@@ -13,7 +12,7 @@ import {
   type ChatlogSourceFilter,
 } from '../data/chatlog-sources.ts'
 import { chatlogQuery } from '../utils/chatlog-query.ts'
-import { PageSizeControl } from './page-size-control.tsx'
+import { GridPagination } from './grid-pagination.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
 
 import { frames, routes } from '../routes.ts'
@@ -111,16 +110,6 @@ const emptyStateLinkStyle = css({
   textDecoration: 'none',
   fontWeight: theme.fontWeight.semibold,
   '&:hover': { textDecoration: 'underline' },
-})
-
-const pageBadgeStyle = css({
-  padding: `${theme.space.xs} ${theme.space.sm}`,
-  borderRadius: theme.radius.full,
-  background: theme.surface.lvl2,
-  color: theme.colors.text.secondary,
-  fontSize: theme.fontSize.xs,
-  fontWeight: theme.fontWeight.semibold,
-  whiteSpace: 'nowrap',
 })
 
 const sourceBadgeStyle = css({
@@ -427,49 +416,35 @@ export function ChatLogPage(handle: Handle<ChatLogPageProps>) {
         </div>
 
         {(offset > 0 || hasMore || conversations.length > 0) && (
-          <div mix={table.pagination}>
-            <span mix={css({ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' })}>
-              {conversations.length > 0 ? (
-                <span mix={table.paginationInfo}>
+          <GridPagination
+            info={
+              conversations.length > 0 ? (
+                <>
                   Zeige {pageStart}–{pageEnd}
-                </span>
-              ) : null}
-              {currentPage > 0 ? (
-                <span mix={pageBadgeStyle} aria-label={`Seite ${currentPage}`}>
-                  Seite {currentPage}
-                </span>
-              ) : null}
-            </span>
-            <div mix={table.flexGapSm}>
-              {offset > 0 ? (
-                <a
-                  href={ADMIN_BASE + chatlogQuery(prevOffset, source)}
-                  data-rmx-target={getSelfFrameTarget()}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                >
-                  <Glyph name="chevronRight" width={14} height={14} mix={rotatedGlyphCss} /> Zurück
-                </a>
-              ) : null}
-              {hasMore ? (
-                <a
-                  href={ADMIN_BASE + chatlogQuery(nextOffset, source)}
-                  data-rmx-target={getSelfFrameTarget()}
-                  data-rmx-prefetch="viewport"
-                  mix={table.pageLink}
-                >
-                  Weiter <Glyph name="chevronRight" width={14} height={14} />
-                </a>
-              ) : null}
-              <PageSizeControl
-                action={routes.admin.pageSize.href()}
-                pageKey={pageKey}
-                pageSize={pageSize}
-                pageSizeOverride={pageSizeOverride}
-                controlId="chatlog-page-size"
-              />
-            </div>
-          </div>
+                </>
+              ) : undefined
+            }
+            badge={currentPage > 0 ? `Seite ${currentPage}` : undefined}
+            badgeAriaLabel={currentPage > 0 ? `Seite ${currentPage}` : undefined}
+            prev={{
+              href: offset > 0 ? ADMIN_BASE + chatlogQuery(prevOffset, source) : undefined,
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            next={{
+              href: hasMore ? ADMIN_BASE + chatlogQuery(nextOffset, source) : undefined,
+              frameTarget: getSelfFrameTarget(),
+              prefetch: 'viewport',
+            }}
+            unavailable="hide"
+            pageSizeControl={{
+              action: routes.admin.pageSize.href(),
+              pageKey,
+              pageSize,
+              pageSizeOverride,
+              controlId: 'chatlog-page-size',
+            }}
+          />
         )}
       </div>
     )

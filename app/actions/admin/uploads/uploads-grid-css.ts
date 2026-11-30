@@ -370,47 +370,6 @@ export const paginationButtonsCss = css({
   '@media (max-width: 1100px)': { justifyContent: 'space-between' },
 })
 
-/** Prev / page numbers / next cluster. Wraps as a unit on narrow screens. */
-export const pageNavCss = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: theme.space.xs,
-})
-
-export const pageNumbersCss = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: '2px',
-})
-
-/** Compact page-number link; table.pageLink supplies padding, colour and hover. */
-export const pageNumberLinkCss = css({
-  justifyContent: 'center',
-  minWidth: '28px',
-})
-
-/** Current page: highlighted, not interactive, announced via aria-current. */
-export const pageCurrentCss = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  minWidth: '28px',
-  padding: theme.space.xs + ' ' + theme.space.sm,
-  background: theme.colors.action.primary.background,
-  color: theme.colors.action.primary.foreground,
-  borderRadius: theme.radius.md,
-  fontSize: theme.fontSize.xs,
-  fontWeight: theme.fontWeight.semibold,
-})
-
-export const pageGapCss = css({
-  padding: '0 2px',
-  fontSize: theme.fontSize.xs,
-  color: theme.colors.text.muted,
-})
-
 /** Keeps the page-size control pinned right on desktop and full-width on phones. */
 export const pageSizeSlotCss = css({
   marginLeft: 'auto',
