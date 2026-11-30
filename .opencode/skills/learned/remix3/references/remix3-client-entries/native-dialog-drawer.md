@@ -150,7 +150,7 @@ Working test: `app/ui/layout/nav-toggle.test.browser.tsx`. The shell confirmatio
 ```ts
 async function waitForUnlock() {
   for (let i = 0; i < 200; i++) {
-    if (document.documentElement.style.overflow === '') return
+    if (getComputedStyle(document.documentElement).overflow !== 'hidden') return
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
   throw new Error('scroll lock did not release')
@@ -160,6 +160,7 @@ async function waitForUnlock() {
 - Cover the replaced-trigger case: replace the toggle while open, close, and assert focus lands on the live trigger.
 - Cover the replaced-dialog case: replace the open `<dialog>` with a closed one, re-render, and assert the scroll lock released.
 - If the scroll lock refcounts on a document-keyed `WeakMap` (`app/utils/scroll-lock.ts`), close through the entry in `afterEach` before removing the fixture; a stale count corrupts the next test's lock.
+- The app lock uses a per-document adopted `@layer rmx { :root { overflow: hidden !important } }` stylesheet, matching the vendor dialog since #12260. Assert `getComputedStyle(document.documentElement).overflow`, never inline `style.overflow`: a reload can replace `<html>` attributes and the adopted sheet survives. A DOM-less fixture must re-read `document.adoptedStyleSheets` after lock/unlock because assignment replaces the array; documents without `adoptedStyleSheets` fall back to inline styles.
 
 ## When to Use
 
