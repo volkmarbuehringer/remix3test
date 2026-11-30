@@ -83,6 +83,7 @@ afterEach(() => {
   result = null
   fixture?.remove()
   fixture = null
+  document.documentElement.removeAttribute('style')
 })
 
 describe('NavToggle (real browser)', () => {
@@ -101,6 +102,27 @@ describe('NavToggle (real browser)', () => {
       true,
       'body scroll should be locked while the drawer is open',
     )
+  })
+
+  it('keeps the scroll lock when a reload replaces the <html> style attribute', async () => {
+    let { btn } = mount()
+    renderEntry()
+
+    btn.focus()
+    btn.click()
+    assert.equal(isPageScrollLocked(), true, 'sanity: scroll is locked while the drawer is open')
+
+    // A top-frame reload can rewrite <html> attributes; the adopted sheet must win.
+    document.documentElement.setAttribute('style', 'overflow: auto;')
+    assert.equal(
+      isPageScrollLocked(),
+      true,
+      'the adopted lock survives a replaced <html> style attribute',
+    )
+
+    btn.click()
+    await waitForScrollUnlock()
+    assert.equal(isPageScrollLocked(), false, 'closing the drawer releases the lock')
   })
 
   it('moves focus to the close button on open', () => {
