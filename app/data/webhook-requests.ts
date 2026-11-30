@@ -2,7 +2,7 @@ import { rawSql, sql, type Database } from 'remix/data-table'
 import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
-import { int8, queryRows, queryRow } from './rows.ts'
+import { int8, likePattern, queryRows, queryRow } from './rows.ts'
 
 const webhookRequestRowSchema = z.object({
   id: z.string(),
@@ -96,11 +96,11 @@ export async function listWebhookRequests(
   let params: unknown[] = []
   let paramIndex = 0
 
-  if (filter) {
+  let pattern = likePattern(filter)
+  if (pattern) {
     paramIndex++
     query += ` WHERE payload::text ILIKE $${paramIndex}`
-    let esc = filter.slice(0, 200).replace(/[%_\\]/g, '\\$&')
-    params.push(`%${esc}%`)
+    params.push(pattern)
   }
 
   paramIndex++

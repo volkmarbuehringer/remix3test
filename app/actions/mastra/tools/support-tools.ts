@@ -13,7 +13,7 @@ import {
 } from '../../../data/schema.ts'
 import { generatePdfBuffer } from '../../../utils/pdf-utils.ts'
 import type { TDocumentDefinitions } from 'pdfmake/interfaces.js'
-import { int8, queryRow, queryRows } from '../../../data/rows.ts'
+import { int8, likePattern, queryRow, queryRows } from '../../../data/rows.ts'
 import { parseIsoDateUtc } from '../../../utils/date-utils.ts'
 
 // ── Raw-read wire schemas ────────────────────────────────────────────
@@ -692,7 +692,7 @@ export const supportTools = {
       ),
     }),
     execute: async ({ query, senderId }) => {
-      let pattern = `%${query.replace(/[%_\\]/g, '\\$&')}%`
+      let pattern = likePattern(query) ?? '%%'
       let rows = await queryRows(
         db,
         senderId !== undefined

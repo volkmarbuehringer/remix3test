@@ -49,6 +49,7 @@ import { sendAccountDeletionEmail } from '../../../utils/send-email.ts'
 
 import { getPageSize, getPageSizeOverride, PAGE_SIZE_KEYS } from '../../../utils/get-page-size.ts'
 import { flashError } from '../../../utils/flash.ts'
+import { logEvent } from '../../../utils/log-event.ts'
 
 const USERS_PAGE_SIZE = 15
 
@@ -697,7 +698,10 @@ export default createController(routes.admin.users, {
             'admin',
           )
         } catch (err) {
-          context.logger?.('Failed to send account deletion email: ' + String(err))
+          logEvent(context.logger, 'error', 'admin.user_delete_email_failed', {
+            error: String(err),
+            user_id: id,
+          })
         }
       }
 
@@ -762,22 +766,28 @@ export default createController(routes.admin.users, {
         }
       }
       if (targetDisabled !== (user.disabled_at != null)) {
-        let now = targetDisabled ? Date.now() : null
-        await db.exec(
-          `UPDATE users SET disabled_at = $1, token_version = token_version + 1 WHERE id = $2`,
-          [now, id],
-        )
+        let now = Date.now()
+        // The state change and its audit row are one transaction: a privileged
+        // write must not commit without its audit entry. `updated_at` moves on
+        // every state change, matching the Mastra lock/unlock/cancel workflows;
+        // leaving it stale made the grid's timestamp disagree with the state.
+        await db.transaction(async (tx) => {
+          await tx.exec(
+            `UPDATE users SET disabled_at = $1, token_version = token_version + 1, updated_at = $2 WHERE id = $3`,
+            [targetDisabled ? now : null, now, id],
+          )
 
-        if (authIdentity) {
-          await logAdminAction(context.db, {
-            admin_user_id: authIdentity.id,
-            admin_email: authIdentity.email,
-            action_type: 'update',
-            target_type: 'users',
-            target_id: id,
-            details: { disabled_at: targetDisabled ? 'set' : 'cleared' },
-          })
-        }
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'update',
+              target_type: 'users',
+              target_id: id,
+              details: { disabled_at: targetDisabled ? 'set' : 'cleared' },
+            })
+          }
+        })
       }
 
       let qs = params.toString()

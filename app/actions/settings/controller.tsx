@@ -42,6 +42,7 @@ import { PageSizeCustomInput, PageSizeSelect } from '../../ui/page-size-control.
 import { buttonLink } from '../../ui/theme/button.ts'
 import { segmentedButton } from '../../ui/mixins/segmented.ts'
 import { flashSuccess } from '../../utils/flash.ts'
+import { logEvent } from '../../utils/log-event.ts'
 
 const changePasswordLimiter = createRateLimiter({ windowMs: 15_000, perUser: true, maxAttempts: 5 })
 
@@ -157,7 +158,10 @@ export default createController(routes.settings, {
           let deleted = await deleteUser(context.db, user.id)
           if (!deleted) throw new Error('Account deletion removed no rows')
         } catch (error) {
-          context.logger?.('Failed to delete own account: ' + String(error))
+          logEvent(context.logger, 'error', 'settings.account_delete_failed', {
+            error: String(error),
+            user_id: user.id,
+          })
           deleteAccountLimiter.reset(user.id)
           return context.render(
             <SettingsView
@@ -185,7 +189,10 @@ export default createController(routes.settings, {
               'self',
             )
           } catch (err) {
-            context.logger?.('Failed to send account deletion email: ' + String(err))
+            logEvent(context.logger, 'error', 'settings.deletion_email_failed', {
+              error: String(err),
+              user_id: user.id,
+            })
           }
         }
 

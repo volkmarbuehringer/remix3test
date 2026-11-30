@@ -46,6 +46,7 @@ import { renderAdminPage } from '../../../ui/admin-layout.tsx'
 import { renderGridFormError, type AdminGridErrorState } from '../../../ui/admin-grid-error.tsx'
 import { AdminListsPage } from '../../../ui/admin-lists-page.tsx'
 import { flashError, flashSuccess } from '../../../utils/flash.ts'
+import { logEvent } from '../../../utils/log-event.ts'
 
 const LISTS_PAGE_LIMIT = 10
 
@@ -418,7 +419,10 @@ export default createController(routes.admin.lists, {
         await db.delete(lists, { id })
       } catch (err) {
         if (process.env.NODE_ENV !== 'test') {
-          context.logger?.('Delete list failed: ' + String(err))
+          logEvent(context.logger, 'error', 'admin.list_delete_failed', {
+            error: String(err),
+            list_id: id,
+          })
         }
         flashError(context.session, 'Liste wird noch verwendet und kann nicht gelöscht werden.')
         return redirect(listsGridUrl(formData), 303)

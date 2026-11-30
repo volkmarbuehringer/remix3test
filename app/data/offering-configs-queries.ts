@@ -2,7 +2,7 @@ import { rawSql, sql, type Database } from 'remix/data-table'
 import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
-import { int8, queryRows, queryRow, int8Aggregate } from './rows.ts'
+import { int8, likePattern, queryRows, queryRow, int8Aggregate } from './rows.ts'
 
 export interface OfferingConfigRow {
   id: number
@@ -102,9 +102,6 @@ export interface ListOfferingConfigsOpts {
   filter?: string
 }
 
-/** Longest search value that still narrows anything; longer input is clamped. */
-const FILTER_MAX_LENGTH = 200
-
 /**
  * Builds the shared WHERE clause for the grid and its total count.
  *
@@ -119,10 +116,8 @@ function resourceFilterClause(filter: string | undefined): {
   where: string
   params: unknown[]
 } {
-  let value = filter?.trim()
-  if (!value) return { where: '', params: [] }
-  let clamped = value.length > FILTER_MAX_LENGTH ? value.slice(0, FILTER_MAX_LENGTH) : value
-  let pattern = `%${clamped.replace(/[%_\\]/g, '\\$&')}%`
+  let pattern = likePattern(filter)
+  if (!pattern) return { where: '', params: [] }
   return { where: ' WHERE (r.name ILIKE $1 OR r.description ILIKE $1)', params: [pattern] }
 }
 

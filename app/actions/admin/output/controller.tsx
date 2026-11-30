@@ -8,6 +8,7 @@ import { USERS_EXPORT_LIMIT, loadUsersPage, parseUsersQuery } from '../../../dat
 import { buildAdminUsersPdf } from '../../../utils/admin-users-pdf.ts'
 import { formatIsoDateUtc } from '../../../utils/date-utils.ts'
 import { pdfAttachmentResponse } from '../../../utils/pdf-utils.ts'
+import { logEvent } from '../../../utils/log-event.ts'
 import { renderUsersIndex } from '../users/controller.tsx'
 
 /**
@@ -62,7 +63,9 @@ export default createController(routes.admin.output, {
 
         return pdfAttachmentResponse(buffer, `benutzer-${formatIsoDateUtc()}.pdf`)
       } catch (error) {
-        context.logger?.(`Fehler beim Erstellen des Benutzer-PDFs: ${error}`)
+        logEvent(context.logger, 'error', 'pdf.admin_output_generation_failed', {
+          error: String(error),
+        })
         return new Response('Fehler beim Erstellen des PDFs.', { status: 500 })
       }
     },

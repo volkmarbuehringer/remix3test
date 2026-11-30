@@ -2,7 +2,7 @@ import { sql, rawSql, type SqlStatement, type Database } from 'remix/data-table'
 import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
-import { int8, queryRows, queryRow, int8Aggregate } from './rows.ts'
+import { int8, likePattern, queryRows, queryRow, int8Aggregate } from './rows.ts'
 import { envPositiveNumber } from '../config.ts'
 
 /** Hard cap on total BYTEA storage across all users (uploads live in the primary database). */
@@ -106,9 +106,9 @@ function whereStatement(userId?: number, filter?: string, kind?: UploadKind): Sq
     } else {
       // Escape LIKE metacharacters so a filter cannot broaden the search with
       // `%`/`_` (the value is bound, so this is search semantics, not injection).
-      let escaped = trimmed.replace(/[%_\\]/g, '\\$&')
+      let pattern = likePattern(trimmed)
       conditions.push('(filename ILIKE ? OR mime_type ILIKE ?)')
-      values.push(`%${escaped}%`, `%${escaped}%`)
+      values.push(pattern, pattern)
     }
   }
   if (conditions.length === 0) return rawSql('')

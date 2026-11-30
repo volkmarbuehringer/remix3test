@@ -29,6 +29,7 @@ import { AppointmentPage } from '../../ui/appointment-page.tsx'
 import { AppointTypePanel } from '../../ui/appointtype-panel.browser.tsx'
 import { appointmentChannel } from '../../utils/appointments-sse.ts'
 import { createRateLimiter } from '../../utils/rate-limiter.ts'
+import { envPositiveNumber } from '../../config.ts'
 import { issuesToFieldErrors, trimmedText } from '../../utils/schema-utils.ts'
 import { requireAuth } from '../../middleware/auth.ts'
 import { fragmentResponseInit } from '../../utils/fragment-response.ts'
@@ -40,10 +41,7 @@ const MINIMUM_DURATION = 15
 
 // ── Appointment ──
 
-const RATE_LIMIT_MS =
-  process.env.APPOINTMENT_RATE_LIMIT_MS !== undefined
-    ? Number(process.env.APPOINTMENT_RATE_LIMIT_MS)
-    : 1000
+const RATE_LIMIT_MS = envPositiveNumber('APPOINTMENT_RATE_LIMIT_MS', 1000)
 const appointmentCreateLimiter = createRateLimiter({ windowMs: RATE_LIMIT_MS, perUser: true })
 const appointmentUpdateLimiter = createRateLimiter({ windowMs: RATE_LIMIT_MS, perUser: true })
 const appointmentDeleteLimiter = createRateLimiter({ windowMs: RATE_LIMIT_MS, perUser: true })

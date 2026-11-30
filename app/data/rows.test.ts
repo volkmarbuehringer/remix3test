@@ -5,7 +5,7 @@ import { z } from 'zod/v4'
 
 import { db, initializeAppDatabase } from '../db.ts'
 import { runWithRequestSignal } from '../utils/request-signal.ts'
-import { queryRows, queryRow, int8Aggregate, RawRowError } from './rows.ts'
+import { queryRows, queryRow, int8Aggregate, likePattern, RawRowError } from './rows.ts'
 
 async function createTestUser(): Promise<number> {
   let result = await db.exec(
@@ -24,6 +24,28 @@ const userRowSchema = z.object({
   id: z.number(),
   email: z.string(),
   name: z.string(),
+})
+
+describe('likePattern', () => {
+  it('returns undefined for an unset, blank, or whitespace-only term', () => {
+    assert.equal(likePattern(undefined), undefined)
+    assert.equal(likePattern(null), undefined)
+    assert.equal(likePattern(''), undefined)
+    assert.equal(likePattern('   '), undefined)
+  })
+
+  it('wraps a literal substring and escapes LIKE metacharacters', () => {
+    assert.equal(likePattern('admin'), '%admin%')
+    assert.equal(likePattern('john_doe@x.com'), '%john\\_doe@x.com%')
+    assert.equal(likePattern('100%'), '%100\\%%')
+    assert.equal(likePattern('a\\b'), '%a\\\\b%')
+  })
+
+  it('trims and clamps the term so every grid searches the same bounded value', () => {
+    assert.equal(likePattern('  admin  '), '%admin%')
+    assert.equal(likePattern('x'.repeat(250)), `%${'x'.repeat(200)}%`)
+    assert.equal(likePattern('x'.repeat(50), { maxLength: 10 }), `%${'x'.repeat(10)}%`)
+  })
 })
 
 describe('queryRows / queryRow', () => {

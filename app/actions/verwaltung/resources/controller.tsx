@@ -11,6 +11,7 @@ import { parseOffsetParam } from '../../../utils/query-params.ts'
 import { isConstraintViolation } from '../../../utils/db-errors.ts'
 import { logAdminAction } from '../../../data/audit-log.ts'
 import { resources, type Resource } from '../../../data/schema.ts'
+import { likePattern } from '../../../data/rows.ts'
 import type { AppContext } from '../../../types/context.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
 import { requireAdmin } from '../../../middleware/admin.ts'
@@ -75,10 +76,7 @@ type Undefinable<T> = { [K in keyof T]: T[K] | undefined }
  * characters — mirrors `admin-users.ts` / `admin-lists.ts`.
  */
 function resourcesSearchPattern(filter: string | undefined): string | undefined {
-  let value = filter?.trim()
-  if (!value) return undefined
-  let clamped = value.length > 200 ? value.slice(0, 200) : value
-  return `%${clamped.replace(/[%_\\]/g, '\\$&')}%`
+  return likePattern(filter)
 }
 
 /**

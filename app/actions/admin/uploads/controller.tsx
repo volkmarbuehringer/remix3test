@@ -107,6 +107,7 @@ import { buildZipArchive } from '../../../utils/zip.ts'
 import { attachmentDisposition } from '../../../utils/content-disposition.ts'
 import { buildUploadsPdf } from '../../../utils/uploads-pdf.ts'
 import { pdfAttachmentResponse } from '../../../utils/pdf-utils.ts'
+import { logEvent } from '../../../utils/log-event.ts'
 import { PageSection, panelCss } from '../../../ui/page-primitives.tsx'
 import { CsrfTokenInput } from '../../../ui/csrf-token-input.tsx'
 import { getCurrentUser } from '../../../utils/context.ts'
@@ -464,7 +465,9 @@ export default createController(routes.admin.uploads, {
         })
         return pdfAttachmentResponse(buffer, `dateien-${formatIsoDateUtc()}.pdf`)
       } catch (error) {
-        context.logger?.(`Fehler beim Erstellen des Datei-PDFs: ${error}`)
+        logEvent(context.logger, 'error', 'pdf.uploads_generation_failed', {
+          error: String(error),
+        })
         return new Response('Fehler beim Erstellen des PDFs.', { status: 500 })
       }
     },

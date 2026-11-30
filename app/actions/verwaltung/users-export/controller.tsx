@@ -10,6 +10,7 @@ import { listUserSummariesByDateRange } from '../../../data/users-export.ts'
 import { renderVerwaltungPage } from '../../../ui/verwaltung-layout.tsx'
 import { UsersExportPage } from '../../../ui/users-export-page.tsx'
 import { pdfAttachmentResponse } from '../../../utils/pdf-utils.ts'
+import { logEvent } from '../../../utils/log-event.ts'
 import { buildUserSummaryPdf } from '../../../utils/user-summary-pdf.ts'
 import { issuesToFieldErrors, readFormFieldValues } from '../../../utils/schema-utils.ts'
 import { MS_PER_DAY, formatUtcPeriodDayDE, parseIsoDateUtc } from '../../../utils/date-utils.ts'
@@ -100,7 +101,9 @@ async function downloadUsersExport(
       `benutzer-export-${result.value.startDate}_${result.value.endDate}.pdf`,
     )
   } catch (error) {
-    context.logger?.(`Fehler beim Erstellen des Benutzer-Export-PDFs: ${error}`)
+    logEvent(context.logger, 'error', 'pdf.users_export_generation_failed', {
+      error: String(error),
+    })
     return new Response('Fehler beim Erstellen des PDFs.', { status: 500 })
   }
 }

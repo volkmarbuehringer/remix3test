@@ -2,7 +2,7 @@ import { rawSql, type Database } from 'remix/data-table'
 import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
-import { int8, int8Aggregate, queryRow, queryRows } from './rows.ts'
+import { int8, int8Aggregate, likePattern, queryRow, queryRows } from './rows.ts'
 
 export interface AdminMessageRow {
   id: number
@@ -31,15 +31,6 @@ const adminMessageWireSchema = z.object({
   content: z.string(),
   created_at: int8,
 })
-
-/**
- * Escape LIKE wildcards so a search is treated as a literal substring, then
- * wrap it for a `%…%` match. Shared by the list and count queries so the grid
- * and its result total can never disagree about what the filter matches.
- */
-function likePattern(filter: string | undefined): string | undefined {
-  return filter ? `%${filter.replace(/[%_\\]/g, '\\$&')}%` : undefined
-}
 
 const messagesFilterWhere = (placeholder: string): string =>
   `WHERE (m.content ILIKE ${placeholder} OR u.name ILIKE ${placeholder})`

@@ -48,13 +48,12 @@ import {
   deleteAppointmentRecord,
 } from '../../data/appointments.ts'
 import { flashSuccess } from '../../utils/flash.ts'
+import { envPositiveNumber, isProduction } from '../../config.ts'
 
 const CACHE_TTL_MS = 60_000
 let resourcesCache: { data: ResourceOption[]; expiresAt: number } | null = null
 
-const RATE_LIMIT_MS =
-  Number(process.env.APPOINTMENT_RATE_LIMIT_MS) ||
-  (process.env.NODE_ENV === 'production' ? 1000 : 0)
+const RATE_LIMIT_MS = envPositiveNumber('APPOINTMENT_RATE_LIMIT_MS', isProduction ? 1000 : 0)
 const createLimiter = createRateLimiter({ windowMs: RATE_LIMIT_MS, perUser: true })
 const deleteLimiter = createRateLimiter({ windowMs: RATE_LIMIT_MS, perUser: true })
 

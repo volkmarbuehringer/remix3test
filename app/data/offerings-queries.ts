@@ -2,7 +2,7 @@ import { rawSql, sql, type Database, type SqlStatement } from 'remix/data-table'
 import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 import { getPeriodRange, getTodayUtcMidnight } from '../utils/date-utils.ts'
-import { int8, queryRows, queryRow, int8Aggregate } from './rows.ts'
+import { int8, likePattern, queryRows, queryRow, int8Aggregate } from './rows.ts'
 
 const offeringRowSchema = z.object({
   id: z.number(),
@@ -62,9 +62,8 @@ function offeringsWhereStatement(opts: {
   let conditions: string[] = []
   let values: unknown[] = []
 
-  if (opts.filter) {
-    let escaped = opts.filter.slice(0, 200).replace(/[%_\\]/g, '\\$&')
-    let searchPattern = `%${escaped}%`
+  let searchPattern = likePattern(opts.filter)
+  if (searchPattern) {
     conditions.push(`(${OFFERINGS_SEARCH_COLUMNS.map((col) => `${col} ILIKE ?`).join(' OR ')})`)
     values.push(searchPattern, searchPattern)
   }

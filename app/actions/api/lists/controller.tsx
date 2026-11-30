@@ -9,13 +9,14 @@ import { parseId } from '../../../utils/ids.ts'
 import { parseOffsetParam } from '../../../utils/query-params.ts'
 import { trimmedText } from '../../../utils/schema-utils.ts'
 import { routes } from '../../../routes.ts'
+import { listItemSchema } from '../../lists/list-input.ts'
 import {
   getAllLists,
   getListById,
   createList,
   patchList,
   deleteList,
-  LIST_ITEM_LABEL_MAX_CHARS,
+  type ListItemInput,
 } from '../../../data/lists.ts'
 
 const apiListsLimiter = createRateLimiter({ windowMs: 60_000, perUser: true, maxAttempts: 60 })
@@ -29,11 +30,6 @@ function apiListsRateLimit(): Middleware {
     return next()
   }
 }
-
-const listItemSchema = s.object({
-  id: s.string(),
-  label: s.string().pipe(maxLength(LIST_ITEM_LABEL_MAX_CHARS)),
-})
 
 const listsSaveSchema = s.object({
   title: s.optional(trimmedText().pipe(maxLength(200))),
@@ -147,7 +143,7 @@ export default createController(routes.apiLists, {
       let partial: {
         title?: string
         description: string
-        items: Array<{ id: string; label: string }>
+        items: ListItemInput[]
       } = {
         description,
         items,

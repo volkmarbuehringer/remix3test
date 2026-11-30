@@ -3,7 +3,7 @@ import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
 import { listItemsArray } from './list-json.ts'
-import { int8, int8Aggregate, queryRow, queryRows } from './rows.ts'
+import { int8, int8Aggregate, likePattern, queryRow, queryRows } from './rows.ts'
 
 const listWireSchema = z.object({
   id: z.number(),
@@ -112,8 +112,7 @@ export function isListItemFilter(value: string | undefined | null): value is Lis
  * can never disagree about what the filter matches.
  */
 export function listsSearchPattern(filter?: string | null): string {
-  let value = filter ? (filter.length > 200 ? filter.slice(0, 200) : filter) : ''
-  return value ? `%${value.replace(/[%_\\]/g, '\\$&')}%` : '%%'
+  return likePattern(filter) ?? '%%'
 }
 
 /**

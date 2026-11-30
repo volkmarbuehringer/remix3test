@@ -177,6 +177,76 @@ describe('API Lists controller', () => {
     assert.equal(body.description, 'Updated API list')
   })
 
+  it('PUT /api/lists/:id preserves item metadata when a client round-trips GET', async () => {
+    let createResponse = await router.fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({
+        description: 'Metadata round-trip',
+        items: [
+          {
+            id: 'm1',
+            label: 'Keep metadata',
+            done: true,
+            priority: 'high',
+            due: '2026-12-01',
+            tags: ['round-trip'],
+            updatedAt: 123,
+          },
+        ],
+      }),
+    })
+    assert.equal(createResponse.status, 200)
+    let created = await createResponse.json()
+
+    let getBefore = await router.fetch(`${API_URL}/${created.id}`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+    assert.equal(getBefore.status, 200)
+    let beforeBody = await getBefore.json()
+    assert.deepEqual(beforeBody.items[0], {
+      id: 'm1',
+      label: 'Keep metadata',
+      done: true,
+      priority: 'high',
+      due: '2026-12-01',
+      tags: ['round-trip'],
+      updatedAt: 123,
+    })
+
+    // PUT replaces the item array. A client that reads the list and writes it
+    // back unchanged must not lose the per-item metadata the schema does not
+    // expose.
+    let putResponse = await router.fetch(`${API_URL}/${created.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({
+        description: 'Metadata round-trip updated',
+        items: beforeBody.items,
+      }),
+    })
+    assert.equal(putResponse.status, 200)
+
+    let getAfter = await router.fetch(`${API_URL}/${created.id}`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+    assert.equal(getAfter.status, 200)
+    let afterBody = await getAfter.json()
+    assert.equal(afterBody.description, 'Metadata round-trip updated')
+    assert.deepEqual(afterBody.items[0], beforeBody.items[0])
+
+    await router.fetch(`${API_URL}/${created.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+  })
+
   it('PUT /api/lists/9999999 returns 404', async () => {
     let response = await router.fetch(`${API_URL}/9999999`, {
       method: 'PUT',

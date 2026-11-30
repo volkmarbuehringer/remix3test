@@ -35,6 +35,7 @@ import { connectionIp } from '../../utils/request-ip.ts'
 import { getPublicOrigin } from '../../utils/public-origin.ts'
 import { logSecurityEvent } from '../../data/security-events.ts'
 import { getCurrentUserSafely } from '../../utils/context.ts'
+import { logEvent } from '../../utils/log-event.ts'
 
 import {
   LoginPage,
@@ -271,7 +272,10 @@ export const authRegister = createController(routes.auth.register, {
             verificationUrl,
           )
         } catch (err) {
-          context.logger?.('Failed to send verification email: ' + String(err))
+          logEvent(context.logger, 'error', 'auth.verification_email_failed', {
+            error: String(err),
+            user_id: user.id,
+          })
           return context.render(
             <RegisterPage
               error="Die Bestätigungs-E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es später erneut."
@@ -309,7 +313,9 @@ async function respondAlreadyRegistered(
     try {
       await sendAlreadyRegisteredEmail(context.mailer, existing)
     } catch (err) {
-      context.logger?.('Failed to send already-registered email: ' + String(err))
+      logEvent(context.logger, 'error', 'auth.already_registered_email_failed', {
+        error: String(err),
+      })
     }
   }
   return redirect(routes.auth.registerSent.href(), 303)
@@ -387,7 +393,10 @@ export const authForgotten = createController(routes.auth.forgotten, {
             resetUrl,
           )
         } catch (err) {
-          context.logger?.('Failed to send password reset email: ' + String(err))
+          logEvent(context.logger, 'error', 'auth.password_reset_email_failed', {
+            error: String(err),
+            user_id: user.id,
+          })
         }
       }
 

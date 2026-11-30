@@ -1020,6 +1020,48 @@ describe('Admin Users Controller', () => {
       assert.ok(result.rows[0]?.disabled_at != null, 'disabled_at should be set')
     })
 
+    it('bumps updated_at and writes a strict audit row on toggle', async () => {
+      let email = `test-toggle-timestamp-${Date.now()}@example.com`
+      let id = await createTestUser(email)
+      assert.ok(id, 'test user must be created')
+      await pool.query('UPDATE users SET updated_at = $1 WHERE id = $2', [11_111, id])
+
+      let body = new URLSearchParams({
+        _csrf: adminCsrfToken,
+        _offset: '0',
+        _sort: 'name',
+        _order: 'asc',
+        _filter: '',
+        desired_disabled: 'true',
+      })
+      let response = await router.fetch(`${BASE}/admin/users/${id}/toggle-disabled`, {
+        method: 'POST',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': adminCsrfToken,
+        },
+        body: body.toString(),
+      })
+      assert.equal(response.status, 303)
+
+      let result = await pool.query('SELECT disabled_at, updated_at FROM users WHERE id = $1', [id])
+      assert.ok(result.rows[0]?.disabled_at != null, 'disabled_at should be set')
+      assert.ok(
+        Number(result.rows[0]?.updated_at) > 11_111,
+        'the toggle must bump updated_at like every other user-state writer',
+      )
+
+      let audit = await pool.query(
+        `SELECT details FROM audit_logs
+         WHERE target_type = 'users' AND target_id = $1
+         ORDER BY id DESC LIMIT 1`,
+        [id],
+      )
+      assert.equal(audit.rows.length, 1, 'the toggle must write an audit row')
+      assert.equal(audit.rows[0]?.details?.disabled_at, 'set', 'audit must record the new state')
+    })
+
     it('applies the desired disabled state idempotently', async () => {
       let email = `test-toggle-idempotent-${Date.now()}@example.com`
       let id = await createTestUser(email)

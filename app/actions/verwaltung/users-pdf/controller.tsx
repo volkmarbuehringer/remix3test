@@ -6,6 +6,7 @@ import { requireAuth } from '../../../middleware/auth.ts'
 import { requireAdmin } from '../../../middleware/admin.ts'
 import { listUserSummaries } from '../../../data/users-pdf.ts'
 import { pdfAttachmentResponse } from '../../../utils/pdf-utils.ts'
+import { logEvent } from '../../../utils/log-event.ts'
 import { buildUserSummaryPdf } from '../../../utils/user-summary-pdf.ts'
 
 const FRAME_DOWNLOAD_PARAM = 'frameDownload'
@@ -42,7 +43,9 @@ export default createController(routes.verwaltung.usersPdf, {
         let filename = `benutzeruebersicht-${new Date().toISOString().split('T')[0]}.pdf`
         return pdfAttachmentResponse(buffer, filename)
       } catch (error) {
-        context.logger?.(`Fehler beim Erstellen des Benutzer-PDFs: ${error}`)
+        logEvent(context.logger, 'error', 'pdf.users_generation_failed', {
+          error: String(error),
+        })
         return new Response('Fehler beim Erstellen des PDFs.', { status: 500 })
       }
     },

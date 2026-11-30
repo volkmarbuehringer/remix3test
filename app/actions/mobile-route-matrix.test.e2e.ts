@@ -1,4 +1,4 @@
-import { before, describe, it, type TestContext } from 'remix/test'
+import { after, before, describe, it, type TestContext } from 'remix/test'
 import * as assert from 'remix/assert'
 import { createTestServer } from 'remix/node-fetch-server/test'
 import type { Page } from 'playwright'
@@ -6,8 +6,10 @@ import type { Page } from 'playwright'
 import { router } from '../test-router.ts'
 import { routes } from '../routes.ts'
 import { initializeAppDatabase } from '../db.ts'
+import { pool } from '../../test/pool.ts'
 import { createAuthCookieWithCsrfForUser } from '../../test/utils.ts'
-import { assertMobilePage } from '../../test/responsive.ts'
+import { assertMobileCards, assertMobilePage } from '../../test/responsive.ts'
+import { __setTestChatlogFixtures } from './admin/chatlog/controller.tsx'
 
 // ---------------------------------------------------------------------------
 // Cross-route mobile layout smoke matrix.
@@ -19,6 +21,12 @@ import { assertMobilePage } from '../../test/responsive.ts'
 // test/responsive.ts. Page-specific interaction coverage stays in the feature
 // e2e files; this matrix catches page-level overflow and clipping that isolated
 // component tests cannot see.
+//
+// Every grid also asserts the stacked-card contract here. Before this matrix
+// covered them, only clients and users had a shared `assertMobileCards` guard;
+// a `SortHeader`/`GridTable` refactor could have silently broken the other
+// grids' card layouts. The fixture rows below make the two-row card assertions
+// meaningful on pages whose tables start empty.
 // ---------------------------------------------------------------------------
 
 interface MobilePageCase {
@@ -26,6 +34,8 @@ interface MobilePageCase {
   path: string
   ready: string
   noHorizontalScroll?: string[]
+  /** Table element that must switch to the shared stacked-card layout. */
+  table?: string
 }
 
 const CASES: MobilePageCase[] = [
@@ -47,6 +57,7 @@ const CASES: MobilePageCase[] = [
     path: routes.appointmentsNew.index.href(),
     ready: '[data-appointments-table]',
     noHorizontalScroll: ['[data-appointments-table]'],
+    table: '[data-appointments-table]',
   },
   { name: 'admin dashboard', path: routes.admin.index.href(), ready: 'main' },
   {
@@ -54,18 +65,21 @@ const CASES: MobilePageCase[] = [
     path: routes.admin.chatlog.index.href(),
     ready: '[data-chatlog-table]',
     noHorizontalScroll: ['[data-chatlog-table]'],
+    table: '[data-chatlog-table]',
   },
   {
     name: 'admin messages',
     path: routes.admin.messages.index.href(),
     ready: '[data-messages-table]',
     noHorizontalScroll: ['[data-messages-table]'],
+    table: '[data-messages-table]',
   },
   {
     name: 'admin lists',
     path: routes.admin.lists.index.href(),
     ready: '[data-lists-table]',
     noHorizontalScroll: ['[data-lists-table]'],
+    table: '[data-lists-table]',
   },
   {
     name: 'admin uploads',
@@ -83,6 +97,7 @@ const CASES: MobilePageCase[] = [
     path: routes.admin.webhookRequests.index.href(),
     ready: '[data-grid-scroll]',
     noHorizontalScroll: ['[data-grid-scroll]'],
+    table: '[data-webhook-requests-table]',
   },
   {
     name: 'admin agent events',
@@ -100,24 +115,28 @@ const CASES: MobilePageCase[] = [
     path: routes.verwaltung.offerings.index.href(),
     ready: '[data-offerings-table]',
     noHorizontalScroll: ['[data-grid-scroll]'],
+    table: '[data-offerings-table]',
   },
   {
     name: 'verwaltung appointments',
     path: routes.verwaltung.appointments.index.href(),
     ready: '[data-appointments-table]',
     noHorizontalScroll: ['[data-grid-scroll]'],
+    table: '[data-appointments-table]',
   },
   {
     name: 'verwaltung resources',
     path: routes.verwaltung.resources.index.href(),
     ready: '[data-resources-table]',
     noHorizontalScroll: ['[data-grid-scroll]'],
+    table: '[data-resources-table]',
   },
   {
     name: 'verwaltung offering configs',
     path: routes.verwaltung.offeringConfigs.index.href(),
     ready: '[data-offering-configs-table]',
     noHorizontalScroll: ['[data-grid-scroll]'],
+    table: '[data-offering-configs-table]',
   },
   {
     name: 'verwaltung report1',
@@ -133,6 +152,13 @@ const CASES: MobilePageCase[] = [
   { name: 'datenschutz', path: '/datenschutz', ready: 'main' },
 ]
 
+/**
+ * Per-run token keeps fixture rows isolated from a parallel project (Chromium
+ * and Firefox run this file against the same database) and lets cleanup delete
+ * only this run's rows.
+ */
+const TOKEN = `[MOBILE-MATRIX ${Date.now()}-${Math.random().toString(36).slice(2, 8)}]`
+
 async function openAdminPage(t: TestContext): Promise<Page> {
   let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
   assert.ok(auth?.cookie, 'admin session must be created')
@@ -145,15 +171,127 @@ async function openAdminPage(t: TestContext): Promise<Page> {
   return page
 }
 
+async function seedGridFixtures(): Promise<void> {
+  let admin = await pool.query<{ id: number }>(
+    "SELECT id FROM users WHERE email = 'admin@newapp.com'",
+  )
+  let adminId = admin.rows[0]?.id
+  assert.ok(adminId, 'seeded admin user must exist')
+
+  let resource = await pool.query<{ id: number }>('SELECT id FROM resources ORDER BY id LIMIT 1')
+  let resourceId = resource.rows[0]?.id
+  assert.ok(resourceId, 'seeded resource must exist')
+
+  let now = Date.now()
+  let tomorrow = new Date()
+  tomorrow.setUTCHours(0, 0, 0, 0)
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
+  let day = tomorrow.getTime()
+
+  // Two future appointments: /appointments/new filters by owner and pending
+  // date, while /verwaltung/appointments lists every row. Non-overlapping
+  // ranges keep the no_overlapping_seats exclusion constraint satisfied.
+  await pool.query(
+    `INSERT INTO appointments (user_id, resource_id, title, date, during, created_at, updated_at)
+     VALUES
+       ($1, $2, $3, $4, int4range(600, 660, '[)'), $5, $5),
+       ($1, $2, $6, $4, int4range(660, 720, '[)'), $5, $5)`,
+    [adminId, resourceId, `${TOKEN} A`, day, now, `${TOKEN} B`],
+  )
+
+  // Two owned lists so the two-column admin lists editor renders cards.
+  await pool.query(
+    `INSERT INTO lists (list, title, description, user_id, created_at, updated_at)
+     VALUES
+       ($1::jsonb, $2, $3, $4, $5, $5),
+       ($1::jsonb, $6, $7, $4, $5, $5)`,
+    [
+      JSON.stringify([{ id: 'matrix-a', label: 'Widget' }]),
+      `${TOKEN} Liste A`,
+      'Mobile matrix fixture A',
+      adminId,
+      now,
+      `${TOKEN} Liste B`,
+      'Mobile matrix fixture B',
+    ],
+  )
+
+  // Two webhook rows so the payload grid has cards to assert.
+  await pool.query(
+    `INSERT INTO webhook_requests (payload, headers, source_ip, created_at)
+     VALUES
+       ($1::jsonb, '{}'::jsonb, $3, $4),
+       ($2::jsonb, '{}'::jsonb, $3, $4)`,
+    [
+      JSON.stringify({ event: 'mobile-matrix-a' }),
+      JSON.stringify({ event: 'mobile-matrix-b' }),
+      TOKEN,
+      now,
+    ],
+  )
+
+  // Chatlog reads Mastra memory; the controller exposes a test-only fixture
+  // seam, which works because the Playwright server runs in this process.
+  __setTestChatlogFixtures({
+    threads: [
+      {
+        id: 'mobile-matrix-a',
+        resourceId: String(adminId),
+        createdAt: now - 1_000,
+        updatedAt: now,
+      },
+      {
+        id: 'mobile-matrix-b',
+        resourceId: 'legacy-matrix',
+        createdAt: now - 2_000,
+        updatedAt: now - 1_000,
+      },
+    ],
+    previews: new Map([
+      [
+        'mobile-matrix-a',
+        {
+          preview: 'Mobile matrix thread A',
+          previewFull: 'Mobile matrix thread A',
+          messageCount: 2,
+        },
+      ],
+      [
+        'mobile-matrix-b',
+        {
+          preview: 'Mobile matrix thread B',
+          previewFull: 'Mobile matrix thread B',
+          messageCount: 1,
+        },
+      ],
+    ]),
+  })
+}
+
+async function cleanGridFixtures(): Promise<void> {
+  __setTestChatlogFixtures(undefined)
+  await pool.query('DELETE FROM appointments WHERE title LIKE $1', [`${TOKEN}%`])
+  await pool.query('DELETE FROM lists WHERE title LIKE $1', [`${TOKEN}%`])
+  await pool.query('DELETE FROM webhook_requests WHERE source_ip = $1', [TOKEN])
+}
+
 describe('mobile route matrix', () => {
   before(async () => {
     await initializeAppDatabase()
+    await seedGridFixtures()
+  })
+
+  after(async () => {
+    await cleanGridFixtures()
   })
 
   for (let pageCase of CASES) {
     it(`${pageCase.name} fits a 390px viewport`, async (t) => {
       let page = await openAdminPage(t)
       await assertMobilePage(page, pageCase)
+      if (pageCase.table) {
+        await assertMobileCards(page, pageCase.table)
+      }
     })
   }
 })

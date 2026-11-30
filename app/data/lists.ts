@@ -2,7 +2,7 @@ import { rawSql, type Database } from 'remix/data-table'
 import { z } from 'zod/v4'
 
 import { listItemsArray, toListItems, type ItemPriority, type ListItem } from './list-json.ts'
-import { int8, queryRows } from './rows.ts'
+import { int8, likePattern, queryRows } from './rows.ts'
 import { lists } from './schema.ts'
 
 /**
@@ -149,14 +149,12 @@ export async function getAllLists(
   let offset = Math.max(0, options.offset ?? 0)
   let limit = Math.max(1, Math.min(options.limit ?? 20, 100))
   let rawFilter = options.filter
+  let searchPattern = likePattern(rawFilter)
 
   let rows: ListRow[]
   let hasMore: boolean
 
-  if (rawFilter) {
-    let filter = rawFilter.length > 200 ? rawFilter.slice(0, 200) : rawFilter
-    let esc = filter.replace(/[%_\\]/g, '\\$&')
-    let searchPattern = `%${esc}%`
+  if (searchPattern) {
     let args: unknown[] = [searchPattern, limit + 1, offset]
     let ownerClause = ''
     if (userId != null) {
@@ -224,6 +222,7 @@ export async function getListSummaries(
   let offset = Math.max(0, options.offset ?? 0)
   let limit = Math.max(1, Math.min(options.limit ?? 20, 100))
   let rawFilter = options.filter
+  let searchPattern = likePattern(rawFilter)
   let orderBy =
     options.sort === 'name'
       ? "LOWER(COALESCE(NULLIF(title, ''), description, '')) ASC, id ASC"
@@ -235,10 +234,7 @@ export async function getListSummaries(
   let hasMore: boolean
   let total: number
 
-  if (rawFilter) {
-    let filter = rawFilter.length > 200 ? rawFilter.slice(0, 200) : rawFilter
-    let esc = filter.replace(/[%_\\]/g, '\\$&')
-    let searchPattern = `%${esc}%`
+  if (searchPattern) {
     let args: unknown[] = [searchPattern, limit + 1, offset]
     let ownerClause = ''
     let countArgs: unknown[] = [searchPattern]

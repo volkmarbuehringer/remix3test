@@ -1,6 +1,7 @@
 import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 import type { RequestContext } from 'remix/router'
+import { Logger } from 'remix/middleware/logger'
 
 import { requestLogger } from './root.ts'
 
@@ -55,6 +56,27 @@ describe('requestLogger', () => {
 
     console.log = origLog
     assert.equal(lines.length, 0)
+  })
+
+  it('preserves the level of a structured app log line', async () => {
+    let lines: string[] = []
+    let origLog = console.log
+    console.log = (msg: unknown) => {
+      lines.push(String(msg))
+    }
+
+    let mw = requestLogger()
+    let ctx = context('https://test/admin/users')
+    await mw(ctx, async () => new Response('ok', { status: 200 }))
+    lines.length = 0
+
+    ctx.get(Logger)!(JSON.stringify({ level: 'error', event: 'app.failure', error: 'boom' }))
+
+    console.log = origLog
+    assert.equal(lines.length, 1)
+    let entry = JSON.parse(lines[0]!) as Record<string, unknown>
+    assert.equal(entry.level, 'error', 'an error line must not be downgraded to info')
+    assert.equal(entry.event, 'app.failure')
   })
 
   it('warns for failing asset requests', async () => {

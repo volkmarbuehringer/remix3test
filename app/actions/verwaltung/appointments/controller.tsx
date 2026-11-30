@@ -14,6 +14,7 @@ import { isSlotBookable, listOfferingsByDayRange } from '../../../data/appointof
 import { parseDuring } from '../../../utils/during.ts'
 import * as s from 'remix/data-schema'
 import { createRateLimiter } from '../../../utils/rate-limiter.ts'
+import { envPositiveNumber } from '../../../config.ts'
 import { appointmentChannel } from '../../../utils/appointments-sse.ts'
 import { appointmentSaveSchema, APPOINTMENT_FORM_KEYS } from '../../../utils/appointment-schema.ts'
 import { issuesToFieldErrors, readFormFieldValues } from '../../../utils/schema-utils.ts'
@@ -56,10 +57,7 @@ const APPOINTMENTS_ICS_LIMIT = 10_000
 
 const FRAME_DOWNLOAD_PARAM = 'frameDownload'
 
-const APPOINTMENTS_RATE_LIMIT_MS =
-  process.env.ADMIN_APPOINTMENT_RATE_LIMIT_MS !== undefined
-    ? Number(process.env.ADMIN_APPOINTMENT_RATE_LIMIT_MS)
-    : 1000
+const APPOINTMENTS_RATE_LIMIT_MS = envPositiveNumber('ADMIN_APPOINTMENT_RATE_LIMIT_MS', 1000)
 const appointmentsCreateLimiter = createRateLimiter({
   windowMs: APPOINTMENTS_RATE_LIMIT_MS,
   perUser: true,

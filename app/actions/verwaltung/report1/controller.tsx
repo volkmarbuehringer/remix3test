@@ -13,6 +13,7 @@ import { getPageSize, getPageSizeOverride, PAGE_SIZE_KEYS } from '../../../utils
 import type { PageSizeKey } from '../../../utils/get-page-size.ts'
 import { monthNameDE } from '../../../utils/date-utils.ts'
 import { pdfAttachmentResponse } from '../../../utils/pdf-utils.ts'
+import { logEvent } from '../../../utils/log-event.ts'
 import { buildReport1Pdf } from '../../../utils/report1-pdf.ts'
 
 import { AdminReport1Page } from '../../../ui/admin-report1-page.tsx'
@@ -235,7 +236,9 @@ export default createController(routes.verwaltung.report1, {
         let filename = `monatsauswertung-${query.year}-${String(query.month).padStart(2, '0')}.pdf`
         return pdfAttachmentResponse(buffer, filename)
       } catch (error) {
-        context.logger?.(`Fehler beim Erstellen der Monatsauswertung: ${error}`)
+        logEvent(context.logger, 'error', 'pdf.report1_generation_failed', {
+          error: String(error),
+        })
         return new Response('Fehler beim Erstellen des PDFs.', { status: 500 })
       }
     },

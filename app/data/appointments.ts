@@ -4,7 +4,7 @@ import { z } from 'zod/v4'
 
 import { appointments, type Appointment } from './schema.ts'
 import { isExclusionConstraintError } from '../utils/db-errors.ts'
-import { int8, queryRows, queryRow } from './rows.ts'
+import { int8, likePattern, queryRows, queryRow } from './rows.ts'
 import {
   isDateInPast,
   isWithinHours,
@@ -385,10 +385,9 @@ export async function listAppointments(
     }
   }
 
-  if (filter && filter.length <= 200) {
+  let searchPattern = likePattern(filter)
+  if (searchPattern) {
     paramIndex++
-    let esc = filter.slice(0, 200).replace(/[%_\\]/g, '\\$&')
-    let searchPattern = `%${esc}%`
     let conditions = ADMIN_SEARCH_COLUMNS.map((col) => `${col} ILIKE $${paramIndex}`)
     addWhere(`(${conditions.join(' OR ')})`)
     params.push(searchPattern)

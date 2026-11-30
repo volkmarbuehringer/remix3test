@@ -2,7 +2,7 @@ import { rawSql, sql, type Database } from 'remix/data-table'
 import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
-import { queryRows, int8Aggregate } from './rows.ts'
+import { likePattern, queryRows, int8Aggregate } from './rows.ts'
 
 const report1RowSchema = z.object({
   user_id: z.number(),
@@ -97,11 +97,11 @@ export async function runReport1(
     params.push(selectedUserId)
   }
 
-  if (filter && filter.length <= 200) {
+  let searchPattern = likePattern(filter)
+  if (searchPattern) {
     paramIndex++
-    let esc = filter.slice(0, 200).replace(/[%_\\]/g, '\\$&')
     conditions.push(`u.name ILIKE $${paramIndex}`)
-    params.push(`%${esc}%`)
+    params.push(searchPattern)
   }
 
   if (conditions.length > 0) {

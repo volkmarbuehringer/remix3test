@@ -9,6 +9,7 @@ import { routes } from '../../routes.ts'
 import { getCurrentUser } from '../../utils/context.ts'
 import { trimmedText } from '../../utils/schema-utils.ts'
 import { parseOffsetParam } from '../../utils/query-params.ts'
+import { listItemSchema } from './list-input.ts'
 import {
   getListById,
   getListSummaries,
@@ -21,7 +22,6 @@ import {
   copyList,
   mergeListIntoList,
   copyItemsToList,
-  LIST_ITEM_LABEL_MAX_CHARS,
   type ListRow,
   type ListSummary,
   type ListItemInput,
@@ -39,21 +39,10 @@ import { getPageSize } from '../../utils/get-page-size.ts'
 import { parseId } from '../../utils/ids.ts'
 import { buildListPdf } from '../../utils/list-pdf.ts'
 import { pdfAttachmentResponse } from '../../utils/pdf-utils.ts'
+import { logEvent } from '../../utils/log-event.ts'
 import { listPdfViewLabel, parseListPdfView, selectListPdfItems } from './list-pdf-view.ts'
 
 const FRAME_DOWNLOAD_PARAM = 'frameDownload'
-
-const listItemSchema = s.object({
-  id: s.optional(s.string()),
-  // Longer labels are rejected up front: they cannot be exported intact and
-  // made the PDF layout path pathologically slow (see list-pdf.ts).
-  label: s.string().pipe(maxLength(LIST_ITEM_LABEL_MAX_CHARS)),
-  done: s.optional(s.boolean()),
-  priority: s.optional(s.enum_(['low', 'medium', 'high'])),
-  due: s.optional(s.string()),
-  tags: s.optional(s.array(s.string())),
-  updatedAt: s.optional(s.number()),
-})
 
 function toSidebarEntry(row: ListSummary): ListSidebarEntry {
   return {
@@ -318,7 +307,10 @@ export default createController(routes.lists, {
         response.headers.set('Cache-Control', 'private, no-store')
         return response
       } catch (error) {
-        context.logger?.(`Fehler beim Erstellen des Listen-PDFs: ${error}`)
+        logEvent(context.logger, 'error', 'pdf.list_generation_failed', {
+          error: String(error),
+          list_id: context.params.id,
+        })
         return new Response('Fehler beim Erstellen des PDFs.', { status: 500 })
       }
     },
@@ -686,7 +678,10 @@ export default createController(routes.lists, {
       try {
         sourceId = s.parse(s.number(), Number(context.params.id))
       } catch (error) {
-        context.logger?.('Invalid list ID in lists/copyItems: ' + String(error))
+        logEvent(context.logger, 'warn', 'lists.copy_items_invalid_id', {
+          error: String(error),
+          path: context.url.pathname,
+        })
         return context.json({ error: 'Invalid list ID' }, { status: 400 })
       }
 

@@ -10,6 +10,7 @@ import {
 
 import { users } from './schema.ts'
 import type { User } from './schema.ts'
+import { likePattern } from './rows.ts'
 import { paginate } from '../utils/pagination.ts'
 import { parseSort } from '../utils/sort-params.ts'
 import { parseUserStatus, type UserStatus } from '../utils/user-status.ts'
@@ -98,23 +99,18 @@ export function toSafeUser(u: User): SafeUser {
   }
 }
 
-/** Escape LIKE wildcards so a text filter is treated as a literal substring
- *  (mirrors the admin-lists search). Without this, an email like
- *  `john_doe@x.com` matches `johnXdoe@x.com` too. */
-function likePattern(value: string): string {
-  return `%${value.replace(/[%_\\]/g, '\\$&')}%`
-}
-
 function buildUsersFilterPredicate(
   filter?: string,
   status?: UserStatus,
 ): SingleTableWhere<typeof users> | undefined {
   let term = filter?.trim()
-  let filterPredicate: SingleTableWhere<typeof users> | undefined = term
-    ? /^\d+$/.test(term)
+  let pattern = likePattern(term)
+  let filterPredicate: SingleTableWhere<typeof users> | undefined =
+    term && /^\d+$/.test(term)
       ? { id: Number(term) }
-      : or(ilike('name', likePattern(term)), ilike('email', likePattern(term)))
-    : undefined
+      : pattern
+        ? or(ilike('name', pattern), ilike('email', pattern))
+        : undefined
   let statusPredicate: SingleTableWhere<typeof users> | undefined =
     status === 'enabled'
       ? isNull('disabled_at')

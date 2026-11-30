@@ -13,6 +13,34 @@ export const int8 = z.coerce.number()
 export const int8Aggregate = int8
 
 /**
+ * Longest search term the shared LIKE helper keeps. A 200+ character substring
+ * makes the query pointless and, on the `%term%` form, needlessly expensive, so
+ * every grid filters on the same bounded term.
+ */
+const LIKE_TERM_MAX_CHARS = 200
+
+/**
+ * Build the `%term%` pattern for a case-insensitive substring search. Trims the
+ * term, clamps it to {@link LIKE_TERM_MAX_CHARS}, and escapes the LIKE
+ * metacharacters (`%`, `_`, `\`) so a user filter is always a literal
+ * substring. Returns `undefined` when the term is empty, letting callers omit
+ * the WHERE clause instead of matching everything.
+ *
+ * The app used to open-code this escape in 11 places; three of them did not
+ * clamp the term and two ignored an over-long filter instead of applying it.
+ */
+export function likePattern(
+  value: string | null | undefined,
+  options: { maxLength?: number } = {},
+): string | undefined {
+  let term = value?.trim()
+  if (!term) return undefined
+  let maxLength = options.maxLength ?? LIKE_TERM_MAX_CHARS
+  if (maxLength > 0 && term.length > maxLength) term = term.slice(0, maxLength)
+  return `%${term.replace(/[%_\\]/g, '\\$&')}%`
+}
+
+/**
  * Thrown when a raw query row fails its schema. Names the failing statement and
  * row index so drift between SQL and its schema surfaces immediately.
  */
