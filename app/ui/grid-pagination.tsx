@@ -43,11 +43,11 @@ interface GridPaginationPageWindowProps {
  * `announce` is set the info element carries `data-pagination-info`, which the
  * shell's `GridStatusAnnouncer` mirrors into its persistent live region.
  *
- * Migrated so far: the users grid (ends-only) and the lists grid (page window).
- * The other grids still hand-roll the footer; migrate one when you touch it —
- * the props above already express every shape in the tree (see the variants in
- * `admin-messages-page`, `admin-offerings-page`, `uploads/controller`,
- * `admin-report1-page`).
+ * Migrated so far: the users grid (ends-only), the lists grid (page window),
+ * and the resources grid (ends + page-size control). The other grids still
+ * hand-roll the footer; migrate one when you touch it — the props above already
+ * express every shape in the tree (see the variants in `admin-messages-page`,
+ * `admin-offerings-page`, `uploads/controller`, `admin-report1-page`).
  */
 
 export interface GridPaginationProps {

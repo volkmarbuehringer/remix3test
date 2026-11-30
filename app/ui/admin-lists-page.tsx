@@ -1,6 +1,5 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
-import { panelEntrance } from './mixins/panel-entrance.ts'
 import { theme } from '../ui/theme/theme.ts'
 import { buttonLink } from '../ui/theme/button.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
@@ -12,17 +11,18 @@ import { ADMIN_LISTS_TRANSITION_REGION } from '../utils/frame-transition.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
-import { DirtyFormGuard } from './dirty-form-guard.browser.tsx'
-import { EditorAutofocus } from './editor-autofocus.browser.tsx'
 import { FilterAutoSubmit } from './filter-autosubmit.browser.tsx'
-import { FormErrorFocus } from './form-error-focus.browser.tsx'
 import { PendingSubmitButton } from './pending-submit.browser.tsx'
 import { table } from './mixins/admin-table.ts'
 import { GridPagination } from './grid-pagination.tsx'
+import { AdminFormPanel } from './grid/admin-form-panel.tsx'
+import { GridEmptyState } from './grid/grid-empty-state.tsx'
+import { GridFilterBar } from './grid/grid-filter-bar.tsx'
+import { GridTable } from './grid/grid-table.tsx'
+import { SortHeader } from './grid/sort-header.tsx'
 import { isListItemFilter, type ListRow } from '../data/admin-lists.ts'
 import {
   sortArrow,
-  sortRule,
   buildSortUrl,
   buildPaginationUrl,
   buildCreateUrl,
@@ -296,37 +296,6 @@ const itemCountBadgeDoneStyle = css({
   color: theme.colors.success.foreground,
 })
 
-const emptyStateStyle = css({
-  textAlign: 'center',
-  padding: theme.space.xxl,
-  color: theme.colors.text.muted,
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: theme.space.md,
-})
-
-const emptyActionsStyle = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'center',
-  gap: theme.space.sm,
-})
-
-/** Screen-reader-only table caption. */
-const srOnlyStyle = css({
-  position: 'absolute',
-  width: '1px',
-  height: '1px',
-  padding: 0,
-  margin: '-1px',
-  overflow: 'hidden',
-  clip: 'rect(0, 0, 0, 0)',
-  clipPath: 'inset(50%)',
-  whiteSpace: 'nowrap',
-  border: 0,
-})
-
 const descriptionStyle = css({
   margin: `0 0 ${theme.space.md}`,
   color: theme.colors.text.secondary,
@@ -479,26 +448,6 @@ const paginationControlsStyle = css({
   },
 })
 
-/** Close affordance in the editor header; the action row's Abbrechen stays the
- *  primary escape hatch, but a user who only sees the header should not have to
- *  hunt for it. */
-const panelCloseStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '1.75rem',
-  height: '1.75rem',
-  marginLeft: 'auto',
-  borderRadius: theme.radius.sm,
-  color: theme.colors.text.muted,
-  textDecoration: 'none',
-  '&:hover': { background: theme.surface.lvl3, color: theme.colors.text.primary },
-  '&:focus-visible': {
-    outline: '2px solid ' + theme.colors.focus.ring,
-    outlineOffset: '1px',
-  },
-})
-
 /**
  * Narrow viewports stack the editor under the grid, which would leave the open
  * panel below every row. Pull it above the grid so opening a row shows the
@@ -645,150 +594,136 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
       <div mix={[table.minWidth0, hasFormPanel ? undefined : dataGridFill]}>
         <AdminRowActionsOverlay />
 
-        <form
-          method="GET"
+        <GridFilterBar
           action={routes.admin.lists.index.href()}
-          role="search"
-          aria-label="Listen durchsuchen"
-          data-rmx-target={getSelfFrameTarget()}
-          data-rmx-history="replace"
-          data-rmx-reset-focus="manual"
-          data-lists-filter
-          mix={table.filterBar}
-        >
-          <div mix={table.filterGroup} role="group" aria-label="Nach Elementanzahl filtern">
-            {/* Item-count tabs always reset to page 1: keeping a stale offset
-                while the result set changes can land on an empty page. They
-                preserve the text search. */}
-            <a
-              href={
-                ADMIN_BASE + '?' + buildFilterParams(filter ?? '', sortColumn, sortDirection, 0)
-              }
-              data-rmx-target={getSelfFrameTarget()}
-              data-rmx-prefetch="intent"
-              aria-current={!activeItemFilter || undefined}
-              mix={[table.filterTab, !activeItemFilter ? table.filterTabActive : undefined]}
-            >
-              Alle
-            </a>
-            <a
-              href={
-                ADMIN_BASE +
-                '?' +
-                buildFilterParams(filter ?? '', sortColumn, sortDirection, 0, undefined, 'items')
-              }
-              data-rmx-target={getSelfFrameTarget()}
-              data-rmx-prefetch="intent"
-              aria-current={activeItemFilter === 'items' || undefined}
-              mix={[
-                table.filterTab,
-                activeItemFilter === 'items' ? table.filterTabActive : undefined,
-              ]}
-            >
-              Mit Elementen
-            </a>
-            <a
-              href={
-                ADMIN_BASE +
-                '?' +
-                buildFilterParams(filter ?? '', sortColumn, sortDirection, 0, undefined, 'empty')
-              }
-              data-rmx-target={getSelfFrameTarget()}
-              data-rmx-prefetch="intent"
-              aria-current={activeItemFilter === 'empty' || undefined}
-              mix={[
-                table.filterTab,
-                activeItemFilter === 'empty' ? table.filterTabActive : undefined,
-              ]}
-            >
-              Leer
-            </a>
-          </div>
-          {/* Preserve the active sort and item filter when searching; the offset
-              is intentionally absent so a new search starts on page 1. */}
-          <input type="hidden" name="sort" value={sortColumn} />
-          <input type="hidden" name="order" value={sortDirection} />
-          {activeItemFilter ? <input type="hidden" name="status" value={activeItemFilter} /> : null}
-          <input
-            type="search"
-            name="filter"
-            placeholder="Titel, Element, Besitzer…"
-            defaultValue={filter ?? ''}
-            aria-label="Nach Titel, Beschreibung, Element oder Besitzer suchen"
-            autoComplete="off"
-            enterKeyHint="search"
-            mix={table.filterInput}
-          />
-          <button type="submit" mix={table.searchBtn}>
-            <Glyph name="search" width={14} height={14} /> Suchen
-          </button>
-          {hasFilters ? (
-            <a href={resetFilterHref} data-rmx-target={getSelfFrameTarget()} mix={table.clearLink}>
-              Zurücksetzen
-            </a>
-          ) : null}
-          <span mix={mobileSortStyle} data-mobile-sort>
-            <span mix={mobileSortLabelStyle}>Sortieren:</span>
-            {SORT_OPTIONS.map((option) => {
-              let active = sortColumn === option.field
-              return (
-                <a
-                  key={option.field}
-                  href={buildSortUrl(
-                    ADMIN_BASE,
-                    option.field,
-                    sortColumn,
-                    sortDirection,
-                    offset,
-                    filter,
-                    undefined,
-                    activeItemFilter,
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  aria-label={'Nach ' + option.label + ' sortieren'}
-                  aria-current={active || undefined}
-                  mix={[table.filterTab, active ? table.filterTabActive : undefined]}
-                >
-                  {option.label}
-                  <span aria-hidden="true">
-                    {sortArrow(option.field, sortColumn, sortDirection)}
-                  </span>
-                </a>
-              )
-            })}
-          </span>
-          <span mix={table.spacer} />
-          <a
-            href={buildPaginationUrl(
-              ADMIN_BASE,
-              offset,
-              sortColumn,
-              sortDirection,
-              filter,
-              undefined,
-              activeItemFilter,
-            )}
-            data-rmx-target={getSelfFrameTarget()}
-            mix={[buttonLink({ tone: 'secondary' }), smallBtnStyle]}
-          >
-            ↻ Aktualisieren
-          </a>
-          <a
-            href={buildCreateUrl(
-              ADMIN_BASE,
-              offset,
-              sortColumn,
-              sortDirection,
-              filter,
-              undefined,
-              activeItemFilter,
-            )}
-            data-rmx-target={getSelfFrameTarget()}
-            mix={[buttonLink({ tone: 'primary' }), smallBtnStyle]}
-          >
-            <Glyph name="add" width={14} height={14} /> Neu anlegen
-          </a>
-        </form>
+          ariaLabel="Listen durchsuchen"
+          frameTarget={getSelfFrameTarget()}
+          history="replace"
+          formAttrs={{ 'data-rmx-reset-focus': 'manual', 'data-lists-filter': true }}
+          hidden={{ sort: sortColumn, order: sortDirection, status: activeItemFilter }}
+          filterType="search"
+          filterValue={filter ?? ''}
+          filterPlaceholder="Titel, Element, Besitzer…"
+          filterAriaLabel="Nach Titel, Beschreibung, Element oder Besitzer suchen"
+          filterAutoComplete="off"
+          filterEnterKeyHint="search"
+          resetHref={hasFilters ? resetFilterHref : undefined}
+          leading={
+            <div mix={table.filterGroup} role="group" aria-label="Nach Elementanzahl filtern">
+              {/* Item-count tabs always reset to page 1: keeping a stale offset
+                  while the result set changes can land on an empty page. They
+                  preserve the text search. */}
+              <a
+                href={
+                  ADMIN_BASE + '?' + buildFilterParams(filter ?? '', sortColumn, sortDirection, 0)
+                }
+                data-rmx-target={getSelfFrameTarget()}
+                data-rmx-prefetch="intent"
+                aria-current={!activeItemFilter || undefined}
+                mix={[table.filterTab, !activeItemFilter ? table.filterTabActive : undefined]}
+              >
+                Alle
+              </a>
+              <a
+                href={
+                  ADMIN_BASE +
+                  '?' +
+                  buildFilterParams(filter ?? '', sortColumn, sortDirection, 0, undefined, 'items')
+                }
+                data-rmx-target={getSelfFrameTarget()}
+                data-rmx-prefetch="intent"
+                aria-current={activeItemFilter === 'items' || undefined}
+                mix={[
+                  table.filterTab,
+                  activeItemFilter === 'items' ? table.filterTabActive : undefined,
+                ]}
+              >
+                Mit Elementen
+              </a>
+              <a
+                href={
+                  ADMIN_BASE +
+                  '?' +
+                  buildFilterParams(filter ?? '', sortColumn, sortDirection, 0, undefined, 'empty')
+                }
+                data-rmx-target={getSelfFrameTarget()}
+                data-rmx-prefetch="intent"
+                aria-current={activeItemFilter === 'empty' || undefined}
+                mix={[
+                  table.filterTab,
+                  activeItemFilter === 'empty' ? table.filterTabActive : undefined,
+                ]}
+              >
+                Leer
+              </a>
+            </div>
+          }
+          trailing={
+            <>
+              <span mix={mobileSortStyle} data-mobile-sort>
+                <span mix={mobileSortLabelStyle}>Sortieren:</span>
+                {SORT_OPTIONS.map((option) => {
+                  let active = sortColumn === option.field
+                  return (
+                    <a
+                      key={option.field}
+                      href={buildSortUrl(
+                        ADMIN_BASE,
+                        option.field,
+                        sortColumn,
+                        sortDirection,
+                        offset,
+                        filter,
+                        undefined,
+                        activeItemFilter,
+                      )}
+                      data-rmx-target={getSelfFrameTarget()}
+                      aria-label={'Nach ' + option.label + ' sortieren'}
+                      aria-current={active || undefined}
+                      mix={[table.filterTab, active ? table.filterTabActive : undefined]}
+                    >
+                      {option.label}
+                      <span aria-hidden="true">
+                        {sortArrow(option.field, sortColumn, sortDirection)}
+                      </span>
+                    </a>
+                  )
+                })}
+              </span>
+              <span mix={table.spacer} />
+              <a
+                href={buildPaginationUrl(
+                  ADMIN_BASE,
+                  offset,
+                  sortColumn,
+                  sortDirection,
+                  filter,
+                  undefined,
+                  activeItemFilter,
+                )}
+                data-rmx-target={getSelfFrameTarget()}
+                mix={[buttonLink({ tone: 'secondary' }), smallBtnStyle]}
+              >
+                ↻ Aktualisieren
+              </a>
+              <a
+                href={buildCreateUrl(
+                  ADMIN_BASE,
+                  offset,
+                  sortColumn,
+                  sortDirection,
+                  filter,
+                  undefined,
+                  activeItemFilter,
+                )}
+                data-rmx-target={getSelfFrameTarget()}
+                mix={[buttonLink({ tone: 'primary' }), smallBtnStyle]}
+              >
+                <Glyph name="add" width={14} height={14} /> Neu anlegen
+              </a>
+            </>
+          }
+        />
         {/* Debounced live search: typing re-runs the GET form instead of
             waiting for the Suchen button (which remains the no-JS path). */}
         <FilterAutoSubmit formSelector="form[data-lists-filter]" />
@@ -799,226 +734,173 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
           data-lists-table="true"
         >
           {lists.length === 0 ? (
-            <div mix={emptyStateStyle}>
-              <span>{emptyMessage}</span>
-              <div mix={emptyActionsStyle}>
-                {stalePage ? (
-                  <a
-                    href={
-                      ADMIN_BASE +
-                      '?' +
-                      buildFilterParams(
-                        filter ?? '',
-                        sortColumn,
-                        sortDirection,
-                        0,
-                        undefined,
-                        activeItemFilter,
-                      )
-                    }
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
-                  >
-                    Zur ersten Seite
-                  </a>
-                ) : null}
-                {hasFilters ? (
-                  <a
-                    href={resetFilterHref}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
-                  >
-                    Filter zurücksetzen
-                  </a>
-                ) : null}
-                {!hasFormPanel ? (
-                  <a
-                    href={buildCreateUrl(
-                      ADMIN_BASE,
-                      offset,
+            <GridEmptyState message={emptyMessage}>
+              {stalePage ? (
+                <a
+                  href={
+                    ADMIN_BASE +
+                    '?' +
+                    buildFilterParams(
+                      filter ?? '',
                       sortColumn,
                       sortDirection,
+                      0,
+                      undefined,
+                      activeItemFilter,
+                    )
+                  }
+                  data-rmx-target={getSelfFrameTarget()}
+                  mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
+                >
+                  Zur ersten Seite
+                </a>
+              ) : null}
+              {hasFilters ? (
+                <a
+                  href={resetFilterHref}
+                  data-rmx-target={getSelfFrameTarget()}
+                  mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
+                >
+                  Filter zurücksetzen
+                </a>
+              ) : null}
+              {!hasFormPanel ? (
+                <a
+                  href={buildCreateUrl(
+                    ADMIN_BASE,
+                    offset,
+                    sortColumn,
+                    sortDirection,
+                    filter,
+                    undefined,
+                    activeItemFilter,
+                  )}
+                  data-rmx-target={getSelfFrameTarget()}
+                  mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
+                >
+                  <Glyph name="add" width={14} height={14} /> Neu anlegen
+                </a>
+              ) : null}
+            </GridEmptyState>
+          ) : (
+            <GridTable
+              caption="Gespeicherte Listen"
+              mix={hasFormPanel ? listsTableCompactStyle : listsTableFullStyle}
+              hasPanel={hasFormPanel}
+              columns={[
+                { hiddenWhenPanel: true, mix: css({ width: '48px' }) },
+                {},
+                { mix: colOwnerWidth },
+                { mix: colItemsWidth },
+                { hiddenWhenPanel: true, mix: colPreviewWidth },
+                { hiddenWhenPanel: true, mix: colUpdatedWidth },
+                { mix: table.floatingActionsCol },
+              ]}
+              head={
+                <>
+                  {!hasFormPanel ? (
+                    <SortHeader
+                      field="id"
+                      label="ID"
+                      href={buildSortUrl(
+                        ADMIN_BASE,
+                        'id',
+                        sortColumn,
+                        sortDirection,
+                        offset,
+                        filter,
+                        undefined,
+                        activeItemFilter,
+                      )}
+                      activeField={sortColumn}
+                      direction={sortDirection}
+                      frameTarget={getSelfFrameTarget()}
+                      title="Nach ID sortieren"
+                      arrowHidden
+                    />
+                  ) : null}
+                  <SortHeader
+                    field="title"
+                    label="Titel"
+                    href={buildSortUrl(
+                      ADMIN_BASE,
+                      'title',
+                      sortColumn,
+                      sortDirection,
+                      offset,
                       filter,
                       undefined,
                       activeItemFilter,
                     )}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
-                  >
-                    <Glyph name="add" width={14} height={14} /> Neu anlegen
-                  </a>
-                ) : null}
-              </div>
-            </div>
-          ) : (
-            <table mix={[table.table, hasFormPanel ? listsTableCompactStyle : listsTableFullStyle]}>
-              <caption mix={srOnlyStyle}>Gespeicherte Listen</caption>
-              <colgroup>
-                {!hasFormPanel ? <col mix={css({ width: '48px' })} /> : null}
-                <col />
-                <col mix={colOwnerWidth} />
-                <col mix={colItemsWidth} />
-                {!hasFormPanel ? <col mix={colPreviewWidth} /> : null}
-                {!hasFormPanel ? <col mix={colUpdatedWidth} /> : null}
-                <col mix={table.floatingActionsCol} />
-              </colgroup>
-              <thead>
-                <tr>
-                  {!hasFormPanel ? (
-                    <th
-                      scope="col"
-                      mix={table.thSortable}
-                      aria-sort={sortRule('id', sortColumn, sortDirection)}
-                    >
-                      <a
-                        href={buildSortUrl(
-                          ADMIN_BASE,
-                          'id',
-                          sortColumn,
-                          sortDirection,
-                          offset,
-                          filter,
-                          undefined,
-                          activeItemFilter,
-                        )}
-                        data-rmx-target={getSelfFrameTarget()}
-                        mix={table.sortLink}
-                        title="Nach ID sortieren"
-                      >
-                        ID
-                        <span
-                          aria-hidden="true"
-                          mix={'id' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                        >
-                          {sortArrow('id', sortColumn, sortDirection)}
-                        </span>
-                      </a>
-                    </th>
-                  ) : null}
-                  <th
-                    scope="col"
-                    mix={table.thSortable}
-                    aria-sort={sortRule('title', sortColumn, sortDirection)}
-                  >
-                    <a
-                      href={buildSortUrl(
-                        ADMIN_BASE,
-                        'title',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        undefined,
-                        activeItemFilter,
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                      title="Nach Titel sortieren"
-                    >
-                      Titel
-                      <span
-                        aria-hidden="true"
-                        mix={'title' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                      >
-                        {sortArrow('title', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
-                  <th
-                    scope="col"
-                    mix={table.thSortable}
-                    aria-sort={sortRule('owner', sortColumn, sortDirection)}
-                  >
-                    <a
-                      href={buildSortUrl(
-                        ADMIN_BASE,
-                        'owner',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        undefined,
-                        activeItemFilter,
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                      title="Nach Besitzer sortieren"
-                    >
-                      Besitzer
-                      <span
-                        aria-hidden="true"
-                        mix={'owner' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                      >
-                        {sortArrow('owner', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
-                  <th
-                    scope="col"
-                    mix={table.thSortable}
-                    aria-sort={sortRule('items', sortColumn, sortDirection)}
-                  >
-                    <a
-                      href={buildSortUrl(
-                        ADMIN_BASE,
-                        'items',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        undefined,
-                        activeItemFilter,
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                      title="Nach Elementanzahl sortieren"
-                    >
-                      Elemente
-                      <span
-                        aria-hidden="true"
-                        mix={'items' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                      >
-                        {sortArrow('items', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
+                    activeField={sortColumn}
+                    direction={sortDirection}
+                    frameTarget={getSelfFrameTarget()}
+                    title="Nach Titel sortieren"
+                    arrowHidden
+                  />
+                  <SortHeader
+                    field="owner"
+                    label="Besitzer"
+                    href={buildSortUrl(
+                      ADMIN_BASE,
+                      'owner',
+                      sortColumn,
+                      sortDirection,
+                      offset,
+                      filter,
+                      undefined,
+                      activeItemFilter,
+                    )}
+                    activeField={sortColumn}
+                    direction={sortDirection}
+                    frameTarget={getSelfFrameTarget()}
+                    title="Nach Besitzer sortieren"
+                    arrowHidden
+                  />
+                  <SortHeader
+                    field="items"
+                    label="Elemente"
+                    href={buildSortUrl(
+                      ADMIN_BASE,
+                      'items',
+                      sortColumn,
+                      sortDirection,
+                      offset,
+                      filter,
+                      undefined,
+                      activeItemFilter,
+                    )}
+                    activeField={sortColumn}
+                    direction={sortDirection}
+                    frameTarget={getSelfFrameTarget()}
+                    title="Nach Elementanzahl sortieren"
+                    arrowHidden
+                  />
                   {!hasFormPanel ? (
                     <th scope="col" mix={table.th}>
                       Vorschau
                     </th>
                   ) : null}
                   {!hasFormPanel ? (
-                    <th
-                      scope="col"
-                      mix={table.thSortable}
-                      aria-sort={sortRule('updated_at', sortColumn, sortDirection)}
-                    >
-                      <a
-                        href={buildSortUrl(
-                          ADMIN_BASE,
-                          'updated_at',
-                          sortColumn,
-                          sortDirection,
-                          offset,
-                          filter,
-                          undefined,
-                          activeItemFilter,
-                        )}
-                        data-rmx-target={getSelfFrameTarget()}
-                        mix={table.sortLink}
-                        title="Nach Aktualisierung sortieren"
-                      >
-                        Aktualisiert
-                        <span
-                          aria-hidden="true"
-                          mix={
-                            'updated_at' === sortColumn ? table.sortArrowActive : table.sortArrow
-                          }
-                        >
-                          {sortArrow('updated_at', sortColumn, sortDirection)}
-                        </span>
-                      </a>
-                    </th>
+                    <SortHeader
+                      field="updated_at"
+                      label="Aktualisiert"
+                      href={buildSortUrl(
+                        ADMIN_BASE,
+                        'updated_at',
+                        sortColumn,
+                        sortDirection,
+                        offset,
+                        filter,
+                        undefined,
+                        activeItemFilter,
+                      )}
+                      activeField={sortColumn}
+                      direction={sortDirection}
+                      frameTarget={getSelfFrameTarget()}
+                      title="Nach Aktualisierung sortieren"
+                      arrowHidden
+                    />
                   ) : null}
                   {/* Actions live in a hover gutter, not a visible column.
                       Keep an accessible header for the column without painting
@@ -1028,274 +910,273 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
                     aria-label="Aktionen"
                     mix={[table.th, table.floatingActionsHeader]}
                   ></th>
-                </tr>
-              </thead>
-              <tbody>
-                {lists.map((row) => {
-                  let items = Array.isArray(row.list) ? row.list : []
-                  let doneCount = items.filter((item) => item.done).length
-                  let displayTitle = listDisplayTitle(row.title)
-                  let updatedLabel = formatTimestamp(row.updated_at)
-                  let itemBadgeLabel =
-                    items.length === 0
-                      ? 'Keine Elemente'
-                      : doneCount > 0
-                        ? doneCount +
-                          ' von ' +
-                          items.length +
-                          (items.length === 1 ? ' Element erledigt' : ' Elementen erledigt')
-                        : items.length === 1
-                          ? '1 Element'
-                          : items.length + ' Elemente'
-                  let editHref = buildEditUrl(
-                    ADMIN_BASE,
-                    row.id,
-                    offset,
-                    sortColumn,
-                    sortDirection,
-                    filter,
-                    undefined,
-                    activeItemFilter,
-                  )
-                  return (
-                    <tr
-                      key={row.id}
-                      mix={[
-                        table.row,
-                        editRow?.id === row.id ? table.editingRow : undefined,
-                        table.floatingRowReveal,
-                        table.floatingTrailingFade,
-                      ]}
-                      data-row-id={row.id}
-                    >
-                      {!hasFormPanel ? (
-                        <td mix={table.td} data-label="ID" title={String(row.id)}>
-                          {row.id}
-                        </td>
-                      ) : null}
-                      <td mix={table.td} data-label="Titel">
-                        <div mix={titleCellStyle}>
-                          <a
-                            href={editHref}
-                            data-rmx-target={getSelfFrameTarget()}
-                            mix={[titleTextStyle, row.title.trim() ? undefined : noTitleStyle]}
-                            title={displayTitle + ' bearbeiten'}
-                          >
-                            {displayTitle}
-                          </a>
-                          {row.description ? (
-                            <a
-                              href={routes.lists.index.href() + '?load=' + row.id}
-                              target="_top"
-                              data-rmx-document
-                              mix={descLinkStyle}
-                              title={row.description}
-                            >
-                              {row.description}
-                            </a>
-                          ) : (
-                            <span mix={descEmptyStyle}>(keine Beschreibung)</span>
-                          )}
-                        </div>
+                </>
+              }
+            >
+              {lists.map((row) => {
+                let items = Array.isArray(row.list) ? row.list : []
+                let doneCount = items.filter((item) => item.done).length
+                let displayTitle = listDisplayTitle(row.title)
+                let updatedLabel = formatTimestamp(row.updated_at)
+                let itemBadgeLabel =
+                  items.length === 0
+                    ? 'Keine Elemente'
+                    : doneCount > 0
+                      ? doneCount +
+                        ' von ' +
+                        items.length +
+                        (items.length === 1 ? ' Element erledigt' : ' Elementen erledigt')
+                      : items.length === 1
+                        ? '1 Element'
+                        : items.length + ' Elemente'
+                let editHref = buildEditUrl(
+                  ADMIN_BASE,
+                  row.id,
+                  offset,
+                  sortColumn,
+                  sortDirection,
+                  filter,
+                  undefined,
+                  activeItemFilter,
+                )
+                return (
+                  <tr
+                    key={row.id}
+                    mix={[
+                      table.row,
+                      editRow?.id === row.id ? table.editingRow : undefined,
+                      table.floatingRowReveal,
+                      table.floatingTrailingFade,
+                    ]}
+                    data-row-id={row.id}
+                  >
+                    {!hasFormPanel ? (
+                      <td mix={table.td} data-label="ID" title={String(row.id)}>
+                        {row.id}
                       </td>
-                      <td mix={table.td} data-label="Besitzer" title={row.owner_email ?? undefined}>
-                        {row.owner_email ? (
-                          <a
-                            // Not buildFilterParams: that helper also carries the
-                            // lists grid's sort/order state, which the users grid
-                            // must not inherit.
-                            //
-                            // Document navigation, not data-rmx-target: the users
-                            // grid's filter input is uncontrolled, and an in-frame
-                            // reload reuses the input node, keeping the previous
-                            // page's text. A full load mounts it fresh, so the
-                            // visible filter matches the applied one and "Suchen"
-                            // preserves the owner filter.
-                            href={
-                              routes.admin.users.index.href() +
-                              '?' +
-                              new URLSearchParams({ filter: row.owner_email }).toString()
-                            }
-                            target="_top"
-                            data-rmx-document
-                            mix={ownerLinkStyle}
-                          >
-                            {row.owner_email}
-                          </a>
-                        ) : (
-                          <span mix={descEmptyStyle}>Kein Besitzer</span>
-                        )}
-                      </td>
-                      <td
-                        mix={table.td}
-                        data-label="Elemente"
-                        {...(hasFormPanel ? { 'data-floating-trailing': '' } : {})}
-                      >
-                        <span
-                          mix={
-                            doneCount > 0
-                              ? [itemCountBadgeStyle, itemCountBadgeDoneStyle]
-                              : itemCountBadgeStyle
-                          }
-                          title={itemBadgeLabel}
-                          aria-label={itemBadgeLabel}
+                    ) : null}
+                    <td mix={table.td} data-label="Titel">
+                      <div mix={titleCellStyle}>
+                        <a
+                          href={editHref}
+                          data-rmx-target={getSelfFrameTarget()}
+                          mix={[titleTextStyle, row.title.trim() ? undefined : noTitleStyle]}
+                          title={displayTitle + ' bearbeiten'}
                         >
-                          {doneCount > 0 ? doneCount + '/' + items.length : String(items.length)}
-                        </span>
-                      </td>
-                      {!hasFormPanel ? (
-                        <td mix={table.td} data-label="Vorschau">
-                          <div mix={previewCellStyle}>
-                            {items.length === 0 ? (
-                              <span mix={descEmptyStyle}>–</span>
-                            ) : (
-                              <div mix={previewListStyle}>
-                                {items.slice(0, 3).map((item) => (
-                                  <span
-                                    key={item.id || item.label}
-                                    mix={
-                                      item.done
-                                        ? [previewChipStyle, previewChipDoneStyle]
-                                        : previewChipStyle
-                                    }
-                                    title={item.label}
-                                  >
-                                    {item.done ? '✓ ' : ''}
-                                    {item.label}
-                                  </span>
-                                ))}
-                                {items.length > 3 ? (
-                                  <span mix={previewMoreStyle}>+{items.length - 3} weitere</span>
-                                ) : null}
-                              </div>
-                            )}
-                            {items.length > 0 && (
-                              <details data-lists-items>
-                                <summary mix={summaryStyle}>
-                                  {items.length === 1
-                                    ? 'Element anzeigen'
-                                    : 'Alle ' + items.length + ' Elemente'}
-                                </summary>
-                                <div mix={detailsStyle} data-lists-items-panel>
-                                  {items.map((item, idx) => (
-                                    <div key={item.id || String(idx)} mix={detailsItemStyle}>
-                                      <span mix={detailsIndexStyle}>{idx + 1}.</span>
-                                      <span
-                                        mix={[
-                                          detailsLabelStyle,
-                                          item.done ? previewChipDoneStyle : undefined,
-                                        ]}
-                                        title={item.label}
-                                        data-list-item-label
-                                      >
-                                        {item.label}
-                                      </span>
-                                      {item.done ? (
-                                        // success.background is the pale tile fill
-                                        // (#f0fdf4); success.foreground is the token
-                                        // intended for text (see admin-page.tsx).
-                                        <span mix={detailsCheckStyle} title="Erledigt">
-                                          ✓
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                  ))}
-                                </div>
-                              </details>
-                            )}
-                          </div>
-                        </td>
-                      ) : null}
-                      {!hasFormPanel ? (
-                        <td
-                          mix={table.td}
-                          data-label="Aktualisiert"
-                          title={updatedLabel}
-                          data-floating-trailing
-                        >
-                          <span mix={dateStackStyle}>
-                            <span mix={dateMainStyle}>{formatCompactDateDE(row.updated_at)}</span>
-                            <span mix={dateTimeStyle}>{formatClockTime(row.updated_at)}</span>
-                          </span>
-                        </td>
-                      ) : null}
-                      <td mix={[table.actionCell, table.floatingActionCell]} data-label="Aktionen">
-                        <button
-                          type="button"
-                          data-row-actions-trigger
-                          aria-expanded="false"
-                          aria-controls={`row-actions-${row.id}`}
-                          aria-label={'Weitere Aktionen für „' + displayTitle + '“'}
-                          title="Weitere Aktionen"
-                          mix={table.floatingActionsTrigger}
-                        >
-                          <span aria-hidden="true">⋮</span>
-                        </button>
-                        <div
-                          id={`row-actions-${row.id}`}
-                          mix={[table.actionGroup, table.floatingActions]}
-                          data-row-actions
-                          role="group"
-                          aria-label="Zeilenaktionen"
-                        >
+                          {displayTitle}
+                        </a>
+                        {row.description ? (
                           <a
                             href={routes.lists.index.href() + '?load=' + row.id}
                             target="_top"
                             data-rmx-document
-                            aria-label={'„' + displayTitle + '“ in Listen öffnen'}
-                            title="In Listen öffnen"
-                            mix={table.actionSeg}
+                            mix={descLinkStyle}
+                            title={row.description}
                           >
-                            <Glyph name="open" width={14} height={14} />
+                            {row.description}
                           </a>
-                          <a
-                            href={editHref}
-                            data-rmx-target={getSelfFrameTarget()}
-                            aria-label={'„' + displayTitle + '“ bearbeiten'}
-                            title="Bearbeiten"
-                            mix={table.actionSeg}
-                          >
-                            <Glyph name="edit" width={14} height={14} />
-                          </a>
-                          <RestfulForm
-                            method="DELETE"
-                            action={routes.admin.lists.destroy.href({ id: row.id })}
-                            data-delete-form={row.id}
-                            data-confirm={
-                              'Liste „' +
-                              displayTitle +
-                              '“ (' +
-                              itemCountLabel(items.length) +
-                              ') löschen?'
-                            }
-                            data-rmx-target={getSelfFrameTarget()}
-                            mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
-                          >
-                            <GridStateHiddenInputs
-                              state={{
-                                offset: String(offset),
-                                sort: sortColumn,
-                                order: sortDirection,
-                                filter: filter ?? '',
-                                status: activeItemFilter ?? '',
-                              }}
-                            />
-                            <button
-                              type="submit"
-                              aria-label={'„' + displayTitle + '“ löschen'}
-                              title="Löschen"
-                              mix={[table.actionSeg, table.actionSegDanger]}
-                            >
-                              <Glyph name="trash" width={14} height={14} />
-                            </button>
-                          </RestfulForm>
+                        ) : (
+                          <span mix={descEmptyStyle}>(keine Beschreibung)</span>
+                        )}
+                      </div>
+                    </td>
+                    <td mix={table.td} data-label="Besitzer" title={row.owner_email ?? undefined}>
+                      {row.owner_email ? (
+                        <a
+                          // Not buildFilterParams: that helper also carries the
+                          // lists grid's sort/order state, which the users grid
+                          // must not inherit.
+                          //
+                          // Document navigation, not data-rmx-target: the users
+                          // grid's filter input is uncontrolled, and an in-frame
+                          // reload reuses the input node, keeping the previous
+                          // page's text. A full load mounts it fresh, so the
+                          // visible filter matches the applied one and "Suchen"
+                          // preserves the owner filter.
+                          href={
+                            routes.admin.users.index.href() +
+                            '?' +
+                            new URLSearchParams({ filter: row.owner_email }).toString()
+                          }
+                          target="_top"
+                          data-rmx-document
+                          mix={ownerLinkStyle}
+                        >
+                          {row.owner_email}
+                        </a>
+                      ) : (
+                        <span mix={descEmptyStyle}>Kein Besitzer</span>
+                      )}
+                    </td>
+                    <td
+                      mix={table.td}
+                      data-label="Elemente"
+                      {...(hasFormPanel ? { 'data-floating-trailing': '' } : {})}
+                    >
+                      <span
+                        mix={
+                          doneCount > 0
+                            ? [itemCountBadgeStyle, itemCountBadgeDoneStyle]
+                            : itemCountBadgeStyle
+                        }
+                        title={itemBadgeLabel}
+                        aria-label={itemBadgeLabel}
+                      >
+                        {doneCount > 0 ? doneCount + '/' + items.length : String(items.length)}
+                      </span>
+                    </td>
+                    {!hasFormPanel ? (
+                      <td mix={table.td} data-label="Vorschau">
+                        <div mix={previewCellStyle}>
+                          {items.length === 0 ? (
+                            <span mix={descEmptyStyle}>–</span>
+                          ) : (
+                            <div mix={previewListStyle}>
+                              {items.slice(0, 3).map((item) => (
+                                <span
+                                  key={item.id || item.label}
+                                  mix={
+                                    item.done
+                                      ? [previewChipStyle, previewChipDoneStyle]
+                                      : previewChipStyle
+                                  }
+                                  title={item.label}
+                                >
+                                  {item.done ? '✓ ' : ''}
+                                  {item.label}
+                                </span>
+                              ))}
+                              {items.length > 3 ? (
+                                <span mix={previewMoreStyle}>+{items.length - 3} weitere</span>
+                              ) : null}
+                            </div>
+                          )}
+                          {items.length > 0 && (
+                            <details data-lists-items>
+                              <summary mix={summaryStyle}>
+                                {items.length === 1
+                                  ? 'Element anzeigen'
+                                  : 'Alle ' + items.length + ' Elemente'}
+                              </summary>
+                              <div mix={detailsStyle} data-lists-items-panel>
+                                {items.map((item, idx) => (
+                                  <div key={item.id || String(idx)} mix={detailsItemStyle}>
+                                    <span mix={detailsIndexStyle}>{idx + 1}.</span>
+                                    <span
+                                      mix={[
+                                        detailsLabelStyle,
+                                        item.done ? previewChipDoneStyle : undefined,
+                                      ]}
+                                      title={item.label}
+                                      data-list-item-label
+                                    >
+                                      {item.label}
+                                    </span>
+                                    {item.done ? (
+                                      // success.background is the pale tile fill
+                                      // (#f0fdf4); success.foreground is the token
+                                      // intended for text (see admin-page.tsx).
+                                      <span mix={detailsCheckStyle} title="Erledigt">
+                                        ✓
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                ))}
+                              </div>
+                            </details>
+                          )}
                         </div>
                       </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                    ) : null}
+                    {!hasFormPanel ? (
+                      <td
+                        mix={table.td}
+                        data-label="Aktualisiert"
+                        title={updatedLabel}
+                        data-floating-trailing
+                      >
+                        <span mix={dateStackStyle}>
+                          <span mix={dateMainStyle}>{formatCompactDateDE(row.updated_at)}</span>
+                          <span mix={dateTimeStyle}>{formatClockTime(row.updated_at)}</span>
+                        </span>
+                      </td>
+                    ) : null}
+                    <td mix={[table.actionCell, table.floatingActionCell]} data-label="Aktionen">
+                      <button
+                        type="button"
+                        data-row-actions-trigger
+                        aria-expanded="false"
+                        aria-controls={`row-actions-${row.id}`}
+                        aria-label={'Weitere Aktionen für „' + displayTitle + '“'}
+                        title="Weitere Aktionen"
+                        mix={table.floatingActionsTrigger}
+                      >
+                        <span aria-hidden="true">⋮</span>
+                      </button>
+                      <div
+                        id={`row-actions-${row.id}`}
+                        mix={[table.actionGroup, table.floatingActions]}
+                        data-row-actions
+                        role="group"
+                        aria-label="Zeilenaktionen"
+                      >
+                        <a
+                          href={routes.lists.index.href() + '?load=' + row.id}
+                          target="_top"
+                          data-rmx-document
+                          aria-label={'„' + displayTitle + '“ in Listen öffnen'}
+                          title="In Listen öffnen"
+                          mix={table.actionSeg}
+                        >
+                          <Glyph name="open" width={14} height={14} />
+                        </a>
+                        <a
+                          href={editHref}
+                          data-rmx-target={getSelfFrameTarget()}
+                          aria-label={'„' + displayTitle + '“ bearbeiten'}
+                          title="Bearbeiten"
+                          mix={table.actionSeg}
+                        >
+                          <Glyph name="edit" width={14} height={14} />
+                        </a>
+                        <RestfulForm
+                          method="DELETE"
+                          action={routes.admin.lists.destroy.href({ id: row.id })}
+                          data-delete-form={row.id}
+                          data-confirm={
+                            'Liste „' +
+                            displayTitle +
+                            '“ (' +
+                            itemCountLabel(items.length) +
+                            ') löschen?'
+                          }
+                          data-rmx-target={getSelfFrameTarget()}
+                          mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
+                        >
+                          <GridStateHiddenInputs
+                            state={{
+                              offset: String(offset),
+                              sort: sortColumn,
+                              order: sortDirection,
+                              filter: filter ?? '',
+                              status: activeItemFilter ?? '',
+                            }}
+                          />
+                          <button
+                            type="submit"
+                            aria-label={'„' + displayTitle + '“ löschen'}
+                            title="Löschen"
+                            mix={[table.actionSeg, table.actionSegDanger]}
+                          >
+                            <Glyph name="trash" width={14} height={14} />
+                          </button>
+                        </RestfulForm>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </GridTable>
           )}
         </div>
 
@@ -1471,131 +1352,112 @@ function AdminListsEditPanel(handle: Handle<EditPanelProps>) {
       status,
     )
     return (
-      <div mix={panelEntrance}>
-        <RestfulForm
-          method="PUT"
-          action={routes.admin.lists.update.href({ id: row.id })}
-          data-rmx-target={getSelfFrameTarget()}
-          novalidate
-        >
-          <GridStateHiddenInputs state={{ offset, sort, order, filter, status }} />
-          <EditorAutofocus />
-          <DirtyFormGuard />
-          <FormErrorFocus />
-
-          <div mix={table.panel}>
-            <div mix={table.panelHeader}>
-              <span mix={table.panelTitle}>Liste bearbeiten</span>
-              <a
-                href={closeHref}
-                data-rmx-target={getSelfFrameTarget()}
-                aria-label="Editor schließen"
-                title="Schließen"
-                mix={panelCloseStyle}
-              >
-                <Glyph name="close" width={14} height={14} />
-              </a>
-            </div>
-
-            {/* The focused grid drops ID, Elemente, Besitzer and Aktualisiert
+      <AdminFormPanel
+        method="PUT"
+        action={routes.admin.lists.update.href({ id: row.id })}
+        frameTarget={getSelfFrameTarget()}
+        novalidate
+        state={{ offset, sort, order, filter, status }}
+        title="Liste bearbeiten"
+        closeHref={closeHref}
+        closeLabel="Editor schließen"
+        closeTitle="Schließen"
+      >
+        {/* The focused grid drops ID, Elemente, Besitzer and Aktualisiert
                 while the panel is open, so repeat that context here. */}
-            <div mix={panelMetaStyle}>
-              <div mix={panelMetaItemStyle}>
-                <span mix={panelMetaLabelStyle}>ID</span>
-                <span mix={panelMetaValueStyle}>#{row.id}</span>
-              </div>
-              <div mix={panelMetaItemStyle}>
-                <span mix={panelMetaLabelStyle}>Elemente</span>
-                <span mix={panelMetaValueStyle}>
-                  {items.length === 1 ? '1 Element' : items.length + ' Elemente'}
-                </span>
-                {doneCount > 0 ? <span mix={panelMetaExtraStyle}>{doneCount} erledigt</span> : null}
-              </div>
-              <div mix={panelMetaItemStyle}>
-                <span mix={panelMetaLabelStyle}>Besitzer</span>
-                <span mix={panelMetaValueStyle} title={row.owner_email ?? 'Kein Besitzer'}>
-                  {row.owner_email ?? 'Kein Besitzer'}
-                </span>
-              </div>
-              <div mix={panelMetaItemStyle}>
-                <span mix={panelMetaLabelStyle}>Aktualisiert</span>
-                <span mix={panelMetaValueStyle} title={formatTimestamp(row.updated_at)}>
-                  {formatTimestamp(row.updated_at)}
-                </span>
-              </div>
-            </div>
-
-            <div mix={table.panelBody}>
-              <div mix={table.fieldGroup}>
-                <label mix={table.label} htmlFor="al-title">
-                  Titel
-                </label>
-                <input
-                  id="al-title"
-                  name="title"
-                  type="text"
-                  mix={[
-                    input.base,
-                    input.focus,
-                    fieldErrors?.title ? inputErrorStyle : null,
-                  ].filter(Boolean)}
-                  value={formValues?.title ?? row.title ?? ''}
-                  autofocus
-                  data-editor-autofocus-field
-                  aria-invalid={fieldErrors?.title ? 'true' : undefined}
-                  aria-describedby={fieldErrors?.title ? 'al-title-error' : undefined}
-                  required
-                />
-                {fieldErrors?.title ? (
-                  <div id="al-title-error" mix={fieldErrorStyle}>
-                    {fieldErrors.title}
-                  </div>
-                ) : null}
-              </div>
-
-              <div mix={table.fieldGroup}>
-                <label mix={table.label} htmlFor="al-description">
-                  Beschreibung
-                </label>
-                <input
-                  id="al-description"
-                  name="description"
-                  type="text"
-                  mix={[
-                    input.base,
-                    input.focus,
-                    fieldErrors?.description ? inputErrorStyle : null,
-                  ].filter(Boolean)}
-                  value={formValues?.description ?? row.description ?? ''}
-                  aria-invalid={fieldErrors?.description ? 'true' : undefined}
-                  aria-describedby={fieldErrors?.description ? 'al-description-error' : undefined}
-                />
-                {fieldErrors?.description ? (
-                  <div id="al-description-error" mix={fieldErrorStyle}>
-                    {fieldErrors.description}
-                  </div>
-                ) : null}
-              </div>
-
-              <div mix={table.actions}>
-                <PendingSubmitButton>Speichern</PendingSubmitButton>
-                <a
-                  href={closeHref}
-                  data-rmx-target={getSelfFrameTarget()}
-                  mix={[
-                    table.spacer,
-                    table.linkPlain,
-                    buttonLink({ tone: 'secondary' }),
-                    css({ justifyContent: 'center', textAlign: 'center' }),
-                  ]}
-                >
-                  Abbrechen
-                </a>
-              </div>
-            </div>
+        <div mix={panelMetaStyle}>
+          <div mix={panelMetaItemStyle}>
+            <span mix={panelMetaLabelStyle}>ID</span>
+            <span mix={panelMetaValueStyle}>#{row.id}</span>
           </div>
-        </RestfulForm>
-      </div>
+          <div mix={panelMetaItemStyle}>
+            <span mix={panelMetaLabelStyle}>Elemente</span>
+            <span mix={panelMetaValueStyle}>
+              {items.length === 1 ? '1 Element' : items.length + ' Elemente'}
+            </span>
+            {doneCount > 0 ? <span mix={panelMetaExtraStyle}>{doneCount} erledigt</span> : null}
+          </div>
+          <div mix={panelMetaItemStyle}>
+            <span mix={panelMetaLabelStyle}>Besitzer</span>
+            <span mix={panelMetaValueStyle} title={row.owner_email ?? 'Kein Besitzer'}>
+              {row.owner_email ?? 'Kein Besitzer'}
+            </span>
+          </div>
+          <div mix={panelMetaItemStyle}>
+            <span mix={panelMetaLabelStyle}>Aktualisiert</span>
+            <span mix={panelMetaValueStyle} title={formatTimestamp(row.updated_at)}>
+              {formatTimestamp(row.updated_at)}
+            </span>
+          </div>
+        </div>
+
+        <div mix={table.panelBody}>
+          <div mix={table.fieldGroup}>
+            <label mix={table.label} htmlFor="al-title">
+              Titel
+            </label>
+            <input
+              id="al-title"
+              name="title"
+              type="text"
+              mix={[input.base, input.focus, fieldErrors?.title ? inputErrorStyle : null].filter(
+                Boolean,
+              )}
+              value={formValues?.title ?? row.title ?? ''}
+              autofocus
+              data-editor-autofocus-field
+              aria-invalid={fieldErrors?.title ? 'true' : undefined}
+              aria-describedby={fieldErrors?.title ? 'al-title-error' : undefined}
+              required
+            />
+            {fieldErrors?.title ? (
+              <div id="al-title-error" mix={fieldErrorStyle}>
+                {fieldErrors.title}
+              </div>
+            ) : null}
+          </div>
+
+          <div mix={table.fieldGroup}>
+            <label mix={table.label} htmlFor="al-description">
+              Beschreibung
+            </label>
+            <input
+              id="al-description"
+              name="description"
+              type="text"
+              mix={[
+                input.base,
+                input.focus,
+                fieldErrors?.description ? inputErrorStyle : null,
+              ].filter(Boolean)}
+              value={formValues?.description ?? row.description ?? ''}
+              aria-invalid={fieldErrors?.description ? 'true' : undefined}
+              aria-describedby={fieldErrors?.description ? 'al-description-error' : undefined}
+            />
+            {fieldErrors?.description ? (
+              <div id="al-description-error" mix={fieldErrorStyle}>
+                {fieldErrors.description}
+              </div>
+            ) : null}
+          </div>
+
+          <div mix={table.actions}>
+            <PendingSubmitButton>Speichern</PendingSubmitButton>
+            <a
+              href={closeHref}
+              data-rmx-target={getSelfFrameTarget()}
+              mix={[
+                table.spacer,
+                table.linkPlain,
+                buttonLink({ tone: 'secondary' }),
+                css({ justifyContent: 'center', textAlign: 'center' }),
+              ]}
+            >
+              Abbrechen
+            </a>
+          </div>
+        </div>
+      </AdminFormPanel>
     )
   }
 }
@@ -1633,105 +1495,86 @@ function AdminListsCreatePanel(handle: Handle<CreatePanelProps>) {
       status,
     )
     return (
-      <div mix={panelEntrance}>
-        <RestfulForm
-          method="POST"
-          action={routes.admin.lists.create.href()}
-          data-rmx-target={getSelfFrameTarget()}
-          novalidate
-        >
-          <GridStateHiddenInputs state={{ offset, sort, order, filter, status }} />
-          <EditorAutofocus />
-          <DirtyFormGuard />
-          <FormErrorFocus />
-
-          <div mix={table.panel}>
-            <div mix={table.panelHeader}>
-              <span mix={table.panelTitle}>Neue Liste</span>
-              <a
-                href={closeHref}
-                data-rmx-target={getSelfFrameTarget()}
-                aria-label="Editor schließen"
-                title="Schließen"
-                mix={panelCloseStyle}
-              >
-                <Glyph name="close" width={14} height={14} />
-              </a>
-            </div>
-
-            <div mix={table.panelBody}>
-              <div mix={table.fieldGroup}>
-                <label mix={table.label} htmlFor="al-title-c">
-                  Titel
-                </label>
-                <input
-                  id="al-title-c"
-                  name="title"
-                  type="text"
-                  mix={[
-                    input.base,
-                    input.focus,
-                    fieldErrors?.title ? inputErrorStyle : null,
-                  ].filter(Boolean)}
-                  value={formValues?.title ?? ''}
-                  autofocus
-                  data-editor-autofocus-field
-                  aria-invalid={fieldErrors?.title ? 'true' : undefined}
-                  aria-describedby={fieldErrors?.title ? 'al-title-c-error' : undefined}
-                  required
-                />
-                {fieldErrors?.title ? (
-                  <div id="al-title-c-error" mix={fieldErrorStyle}>
-                    {fieldErrors.title}
-                  </div>
-                ) : null}
+      <AdminFormPanel
+        method="POST"
+        action={routes.admin.lists.create.href()}
+        frameTarget={getSelfFrameTarget()}
+        novalidate
+        state={{ offset, sort, order, filter, status }}
+        title="Neue Liste"
+        closeHref={closeHref}
+        closeLabel="Editor schließen"
+        closeTitle="Schließen"
+      >
+        <div mix={table.panelBody}>
+          <div mix={table.fieldGroup}>
+            <label mix={table.label} htmlFor="al-title-c">
+              Titel
+            </label>
+            <input
+              id="al-title-c"
+              name="title"
+              type="text"
+              mix={[input.base, input.focus, fieldErrors?.title ? inputErrorStyle : null].filter(
+                Boolean,
+              )}
+              value={formValues?.title ?? ''}
+              autofocus
+              data-editor-autofocus-field
+              aria-invalid={fieldErrors?.title ? 'true' : undefined}
+              aria-describedby={fieldErrors?.title ? 'al-title-c-error' : undefined}
+              required
+            />
+            {fieldErrors?.title ? (
+              <div id="al-title-c-error" mix={fieldErrorStyle}>
+                {fieldErrors.title}
               </div>
-
-              <div mix={table.fieldGroup}>
-                <label mix={table.label} htmlFor="al-description-c">
-                  Beschreibung
-                </label>
-                <input
-                  id="al-description-c"
-                  name="description"
-                  type="text"
-                  mix={[
-                    input.base,
-                    input.focus,
-                    fieldErrors?.description ? inputErrorStyle : null,
-                  ].filter(Boolean)}
-                  value={formValues?.description ?? ''}
-                  aria-invalid={fieldErrors?.description ? 'true' : undefined}
-                  aria-describedby={fieldErrors?.description ? 'al-description-c-error' : undefined}
-                />
-                {fieldErrors?.description ? (
-                  <div id="al-description-c-error" mix={fieldErrorStyle}>
-                    {fieldErrors.description}
-                  </div>
-                ) : null}
-              </div>
-
-              <p mix={fieldHintStyle}>Neue Listen werden ohne Besitzer angelegt.</p>
-
-              <div mix={table.actions}>
-                <PendingSubmitButton>Anlegen</PendingSubmitButton>
-                <a
-                  href={closeHref}
-                  data-rmx-target={getSelfFrameTarget()}
-                  mix={[
-                    table.spacer,
-                    table.linkPlain,
-                    buttonLink({ tone: 'secondary' }),
-                    css({ justifyContent: 'center', textAlign: 'center' }),
-                  ]}
-                >
-                  Abbrechen
-                </a>
-              </div>
-            </div>
+            ) : null}
           </div>
-        </RestfulForm>
-      </div>
+
+          <div mix={table.fieldGroup}>
+            <label mix={table.label} htmlFor="al-description-c">
+              Beschreibung
+            </label>
+            <input
+              id="al-description-c"
+              name="description"
+              type="text"
+              mix={[
+                input.base,
+                input.focus,
+                fieldErrors?.description ? inputErrorStyle : null,
+              ].filter(Boolean)}
+              value={formValues?.description ?? ''}
+              aria-invalid={fieldErrors?.description ? 'true' : undefined}
+              aria-describedby={fieldErrors?.description ? 'al-description-c-error' : undefined}
+            />
+            {fieldErrors?.description ? (
+              <div id="al-description-c-error" mix={fieldErrorStyle}>
+                {fieldErrors.description}
+              </div>
+            ) : null}
+          </div>
+
+          <p mix={fieldHintStyle}>Neue Listen werden ohne Besitzer angelegt.</p>
+
+          <div mix={table.actions}>
+            <PendingSubmitButton>Anlegen</PendingSubmitButton>
+            <a
+              href={closeHref}
+              data-rmx-target={getSelfFrameTarget()}
+              mix={[
+                table.spacer,
+                table.linkPlain,
+                buttonLink({ tone: 'secondary' }),
+                css({ justifyContent: 'center', textAlign: 'center' }),
+              ]}
+            >
+              Abbrechen
+            </a>
+          </div>
+        </div>
+      </AdminFormPanel>
     )
   }
 }

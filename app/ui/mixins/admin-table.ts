@@ -685,6 +685,23 @@ export const table = {
   panelBody: css({
     padding: theme.space.lg,
   }),
+  /** Header close affordance shared by every inline editor panel. */
+  panelClose: css({
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '1.75rem',
+    height: '1.75rem',
+    marginLeft: 'auto',
+    borderRadius: theme.radius.sm,
+    color: theme.colors.text.muted,
+    textDecoration: 'none',
+    '&:hover': { background: theme.surface.lvl3, color: theme.colors.text.primary },
+    '&:focus-visible': {
+      outline: `2px solid ${theme.colors.focus.ring}`,
+      outlineOffset: '1px',
+    },
+  }),
   fieldGroup: css({
     marginBottom: theme.space.md,
   }),
@@ -724,6 +741,28 @@ export const table = {
   }),
 
   // ── Repeated inline pattern mixins ──
+
+  /** Visually hidden caption/helper text (kept in the accessibility tree). */
+  srOnly: css({
+    position: 'absolute',
+    width: '1px',
+    height: '1px',
+    padding: 0,
+    margin: '-1px',
+    overflow: 'hidden',
+    clip: 'rect(0, 0, 0, 0)',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
+    border: 0,
+  }),
+  /**
+   * Named widths for the trailing Aktionen column. Pages used to pick their own
+   * 80/96/112/120px values, which drifted between grids; use `actionsCol` for a
+   * compact icon set and `actionsColWide` when the row also carries a labelled
+   * action.
+   */
+  actionsCol: css({ width: '96px' }),
+  actionsColWide: css({ width: '112px' }),
 
   /** Pushes elements apart in a flex row */
   spacer: css({ flex: 1 }),

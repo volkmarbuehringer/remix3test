@@ -1,6 +1,5 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
-import { panelEntrance } from './mixins/panel-entrance.ts'
 import { theme } from '../ui/theme/theme.ts'
 import { buttonLink } from '../ui/theme/button.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
@@ -10,12 +9,9 @@ import { getSelfFrameTarget } from '../utils/frame-target.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { PendingSubmitButton } from './pending-submit.browser.tsx'
-import { DirtyFormGuard } from './dirty-form-guard.browser.tsx'
 import { UserAccountFields, fieldHintStyle } from './admin-users-fields.tsx'
 import { table } from './mixins/admin-table.ts'
 import {
-  sortArrow,
-  sortRule,
   buildSortUrl,
   buildPaginationUrl,
   buildCreateUrl,
@@ -28,6 +24,11 @@ import { AdminUsersContextMenu } from '../actions/admin/public/admin-users-conte
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
 import { GridStateScript } from './grid-state-script.tsx'
 import { GridPagination } from './grid-pagination.tsx'
+import { AdminFormPanel } from './grid/admin-form-panel.tsx'
+import { GridEmptyState } from './grid/grid-empty-state.tsx'
+import { GridFilterBar } from './grid/grid-filter-bar.tsx'
+import { GridTable } from './grid/grid-table.tsx'
+import { SortHeader } from './grid/sort-header.tsx'
 import { dataGridFill } from './mixins/data-grid.ts'
 import { PASSWORD_MIN_LENGTH } from '../utils/password-complexity.ts'
 import type { UserStatus } from '../utils/user-status.ts'
@@ -230,24 +231,6 @@ const dateTimeStyle = css({
   whiteSpace: 'nowrap',
 })
 
-const emptyStateStyle = css({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: theme.space.md,
-  padding: theme.space.xxl,
-  textAlign: 'center',
-  color: theme.colors.text.muted,
-})
-
-const emptyActionsStyle = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'center',
-  gap: theme.space.sm,
-})
-
-const colActionsWidth = css({ width: '112px' })
 const colStatusWidth = css({ width: '124px' })
 const colRoleWidth = css({ width: '96px' })
 const colDateWidth = css({ width: '140px' })
@@ -323,19 +306,6 @@ const panelIdStyle = css({
   fontFamily: theme.fontFamily.mono,
   fontSize: theme.fontSize.xs,
   color: theme.colors.text.muted,
-})
-
-const panelCloseStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '1.75rem',
-  height: '1.75rem',
-  marginLeft: theme.space.xs,
-  borderRadius: theme.radius.sm,
-  color: theme.colors.text.muted,
-  textDecoration: 'none',
-  '&:hover': { background: theme.surface.lvl3, color: theme.colors.text.primary },
 })
 
 const panelMetaStyle = css({
@@ -420,19 +390,6 @@ const titleBarStyle = css({
   gap: theme.space.sm,
   flexWrap: 'wrap',
   marginBottom: theme.space.sm,
-})
-
-const srOnlyStyle = css({
-  position: 'absolute',
-  width: '1px',
-  height: '1px',
-  padding: 0,
-  margin: '-1px',
-  overflow: 'hidden',
-  clip: 'rect(0, 0, 0, 0)',
-  clipPath: 'inset(50%)',
-  whiteSpace: 'nowrap',
-  border: 0,
 })
 
 // ── Helpers ──
@@ -540,103 +497,94 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
     let gridSection = (
       <div mix={[table.minWidth0, hasPanel ? undefined : dataGridFill]}>
         {/* Toolbar + Filter */}
-        <form
-          method="GET"
+        <GridFilterBar
           action={routes.admin.users.index.href()}
-          role="search"
-          aria-label="Benutzer suchen und filtern"
-          data-rmx-target={getSelfFrameTarget()}
-          data-rmx-history="replace"
-          mix={table.filterBar}
-        >
-          <div mix={table.filterGroup} role="group" aria-label="Status filtern">
-            {/* Switching status keeps the text search but always restarts on page
-                1: keeping the previous offset while the result set changes can
-                land on an empty page. */}
-            <a
-              href={ADMIN_BASE + '?' + buildFilterParams(searchValue, sortColumn, sortDirection, 0)}
-              data-rmx-target={getSelfFrameTarget()}
-              data-rmx-prefetch="intent"
-              aria-current={!activeStatus ? 'page' : undefined}
-              mix={[table.filterTab, !activeStatus ? table.filterTabActive : undefined]}
-            >
-              Alle
-            </a>
-            <a
-              href={
-                ADMIN_BASE +
-                '?' +
-                buildFilterParams(searchValue, sortColumn, sortDirection, 0, undefined, 'enabled')
-              }
-              data-rmx-target={getSelfFrameTarget()}
-              data-rmx-prefetch="intent"
-              aria-current={activeStatus === 'enabled' ? 'page' : undefined}
-              mix={[
-                table.filterTab,
-                activeStatus === 'enabled' ? table.filterTabActive : undefined,
-              ]}
-            >
-              Aktiv
-            </a>
-            <a
-              href={
-                ADMIN_BASE +
-                '?' +
-                buildFilterParams(searchValue, sortColumn, sortDirection, 0, undefined, 'disabled')
-              }
-              data-rmx-target={getSelfFrameTarget()}
-              data-rmx-prefetch="intent"
-              aria-current={activeStatus === 'disabled' ? 'page' : undefined}
-              mix={[
-                table.filterTab,
-                activeStatus === 'disabled' ? table.filterTabActive : undefined,
-              ]}
-            >
-              Deaktiviert
-            </a>
-          </div>
-          {/* Preserve the active sort and status while searching; the offset is
-              intentionally absent so a new search starts on page 1. */}
-          <input type="hidden" name="sort" value={sortColumn} />
-          <input type="hidden" name="order" value={sortDirection} />
-          {activeStatus ? <input type="hidden" name="status" value={activeStatus} /> : null}
-          <input
-            type="text"
-            name="filter"
-            placeholder="Name, E-Mail oder ID…"
-            defaultValue={searchValue}
-            aria-label="Nach Name, E-Mail oder ID suchen"
-            mix={table.filterInput}
-          />
-          <button type="submit" mix={table.searchBtn}>
-            <Glyph name="search" width={14} height={14} /> Suchen
-          </button>
-          {hasFilters ? (
-            <a
-              href={routes.admin.users.index.href()}
-              data-rmx-target={getSelfFrameTarget()}
-              mix={table.clearLink}
-            >
-              Zurücksetzen
-            </a>
-          ) : null}
-          <span mix={table.spacer} />
-          <a
-            href={buildCreateUrl(
-              ADMIN_BASE,
-              offset,
-              sortColumn,
-              sortDirection,
-              searchValue,
-              undefined,
-              activeStatus,
-            )}
-            data-rmx-target={getSelfFrameTarget()}
-            mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
-          >
-            <Glyph name="add" width={14} height={14} /> Neu anlegen
-          </a>
-        </form>
+          ariaLabel="Benutzer suchen und filtern"
+          frameTarget={getSelfFrameTarget()}
+          history="replace"
+          hidden={{ sort: sortColumn, order: sortDirection, status: activeStatus }}
+          filterValue={searchValue}
+          filterPlaceholder="Name, E-Mail oder ID…"
+          filterAriaLabel="Nach Name, E-Mail oder ID suchen"
+          resetHref={hasFilters ? routes.admin.users.index.href() : undefined}
+          leading={
+            <div mix={table.filterGroup} role="group" aria-label="Status filtern">
+              {/* Switching status keeps the text search but always restarts on page
+                  1: keeping the previous offset while the result set changes can
+                  land on an empty page. */}
+              <a
+                href={
+                  ADMIN_BASE + '?' + buildFilterParams(searchValue, sortColumn, sortDirection, 0)
+                }
+                data-rmx-target={getSelfFrameTarget()}
+                data-rmx-prefetch="intent"
+                aria-current={!activeStatus ? 'page' : undefined}
+                mix={[table.filterTab, !activeStatus ? table.filterTabActive : undefined]}
+              >
+                Alle
+              </a>
+              <a
+                href={
+                  ADMIN_BASE +
+                  '?' +
+                  buildFilterParams(searchValue, sortColumn, sortDirection, 0, undefined, 'enabled')
+                }
+                data-rmx-target={getSelfFrameTarget()}
+                data-rmx-prefetch="intent"
+                aria-current={activeStatus === 'enabled' ? 'page' : undefined}
+                mix={[
+                  table.filterTab,
+                  activeStatus === 'enabled' ? table.filterTabActive : undefined,
+                ]}
+              >
+                Aktiv
+              </a>
+              <a
+                href={
+                  ADMIN_BASE +
+                  '?' +
+                  buildFilterParams(
+                    searchValue,
+                    sortColumn,
+                    sortDirection,
+                    0,
+                    undefined,
+                    'disabled',
+                  )
+                }
+                data-rmx-target={getSelfFrameTarget()}
+                data-rmx-prefetch="intent"
+                aria-current={activeStatus === 'disabled' ? 'page' : undefined}
+                mix={[
+                  table.filterTab,
+                  activeStatus === 'disabled' ? table.filterTabActive : undefined,
+                ]}
+              >
+                Deaktiviert
+              </a>
+            </div>
+          }
+          trailing={
+            <>
+              <span mix={table.spacer} />
+              <a
+                href={buildCreateUrl(
+                  ADMIN_BASE,
+                  offset,
+                  sortColumn,
+                  sortDirection,
+                  searchValue,
+                  undefined,
+                  activeStatus,
+                )}
+                data-rmx-target={getSelfFrameTarget()}
+                mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
+              >
+                <Glyph name="add" width={14} height={14} /> Neu anlegen
+              </a>
+            </>
+          }
+        />
 
         {/* Table */}
         <div
@@ -645,178 +593,141 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
           data-users-table="true"
         >
           {rows.length === 0 ? (
-            <div mix={emptyStateStyle}>
-              <span>{emptyMessage}</span>
-              <div mix={emptyActionsStyle}>
-                {stalePage ? (
-                  <a
-                    href={buildPaginationUrl(
+            <GridEmptyState message={emptyMessage}>
+              {stalePage ? (
+                <a
+                  href={buildPaginationUrl(
+                    ADMIN_BASE,
+                    0,
+                    sortColumn,
+                    sortDirection,
+                    filter,
+                    undefined,
+                    activeStatus,
+                  )}
+                  data-rmx-target={getSelfFrameTarget()}
+                  mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
+                >
+                  Zur ersten Seite
+                </a>
+              ) : null}
+              {hasFilters ? (
+                <a
+                  href={routes.admin.users.index.href()}
+                  data-rmx-target={getSelfFrameTarget()}
+                  mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
+                >
+                  Filter zurücksetzen
+                </a>
+              ) : null}
+              {!hasPanel ? (
+                <a
+                  href={buildCreateUrl(
+                    ADMIN_BASE,
+                    offset,
+                    sortColumn,
+                    sortDirection,
+                    searchValue,
+                    undefined,
+                    activeStatus,
+                  )}
+                  data-rmx-target={getSelfFrameTarget()}
+                  mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
+                >
+                  <Glyph name="add" width={14} height={14} /> Benutzer anlegen
+                </a>
+              ) : null}
+            </GridEmptyState>
+          ) : (
+            <GridTable
+              caption="Benutzerliste"
+              mix={hasPanel ? focusedTableStyle : undefined}
+              hasPanel={hasPanel}
+              columns={[
+                { hiddenWhenPanel: true, mix: colIdWidth },
+                {},
+                { mix: colRoleWidth },
+                { mix: colStatusWidth },
+                { hiddenWhenPanel: true, mix: colDateWidth },
+                { mix: [table.actionsColWide, table.floatingActionsCol] },
+              ]}
+              head={
+                <>
+                  {!hasPanel ? (
+                    <SortHeader
+                      field="id"
+                      label="ID"
+                      href={buildSortUrl(
+                        ADMIN_BASE,
+                        'id',
+                        sortColumn,
+                        sortDirection,
+                        offset,
+                        filter,
+                        undefined,
+                        activeStatus,
+                      )}
+                      activeField={sortColumn}
+                      direction={sortDirection}
+                      frameTarget={getSelfFrameTarget()}
+                    />
+                  ) : null}
+                  <SortHeader
+                    field="name"
+                    label="Benutzer"
+                    href={buildSortUrl(
                       ADMIN_BASE,
-                      0,
+                      'name',
                       sortColumn,
                       sortDirection,
+                      offset,
                       filter,
                       undefined,
                       activeStatus,
                     )}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
-                  >
-                    Zur ersten Seite
-                  </a>
-                ) : null}
-                {hasFilters ? (
-                  <a
-                    href={routes.admin.users.index.href()}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
-                  >
-                    Filter zurücksetzen
-                  </a>
-                ) : null}
-                {!hasPanel ? (
-                  <a
-                    href={buildCreateUrl(
+                    activeField={sortColumn}
+                    direction={sortDirection}
+                    frameTarget={getSelfFrameTarget()}
+                    title="Nach Name sortieren"
+                  />
+                  <SortHeader
+                    field="role"
+                    label="Rolle"
+                    href={buildSortUrl(
                       ADMIN_BASE,
-                      offset,
+                      'role',
                       sortColumn,
                       sortDirection,
-                      searchValue,
+                      offset,
+                      filter,
                       undefined,
                       activeStatus,
                     )}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
-                  >
-                    <Glyph name="add" width={14} height={14} /> Benutzer anlegen
-                  </a>
-                ) : null}
-              </div>
-            </div>
-          ) : (
-            <table mix={[table.table, hasPanel ? focusedTableStyle : undefined]}>
-              <caption mix={srOnlyStyle}>Benutzerliste</caption>
-              <colgroup>
-                {!hasPanel ? <col mix={colIdWidth} /> : null}
-                <col />
-                <col mix={colRoleWidth} />
-                <col mix={colStatusWidth} />
-                {!hasPanel ? <col mix={colDateWidth} /> : null}
-                <col mix={[colActionsWidth, table.floatingActionsCol]} />
-              </colgroup>
-              <thead>
-                <tr>
-                  {!hasPanel ? (
-                    <th
-                      scope="col"
-                      mix={table.thSortable}
-                      aria-sort={sortRule('id', sortColumn, sortDirection)}
-                    >
-                      <a
-                        href={buildSortUrl(
-                          ADMIN_BASE,
-                          'id',
-                          sortColumn,
-                          sortDirection,
-                          offset,
-                          filter,
-                          undefined,
-                          activeStatus,
-                        )}
-                        data-rmx-target={getSelfFrameTarget()}
-                        mix={table.sortLink}
-                      >
-                        ID
-                        <span mix={'id' === sortColumn ? table.sortArrowActive : table.sortArrow}>
-                          {sortArrow('id', sortColumn, sortDirection)}
-                        </span>
-                      </a>
-                    </th>
-                  ) : null}
-                  <th
-                    scope="col"
-                    mix={table.thSortable}
-                    aria-sort={sortRule('name', sortColumn, sortDirection)}
-                  >
-                    <a
-                      href={buildSortUrl(
-                        ADMIN_BASE,
-                        'name',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        undefined,
-                        activeStatus,
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                      title="Nach Name sortieren"
-                    >
-                      Benutzer
-                      <span mix={'name' === sortColumn ? table.sortArrowActive : table.sortArrow}>
-                        {sortArrow('name', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
-                  <th
-                    scope="col"
-                    mix={table.thSortable}
-                    aria-sort={sortRule('role', sortColumn, sortDirection)}
-                  >
-                    <a
-                      href={buildSortUrl(
-                        ADMIN_BASE,
-                        'role',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        undefined,
-                        activeStatus,
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      Rolle
-                      <span mix={'role' === sortColumn ? table.sortArrowActive : table.sortArrow}>
-                        {sortArrow('role', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
+                    activeField={sortColumn}
+                    direction={sortDirection}
+                    frameTarget={getSelfFrameTarget()}
+                  />
                   <th scope="col" mix={table.th}>
                     Status
                   </th>
                   {!hasPanel ? (
-                    <th
-                      scope="col"
-                      mix={table.thSortable}
-                      aria-sort={sortRule('created_at', sortColumn, sortDirection)}
-                    >
-                      <a
-                        href={buildSortUrl(
-                          ADMIN_BASE,
-                          'created_at',
-                          sortColumn,
-                          sortDirection,
-                          offset,
-                          filter,
-                          undefined,
-                          activeStatus,
-                        )}
-                        data-rmx-target={getSelfFrameTarget()}
-                        mix={table.sortLink}
-                      >
-                        Erstellt
-                        <span
-                          mix={
-                            'created_at' === sortColumn ? table.sortArrowActive : table.sortArrow
-                          }
-                        >
-                          {sortArrow('created_at', sortColumn, sortDirection)}
-                        </span>
-                      </a>
-                    </th>
+                    <SortHeader
+                      field="created_at"
+                      label="Erstellt"
+                      href={buildSortUrl(
+                        ADMIN_BASE,
+                        'created_at',
+                        sortColumn,
+                        sortDirection,
+                        offset,
+                        filter,
+                        undefined,
+                        activeStatus,
+                      )}
+                      activeField={sortColumn}
+                      direction={sortDirection}
+                      frameTarget={getSelfFrameTarget()}
+                    />
                   ) : null}
                   <th
                     scope="col"
@@ -825,255 +736,250 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
                   >
                     <span mix={table.floatingActionsHeaderText}>Aktionen</span>
                   </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  let isDisabled = !!row.disabled_at
-                  let isSelf = currentUserId != null && row.id === currentUserId
-                  let toggleBlocked = isSelf && !isDisabled
-                  let editHref = buildEditUrl(
-                    ADMIN_BASE,
-                    row.id,
-                    offset,
-                    sortColumn,
-                    sortDirection,
-                    filter,
-                    undefined,
-                    activeStatus,
-                  )
-                  let createdTitle = formatTimestamp(row.created_at)
-                  return (
-                    <tr
-                      key={row.id}
-                      mix={[
-                        table.row,
-                        editRow?.id === row.id ? table.editingRow : undefined,
-                        table.floatingRowReveal,
-                        table.floatingTrailingFade,
-                      ]}
-                      data-row-id={row.id}
-                      data-disabled-at={row.disabled_at ?? ''}
-                      data-self={isSelf ? 'true' : undefined}
-                    >
-                      {!hasPanel ? (
-                        <td mix={table.td} data-label="ID" title={String(row.id)}>
-                          <span mix={idChipStyle}>#{row.id}</span>
-                        </td>
-                      ) : null}
-                      <td mix={table.td} data-label="Benutzer" title={row.email}>
-                        <div mix={userCellStyle}>
-                          <span
-                            mix={[avatarStyle, row.role === 'admin' ? avatarAdminStyle : undefined]}
-                            aria-hidden="true"
-                          >
-                            {userInitials(row.name, row.email)}
-                          </span>
-                          <div mix={userTextStyle}>
-                            <a
-                              href={editHref}
-                              data-rmx-target={getSelfFrameTarget()}
-                              mix={userNameLinkStyle}
-                              title={`${row.name} bearbeiten`}
-                            >
-                              {row.name}
-                            </a>
-                            <span mix={emailLineStyle}>
-                              <span mix={userEmailStyle} title={row.email}>
-                                {row.email}
-                              </span>
-                              {row.email_verified ? (
-                                <span
-                                  mix={verifiedIconStyle}
-                                  role="img"
-                                  title="E-Mail-Adresse bestätigt"
-                                  aria-label="E-Mail-Adresse bestätigt"
-                                >
-                                  <Glyph name="check" width={11} height={11} />
-                                </span>
-                              ) : (
-                                <span
-                                  mix={pendingChipStyle}
-                                  title="E-Mail-Adresse noch nicht bestätigt"
-                                >
-                                  unbestätigt
-                                </span>
-                              )}
-                            </span>
-                          </div>
-                        </div>
+                </>
+              }
+            >
+              {rows.map((row) => {
+                let isDisabled = !!row.disabled_at
+                let isSelf = currentUserId != null && row.id === currentUserId
+                let toggleBlocked = isSelf && !isDisabled
+                let editHref = buildEditUrl(
+                  ADMIN_BASE,
+                  row.id,
+                  offset,
+                  sortColumn,
+                  sortDirection,
+                  filter,
+                  undefined,
+                  activeStatus,
+                )
+                let createdTitle = formatTimestamp(row.created_at)
+                return (
+                  <tr
+                    key={row.id}
+                    mix={[
+                      table.row,
+                      editRow?.id === row.id ? table.editingRow : undefined,
+                      table.floatingRowReveal,
+                      table.floatingTrailingFade,
+                    ]}
+                    data-row-id={row.id}
+                    data-disabled-at={row.disabled_at ?? ''}
+                    data-self={isSelf ? 'true' : undefined}
+                  >
+                    {!hasPanel ? (
+                      <td mix={table.td} data-label="ID" title={String(row.id)}>
+                        <span mix={idChipStyle}>#{row.id}</span>
                       </td>
-                      <td mix={table.td} data-label="Rolle">
+                    ) : null}
+                    <td mix={table.td} data-label="Benutzer" title={row.email}>
+                      <div mix={userCellStyle}>
                         <span
-                          mix={[
-                            roleBadgeStyle,
-                            row.role === 'admin' ? roleBadgeAdminStyle : undefined,
-                          ]}
+                          mix={[avatarStyle, row.role === 'admin' ? avatarAdminStyle : undefined]}
+                          aria-hidden="true"
                         >
-                          {roleLabel(row.role)}
+                          {userInitials(row.name, row.email)}
                         </span>
-                      </td>
-                      <td
-                        mix={table.td}
-                        data-label="Status"
-                        {...(hasPanel ? { 'data-floating-trailing': '' } : {})}
-                      >
-                        <span
-                          mix={[
-                            statusPillStyle,
-                            isDisabled ? statusPillDisabledStyle : statusPillActiveStyle,
-                          ]}
-                          title={
-                            isDisabled
-                              ? 'Konto ist deaktiviert'
-                              : 'Konto ist aktiv und kann sich anmelden'
-                          }
-                        >
-                          <span mix={statusDotStyle} aria-hidden="true" />
-                          {isDisabled ? 'Deaktiviert' : 'Aktiv'}
-                        </span>
-                      </td>
-                      {!hasPanel ? (
-                        <td
-                          mix={table.td}
-                          data-label="Erstellt"
-                          title={createdTitle}
-                          data-floating-trailing
-                        >
-                          <span mix={dateStackStyle}>
-                            <span mix={dateMainStyle}>{formatDatePart(row.created_at)}</span>
-                            <span mix={dateTimeStyle}>{formatTimePart(row.created_at)}</span>
-                          </span>
-                        </td>
-                      ) : null}
-                      <td mix={[table.actionCell, table.floatingActionCell]} data-label="Aktionen">
-                        <button
-                          type="button"
-                          data-row-actions-trigger
-                          aria-expanded="false"
-                          aria-controls={`row-actions-${row.id}`}
-                          aria-label={`Weitere Aktionen für ${row.name}`}
-                          title="Weitere Aktionen"
-                          mix={table.floatingActionsTrigger}
-                        >
-                          <span aria-hidden="true">⋮</span>
-                        </button>
-                        <div
-                          id={`row-actions-${row.id}`}
-                          mix={[table.actionGroup, table.floatingActions]}
-                          role="group"
-                          aria-label="Zeilenaktionen"
-                          data-row-actions
-                        >
+                        <div mix={userTextStyle}>
                           <a
                             href={editHref}
                             data-rmx-target={getSelfFrameTarget()}
-                            mix={table.actionSeg}
-                            aria-label={`${row.name} bearbeiten`}
-                            title="Bearbeiten"
+                            mix={userNameLinkStyle}
+                            title={`${row.name} bearbeiten`}
                           >
-                            <Glyph name="edit" width={13} height={13} />
+                            {row.name}
                           </a>
+                          <span mix={emailLineStyle}>
+                            <span mix={userEmailStyle} title={row.email}>
+                              {row.email}
+                            </span>
+                            {row.email_verified ? (
+                              <span
+                                mix={verifiedIconStyle}
+                                role="img"
+                                title="E-Mail-Adresse bestätigt"
+                                aria-label="E-Mail-Adresse bestätigt"
+                              >
+                                <Glyph name="check" width={11} height={11} />
+                              </span>
+                            ) : (
+                              <span
+                                mix={pendingChipStyle}
+                                title="E-Mail-Adresse noch nicht bestätigt"
+                              >
+                                unbestätigt
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td mix={table.td} data-label="Rolle">
+                      <span
+                        mix={[
+                          roleBadgeStyle,
+                          row.role === 'admin' ? roleBadgeAdminStyle : undefined,
+                        ]}
+                      >
+                        {roleLabel(row.role)}
+                      </span>
+                    </td>
+                    <td
+                      mix={table.td}
+                      data-label="Status"
+                      {...(hasPanel ? { 'data-floating-trailing': '' } : {})}
+                    >
+                      <span
+                        mix={[
+                          statusPillStyle,
+                          isDisabled ? statusPillDisabledStyle : statusPillActiveStyle,
+                        ]}
+                        title={
+                          isDisabled
+                            ? 'Konto ist deaktiviert'
+                            : 'Konto ist aktiv und kann sich anmelden'
+                        }
+                      >
+                        <span mix={statusDotStyle} aria-hidden="true" />
+                        {isDisabled ? 'Deaktiviert' : 'Aktiv'}
+                      </span>
+                    </td>
+                    {!hasPanel ? (
+                      <td
+                        mix={table.td}
+                        data-label="Erstellt"
+                        title={createdTitle}
+                        data-floating-trailing
+                      >
+                        <span mix={dateStackStyle}>
+                          <span mix={dateMainStyle}>{formatDatePart(row.created_at)}</span>
+                          <span mix={dateTimeStyle}>{formatTimePart(row.created_at)}</span>
+                        </span>
+                      </td>
+                    ) : null}
+                    <td mix={[table.actionCell, table.floatingActionCell]} data-label="Aktionen">
+                      <button
+                        type="button"
+                        data-row-actions-trigger
+                        aria-expanded="false"
+                        aria-controls={`row-actions-${row.id}`}
+                        aria-label={`Weitere Aktionen für ${row.name}`}
+                        title="Weitere Aktionen"
+                        mix={table.floatingActionsTrigger}
+                      >
+                        <span aria-hidden="true">⋮</span>
+                      </button>
+                      <div
+                        id={`row-actions-${row.id}`}
+                        mix={[table.actionGroup, table.floatingActions]}
+                        role="group"
+                        aria-label="Zeilenaktionen"
+                        data-row-actions
+                      >
+                        <a
+                          href={editHref}
+                          data-rmx-target={getSelfFrameTarget()}
+                          mix={table.actionSeg}
+                          aria-label={`${row.name} bearbeiten`}
+                          title="Bearbeiten"
+                        >
+                          <Glyph name="edit" width={13} height={13} />
+                        </a>
 
-                          {/* Blocked actions stay focusable (aria-disabled +
+                        {/* Blocked actions stay focusable (aria-disabled +
                               type="button") so keyboard users can reveal the
                               cluster and hear why the action is unavailable;
                               native `disabled` drops them from the tab order. */}
-                          <RestfulForm
-                            method="POST"
-                            action={routes.admin.users.toggleDisabled.href({ id: row.id })}
-                            data-toggle-form={row.id}
-                            data-rmx-target={getSelfFrameTarget()}
-                            mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
+                        <RestfulForm
+                          method="POST"
+                          action={routes.admin.users.toggleDisabled.href({ id: row.id })}
+                          data-toggle-form={row.id}
+                          data-rmx-target={getSelfFrameTarget()}
+                          mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
+                        >
+                          <GridStateHiddenInputs
+                            state={{
+                              offset: String(offset),
+                              sort: sortColumn,
+                              order: sortDirection,
+                              filter: filter ?? '',
+                              status: activeStatus ?? '',
+                            }}
+                          />
+                          <input
+                            type="hidden"
+                            name="desired_disabled"
+                            value={isDisabled ? 'false' : 'true'}
+                          />
+                          <button
+                            type={toggleBlocked ? 'button' : 'submit'}
+                            aria-disabled={toggleBlocked ? 'true' : undefined}
+                            mix={[
+                              table.actionSeg,
+                              toggleBlocked ? actionSegDisabledStyle : undefined,
+                            ]}
+                            aria-label={
+                              toggleBlocked
+                                ? 'Das eigene Konto kann nicht deaktiviert werden'
+                                : isDisabled
+                                  ? `${row.name} aktivieren`
+                                  : `${row.name} deaktivieren`
+                            }
+                            title={
+                              toggleBlocked
+                                ? 'Das eigene Konto kann nicht deaktiviert werden.'
+                                : isDisabled
+                                  ? 'Konto aktivieren'
+                                  : 'Konto deaktivieren'
+                            }
                           >
-                            <GridStateHiddenInputs
-                              state={{
-                                offset: String(offset),
-                                sort: sortColumn,
-                                order: sortDirection,
-                                filter: filter ?? '',
-                                status: activeStatus ?? '',
-                              }}
-                            />
-                            <input
-                              type="hidden"
-                              name="desired_disabled"
-                              value={isDisabled ? 'false' : 'true'}
-                            />
-                            <button
-                              type={toggleBlocked ? 'button' : 'submit'}
-                              aria-disabled={toggleBlocked ? 'true' : undefined}
-                              mix={[
-                                table.actionSeg,
-                                toggleBlocked ? actionSegDisabledStyle : undefined,
-                              ]}
-                              aria-label={
-                                toggleBlocked
-                                  ? 'Das eigene Konto kann nicht deaktiviert werden'
-                                  : isDisabled
-                                    ? `${row.name} aktivieren`
-                                    : `${row.name} deaktivieren`
-                              }
-                              title={
-                                toggleBlocked
-                                  ? 'Das eigene Konto kann nicht deaktiviert werden.'
-                                  : isDisabled
-                                    ? 'Konto aktivieren'
-                                    : 'Konto deaktivieren'
-                              }
-                            >
-                              <Glyph
-                                name={isDisabled ? 'check' : 'shield'}
-                                width={13}
-                                height={13}
-                              />
-                            </button>
-                          </RestfulForm>
+                            <Glyph name={isDisabled ? 'check' : 'shield'} width={13} height={13} />
+                          </button>
+                        </RestfulForm>
 
-                          <RestfulForm
-                            method="DELETE"
-                            action={routes.admin.users.destroy.href({ id: row.id })}
-                            data-delete-form={row.id}
-                            data-confirm={`Benutzer "${row.name}" wirklich löschen?`}
-                            data-rmx-target={getSelfFrameTarget()}
-                            mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
+                        <RestfulForm
+                          method="DELETE"
+                          action={routes.admin.users.destroy.href({ id: row.id })}
+                          data-delete-form={row.id}
+                          data-confirm={`Benutzer "${row.name}" wirklich löschen?`}
+                          data-rmx-target={getSelfFrameTarget()}
+                          mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
+                        >
+                          <GridStateHiddenInputs
+                            state={{
+                              offset: String(offset),
+                              sort: sortColumn,
+                              order: sortDirection,
+                              filter: filter ?? '',
+                              status: activeStatus ?? '',
+                            }}
+                          />
+                          <button
+                            type={isSelf ? 'button' : 'submit'}
+                            aria-disabled={isSelf ? 'true' : undefined}
+                            mix={[
+                              table.actionSeg,
+                              table.actionSegDanger,
+                              isSelf ? actionSegDisabledStyle : undefined,
+                            ]}
+                            aria-label={
+                              isSelf
+                                ? 'Das eigene Konto kann nicht gelöscht werden'
+                                : `${row.name} löschen`
+                            }
+                            title={
+                              isSelf ? 'Das eigene Konto kann nicht gelöscht werden.' : 'Löschen'
+                            }
                           >
-                            <GridStateHiddenInputs
-                              state={{
-                                offset: String(offset),
-                                sort: sortColumn,
-                                order: sortDirection,
-                                filter: filter ?? '',
-                                status: activeStatus ?? '',
-                              }}
-                            />
-                            <button
-                              type={isSelf ? 'button' : 'submit'}
-                              aria-disabled={isSelf ? 'true' : undefined}
-                              mix={[
-                                table.actionSeg,
-                                table.actionSegDanger,
-                                isSelf ? actionSegDisabledStyle : undefined,
-                              ]}
-                              aria-label={
-                                isSelf
-                                  ? 'Das eigene Konto kann nicht gelöscht werden'
-                                  : `${row.name} löschen`
-                              }
-                              title={
-                                isSelf ? 'Das eigene Konto kann nicht gelöscht werden.' : 'Löschen'
-                              }
-                            >
-                              <Glyph name="trash" width={13} height={13} />
-                            </button>
-                          </RestfulForm>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                            <Glyph name="trash" width={13} height={13} />
+                          </button>
+                        </RestfulForm>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </GridTable>
           )}
         </div>
 
@@ -1247,138 +1153,123 @@ function AdminUsersEditPanel(handle: Handle<EditPanelProps>) {
     let displayName = formValues?.name || row.name
     let displayEmail = formValues?.email || row.email
     return (
-      <div mix={panelEntrance}>
-        <RestfulForm
-          method="PUT"
-          action={routes.admin.users.update.href({ id: row.id })}
-          data-rmx-target={getSelfFrameTarget()}
-          novalidate
-        >
-          <GridStateHiddenInputs state={{ offset, sort, order, filter, status }} />
-
-          <div mix={table.panel}>
-            <div mix={table.panelHeader}>
-              <span mix={table.panelTitle}>Benutzer bearbeiten</span>
-              <span mix={panelIdStyle}>#{row.id}</span>
-              <a
-                href={cancelHref}
-                data-rmx-target={getSelfFrameTarget()}
-                mix={panelCloseStyle}
-                aria-label="Panel schließen"
-              >
-                <Glyph name="close" width={15} height={15} />
-              </a>
-            </div>
-
-            <div mix={panelIdentityStyle}>
-              <span
-                mix={[
-                  avatarStyle,
-                  avatarLargeStyle,
-                  row.role === 'admin' ? avatarAdminStyle : undefined,
-                ]}
-                aria-hidden="true"
-              >
-                {userInitials(displayName, displayEmail)}
-              </span>
-              <span mix={panelIdentityTextStyle}>
-                <span mix={panelIdentityNameStyle}>{displayName}</span>
-                <span mix={emailLineStyle}>
-                  <span mix={panelIdentityEmailStyle}>{displayEmail}</span>
-                  {row.email_verified ? (
-                    <span
-                      mix={verifiedIconStyle}
-                      role="img"
-                      title="E-Mail-Adresse bestätigt"
-                      aria-label="E-Mail-Adresse bestätigt"
-                    >
-                      <Glyph name="check" width={11} height={11} />
-                    </span>
-                  ) : (
-                    <span mix={pendingChipStyle} title="E-Mail-Adresse noch nicht bestätigt">
-                      unbestätigt
-                    </span>
-                  )}
-                </span>
-              </span>
-              <span mix={[roleBadgeStyle, row.role === 'admin' ? roleBadgeAdminStyle : undefined]}>
-                {roleLabel(row.role)}
-              </span>
-            </div>
-
-            <div mix={panelMetaStyle}>
-              <span mix={panelMetaItemStyle}>
-                <span mix={panelMetaLabelStyle}>Erstellt</span>
-                <span mix={panelMetaValueStyle}>
-                  {row.created_at ? formatTimestamp(row.created_at) : '—'}
-                </span>
-              </span>
-              <span mix={panelMetaItemStyle}>
-                <span mix={panelMetaLabelStyle}>Aktualisiert</span>
-                <span mix={panelMetaValueStyle}>
-                  {row.updated_at ? formatTimestamp(row.updated_at) : '—'}
-                </span>
-              </span>
-            </div>
-
-            <div mix={table.panelBody}>
-              <UserAccountFields
-                idPrefix="au"
-                formValues={formValues}
-                fieldErrors={fieldErrors}
-                defaultName={row.name ?? ''}
-                defaultEmail={row.email ?? ''}
-                defaultRole={row.role}
-                passwordPlaceholder="Unverändert lassen"
-                passwordHint={`Leer lassen, um das aktuelle Passwort beizubehalten. Mindestens ${PASSWORD_MIN_LENGTH} Zeichen, eine Zahl und ein Sonderzeichen.`}
-                statusSlot={
-                  <div mix={table.fieldGroup}>
-                    <div mix={toggleRowStyle}>
-                      <span mix={toggleTextStyle}>
-                        <label htmlFor="au-disabled" mix={toggleLabelStyle}>
-                          Konto deaktiviert
-                        </label>
-                        <span id="au-disabled-hint" mix={fieldHintStyle}>
-                          {isSelf
-                            ? 'Das eigene Konto kann nicht deaktiviert werden.'
-                            : 'Deaktivierte Konten können sich nicht anmelden. Bestehende Sitzungen und API-Tokens werden ungültig.'}
-                        </span>
-                      </span>
-                      <input
-                        id="au-disabled"
-                        name="disabled"
-                        type="checkbox"
-                        value="true"
-                        checked={disabled}
-                        disabled={isSelf}
-                        mix={toggleCheckboxStyle}
-                        aria-describedby="au-disabled-hint"
-                      />
-                    </div>
-                  </div>
-                }
-              />
-
-              <div mix={table.actions}>
-                <PendingSubmitButton>Speichern</PendingSubmitButton>
-                <a
-                  href={cancelHref}
-                  data-rmx-target={getSelfFrameTarget()}
-                  mix={[
-                    table.spacer,
-                    table.linkPlain,
-                    buttonLink({ tone: 'secondary' }),
-                    css({ flex: 1 }),
-                  ]}
+      <AdminFormPanel
+        method="PUT"
+        action={routes.admin.users.update.href({ id: row.id })}
+        frameTarget={getSelfFrameTarget()}
+        novalidate
+        state={{ offset, sort, order, filter, status }}
+        title="Benutzer bearbeiten"
+        headerId={<span mix={panelIdStyle}>#{row.id}</span>}
+        closeHref={cancelHref}
+        closeLabel="Panel schließen"
+      >
+        <div mix={panelIdentityStyle}>
+          <span
+            mix={[
+              avatarStyle,
+              avatarLargeStyle,
+              row.role === 'admin' ? avatarAdminStyle : undefined,
+            ]}
+            aria-hidden="true"
+          >
+            {userInitials(displayName, displayEmail)}
+          </span>
+          <span mix={panelIdentityTextStyle}>
+            <span mix={panelIdentityNameStyle}>{displayName}</span>
+            <span mix={emailLineStyle}>
+              <span mix={panelIdentityEmailStyle}>{displayEmail}</span>
+              {row.email_verified ? (
+                <span
+                  mix={verifiedIconStyle}
+                  role="img"
+                  title="E-Mail-Adresse bestätigt"
+                  aria-label="E-Mail-Adresse bestätigt"
                 >
-                  Abbrechen
-                </a>
+                  <Glyph name="check" width={11} height={11} />
+                </span>
+              ) : (
+                <span mix={pendingChipStyle} title="E-Mail-Adresse noch nicht bestätigt">
+                  unbestätigt
+                </span>
+              )}
+            </span>
+          </span>
+          <span mix={[roleBadgeStyle, row.role === 'admin' ? roleBadgeAdminStyle : undefined]}>
+            {roleLabel(row.role)}
+          </span>
+        </div>
+
+        <div mix={panelMetaStyle}>
+          <span mix={panelMetaItemStyle}>
+            <span mix={panelMetaLabelStyle}>Erstellt</span>
+            <span mix={panelMetaValueStyle}>
+              {row.created_at ? formatTimestamp(row.created_at) : '—'}
+            </span>
+          </span>
+          <span mix={panelMetaItemStyle}>
+            <span mix={panelMetaLabelStyle}>Aktualisiert</span>
+            <span mix={panelMetaValueStyle}>
+              {row.updated_at ? formatTimestamp(row.updated_at) : '—'}
+            </span>
+          </span>
+        </div>
+
+        <div mix={table.panelBody}>
+          <UserAccountFields
+            idPrefix="au"
+            formValues={formValues}
+            fieldErrors={fieldErrors}
+            defaultName={row.name ?? ''}
+            defaultEmail={row.email ?? ''}
+            defaultRole={row.role}
+            passwordPlaceholder="Unverändert lassen"
+            passwordHint={`Leer lassen, um das aktuelle Passwort beizubehalten. Mindestens ${PASSWORD_MIN_LENGTH} Zeichen, eine Zahl und ein Sonderzeichen.`}
+            statusSlot={
+              <div mix={table.fieldGroup}>
+                <div mix={toggleRowStyle}>
+                  <span mix={toggleTextStyle}>
+                    <label htmlFor="au-disabled" mix={toggleLabelStyle}>
+                      Konto deaktiviert
+                    </label>
+                    <span id="au-disabled-hint" mix={fieldHintStyle}>
+                      {isSelf
+                        ? 'Das eigene Konto kann nicht deaktiviert werden.'
+                        : 'Deaktivierte Konten können sich nicht anmelden. Bestehende Sitzungen und API-Tokens werden ungültig.'}
+                    </span>
+                  </span>
+                  <input
+                    id="au-disabled"
+                    name="disabled"
+                    type="checkbox"
+                    value="true"
+                    checked={disabled}
+                    disabled={isSelf}
+                    mix={toggleCheckboxStyle}
+                    aria-describedby="au-disabled-hint"
+                  />
+                </div>
               </div>
-            </div>
+            }
+          />
+
+          <div mix={table.actions}>
+            <PendingSubmitButton>Speichern</PendingSubmitButton>
+            <a
+              href={cancelHref}
+              data-rmx-target={getSelfFrameTarget()}
+              mix={[
+                table.spacer,
+                table.linkPlain,
+                buttonLink({ tone: 'secondary' }),
+                css({ flex: 1 }),
+              ]}
+            >
+              Abbrechen
+            </a>
           </div>
-          <DirtyFormGuard />
-        </RestfulForm>
-      </div>
+        </div>
+      </AdminFormPanel>
     )
   }
 }
@@ -1416,61 +1307,46 @@ function AdminUsersCreatePanel(handle: Handle<CreatePanelProps>) {
       status,
     )
     return (
-      <div mix={panelEntrance}>
-        <RestfulForm
-          method="POST"
-          action={routes.admin.users.create.href()}
-          data-rmx-target={getSelfFrameTarget()}
-          novalidate
-        >
-          <GridStateHiddenInputs state={{ offset, sort, order, filter, status }} />
+      <AdminFormPanel
+        method="POST"
+        action={routes.admin.users.create.href()}
+        frameTarget={getSelfFrameTarget()}
+        novalidate
+        state={{ offset, sort, order, filter, status }}
+        title="Neuer Benutzer"
+        closeHref={cancelHref}
+        closeLabel="Panel schließen"
+      >
+        <div mix={table.panelBody}>
+          <UserAccountFields
+            idPrefix="au-c"
+            formValues={formValues}
+            fieldErrors={fieldErrors}
+            defaultName=""
+            defaultEmail=""
+            defaultRole="customer"
+            emailHint="Wird als Login verwendet und muss eindeutig sein."
+            passwordRequired
+            passwordHint={`Mindestens ${PASSWORD_MIN_LENGTH} Zeichen, eine Zahl und ein Sonderzeichen.`}
+          />
 
-          <div mix={table.panel}>
-            <div mix={table.panelHeader}>
-              <span mix={table.panelTitle}>Neuer Benutzer</span>
-              <a
-                href={cancelHref}
-                data-rmx-target={getSelfFrameTarget()}
-                mix={panelCloseStyle}
-                aria-label="Panel schließen"
-              >
-                <Glyph name="close" width={15} height={15} />
-              </a>
-            </div>
-
-            <div mix={table.panelBody}>
-              <UserAccountFields
-                idPrefix="au-c"
-                formValues={formValues}
-                fieldErrors={fieldErrors}
-                defaultName=""
-                defaultEmail=""
-                defaultRole="customer"
-                emailHint="Wird als Login verwendet und muss eindeutig sein."
-                passwordRequired
-                passwordHint={`Mindestens ${PASSWORD_MIN_LENGTH} Zeichen, eine Zahl und ein Sonderzeichen.`}
-              />
-
-              <div mix={table.actions}>
-                <PendingSubmitButton>Anlegen</PendingSubmitButton>
-                <a
-                  href={cancelHref}
-                  data-rmx-target={getSelfFrameTarget()}
-                  mix={[
-                    table.spacer,
-                    table.linkPlain,
-                    buttonLink({ tone: 'secondary' }),
-                    css({ flex: 1 }),
-                  ]}
-                >
-                  Abbrechen
-                </a>
-              </div>
-            </div>
+          <div mix={table.actions}>
+            <PendingSubmitButton>Anlegen</PendingSubmitButton>
+            <a
+              href={cancelHref}
+              data-rmx-target={getSelfFrameTarget()}
+              mix={[
+                table.spacer,
+                table.linkPlain,
+                buttonLink({ tone: 'secondary' }),
+                css({ flex: 1 }),
+              ]}
+            >
+              Abbrechen
+            </a>
           </div>
-          <DirtyFormGuard />
-        </RestfulForm>
-      </div>
+        </div>
+      </AdminFormPanel>
     )
   }
 }
