@@ -3,6 +3,7 @@ import { z } from 'zod/v4'
 import { db } from '../../../db.ts'
 import { sql } from 'remix/data-table'
 import { int8, queryRow, queryRows } from '../../../data/rows.ts'
+import { deleteAppointmentsForUser } from '../../../data/appointments.ts'
 import { logAdminActionStrict } from '../../../data/audit-log.ts'
 import { getTodayUtcMidnight } from '../../../utils/date-utils.ts'
 
@@ -193,10 +194,11 @@ const executeStep = createStep({
 
     let todayMidnight = getTodayUtcMidnight()
     let deletedCount = await db.transaction(async (tx) => {
-      let delResult = await tx.exec(
-        'DELETE FROM appointments WHERE user_id = $1 AND resource_id = $2 AND date >= $3',
-        [inputData.targetUserId, inputData.resourceId, todayMidnight],
-      )
+      let affected = await deleteAppointmentsForUser(tx, {
+        userId: inputData.targetUserId,
+        resourceId: inputData.resourceId,
+        fromDate: todayMidnight,
+      })
 
       await logAdminActionStrict(tx, {
         admin_user_id: inputData.adminUserId,
@@ -207,12 +209,12 @@ const executeStep = createStep({
         details: {
           resourceId: inputData.resourceId,
           resourceName: inputData.resourceName,
-          deletedCount: delResult.affectedRows ?? 0,
+          deletedCount: affected,
           targetUserName: inputData.targetUserName,
         },
       })
 
-      return delResult.affectedRows ?? 0
+      return affected
     })
 
     return {

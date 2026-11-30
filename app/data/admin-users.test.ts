@@ -1,7 +1,9 @@
-import { describe, it } from 'remix/test'
+import { describe, it, before } from 'remix/test'
 import * as assert from 'remix/assert'
 
-import { parseUsersQuery } from './admin-users.ts'
+import { db, initializeAppDatabase } from '../db.ts'
+import { pool } from '../../test/pool.ts'
+import { parseUsersQuery, setUserDisabled } from './admin-users.ts'
 
 function parse(query: string) {
   return parseUsersQuery(new URL('https://remix.run/admin/users' + query))
@@ -55,5 +57,90 @@ describe('parseUsersQuery', () => {
     let query = parse('?filter=42')
     assert.equal(query.filter, '42')
     assert.equal(query.status, undefined)
+  })
+})
+
+describe('setUserDisabled', () => {
+  before(async () => {
+    await initializeAppDatabase()
+  })
+
+  async function createUser(): Promise<number> {
+    let result = await pool.query(
+      `INSERT INTO users (email, password_hash, name, role, email_verified, token_version, created_at, updated_at)
+       VALUES ($1, 'x', 'State Target', 'customer', 1, 1, $2, $2) RETURNING id`,
+      [`state-${Date.now()}-${Math.random()}@example.com`, Date.now()],
+    )
+    return result.rows[0].id as number
+  }
+
+  it('disables and enables with one bump each, and treats retries as no-ops', async () => {
+    let id = await createUser()
+    try {
+      assert.equal(await setUserDisabled(db, { id, disabled: true, now: 1111 }), true)
+      let disabled = await pool.query(
+        'SELECT disabled_at, updated_at, token_version FROM users WHERE id = $1',
+        [id],
+      )
+      assert.equal(Number(disabled.rows[0]?.disabled_at), 1111)
+      assert.equal(Number(disabled.rows[0]?.updated_at), 1111)
+      assert.equal(disabled.rows[0]?.token_version, 2)
+
+      assert.equal(await setUserDisabled(db, { id, disabled: true, now: 2222 }), false)
+      let retriedDisable = await pool.query(
+        'SELECT disabled_at, updated_at, token_version FROM users WHERE id = $1',
+        [id],
+      )
+      assert.equal(Number(retriedDisable.rows[0]?.disabled_at), 1111, 'retry keeps disabled_at')
+      assert.equal(Number(retriedDisable.rows[0]?.updated_at), 1111, 'retry keeps updated_at')
+      assert.equal(retriedDisable.rows[0]?.token_version, 2, 'retry must not bump token_version')
+
+      assert.equal(await setUserDisabled(db, { id, disabled: false, now: 3333 }), true)
+      let enabled = await pool.query(
+        'SELECT disabled_at, updated_at, token_version FROM users WHERE id = $1',
+        [id],
+      )
+      assert.equal(enabled.rows[0]?.disabled_at, null)
+      assert.equal(Number(enabled.rows[0]?.updated_at), 3333)
+      assert.equal(enabled.rows[0]?.token_version, 3, 'unlock invalidates old credentials')
+
+      assert.equal(await setUserDisabled(db, { id, disabled: false, now: 4444 }), false)
+      let retriedEnable = await pool.query(
+        'SELECT disabled_at, updated_at, token_version FROM users WHERE id = $1',
+        [id],
+      )
+      assert.equal(retriedEnable.rows[0]?.disabled_at, null)
+      assert.equal(Number(retriedEnable.rows[0]?.updated_at), 3333)
+      assert.equal(retriedEnable.rows[0]?.token_version, 3)
+    } finally {
+      await pool.query('DELETE FROM users WHERE id = $1', [id])
+    }
+  })
+
+  it('returns false for an unknown user', async () => {
+    assert.equal(await setUserDisabled(db, { id: 9999999, disabled: true }), false)
+    assert.equal(await setUserDisabled(db, { id: 9999999, disabled: false }), false)
+  })
+
+  it('rolls back with the caller transaction', async () => {
+    let id = await createUser()
+    try {
+      await assert.rejects(
+        db.transaction(async (tx) => {
+          await setUserDisabled(tx, { id, disabled: true, now: 1111 })
+          throw new Error('rollback probe')
+        }),
+        /rollback probe/,
+      )
+
+      let row = await pool.query(
+        'SELECT disabled_at, updated_at, token_version FROM users WHERE id = $1',
+        [id],
+      )
+      assert.equal(row.rows[0]?.disabled_at, null, 'the state change must roll back')
+      assert.equal(row.rows[0]?.token_version, 1, 'the token bump must roll back')
+    } finally {
+      await pool.query('DELETE FROM users WHERE id = $1', [id])
+    }
   })
 })

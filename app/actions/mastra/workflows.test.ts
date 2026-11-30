@@ -239,6 +239,12 @@ describe('LockUserWorkflow', () => {
 
     // Ensure unlocked before test
     await pool.query('UPDATE users SET disabled_at = NULL WHERE id = $1', [customerId])
+    let stateBefore = await pool.query(
+      'SELECT token_version, updated_at FROM users WHERE id = $1',
+      [customerId],
+    )
+    let beforeVersion = stateBefore.rows[0]?.token_version as number
+    let beforeUpdatedAt = Number(stateBefore.rows[0]?.updated_at)
 
     let auditBefore = await pool.query(
       "SELECT COUNT(*)::int AS n FROM audit_logs WHERE action_type = 'lock' AND target_id = $1 AND admin_user_id = $2",
@@ -255,8 +261,13 @@ describe('LockUserWorkflow', () => {
     assert.equal(result.auditLogged, true)
 
     // Verify locked
-    let check = await pool.query('SELECT disabled_at FROM users WHERE id = $1', [customerId])
+    let check = await pool.query(
+      'SELECT disabled_at, token_version, updated_at FROM users WHERE id = $1',
+      [customerId],
+    )
     assert.notEqual(check.rows[0]?.disabled_at, null)
+    assert.equal(check.rows[0]?.token_version, beforeVersion + 1, 'lock must bump token_version')
+    assert.ok(Number(check.rows[0]?.updated_at) > beforeUpdatedAt, 'lock must move updated_at')
 
     let auditAfter = await pool.query(
       "SELECT COUNT(*)::int AS n FROM audit_logs WHERE action_type = 'lock' AND target_id = $1 AND admin_user_id = $2",
@@ -295,6 +306,12 @@ describe('LockUserWorkflow', () => {
 
     // Ensure locked
     await pool.query('UPDATE users SET disabled_at = $1 WHERE id = $2', [Date.now(), customerId])
+    let stateBefore = await pool.query(
+      'SELECT token_version, updated_at FROM users WHERE id = $1',
+      [customerId],
+    )
+    let beforeVersion = stateBefore.rows[0]?.token_version as number
+    let beforeUpdatedAt = Number(stateBefore.rows[0]?.updated_at)
 
     let auditBefore = await pool.query(
       "SELECT COUNT(*)::int AS n FROM audit_logs WHERE action_type = 'lock' AND target_id = $1",
@@ -309,6 +326,20 @@ describe('LockUserWorkflow', () => {
     })
     assert.equal(result.success, true)
     assert.equal(result.alreadyLocked, true)
+
+    let after = await pool.query('SELECT token_version, updated_at FROM users WHERE id = $1', [
+      customerId,
+    ])
+    assert.equal(
+      after.rows[0]?.token_version,
+      beforeVersion,
+      'no-op lock must not bump token_version',
+    )
+    assert.equal(
+      Number(after.rows[0]?.updated_at),
+      beforeUpdatedAt,
+      'no-op lock must not move updated_at',
+    )
 
     let auditAfter = await pool.query(
       "SELECT COUNT(*)::int AS n FROM audit_logs WHERE action_type = 'lock' AND target_id = $1",
@@ -381,6 +412,12 @@ describe('UnlockUserWorkflow', () => {
 
     // Ensure locked first
     await pool.query('UPDATE users SET disabled_at = $1 WHERE id = $2', [Date.now(), customerId])
+    let stateBefore = await pool.query(
+      'SELECT token_version, updated_at FROM users WHERE id = $1',
+      [customerId],
+    )
+    let beforeVersion = stateBefore.rows[0]?.token_version as number
+    let beforeUpdatedAt = Number(stateBefore.rows[0]?.updated_at)
 
     let auditBefore = await pool.query(
       "SELECT COUNT(*)::int AS n FROM audit_logs WHERE action_type = 'unlock' AND target_id = $1 AND admin_user_id = $2",
@@ -397,8 +434,17 @@ describe('UnlockUserWorkflow', () => {
     assert.equal(result.auditLogged, true)
 
     // Verify unlocked
-    let check = await pool.query('SELECT disabled_at FROM users WHERE id = $1', [customerId])
+    let check = await pool.query(
+      'SELECT disabled_at, token_version, updated_at FROM users WHERE id = $1',
+      [customerId],
+    )
     assert.equal(check.rows[0]?.disabled_at, null)
+    assert.equal(
+      check.rows[0]?.token_version,
+      beforeVersion + 1,
+      'unlock must bump token_version so pre-lock sessions stay invalid',
+    )
+    assert.ok(Number(check.rows[0]?.updated_at) > beforeUpdatedAt, 'unlock must move updated_at')
 
     let auditAfter = await pool.query(
       "SELECT COUNT(*)::int AS n FROM audit_logs WHERE action_type = 'unlock' AND target_id = $1 AND admin_user_id = $2",
@@ -434,6 +480,12 @@ describe('UnlockUserWorkflow', () => {
 
     // Ensure unlocked
     await pool.query('UPDATE users SET disabled_at = NULL WHERE id = $1', [customerId])
+    let stateBefore = await pool.query(
+      'SELECT token_version, updated_at FROM users WHERE id = $1',
+      [customerId],
+    )
+    let beforeVersion = stateBefore.rows[0]?.token_version as number
+    let beforeUpdatedAt = Number(stateBefore.rows[0]?.updated_at)
 
     let auditBefore = await pool.query(
       "SELECT COUNT(*)::int AS n FROM audit_logs WHERE action_type = 'unlock' AND target_id = $1",
@@ -448,6 +500,20 @@ describe('UnlockUserWorkflow', () => {
     })
     assert.equal(result.success, true)
     assert.equal(result.alreadyUnlocked, true)
+
+    let after = await pool.query('SELECT token_version, updated_at FROM users WHERE id = $1', [
+      customerId,
+    ])
+    assert.equal(
+      after.rows[0]?.token_version,
+      beforeVersion,
+      'no-op unlock must not bump token_version',
+    )
+    assert.equal(
+      Number(after.rows[0]?.updated_at),
+      beforeUpdatedAt,
+      'no-op unlock must not move updated_at',
+    )
 
     let auditAfter = await pool.query(
       "SELECT COUNT(*)::int AS n FROM audit_logs WHERE action_type = 'unlock' AND target_id = $1",
@@ -558,6 +624,13 @@ describe('Transactional audit atomicity', () => {
     })
 
     try {
+      let stateBefore = await pool.query(
+        'SELECT token_version, updated_at FROM users WHERE id = $1',
+        [targetId],
+      )
+      let beforeVersion = stateBefore.rows[0]?.token_version as number
+      let beforeUpdatedAt = Number(stateBefore.rows[0]?.updated_at)
+
       let auditBefore = await pool.query(
         "SELECT COUNT(*)::int AS n FROM audit_logs WHERE action_type = 'user_cancelled' AND target_id = $1",
         [String(targetId)],
@@ -572,8 +645,13 @@ describe('Transactional audit atomicity', () => {
       })
       assert.equal(result.success, true)
 
-      let user = await pool.query('SELECT disabled_at FROM users WHERE id = $1', [targetId])
+      let user = await pool.query(
+        'SELECT disabled_at, token_version, updated_at FROM users WHERE id = $1',
+        [targetId],
+      )
       assert.notEqual(user.rows[0]?.disabled_at, null, 'account must be disabled on success')
+      assert.equal(user.rows[0]?.token_version, beforeVersion + 1, 'cancel must bump token_version')
+      assert.ok(Number(user.rows[0]?.updated_at) > beforeUpdatedAt, 'cancel must move updated_at')
 
       let appts = await pool.query('SELECT id FROM appointments WHERE user_id = $1', [targetId])
       assert.equal(appts.rows.length, 0, 'upcoming appointments must be deleted on success')

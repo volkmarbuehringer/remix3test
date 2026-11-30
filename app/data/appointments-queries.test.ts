@@ -11,6 +11,7 @@ import {
   adminCreateAppointment as createAppointment,
   adminUpdateAppointment as updateAppointment,
   adminDeleteAppointment as deleteAppointment,
+  deleteAppointmentsForUser,
 } from './appointments.ts'
 
 describe('appointments-queries', () => {
@@ -278,3 +279,91 @@ function testWeek(): { weekStart: number; weekEnd: number } {
   let weekStart = new Date(monday.getTime() - (dayOfWeek - 1) * 86_400_000).getTime()
   return { weekStart, weekEnd: weekStart + 7 * 86_400_000 }
 }
+
+describe('deleteAppointmentsForUser', () => {
+  let userId = 0
+  let resourceA: number
+  let resourceB: number
+  let futureDay: number
+  let pastDay: number
+
+  before(async () => {
+    await initializeAppDatabase()
+    let resources = await pool.query('SELECT id FROM resources ORDER BY id LIMIT 2')
+    resourceA = resources.rows[0]?.id as number
+    resourceB = resources.rows[1]?.id as number
+    futureDay = Date.now() + 30 * 86_400_000
+    pastDay = futureDay - 10 * 86_400_000
+  })
+
+  async function createUser(): Promise<number> {
+    let result = await pool.query(
+      `INSERT INTO users (email, password_hash, name, role, email_verified, token_version, created_at, updated_at)
+       VALUES ($1, 'x', 'Delete Target', 'customer', 1, 1, $2, $2) RETURNING id`,
+      [`delete-appts-${Date.now()}-${Math.random()}@example.com`, Date.now()],
+    )
+    userId = result.rows[0].id as number
+    return userId
+  }
+
+  async function addAppointment(title: string, date: number, resourceId: number) {
+    return await createAppointment(db, {
+      title,
+      userId,
+      resourceId,
+      date,
+      during: '[480,540)',
+    })
+  }
+
+  afterEach(async () => {
+    if (!userId) return
+    await pool.query('DELETE FROM appointments WHERE user_id = $1', [userId])
+    await pool.query('DELETE FROM users WHERE id = $1', [userId])
+    userId = 0
+  })
+
+  it('returns the affected count for every matching appointment', async () => {
+    await createUser()
+    await addAppointment('[AQ] one', futureDay, resourceA)
+    await addAppointment('[AQ] two', futureDay, resourceB)
+
+    let deleted = await deleteAppointmentsForUser(db, { userId, fromDate: futureDay })
+    assert.equal(deleted, 2)
+
+    let remaining = await pool.query('SELECT id FROM appointments WHERE user_id = $1', [userId])
+    assert.equal(remaining.rows.length, 0)
+  })
+
+  it('scopes the deletion to one resource', async () => {
+    await createUser()
+    await addAppointment('[AQ] keep', futureDay, resourceB)
+    await addAppointment('[AQ] drop', futureDay, resourceA)
+
+    let deleted = await deleteAppointmentsForUser(db, {
+      userId,
+      resourceId: resourceA,
+      fromDate: futureDay,
+    })
+    assert.equal(deleted, 1)
+
+    let remaining = await pool.query('SELECT resource_id FROM appointments WHERE user_id = $1', [
+      userId,
+    ])
+    assert.equal(remaining.rows.length, 1)
+    assert.equal(remaining.rows[0]?.resource_id, resourceB)
+  })
+
+  it('scopes the deletion to the fromDate boundary', async () => {
+    await createUser()
+    await addAppointment('[AQ] past', pastDay, resourceA)
+    await addAppointment('[AQ] future', futureDay, resourceA)
+
+    let deleted = await deleteAppointmentsForUser(db, { userId, fromDate: futureDay })
+    assert.equal(deleted, 1)
+
+    let remaining = await pool.query('SELECT date FROM appointments WHERE user_id = $1', [userId])
+    assert.equal(remaining.rows.length, 1)
+    assert.equal(Number(remaining.rows[0]?.date), pastDay)
+  })
+})

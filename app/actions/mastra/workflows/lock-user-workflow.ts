@@ -3,6 +3,7 @@ import { z } from 'zod/v4'
 import { db } from '../../../db.ts'
 import { sql } from 'remix/data-table'
 import { int8, queryRow } from '../../../data/rows.ts'
+import { setUserDisabled } from '../../../data/admin-users.ts'
 import { logAdminActionStrict } from '../../../data/audit-log.ts'
 
 const validateTargetStep = createStep({
@@ -107,11 +108,11 @@ const executeLockStep = createStep({
       }
     }
     let locked = await db.transaction(async (tx) => {
-      let result = await tx.exec(
-        'UPDATE users SET disabled_at = $1, updated_at = $1 WHERE id = $2 AND disabled_at IS NULL',
-        [Date.now(), inputData.targetUserId],
-      )
-      if ((result.affectedRows ?? 0) === 0) {
+      let changed = await setUserDisabled(tx, {
+        id: inputData.targetUserId,
+        disabled: true,
+      })
+      if (!changed) {
         return false
       }
       await logAdminActionStrict(tx, {

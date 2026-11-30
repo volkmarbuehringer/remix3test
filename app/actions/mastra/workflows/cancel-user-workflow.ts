@@ -3,6 +3,8 @@ import { z } from 'zod/v4'
 import { db } from '../../../db.ts'
 import { sql } from 'remix/data-table'
 import { int8, queryRow } from '../../../data/rows.ts'
+import { setUserDisabled } from '../../../data/admin-users.ts'
+import { deleteAppointmentsForUser } from '../../../data/appointments.ts'
 import { logAdminActionStrict } from '../../../data/audit-log.ts'
 import { getTodayUtcMidnight } from '../../../utils/date-utils.ts'
 import { dbNotificationSender, reportNotificationFailure } from '../notifications/sender.ts'
@@ -133,11 +135,12 @@ const deleteAndDisableAccountStep = createStep({
     let todayMidnight = getTodayUtcMidnight()
 
     return await db.transaction(async (tx) => {
-      let disableResult = await tx.exec(
-        'UPDATE users SET disabled_at = $1, token_version = token_version + 1, updated_at = $1 WHERE id = $2 AND disabled_at IS NULL',
-        [now, inputData.targetUserId],
-      )
-      if ((disableResult.affectedRows ?? 0) === 0) {
+      let changed = await setUserDisabled(tx, {
+        id: inputData.targetUserId,
+        disabled: true,
+        now,
+      })
+      if (!changed) {
         return {
           valid: false,
           disabled: false,
@@ -154,11 +157,10 @@ const deleteAndDisableAccountStep = createStep({
 
       let deletedAppointments = 0
       if (inputData.deleteAppointments) {
-        let delResult = await tx.exec(
-          'DELETE FROM appointments WHERE user_id = $1 AND date >= $2',
-          [inputData.targetUserId, todayMidnight],
-        )
-        deletedAppointments = delResult.affectedRows ?? 0
+        deletedAppointments = await deleteAppointmentsForUser(tx, {
+          userId: inputData.targetUserId,
+          fromDate: todayMidnight,
+        })
       }
 
       await tx.exec(

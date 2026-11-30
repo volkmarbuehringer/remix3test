@@ -7,11 +7,12 @@ import { redirect } from 'remix/response/redirect'
 
 import { parseId } from '../../../utils/ids.ts'
 import { parseOffsetParam } from '../../../utils/query-params.ts'
-import { logAdminAction, logAdminActionStrict } from '../../../data/audit-log.ts'
+import { logAdminActionStrict } from '../../../data/audit-log.ts'
 import {
   USERS_SORTABLE_FIELDS,
   loadUsersPage,
   parseUsersQuery,
+  setUserDisabled,
   toSafeUser,
   type SafeUser,
 } from '../../../data/admin-users.ts'
@@ -429,30 +430,34 @@ export default createController(routes.admin.users, {
 
       let passwordHash = await hashPassword(fields.password)
       let role = fields.role === 'admin' ? 'admin' : 'customer'
-
-      let row = await db.create(
-        users,
-        {
-          name: fields.name.trim(),
-          email: fields.email.trim().toLowerCase(),
-          password_hash: passwordHash,
-          role,
-          token_version: 1,
-        },
-        { returnRow: true },
-      )
-
       let authIdentity = getAdminIdentity(context.auth)
-      if (authIdentity) {
-        await logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'create',
-          target_type: 'users',
-          target_id: row.id as number,
-          details: { name: fields.name.trim(), email: fields.email.trim().toLowerCase(), role },
-        })
-      }
+
+      let row = await db.transaction(async (tx) => {
+        let created = await tx.create(
+          users,
+          {
+            name: fields.name.trim(),
+            email: fields.email.trim().toLowerCase(),
+            password_hash: passwordHash,
+            role,
+            token_version: 1,
+          },
+          { returnRow: true },
+        )
+
+        if (authIdentity) {
+          await logAdminActionStrict(tx, {
+            admin_user_id: authIdentity.id,
+            admin_email: authIdentity.email,
+            action_type: 'create',
+            target_type: 'users',
+            target_id: created.id as number,
+            details: { name: fields.name.trim(), email: fields.email.trim().toLowerCase(), role },
+          })
+        }
+
+        return created
+      })
 
       let redirectState = gridStateFromForm(rawValues)
       let params = gridStateToParams(redirectState)
@@ -567,32 +572,42 @@ export default createController(routes.admin.users, {
         }
       }
 
+      let desiredDisabled = fields.disabled === 'true'
+      let disabledChanged = desiredDisabled !== (existingUser.disabled_at != null)
+      let now = Date.now()
+
       let changes: Partial<TableRow<typeof users>> = {}
       if (fields.name?.trim()) changes.name = fields.name.trim()
       if (fields.email?.trim()) changes.email = fields.email.trim().toLowerCase()
       if (fields.role === 'admin' || fields.role === 'customer') changes.role = fields.role
-      if (fields.disabled === 'true') {
-        changes.disabled_at = Date.now()
-      } else if (fields.disabled !== undefined) {
-        changes.disabled_at = null
-      }
       if (fields.password) {
         changes.password_hash = await hashPassword(fields.password)
-        changes.token_version = existingUser.token_version + 1
+        // A combined password + state change lets setUserDisabled own the one
+        // token_version bump; otherwise the password change bumps it here.
+        if (!disabledChanged) changes.token_version = existingUser.token_version + 1
       }
 
-      // The credential change, its API-token wipe, and the audit row are one
-      // transaction: a failure anywhere rolls the whole mutation back
-      // (logAdminActionStrict keeps the audit entry from being swallowed).
+      // The credential change, its API-token wipe, the disabled-state transition
+      // and the audit row are one transaction: a failure anywhere rolls the
+      // whole mutation back (logAdminActionStrict keeps the audit entry from
+      // being swallowed).
       await db.transaction(async (tx) => {
-        await tx.updateMany(users, changes, { where: { id } })
+        if (Object.keys(changes).length > 0) {
+          await tx.updateMany(users, changes, { where: { id } })
+        }
+        if (disabledChanged) {
+          await setUserDisabled(tx, { id, disabled: desiredDisabled, now })
+        }
         if (fields.password) {
           await tx.deleteMany(apiTokens, { where: { user_id: id } })
         }
 
         let authIdentity = getAdminIdentity(context.auth)
         if (authIdentity) {
-          let safeChanges = { ...changes }
+          let safeChanges: Record<string, unknown> = { ...changes }
+          if (disabledChanged) {
+            safeChanges.disabled_at = desiredDisabled ? now : null
+          }
           if ('password_hash' in safeChanges) {
             safeChanges.password_hash = '***REDACTED***'
           }
@@ -671,9 +686,10 @@ export default createController(routes.admin.users, {
       let deletedEmail = user.email
       let deletedName = user.name
 
-      // The last-admin guard and the deletes run in one transaction: admin
-      // rows are locked FOR UPDATE before the count, so a concurrent role
-      // change or delete cannot slip between the check and the deletion.
+      // The last-admin guard, the deletes and the audit row run in one
+      // transaction: admin rows are locked FOR UPDATE before the count, so a
+      // concurrent role change or delete cannot slip between the check and the
+      // deletion, and a failed audit rolls the delete back.
       let blocked = await db.transaction(async (tx) => {
         if (user.role === 'admin') {
           // Ordered acquisition prevents two concurrent destroys from locking
@@ -684,6 +700,13 @@ export default createController(routes.admin.users, {
         }
         await tx.deleteMany(apiTokens, { where: { user_id: id } })
         await tx.deleteMany(users, { where: { id } })
+        await logAdminActionStrict(tx, {
+          admin_user_id: authIdentity.id,
+          admin_email: authIdentity.email,
+          action_type: 'destroy',
+          target_type: 'users',
+          target_id: id,
+        })
         return false
       })
       if (blocked) {
@@ -703,16 +726,6 @@ export default createController(routes.admin.users, {
             user_id: id,
           })
         }
-      }
-
-      if (authIdentity) {
-        await logAdminAction(context.db, {
-          admin_user_id: authIdentity.id,
-          admin_email: authIdentity.email,
-          action_type: 'destroy',
-          target_type: 'users',
-          target_id: id,
-        })
       }
 
       let params = gridStateToParams(gridStateFromFormData(formData))
@@ -768,25 +781,23 @@ export default createController(routes.admin.users, {
       if (targetDisabled !== (user.disabled_at != null)) {
         let now = Date.now()
         // The state change and its audit row are one transaction: a privileged
-        // write must not commit without its audit entry. `updated_at` moves on
-        // every state change, matching the Mastra lock/unlock/cancel workflows;
-        // leaving it stale made the grid's timestamp disagree with the state.
+        // write must not commit without its audit entry.
         await db.transaction(async (tx) => {
-          await tx.exec(
-            `UPDATE users SET disabled_at = $1, token_version = token_version + 1, updated_at = $2 WHERE id = $3`,
-            [targetDisabled ? now : null, now, id],
-          )
+          let changed = await setUserDisabled(tx, {
+            id,
+            disabled: targetDisabled,
+            now,
+          })
+          if (!changed) return
 
-          if (authIdentity) {
-            await logAdminActionStrict(tx, {
-              admin_user_id: authIdentity.id,
-              admin_email: authIdentity.email,
-              action_type: 'update',
-              target_type: 'users',
-              target_id: id,
-              details: { disabled_at: targetDisabled ? 'set' : 'cleared' },
-            })
-          }
+          await logAdminActionStrict(tx, {
+            admin_user_id: authIdentity.id,
+            admin_email: authIdentity.email,
+            action_type: 'update',
+            target_type: 'users',
+            target_id: id,
+            details: { disabled_at: targetDisabled ? 'set' : 'cleared' },
+          })
         })
       }
 

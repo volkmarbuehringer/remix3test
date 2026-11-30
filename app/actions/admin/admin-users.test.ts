@@ -1,5 +1,6 @@
 import { describe, it, before } from 'remix/test'
 import * as assert from 'remix/assert'
+import type { Database } from 'remix/data-table'
 
 import { router } from '../../test-router.ts'
 import { db, initializeAppDatabase } from '../../db.ts'
@@ -715,6 +716,50 @@ describe('Admin Users Controller', () => {
       )
     })
 
+    it('bumps token_version once when the edit changes password and disabled state together', async () => {
+      let email = `test-combined-${Date.now()}@example.com`
+      let id = await createTestUser(email)
+      assert.ok(id, 'test user must be created')
+
+      let stateBefore = await pool.query('SELECT token_version FROM users WHERE id = $1', [id])
+      let beforeVersion = stateBefore.rows[0]?.token_version as number
+
+      let body = new URLSearchParams({
+        name: 'Combined Change',
+        email,
+        role: 'customer',
+        password: 'combined-pass-123!',
+        disabled: 'true',
+        _csrf: adminCsrfToken,
+        _offset: '',
+        _sort: '',
+        _order: '',
+        _filter: '',
+      })
+      let response = await router.fetch(`${BASE}/admin/users/${id}`, {
+        method: 'PUT',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': adminCsrfToken,
+        },
+        body: body.toString(),
+      })
+      assert.equal(response.status, 303)
+
+      let after = await pool.query('SELECT disabled_at, token_version FROM users WHERE id = $1', [
+        id,
+      ])
+      assert.ok(after.rows[0]?.disabled_at != null, 'the edit must disable the user')
+      assert.equal(
+        after.rows[0]?.token_version,
+        beforeVersion + 1,
+        'password + disabled must bump token_version exactly once',
+      )
+
+      await pool.query('DELETE FROM users WHERE id = $1', [id])
+    })
+
     it('renders a password reset field in the edit panel', async () => {
       let id = await createTestUser(`test-edit-pwd-${Date.now()}@example.com`)
       assert.ok(id, 'test user for edit password field must be created')
@@ -1113,6 +1158,125 @@ describe('Admin Users Controller', () => {
         firstVersion,
         'a no-op retry must not bump token_version',
       )
+    })
+
+    it('moves updated_at, bumps token_version and writes one strict audit row', async () => {
+      let email = `test-toggle-parity-${Date.now()}@example.com`
+      let id = await createTestUser(email)
+      assert.ok(id, 'test user must be created')
+      await pool.query('UPDATE users SET updated_at = $1 WHERE id = $2', [11_111, id])
+
+      let stateBefore = await pool.query(
+        'SELECT token_version, updated_at FROM users WHERE id = $1',
+        [id],
+      )
+      let beforeVersion = stateBefore.rows[0]?.token_version as number
+      assert.equal(Number(stateBefore.rows[0]?.updated_at), 11_111)
+
+      let body = new URLSearchParams({
+        _csrf: adminCsrfToken,
+        _offset: '0',
+        _sort: 'name',
+        _order: 'asc',
+        _filter: '',
+        desired_disabled: 'true',
+      })
+      let response = await router.fetch(`${BASE}/admin/users/${id}/toggle-disabled`, {
+        method: 'POST',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': adminCsrfToken,
+        },
+        body: body.toString(),
+      })
+      assert.equal(response.status, 303)
+
+      let after = await pool.query(
+        'SELECT disabled_at, updated_at, token_version FROM users WHERE id = $1',
+        [id],
+      )
+      assert.ok(after.rows[0]?.disabled_at != null)
+      assert.ok(Number(after.rows[0]?.updated_at) > 11_111, 'updated_at must move')
+      assert.equal(after.rows[0]?.token_version, beforeVersion + 1)
+
+      let audit = await pool.query(
+        `SELECT action_type, target_type FROM audit_logs
+         WHERE target_id = $1 AND action_type = 'update' AND target_type = 'users'`,
+        [String(id)],
+      )
+      assert.equal(audit.rows.length, 1, 'a real transition writes exactly one audit row')
+    })
+
+    it('rolls the toggle back when the audit row cannot be written', async (t) => {
+      let email = `test-toggle-audit-fail-${Date.now()}@example.com`
+      let id = await createTestUser(email)
+      assert.ok(id, 'test user must be created')
+
+      function auditFailingDb(tx: Database): Database {
+        return new Proxy(tx, {
+          get(target, prop, receiver) {
+            if (prop === 'exec') {
+              return async (statement: unknown, values?: unknown[]) => {
+                if (String(statement).includes('INSERT INTO audit_logs')) {
+                  throw new Error('audit unavailable')
+                }
+                return (target.exec as (s: unknown, v?: unknown[]) => Promise<unknown>)(
+                  statement,
+                  values,
+                )
+              }
+            }
+            let value = Reflect.get(target, prop, receiver)
+            return typeof value === 'function' ? value.bind(target) : value
+          },
+        }) as Database
+      }
+
+      let realTransaction = db.transaction.bind(db)
+      t.mock.method(db, 'transaction', (async (callback: (tx: Database) => Promise<boolean>) =>
+        realTransaction(async (tx) => callback(auditFailingDb(tx)))) as typeof db.transaction)
+
+      let body = new URLSearchParams({
+        _csrf: adminCsrfToken,
+        _offset: '0',
+        _sort: 'name',
+        _order: 'asc',
+        _filter: '',
+        desired_disabled: 'true',
+      })
+
+      let status: number | undefined
+      let failure: unknown
+      try {
+        let response = await router.fetch(`${BASE}/admin/users/${id}/toggle-disabled`, {
+          method: 'POST',
+          headers: {
+            Cookie: adminCookie,
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Csrf-Token': adminCsrfToken,
+          },
+          body: body.toString(),
+        })
+        status = response.status
+      } catch (error) {
+        failure = error
+      }
+      assert.ok(
+        failure != null || status === 500,
+        'the audit failure must surface through the existing error path',
+      )
+
+      let result = await pool.query('SELECT disabled_at, token_version FROM users WHERE id = $1', [
+        id,
+      ])
+      assert.equal(result.rows[0]?.disabled_at, null, 'the disable must roll back')
+      assert.equal(result.rows[0]?.token_version, 1, 'the token bump must roll back')
+
+      let audit = await pool.query('SELECT id FROM audit_logs WHERE target_id = $1', [String(id)])
+      assert.equal(audit.rows.length, 0, 'no audit row may survive the failed transaction')
+
+      await pool.query('DELETE FROM users WHERE id = $1', [id])
     })
 
     it('preserves the status filter in the toggle redirect', async () => {

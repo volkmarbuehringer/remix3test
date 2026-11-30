@@ -99,6 +99,36 @@ export function toSafeUser(u: User): SafeUser {
   }
 }
 
+/**
+ * Apply one user's disabled state. The caller owns the transaction so the
+ * state change and its audit entry commit or roll back together.
+ *
+ * Both directions bump `token_version`: locking invalidates credentials that
+ * are already live, and unlocking must not let a session issued before the
+ * lock come back to life. The conditional WHERE makes a retry a no-op — no
+ * second bump, no `updated_at` movement, and therefore no audit row.
+ */
+export async function setUserDisabled(
+  db: Database,
+  options: { id: number; disabled: boolean; now?: number },
+): Promise<boolean> {
+  let now = options.now ?? Date.now()
+  let result = options.disabled
+    ? await db.exec(
+        `UPDATE users
+         SET disabled_at = $1, updated_at = $1, token_version = token_version + 1
+         WHERE id = $2 AND disabled_at IS NULL`,
+        [now, options.id],
+      )
+    : await db.exec(
+        `UPDATE users
+         SET disabled_at = NULL, updated_at = $1, token_version = token_version + 1
+         WHERE id = $2 AND disabled_at IS NOT NULL`,
+        [now, options.id],
+      )
+  return (result.affectedRows ?? 0) > 0
+}
+
 function buildUsersFilterPredicate(
   filter?: string,
   status?: UserStatus,

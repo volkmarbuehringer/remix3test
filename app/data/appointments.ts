@@ -502,6 +502,31 @@ export async function adminDeleteAppointment(db: Database, id: string): Promise<
   return (result.affectedRows ?? 0) > 0
 }
 
+/**
+ * Delete appointments owned by one user, optionally narrowed to a resource
+ * and/or a start date. The caller owns the transaction so the deletion can
+ * share its fate with an audit row or an account-state change.
+ */
+export async function deleteAppointmentsForUser(
+  db: Database,
+  options: { userId: number; resourceId?: number; fromDate?: number },
+): Promise<number> {
+  let params: unknown[] = [options.userId]
+  let query = 'DELETE FROM appointments WHERE user_id = $1'
+
+  if (options.resourceId !== undefined) {
+    params.push(options.resourceId)
+    query += ` AND resource_id = $${params.length}`
+  }
+  if (options.fromDate !== undefined) {
+    params.push(options.fromDate)
+    query += ` AND date >= $${params.length}`
+  }
+
+  let result = await db.exec(query, params)
+  return result.affectedRows ?? 0
+}
+
 // ═══════════════════════════════════════════════════════════════════
 // 3. Booking flow raw SQL functions
 //    (imported by app/actions/appointments-new/controller.tsx
