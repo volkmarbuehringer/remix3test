@@ -79,12 +79,31 @@ async function waitForFocusReturn(trigger: HTMLElement) {
   assert.fail('focus did not return to the trigger')
 }
 
+/** The vendor lock is an adopted stylesheet; wait for it before mutating the root. */
+async function waitForScrollLock() {
+  for (let i = 0; i < 200; i++) {
+    if (getComputedStyle(document.documentElement).overflow === 'hidden') return
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  assert.fail('dialog did not lock page scrolling')
+}
+
+/** A frame reload can strip shielding; wait for the observer to reapply it. */
+async function waitForShield(host: HTMLElement) {
+  for (let i = 0; i < 200; i++) {
+    if (host.hasAttribute('inert') && host.getAttribute('aria-hidden') === 'true') return
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  assert.fail('dialog did not reapply background shielding')
+}
+
 afterEach(() => {
   result?.cleanup()
   result = null
   fixture?.remove()
   fixture = null
   submitted = []
+  document.documentElement.removeAttribute('style')
 })
 
 describe('ConfirmDelete', () => {
@@ -166,6 +185,32 @@ describe('ConfirmDelete', () => {
     await waitForFocusReturn(btn)
 
     assert.equal(document.activeElement, btn, 'focus returns to the trigger')
+  })
+
+  it('keeps the modal locked and shielded when a reload replaces root/background attributes', async () => {
+    let { btn } = mountForm('data-confirm="Wirklich löschen?"')
+    mountEntry()
+    await result!.act(() => btn.click())
+    await waitForScrollLock()
+
+    let host = fixture!.querySelector('form')!.parentElement!
+    assert.ok(host.hasAttribute('inert'), 'the background host is inert while the modal is open')
+
+    // A top-frame reload can replace <html> attributes; the adopted sheet must win.
+    document.documentElement.setAttribute('style', 'overflow: auto;')
+    assert.equal(
+      getComputedStyle(document.documentElement).overflow,
+      'hidden',
+      'the scroll lock survives a replaced <html> style attribute',
+    )
+
+    // A named-frame reload can strip the shielding; the observer must reapply it.
+    host.removeAttribute('inert')
+    host.removeAttribute('aria-hidden')
+    await waitForShield(host)
+
+    let accept = dialog()!.querySelector<HTMLButtonElement>('[data-confirm-accept]')
+    assert.equal(document.activeElement, accept, 'focus stays inside the modal')
   })
 
   it('closes on Escape without submitting', async () => {
