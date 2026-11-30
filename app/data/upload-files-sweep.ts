@@ -37,7 +37,7 @@ export type UploadFileSweepResult = {
   skipped?: UploadFileSweepSkipReason
 }
 
-export type UploadFileSweepSkipReason =
+type UploadFileSweepSkipReason =
   /** The configured storage directory is missing or is not a directory. */
   | 'root-missing'
   /** The directory exists but contains no hash subdirectories while stale rows do. */
