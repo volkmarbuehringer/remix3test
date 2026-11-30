@@ -55,13 +55,18 @@ function rerenderEntry() {
   result!.root.flush()
 }
 
+/** The lock is an adopted stylesheet, so assert computed state, not inline styles. */
+function isPageScrollLocked(): boolean {
+  return getComputedStyle(document.documentElement).overflow === 'hidden'
+}
+
 /**
  * The platform queues the `close` event. Poll instead of assuming it arrives
  * in the next macrotask — under a loaded browser suite it can land later.
  */
 async function waitForScrollUnlock(): Promise<void> {
   for (let i = 0; i < 200; i++) {
-    if (document.documentElement.style.overflow === '') return
+    if (!isPageScrollLocked()) return
     await new Promise((resolve) => setTimeout(resolve, 10))
   }
   assert.fail('scroll lock did not release after the drawer closed')
@@ -92,8 +97,8 @@ describe('NavToggle (real browser)', () => {
     assert.equal(drawer.matches(':modal'), true, 'the dialog should be in the top layer')
     assert.equal(btn.getAttribute('aria-expanded'), 'true', 'aria-expanded reflects open state')
     assert.equal(
-      document.documentElement.style.overflow,
-      'hidden',
+      isPageScrollLocked(),
+      true,
       'body scroll should be locked while the drawer is open',
     )
   })
@@ -118,7 +123,7 @@ describe('NavToggle (real browser)', () => {
 
     assert.equal(drawer.open, false, 'dialog should close')
     assert.equal(btn.getAttribute('aria-expanded'), 'false', 'aria-expanded reflects closed state')
-    assert.equal(document.documentElement.style.overflow, '', 'scroll should be unlocked')
+    assert.equal(isPageScrollLocked(), false, 'scroll should be unlocked')
     assert.equal(
       document.activeElement,
       btn,
@@ -156,14 +161,14 @@ describe('NavToggle (real browser)', () => {
     drawer.click()
 
     assert.equal(drawer.open, false, 'a drawer click should close the dialog')
-    assert.equal(document.documentElement.style.overflow, '', 'scroll should be unlocked')
+    assert.equal(isPageScrollLocked(), false, 'scroll should be unlocked')
   })
 
   it('does nothing when the drawer markup is absent', () => {
     // The entry bails when getElementById finds nothing — no throw on pages
     // without the drawer.
     renderEntry()
-    assert.equal(document.documentElement.style.overflow, '', 'no lock without a drawer')
+    assert.equal(isPageScrollLocked(), false, 'no lock without a drawer')
   })
 
   it('releases the scroll lock when the open drawer element is replaced', () => {
@@ -176,11 +181,7 @@ describe('NavToggle (real browser)', () => {
 
     btn.focus()
     btn.click()
-    assert.equal(
-      document.documentElement.style.overflow,
-      'hidden',
-      'sanity: scroll is locked while the drawer is open',
-    )
+    assert.equal(isPageScrollLocked(), true, 'sanity: scroll is locked while the drawer is open')
 
     let replacement = document.createElement('dialog')
     replacement.id = 'nav-drawer'
@@ -190,8 +191,8 @@ describe('NavToggle (real browser)', () => {
     rerenderEntry()
 
     assert.equal(
-      document.documentElement.style.overflow,
-      '',
+      isPageScrollLocked(),
+      false,
       'the scroll lock must be released when the drawer is replaced',
     )
   })

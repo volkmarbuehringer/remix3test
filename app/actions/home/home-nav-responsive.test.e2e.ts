@@ -50,9 +50,9 @@ describe('home: mobile navigation', () => {
     await page.locator('#nav-drawer').waitFor({ state: 'hidden', timeout: 5_000 })
 
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
-    assert.equal(
-      await page.evaluate(() => document.documentElement.style.overflow),
-      '',
+    assert.notEqual(
+      await page.evaluate(() => getComputedStyle(document.documentElement).overflow),
+      'hidden',
       'the scroll lock must be released on Escape',
     )
     await page.waitForFunction(() => document.activeElement?.id === 'nav-toggle', undefined, {

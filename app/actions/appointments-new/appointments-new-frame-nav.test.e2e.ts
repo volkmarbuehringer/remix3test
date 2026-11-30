@@ -138,7 +138,7 @@ describe('appointments-new frame navigation', () => {
       { timeout: 15_000 },
     )
     await page.waitForFunction(
-      () => document.documentElement.style.overflow === 'hidden',
+      () => getComputedStyle(document.documentElement).overflow === 'hidden',
       undefined,
       { timeout: 15_000 },
     )
@@ -170,7 +170,7 @@ describe('appointments-new frame navigation', () => {
       { timeout: 15_000 },
     )
     await page.waitForFunction(
-      () => document.documentElement.style.overflow === 'hidden',
+      () => getComputedStyle(document.documentElement).overflow === 'hidden',
       undefined,
       { timeout: 15_000 },
     )
@@ -192,7 +192,7 @@ describe('appointments-new frame navigation', () => {
       { timeout: 15_000 },
     )
     await page.waitForFunction(
-      () => document.documentElement.style.overflow !== 'hidden',
+      () => getComputedStyle(document.documentElement).overflow !== 'hidden',
       undefined,
       { timeout: 15_000 },
     )

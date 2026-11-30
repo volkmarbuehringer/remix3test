@@ -10,12 +10,20 @@ type CapturedEvent = {
   options?: { signal?: AbortSignal } | undefined
 }
 
+class FakeStyleSheet {
+  cssText = ''
+  replaceSync(text: string) {
+    this.cssText = text
+  }
+}
+
 describe('AppointmentsScrollLock', () => {
   let originalDocument: typeof globalThis.document
   let originalLocation: typeof globalThis.location
   let originalAddEventListener: typeof globalThis.addEventListener
   let documentElementStyle: Record<string, string>
   let capturedEvents: Array<CapturedEvent>
+  let adoptedStyleSheets: FakeStyleSheet[] | null = null
   let scrollX = 0
   let scrollY = 0
   let abortHandlers: Array<Function>
@@ -36,13 +44,14 @@ describe('AppointmentsScrollLock', () => {
     abortHandlers = []
   }
 
-  function setupDom(search: string) {
+  function setupDom(search: string, setupOptions: { adoptedStyleSheets?: boolean } = {}) {
     originalDocument = globalThis.document
     originalLocation = globalThis.location
     originalAddEventListener = globalThis.addEventListener
 
     documentElementStyle = { overflow: '', scrollbarGutter: '' }
     capturedEvents = []
+    adoptedStyleSheets = setupOptions.adoptedStyleSheets ? [] : null
     globalThis.location = { search } as unknown as typeof globalThis.location
 
     let view = {
@@ -54,12 +63,14 @@ describe('AppointmentsScrollLock', () => {
       },
       getComputedStyle: () => ({ scrollbarGutter: 'auto' }),
       innerWidth: 1024,
+      CSSStyleSheet: FakeStyleSheet,
     }
 
     globalThis.document = {
       body: {},
       defaultView: view,
       documentElement: { style: documentElementStyle, clientWidth: 1000 },
+      ...(adoptedStyleSheets ? { adoptedStyleSheets } : {}),
     } as unknown as typeof globalThis.document
 
     globalThis.addEventListener = ((
@@ -191,5 +202,30 @@ describe('AppointmentsScrollLock', () => {
     triggerAbort()
 
     assert.equal(documentElementStyle.overflow, '', 'should unlock scroll on abort')
+  })
+
+  it('uses a non-destructive adopted stylesheet when the document supports it', () => {
+    setupDom('?editing=42', { adoptedStyleSheets: true })
+
+    let handle = makeHandle()
+    let initFn = AppointmentsScrollLock(handle)
+    initFn()
+
+    // lockScroll replaces the array, so re-read the document property instead
+    // of the array passed into the fixture.
+    let sheets = () =>
+      (globalThis.document as unknown as { adoptedStyleSheets: FakeStyleSheet[] })
+        .adoptedStyleSheets
+
+    assert.equal(documentElementStyle.overflow, '', 'inline overflow is left untouched')
+    assert.equal(sheets().length, 1, 'one lock sheet is adopted')
+    assert.match(sheets()[0]!.cssText, /^@layer rmx \{/)
+    assert.match(sheets()[0]!.cssText, /overflow: hidden !important/)
+    assert.match(sheets()[0]!.cssText, /scrollbar-gutter: stable !important/)
+
+    triggerAbort()
+
+    assert.equal(sheets().length, 0, 'unlock removes the lock sheet')
+    assert.equal(documentElementStyle.overflow, '', 'unlock leaves inline styles untouched')
   })
 })
