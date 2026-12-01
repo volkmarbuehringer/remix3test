@@ -7,6 +7,9 @@ import * as assert from 'remix/assert'
 import { describe, it } from 'remix/test'
 
 const ROOT = path.resolve(import.meta.dirname)
+// hmr.ts is a Node dev script: `remix/node-tsx` imports `module.registerHooks`,
+// which Bun does not implement, so spawning it under Bun cannot reach the setup.
+const isBun = typeof (process.versions as { bun?: string }).bun === 'string'
 
 type BusyPort = {
   port: number
@@ -62,25 +65,29 @@ async function runHmr(port: number): Promise<HmrRun> {
 // Guards #12472: the proxy must own its port before the app runner is spawned,
 // so a conflict produces one error and no secondary child EPIPE.
 describe('HMR startup ordering', () => {
-  it('exits on an occupied proxy port before spawning the app server', async () => {
-    let blocker = await occupyEphemeralPort()
-    try {
-      let result = await runHmr(blocker.port)
+  it(
+    'exits on an occupied proxy port before spawning the app server',
+    { skip: isBun ? 'hmr.ts requires the Node loader hooks, not Bun' : false },
+    async () => {
+      let blocker = await occupyEphemeralPort()
+      try {
+        let result = await runHmr(blocker.port)
 
-      assert.equal(result.signal, null, 'hmr.ts must exit on its own, not by the test timeout')
-      assert.equal(result.code, 1)
-      assert.ok(
-        result.output.includes(`Failed to start HMR on http://127.0.0.1:${blocker.port}:`),
-        'reports one startup error naming the proxy address',
-      )
-      assert.ok(result.output.includes('EADDRINUSE'), 'reports the address-in-use error')
-      assert.ok(!result.output.includes('EPIPE'), 'does not surface a secondary child EPIPE')
-      assert.ok(
-        !result.output.includes('Failed running server.ts'),
-        'does not spawn the app server before the proxy is listening',
-      )
-    } finally {
-      await blocker.close()
-    }
-  })
+        assert.equal(result.signal, null, 'hmr.ts must exit on its own, not by the test timeout')
+        assert.equal(result.code, 1)
+        assert.ok(
+          result.output.includes(`Failed to start HMR on http://127.0.0.1:${blocker.port}:`),
+          'reports one startup error naming the proxy address',
+        )
+        assert.ok(result.output.includes('EADDRINUSE'), 'reports the address-in-use error')
+        assert.ok(!result.output.includes('EPIPE'), 'does not surface a secondary child EPIPE')
+        assert.ok(
+          !result.output.includes('Failed running server.ts'),
+          'does not spawn the app server before the proxy is listening',
+        )
+      } finally {
+        await blocker.close()
+      }
+    },
+  )
 })

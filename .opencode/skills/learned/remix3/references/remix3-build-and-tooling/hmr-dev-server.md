@@ -101,7 +101,7 @@ function shutdown(exitCode = 0) {
 }
 ```
 
-An occupied proxy port now fails with one `EADDRINUSE` error and exits 1 before a child exists, instead of an unhandled `error` event plus a child `EPIPE`. `hmrRunner` is optional during shutdown, and the catch's `shutdown(1)` preserves the nonzero exit code. Do not move `run()` back to module top level; the `await once(server, 'listening')` is the gate. `hmr-startup.test.ts` spawns the real `hmr.ts` against a busy ephemeral port and asserts the single-error, exit-1, no-child contract; verify the normal path manually with a start plus `SIGTERM` (exit 0, no listeners left on 44100–44102).
+An occupied proxy port now fails with one `EADDRINUSE` error and exits 1 before a child exists, instead of an unhandled `error` event plus a child `EPIPE`. `hmrRunner` is optional during shutdown, and the catch's `shutdown(1)` preserves the nonzero exit code. Do not move `run()` back to module top level; the `await once(server, 'listening')` is the gate. `hmr-startup.test.ts` spawns the real `hmr.ts` against a busy ephemeral port and asserts the single-error, exit-1, no-child contract (it skips under `npm run test:bun`, where `remix/node-tsx` cannot register Node's loader hooks); verify the normal path manually with a start plus `SIGTERM` (exit 0, no listeners left on 44100–44102).
 
 **Re-audit on every bump that moves `@remix-run/cli`:** diff `node_modules/.pnpm/@remix-run+cli@*/node_modules/@remix-run/cli/template/hmr.ts` against this app's `hmr.ts`. The app's copy is a deliberate fork (custom `HMR_EVENT_PORT`/`HOST`, `component-hmr-server.ts` loader, `createHmrFetch` timeout), so template fixes never install automatically; #12472 is the current example.
 
