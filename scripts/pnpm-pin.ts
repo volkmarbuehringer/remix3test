@@ -12,14 +12,11 @@ import * as path from 'node:path'
 // `syncPnpmPins()` after a successful update.
 
 const PACKAGE_PATH = 'package.json'
-const WORKFLOW_FILES = [
-  '.github/workflows/ci.yml',
-  '.github/workflows/webkit.yml',
-  '.github/workflows/preflight.yml',
-] as const
+const WORKFLOW_DIR = '.github/workflows'
 const DOCKERFILE = 'Dockerfile'
 
-const WORKFLOW_VERSION_RE = /(pnpm\/action-setup@v6[\s\S]*?\n\s+version:\s*)(\S+)/
+const ACTION_SETUP_RE = /pnpm\/action-setup@v\d+/
+const WORKFLOW_VERSION_RE = /(pnpm\/action-setup@v\d+[\s\S]*?\n\s+version:\s*)(\S+)/
 const DOCKERFILE_VERSION_RE = /(npm install -g pnpm@)(\S+)/
 
 export type PnpmPinMismatch = {
@@ -32,6 +29,19 @@ function read(root: string, relativePath: string): string {
   return fs.readFileSync(path.join(root, relativePath), 'utf8')
 }
 
+/**
+ * Every workflow file on disk, sorted. Globbing rather than keeping a list is
+ * the point: `test.yml` shipped with a stale pin while the checker reported
+ * "ok", because the hand-kept list had never been updated.
+ */
+export function workflowFiles(root: string): string[] {
+  return fs
+    .readdirSync(path.join(root, WORKFLOW_DIR))
+    .filter((name) => name.endsWith('.yml') || name.endsWith('.yaml'))
+    .toSorted()
+    .map((name) => `${WORKFLOW_DIR}/${name}`)
+}
+
 /** The version after `pnpm@` in package.json's `packageManager` field. */
 export function expectedPnpmVersion(root: string): string {
   let manifest = JSON.parse(read(root, PACKAGE_PATH)) as { packageManager?: string }
@@ -42,7 +52,7 @@ export function expectedPnpmVersion(root: string): string {
   return packageManager.slice('pnpm@'.length).split('+')[0]!
 }
 
-/** The version pinned by a workflow's `pnpm/action-setup@v6` step, if present. */
+/** The version pinned by a workflow's `pnpm/action-setup@vN` step, if present. */
 export function workflowPinVersion(source: string): string | undefined {
   return WORKFLOW_VERSION_RE.exec(source)?.[2]
 }
@@ -56,8 +66,11 @@ export function findPnpmPinMismatches(root: string): PnpmPinMismatch[] {
   let expected = expectedPnpmVersion(root)
   let mismatches: PnpmPinMismatch[] = []
 
-  for (let file of WORKFLOW_FILES) {
-    let actual = workflowPinVersion(read(root, file))
+  for (let file of workflowFiles(root)) {
+    let source = read(root, file)
+    // A workflow that does not use pnpm/action-setup has no pin to check.
+    if (!ACTION_SETUP_RE.test(source)) continue
+    let actual = workflowPinVersion(source)
     if (actual !== expected) mismatches.push({ file, expected, actual })
   }
 
@@ -77,7 +90,7 @@ export function syncPnpmPins(root: string): string[] {
   let expected = expectedPnpmVersion(root)
   let changed: string[] = []
 
-  for (let file of WORKFLOW_FILES) {
+  for (let file of workflowFiles(root)) {
     let source = read(root, file)
     let next = source.replace(
       WORKFLOW_VERSION_RE,

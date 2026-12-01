@@ -2,8 +2,9 @@
 #
 # `preflight.yml` stays the cheap lint/type/format guard. This workflow adds the
 # two suites that can actually catch behavioural regressions (server ~3-4 min,
-# browser ~2 min) so a change cannot merge on typecheck alone. E2E remains in
-# the manual `ci.yml` (full ~30 min run) and runs nightly once scheduled there.
+# browser ~2 min) so a change cannot merge on typecheck alone. E2E stays manual:
+# it lives in `ci.yml` (full ~30 min run, `workflow_dispatch` only) because the
+# WebKit nightly and the earlier nightly attempt never completed here.
 name: Tests
 
 on:
@@ -47,7 +48,7 @@ jobs:
       - uses: pnpm/action-setup@v6
         with:
           # Must match package.json "packageManager"; v6 fails when they differ.
-          version: 12.23.0
+          version: 12.25.1
       - uses: actions/setup-node@v6
         with:
           node-version: 26

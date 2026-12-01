@@ -10,15 +10,20 @@ import {
   expectedPnpmVersion,
   findPnpmPinMismatches,
   syncPnpmPins,
+  workflowFiles,
   workflowPinVersion,
 } from './pnpm-pin.ts'
 
 // `pnpm/action-setup@v6` throws when its `version` input differs from the
 // `packageManager` field in package.json ("Multiple versions of pnpm
 // specified"). The CI workflows pin it explicitly, so a pnpm bump must update
-// them in the same commit or the manual CI/WebKit runs fail before
-// installation. `npm run check:pnpm` runs the same parser without a test
-// harness, and `npm run update:deps` syncs the pins after a bump.
+// them in the same commit or the run fails before installation. `npm run
+// check:pnpm` runs the same parser without a test harness, and `npm run
+// update:deps` syncs the pins after a bump.
+//
+// The file list is derived from `.github/workflows` rather than restated here:
+// `test.yml` shipped with a stale pin precisely because a hand-kept list in
+// `pnpm-pin.ts` predated it and this test mirrored that list.
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 
@@ -27,11 +32,27 @@ function read(relativePath: string): string {
 }
 
 describe('CI and image pnpm pin', () => {
-  for (let workflow of ['ci.yml', 'webkit.yml', 'preflight.yml']) {
-    it(`${workflow} pins pnpm/action-setup to package.json's packageManager`, () => {
-      let source = read(`.github/workflows/${workflow}`)
-      let version = workflowPinVersion(source)
-      assert.ok(version, `${workflow} must use pnpm/action-setup@v6 with an explicit version`)
+  let workflowsUsingPnpm = workflowFiles(ROOT).filter((file) =>
+    read(file).includes('pnpm/action-setup'),
+  )
+
+  it('discovers every workflow that uses pnpm/action-setup', () => {
+    // Guard against the glob silently matching nothing (a moved directory or a
+    // rename would otherwise make the per-workflow cases below vacuous).
+    assert.ok(
+      workflowsUsingPnpm.length >= 4,
+      `expected at least 4 workflows using pnpm/action-setup, found ${workflowsUsingPnpm.length}`,
+    )
+    assert.ok(
+      workflowsUsingPnpm.some((file) => file.endsWith('/test.yml')),
+      'the pull-request test gate must be covered by the pin check',
+    )
+  })
+
+  for (let file of workflowsUsingPnpm) {
+    it(`${file} pins pnpm/action-setup to package.json's packageManager`, () => {
+      let version = workflowPinVersion(read(file))
+      assert.ok(version, `${file} must use pnpm/action-setup@v6 with an explicit version`)
       assert.equal(version, expectedPnpmVersion(ROOT))
     })
   }
@@ -51,7 +72,9 @@ describe('CI and image pnpm pin', () => {
         path.join(root, 'package.json'),
         JSON.stringify({ packageManager: 'pnpm@12.23.0' }),
       )
-      for (let workflow of ['ci.yml', 'webkit.yml', 'preflight.yml']) {
+      // Includes a workflow the old hand-kept list never knew about, so this
+      // fails if the consumer set is hard-coded again.
+      for (let workflow of ['ci.yml', 'webkit.yml', 'preflight.yml', 'test.yml']) {
         fs.writeFileSync(
           path.join(root, `.github/workflows/${workflow}`),
           'steps:\n  - uses: pnpm/action-setup@v6\n    with:\n      version: 12.21.0\n',
@@ -59,15 +82,19 @@ describe('CI and image pnpm pin', () => {
       }
       fs.writeFileSync(path.join(root, 'Dockerfile'), 'RUN npm install -g pnpm@12.21.0\n')
 
-      assert.equal(findPnpmPinMismatches(root).length, 4)
+      assert.equal(findPnpmPinMismatches(root).length, 5)
 
       let changed = syncPnpmPins(root)
-      assert.equal(changed.length, 4, 'all four consumers should be rewritten')
+      assert.equal(changed.length, 5, 'all five consumers should be rewritten')
       assert.deepEqual(findPnpmPinMismatches(root), [])
       assert.ok(readFrom(root, 'Dockerfile').includes('pnpm@12.23.0'))
       assert.ok(
         readFrom(root, '.github/workflows/ci.yml').includes('version: 12.23.0'),
         'the workflow version input should be rewritten',
+      )
+      assert.ok(
+        readFrom(root, '.github/workflows/test.yml').includes('version: 12.23.0'),
+        'a workflow added to the directory must be synced without editing a list',
       )
     } finally {
       fs.rmSync(root, { recursive: true, force: true })
