@@ -5,7 +5,8 @@ import type { Database } from 'remix/data-table'
 import { databaseContext } from '../../../middleware/database.ts'
 import { routes } from '../../../routes.ts'
 import { users, apiTokens } from '../../../data/schema.ts'
-import { verifyPassword } from '../../../utils/password-hash.ts'
+import { verifyPassword, spendPasswordCheckTime } from '../../../utils/password-hash.ts'
+import { upgradePasswordHash } from '../../../utils/password-upgrade.ts'
 import { generateApiToken, hashToken, computeTokenExpiry } from '../../../utils/api-token.ts'
 import {
   checkLoginRateLimit,
@@ -20,16 +21,6 @@ const loginSchema = s.object({
   email: s.string(),
   password: s.string(),
 })
-
-/**
- * M5: a fixed, valid-format PBKDF2 hash used to verify the password even when
- * the account does not exist. Without it the unknown-email path short-circuits
- * before PBKDF2 and returns measurably faster, turning response time into an
- * account-enumeration oracle. The hash is of a throwaway value and is not a
- * secret; verifying against it costs the same ~100 ms as a real verification.
- */
-const DUMMY_PASSWORD_HASH =
-  'pbkdf2_sha256$100000$PdR0eMwis-Yuw7XZBqv8Qg$Yy8HZ75Z31HcFgLvocnrDKsq4kaFkoWyRma2-puUcrs'
 
 /**
  * True when a token insert failed because `api_tokens.token_hash` already
@@ -95,8 +86,9 @@ export default createAction(routes.api.login, {
 
     if (!user) {
       // M5: spend the same PBKDF2 time as a real verification so response time
-      // does not reveal whether the account exists.
-      await verifyPassword(password, DUMMY_PASSWORD_HASH)
+      // does not reveal whether the account exists. Derived at the current work
+      // factor, so bumping the hash cost cannot silently reopen the oracle.
+      await spendPasswordCheckTime(password)
       recordLoginFailure(email, ip)
       await logSecurityEvent(db, { event_type: 'api_login_failed', email, ip })
       return Response.json({ error: 'Invalid email or password' }, { status: 401 })
@@ -129,6 +121,10 @@ export default createAction(routes.api.login, {
     // Only failures consume the budget; a successful login clears the
     // per-account failure state (matching the browser login).
     resetLoginFailures(email)
+
+    // Upgrade a hash minted at a weaker work factor; best-effort, so a failed
+    // write cannot turn a valid login into a 500.
+    await upgradePasswordHash(db, user, password)
 
     let token = generateApiToken()
     let tokenHash = hashToken(token)

@@ -296,8 +296,8 @@ export default createController(routes.settings, {
 
       let newTv = (user as { token_version?: number }).token_version ?? 0
 
-      // Hash outside the transaction so PBKDF2 does not hold the transaction
-      // connection (~100 ms). Credential rotation and the API-token wipe are
+      // Hash outside the transaction so the key derivation does not hold the
+      // transaction connection. Credential rotation and the API-token wipe are
       // one atomic mutation: a failed wipe must roll the password change back
       // rather than leaving every previously issued bearer token valid. This
       // mirrors the self-service password-reset flow (auth/controller.tsx).

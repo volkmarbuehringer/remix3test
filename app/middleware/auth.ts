@@ -13,6 +13,7 @@ import { routes } from '../routes.ts'
 import { users } from '../data/schema.ts'
 import type { User } from '../data/schema.ts'
 import { verifyPassword } from '../utils/password-hash.ts'
+import { upgradePasswordHash } from '../utils/password-upgrade.ts'
 import { parseId } from '../utils/ids.ts'
 import { getSafeReturnTo } from '../utils/redirect.ts'
 
@@ -81,6 +82,10 @@ export const passwordProvider = createCredentialsAuthProvider({
     if (user.role !== 'admin' && user.email_verified !== 1) {
       return null
     }
+
+    // Silent upgrade on sign-in when the stored hash predates the current work
+    // factor. Best-effort: the login has already succeeded.
+    await upgradePasswordHash(db, user, password)
 
     return user
   },

@@ -493,8 +493,8 @@ export const authForgottenReset = createController(routes.auth.forgottenReset, {
         | { token_version: number }
         | undefined
 
-      // Compute the hash before opening the transaction so bcrypt does not
-      // hold the transaction connection (~100 ms).
+      // Compute the hash before opening the transaction so the key derivation
+      // does not hold the transaction connection.
       let passwordHash = await hashPassword(parsed.value.password)
 
       // Credential rotation and session invalidation are one transaction: a

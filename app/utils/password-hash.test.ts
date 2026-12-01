@@ -1,13 +1,39 @@
 import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 
-import { hashPassword, verifyPassword } from './password-hash.ts'
+import {
+  hashPassword,
+  passwordNeedsRehash,
+  spendPasswordCheckTime,
+  verifyPassword,
+} from './password-hash.ts'
+import { LEGACY_PASSWORD, LEGACY_PASSWORD_HASH } from '../../test/legacy-password.ts'
 
 // ---------------------------------------------------------------------------
 // Password hashing pure function tests
 // ---------------------------------------------------------------------------
 
 describe('hashPassword / verifyPassword', () => {
+  it('encodes the current OWASP work factor', async () => {
+    let hash = await hashPassword('test123')
+    assert.equal(hash.split('$')[1], '600000')
+  })
+
+  it('still verifies a hash minted at the old work factor', async () => {
+    assert.ok(await verifyPassword(LEGACY_PASSWORD, LEGACY_PASSWORD_HASH))
+    assert.ok(!(await verifyPassword('wrong-password', LEGACY_PASSWORD_HASH)))
+  })
+
+  it('flags weaker hashes for rehash and not current ones', async () => {
+    assert.ok(passwordNeedsRehash(LEGACY_PASSWORD_HASH), 'a 100k hash must be upgraded')
+    assert.ok(!passwordNeedsRehash(await hashPassword('test123')))
+    assert.ok(!passwordNeedsRehash('not-a-hash'), 'unknown formats are left to verify to reject')
+  })
+
+  it('spends a verification without throwing', async () => {
+    await spendPasswordCheckTime('any-password')
+  })
+
   // -----------------------------------------------------------------------
   // Round-trip: happy path
   // -----------------------------------------------------------------------

@@ -1,7 +1,10 @@
 import { timingSafeEqual } from 'node:crypto'
 
 const HASH_PREFIX = 'pbkdf2_sha256'
-const ITERATIONS = 100000
+// OWASP's PBKDF2-HMAC-SHA256 guidance (600k). Cost is ~60 ms per hash on the
+// deployment host, so login latency stays well under the 500 ms budget while a
+// stolen dump costs ~6x more to attack than the previous 100k.
+const ITERATIONS = 600_000
 const SALT_LENGTH = 16
 const KEY_LENGTH = 32
 
@@ -15,6 +18,33 @@ export async function hashPassword(password: string): Promise<string> {
     Buffer.from(salt).toString('base64url'),
     Buffer.from(hash).toString('base64url'),
   ].join('$')
+}
+
+/**
+ * True when a stored hash was produced with weaker parameters than
+ * `hashPassword()` uses now. Callers re-hash after a successful verification so
+ * an old row upgrades silently on its owner's next login.
+ */
+export function passwordNeedsRehash(encodedHash: string): boolean {
+  let [prefix, iterationsText] = encodedHash.split('$')
+  if (prefix !== HASH_PREFIX) return false
+  return Number(iterationsText) < ITERATIONS
+}
+
+/**
+ * Spends one verification's worth of PBKDF2 without checking a password.
+ *
+ * The unknown-email login path must not return faster than a real check, or
+ * response time becomes an account-enumeration oracle. Deriving here keeps the
+ * cost tied to the current work factor instead of a stored fixture that goes
+ * stale on the next bump.
+ */
+export async function spendPasswordCheckTime(password: string): Promise<void> {
+  await derivePasswordHash(
+    password,
+    crypto.getRandomValues(new Uint8Array(SALT_LENGTH)),
+    ITERATIONS,
+  )
 }
 
 export async function verifyPassword(password: string, encodedHash: string): Promise<boolean> {

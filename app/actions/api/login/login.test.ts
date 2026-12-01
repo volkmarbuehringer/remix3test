@@ -11,6 +11,7 @@ import { __resetLoginRateLimits } from '../../../utils/login-rate-limit.ts'
 import { routes } from '../../../routes.ts'
 import { createCsrfSession } from '../../../../test/utils.ts'
 import { isTokenHashCollision } from './controller.tsx'
+import { LEGACY_PASSWORD, LEGACY_PASSWORD_HASH } from '../../../../test/legacy-password.ts'
 
 const BASE = 'https://remix.run'
 
@@ -57,6 +58,35 @@ describe('API Login controller', () => {
     assert.equal(response.status, 401)
     let body = await response.json()
     assert.equal(body.error, 'Invalid email or password')
+  })
+
+  it('upgrades a weaker stored hash on the next successful login', async () => {
+    let email = 'legacy-hash@test.com'
+    await db.deleteMany(users, { where: { email } })
+    await db.create(users, {
+      email,
+      password_hash: LEGACY_PASSWORD_HASH,
+      name: 'Legacy Hash',
+      email_verified: 1,
+    })
+
+    try {
+      let response = await router.fetch(`${BASE}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: LEGACY_PASSWORD }),
+      })
+      assert.equal(response.status, 200, 'the old hash must still authenticate')
+
+      let upgraded = await db.findOne(users, { where: { email } })
+      assert.match(
+        String(upgraded?.password_hash),
+        /^pbkdf2_sha256\$600000\$/,
+        'the row must be rewritten at the current work factor',
+      )
+    } finally {
+      await db.deleteMany(users, { where: { email } })
+    }
   })
 
   it('POST /api/login returns 401 for non-existent user', async () => {
