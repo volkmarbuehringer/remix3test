@@ -1,0 +1,13 @@
+diff --git a/types/Data.d.ts b/types/Data.d.ts
+index 1e03162f937583621231e1df39716f19e8715211..0251dda14384cc8462a2559eb7c18d09de8d1837 100644
+--- a/types/Data.d.ts
++++ b/types/Data.d.ts
+@@ -92,7 +92,7 @@ export default class Data {
+  * @param {String} [state]
+  * @param {String} [region]
+  */
+-export default namespace Data {
++declare namespace Data {
+     var splitName: (country: string | any, state?: string, region?: string) => any;
+     var majorLang: (lang: any) => any;
+ }
