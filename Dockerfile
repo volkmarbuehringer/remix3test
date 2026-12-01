@@ -5,6 +5,8 @@ WORKDIR /app
 # bundle corepack.
 RUN npm install -g pnpm@12.25.1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+# pnpm-workspace.yaml references patches/; the frozen install fails without it.
+COPY patches ./patches
 RUN pnpm install --frozen-lockfile --ignore-scripts
 
 FROM node:26-slim
