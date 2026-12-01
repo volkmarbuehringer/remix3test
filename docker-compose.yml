@@ -10,4 +10,15 @@ services:
     volumes:
       - ./key.pem:/app/key.pem:ro
       - ./cert.pem:/app/cert.pem:ro
+      # ADR-004: session files and uploaded bytes must outlive the container.
+      # Without these, a redeploy logs every user out and leaves the database's
+      # upload index pointing at files that no longer exist. Both directories
+      # are created as `node` in the image, so a fresh volume inherits that
+      # ownership on first mount.
+      - app-sessions:/app/tmp/sessions
+      - app-uploads:/app/tmp/uploads
     restart: unless-stopped
+
+volumes:
+  app-sessions:
+  app-uploads:

@@ -14,7 +14,9 @@ RUN apt-get update -y && apt-get install -y ca-certificates && rm -rf /var/lib/a
 WORKDIR /app
 COPY --from=builder /app/node_modules ./node_modules
 COPY . .
-RUN mkdir -p tmp/sessions && chown -R node:node tmp
+# Both persistent directories are pre-created as the runtime user so the
+# compose named volumes inherit `node` ownership when they are first mounted.
+RUN mkdir -p tmp/sessions tmp/uploads && chown -R node:node tmp
 USER node
 EXPOSE 44100
 ENV NODE_ENV=production
