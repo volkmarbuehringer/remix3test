@@ -68,7 +68,7 @@ The route trees are `assets`, `home`, `health`, `api` (token JSON), `apiLists`, 
 Admin pages and forms are built on one shared, SSR-first contract to avoid drift:
 
 - **Transport** — pages render through the shared frame runtime (`app/assets/entry.tsx`) via `renderAdminPage` (`createSidebarLayout`), and navigate/mutate with `data-rmx-target={frames.adminContent}`.
-- **Controlled submission** — mutations validate server-side with `parseSafe`. On failure the controller re-renders the frame fragment at **status 200** with `fieldErrors` + preserved values (non-OK re-renders are treated as an unrecoverable error card by the frame transport). On success it redirects (**PRG**). See `app/ui/admin-grid-error.tsx` (`renderGridFormError`).
+- **Controlled submission** — mutations validate server-side with `parseSafe`. On failure the controller re-renders the frame fragment at **status 400** (or 409/429 where the caller knows better) with `fieldErrors` + preserved values, so the swapped-in content carries the inline errors. On success it redirects (**PRG**). See `app/ui/admin-grid-error.tsx` (`renderGridFormError`).
 - **Row actions are server-rendered forms or links** — `RestfulForm` (POST/PUT/DELETE) carried by `data-rmx-target`; no client-side mutation `fetch`, no `frame.reload()`.
 - **clientEntry is an input affordance only** — confirm/context menus submit an existing server form (`form.requestSubmit()`); it never mutates data directly.
 - **Grid-state round-trip** — `_offset/_sort/_order/_filter` preserved on every mutation/navigation via `GridStateHiddenInputs` + `mixins/admin-urls.ts`.
