@@ -24,6 +24,8 @@
 
 import { SuperHeaders } from 'remix/headers'
 
+import { recordSseConnection, recordSseRejection } from './metrics.ts'
+
 // ── Types ──
 
 interface ChannelOptions {
@@ -33,6 +35,16 @@ interface ChannelOptions {
    * @default 30_000
    */
   heartbeatMs?: number | null
+  /**
+   * Maximum live subscribers per key (only applies to keyed subscriptions).
+   * @default 5
+   */
+  maxPerKey?: number
+  /**
+   * Maximum live subscribers on this channel, keyed and unscoped together.
+   * @default 200
+   */
+  maxTotal?: number
 }
 
 interface Channel<EventMap extends Record<string, unknown>> {
@@ -72,6 +84,8 @@ export function createChannel<EventMap extends Record<string, unknown>>(
   options?: ChannelOptions,
 ): Channel<EventMap> {
   let heartbeatMs = options?.heartbeatMs ?? 30_000
+  let maxPerKey = options?.maxPerKey ?? 5
+  let maxTotal = options?.maxTotal ?? 200
   // Scoped subscriber groups. A keyed subscription (e.g. a user id) is stored
   // under its `string` key; an unscoped subscription uses the GLOBAL sentinel.
   // A keyed broadcast reaches only its group; an unscoped broadcast reaches
@@ -79,20 +93,41 @@ export function createChannel<EventMap extends Record<string, unknown>>(
   // channels that never use keys (appointments, admin messages).
   let GLOBAL = Symbol('global') as symbol
   let subscribers = new Map<string | typeof GLOBAL, Set<ReadableStreamDefaultController>>()
+  let live = 0
 
   function subscriberGroup(key: string | undefined): string | typeof GLOBAL {
     return key === undefined ? GLOBAL : key
   }
 
-  function removeSubscriber(key: string | undefined, controller: ReadableStreamDefaultController) {
-    let group = subscriberGroup(key)
-    let set = subscribers.get(group)
-    if (!set) return
-    set.delete(controller)
+  /** Drops a subscriber from its group, keeping the live gauge honest. */
+  function drop(
+    group: string | typeof GLOBAL,
+    set: Set<ReadableStreamDefaultController>,
+    controller: ReadableStreamDefaultController,
+  ) {
+    if (!set.delete(controller)) return
+    live = Math.max(0, live - 1)
+    recordSseConnection(-1)
     if (set.size === 0) subscribers.delete(group)
   }
 
+  function removeSubscriber(key: string | undefined, controller: ReadableStreamDefaultController) {
+    let group = subscriberGroup(key)
+    let set = subscribers.get(group)
+    if (set) drop(group, set, controller)
+  }
+
   function subscribe(request: Request, key?: string): Response {
+    // Caps are checked before allocating a stream: an authenticated client can
+    // otherwise pin one controller (and one 30 s heartbeat timer) per request.
+    // Keyless subscriptions are bounded by the channel total only — a single
+    // global group capped at maxPerKey would lock out every admin but five.
+    let groupSize = key === undefined ? 0 : (subscribers.get(key)?.size ?? 0)
+    if ((key !== undefined && groupSize >= maxPerKey) || live >= maxTotal) {
+      recordSseRejection()
+      return tooManyConnections()
+    }
+
     let controller: ReadableStreamDefaultController
     let keepAlive: ReturnType<typeof setInterval> | undefined
 
@@ -103,6 +138,8 @@ export function createChannel<EventMap extends Record<string, unknown>>(
         let set = subscribers.get(group) ?? new Set()
         set.add(controller)
         subscribers.set(group, set)
+        live++
+        recordSseConnection(1)
 
         // Send initial connected event so the client knows the stream is live
         try {
@@ -169,15 +206,15 @@ export function createChannel<EventMap extends Record<string, unknown>>(
     )
 
     let target = key === undefined ? null : subscriberGroup(key)
-    let groups: Iterable<Set<ReadableStreamDefaultController>> =
+    let groups: [string | typeof GLOBAL, Set<ReadableStreamDefaultController>][] =
       target === null
-        ? subscribers.values()
-        : subscribers.get(target)
-          ? [subscribers.get(target)!]
+        ? [...subscribers.entries()]
+        : subscribers.has(target)
+          ? [[target, subscribers.get(target)!]]
           : []
 
     // Collect and drop dead subscribers during broadcast to avoid re-entrancy
-    for (let set of groups) {
+    for (let [group, set] of groups) {
       let dead: ReadableStreamDefaultController[] = []
       for (let subscriber of set) {
         try {
@@ -186,11 +223,27 @@ export function createChannel<EventMap extends Record<string, unknown>>(
           dead.push(subscriber)
         }
       }
-      for (let subscriber of dead) {
-        set.delete(subscriber)
-      }
+      for (let subscriber of dead) drop(group, set, subscriber)
     }
   }
 
   return { subscribe, broadcast }
+}
+
+/**
+ * Refusal for a client over the channel's connection cap.
+ *
+ * `EventSource` ignores `Retry-After` and reconnects on its own schedule; the
+ * point is that a retry costs one comparison instead of another live stream.
+ */
+function tooManyConnections(): Response {
+  let headers = new SuperHeaders()
+  headers.contentType = { mediaType: 'text/plain', charset: 'utf-8' }
+  headers.cacheControl = { noStore: true }
+  headers.set('Retry-After', '30')
+
+  return new Response('Too many live connections. Close another tab and retry.\n', {
+    status: 429,
+    headers,
+  })
 }

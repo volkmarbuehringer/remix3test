@@ -18,6 +18,8 @@ let bucketCounts = DURATION_BUCKETS_MS.map(() => 0)
 let durationSumMs = 0
 let durationCount = 0
 let inFlight = 0
+let sseActive = 0
+let sseRejected = 0
 
 /** Increment the in-flight gauge when a request enters the logger. */
 export function recordRequestStart(): void {
@@ -46,6 +48,16 @@ export function recordHttpRequest(method: string, status: number, durationMs: nu
   for (let i = 0; i < DURATION_BUCKETS_MS.length; i++) {
     if (duration <= DURATION_BUCKETS_MS[i]!) bucketCounts[i]!++
   }
+}
+
+/** Track a live SSE subscriber: `+1` on open, `-1` on close or drop. */
+export function recordSseConnection(delta: 1 | -1): void {
+  sseActive = Math.max(0, sseActive + delta)
+}
+
+/** Count a subscription refused by a channel's connection cap. */
+export function recordSseRejection(): void {
+  sseRejected++
 }
 
 /** Escape a Prometheus label value (quote, backslash, newline). */
@@ -84,6 +96,14 @@ export function renderMetrics(): string {
   lines.push('# TYPE http_requests_in_flight gauge')
   lines.push(`http_requests_in_flight ${inFlight}`)
 
+  lines.push('# HELP sse_connections_active Live SSE subscribers in this process.')
+  lines.push('# TYPE sse_connections_active gauge')
+  lines.push(`sse_connections_active ${sseActive}`)
+
+  lines.push('# HELP sse_connections_rejected_total SSE subscriptions refused by a cap.')
+  lines.push('# TYPE sse_connections_rejected_total counter')
+  lines.push(`sse_connections_rejected_total ${sseRejected}`)
+
   return lines.join('\n') + '\n'
 }
 
@@ -94,4 +114,6 @@ export function resetMetrics(): void {
   durationSumMs = 0
   durationCount = 0
   inFlight = 0
+  sseActive = 0
+  sseRejected = 0
 }

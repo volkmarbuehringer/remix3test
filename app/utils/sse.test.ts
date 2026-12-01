@@ -3,6 +3,7 @@ import * as assert from 'remix/assert'
 import { CacheControl, ContentType } from 'remix/headers'
 
 import { createChannel } from './sse.ts'
+import { renderMetrics } from './metrics.ts'
 
 // ── Helpers ──
 
@@ -295,4 +296,78 @@ describe('createChannel', () => {
       )
     })
   })
+
+  describe('connection caps', () => {
+    function open(
+      channel: { subscribe(request: Request, key?: string): Response },
+      path: string,
+      key?: string,
+    ) {
+      let ac = new AbortController()
+      let response = channel.subscribe(
+        new Request(`http://localhost/${path}`, { signal: ac.signal }),
+        key,
+      )
+      return { ac, response }
+    }
+
+    it('refuses a keyed subscriber beyond maxPerKey', () => {
+      let channel = createChannel<{ e: void }>({ heartbeatMs: null, maxPerKey: 2 })
+      let a = open(channel, '1', 'user-1')
+      let b = open(channel, '2', 'user-1')
+      let c = open(channel, '3', 'user-1')
+
+      assert.equal(a.response.status, 200)
+      assert.equal(b.response.status, 200)
+      assert.equal(c.response.status, 429)
+      assert.equal(c.response.headers.get('Retry-After'), '30')
+
+      a.ac.abort()
+      b.ac.abort()
+    })
+
+    it('gives a freed key slot to the next subscriber', async () => {
+      let channel = createChannel<{ e: void }>({ heartbeatMs: null, maxPerKey: 1 })
+      let a = open(channel, '1', 'user-1')
+      assert.equal(open(channel, '2', 'user-1').response.status, 429)
+
+      a.ac.abort()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      let retry = open(channel, '3', 'user-1')
+      assert.equal(retry.response.status, 200, 'an aborted stream must release its slot')
+      retry.ac.abort()
+    })
+
+    it('bounds keyless subscribers by the channel total, not maxPerKey', () => {
+      let channel = createChannel<{ e: void }>({ heartbeatMs: null, maxPerKey: 1, maxTotal: 3 })
+      let a = open(channel, '1')
+      let b = open(channel, '2')
+      let c = open(channel, '3')
+      let d = open(channel, '4')
+
+      assert.equal(a.response.status, 200)
+      assert.equal(b.response.status, 200, 'maxPerKey must not apply without a key')
+      assert.equal(c.response.status, 200)
+      assert.equal(d.response.status, 429)
+
+      for (let s of [a, b, c]) s.ac.abort()
+    })
+
+    it('counts a rejection in the metrics registry', () => {
+      let channel = createChannel<{ e: void }>({ heartbeatMs: null, maxTotal: 1 })
+      let a = open(channel, '1')
+      let rejectedBefore = rejectedCount()
+
+      assert.equal(open(channel, '2').response.status, 429)
+
+      assert.equal(rejectedCount(), rejectedBefore + 1)
+      a.ac.abort()
+    })
+  })
 })
+
+function rejectedCount(): number {
+  let match = /sse_connections_rejected_total (\d+)/.exec(renderMetrics())
+  return Number(match?.[1] ?? 0)
+}

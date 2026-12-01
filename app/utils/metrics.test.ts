@@ -1,7 +1,14 @@
 import * as assert from 'remix/assert'
 import { beforeEach, describe, it } from 'remix/test'
 
-import { recordHttpRequest, recordRequestStart, renderMetrics, resetMetrics } from './metrics.ts'
+import {
+  recordHttpRequest,
+  recordRequestStart,
+  recordSseConnection,
+  recordSseRejection,
+  renderMetrics,
+  resetMetrics,
+} from './metrics.ts'
 
 describe('metrics registry', () => {
   beforeEach(() => {
@@ -27,6 +34,22 @@ describe('metrics registry', () => {
     assert.match(text, /http_request_duration_seconds_bucket\{le="\+Inf"\} 3/)
     assert.match(text, /http_request_duration_seconds_count 3/)
     assert.match(text, /http_requests_in_flight 1/)
+  })
+
+  it('tracks live SSE connections and cap rejections', () => {
+    recordSseConnection(1)
+    recordSseConnection(1)
+    recordSseConnection(-1)
+    recordSseRejection()
+
+    let text = renderMetrics()
+    assert.match(text, /# TYPE sse_connections_active gauge/)
+    assert.match(text, /sse_connections_active 1/)
+    assert.match(text, /sse_connections_rejected_total 1/)
+
+    recordSseConnection(-1)
+    recordSseConnection(-1)
+    assert.match(renderMetrics(), /sse_connections_active 0/, 'the gauge never goes negative')
   })
 
   it('escapes label values and clamps the in-flight gauge', () => {
