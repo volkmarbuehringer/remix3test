@@ -24,6 +24,12 @@ import { describe, it } from 'remix/test'
 // controller's context type derives from `createNewappMiddleware`, so a
 // middleware import of a controller or the router closes the loop.
 //
+// Actions are features, not a public API. A route imports another action's
+// module only through a documented shared seam (the `mastra` agent service, the
+// intent taxonomy, the chat run store, the list input parser) or as a thin
+// re-export of the route map. Everything else is `SHARED_SEAMS` below, and the
+// reason recorded there is what a reviewer re-checks.
+//
 // When this test fails, fix the import direction. Do not add the layer to an
 // allowlist without updating the dependency story above.
 // ---------------------------------------------------------------------------
@@ -144,6 +150,79 @@ const RULES: Rule[] = [
 
 const { files, edges } = scanApp()
 
+/**
+ * A cross-action import that is deliberate, with the reason it exists. The
+ * `from` pattern is optional: a shared service may be imported by any route.
+ */
+type SharedSeam = { from?: RegExp; to: RegExp; reason: string }
+
+const SHARED_SEAMS: SharedSeam[] = [
+  {
+    from: /^app\/actions\/controller\.tsx$/,
+    to: /^app\/actions\/home\/controller\.tsx$/,
+    reason: 'the root route map re-exports the home controller (AGENTS.md Starter Layout)',
+  },
+  {
+    from: /^app\/actions\/api\/controller\.tsx$/,
+    to: /^app\/actions\/api-lists\/controller\.tsx$/,
+    reason: 'the api route map re-exports the top-level api-lists controller',
+  },
+  {
+    from: /^app\/actions\/api-lists\/controller\.tsx$/,
+    to: /^app\/actions\/api\/lists\/controller\.tsx$/,
+    reason: 'the flat apiLists entry point re-exports the nested api.lists controller',
+  },
+  {
+    from: /^app\/actions\/admin\/[^/]+\/controller\.tsx$/,
+    to: /^app\/actions\/[^/]+\/controller\.tsx$/,
+    reason:
+      'an admin route re-exports its colocated top-level controller; keep the admin file a thin re-export',
+  },
+  {
+    to: /^app\/actions\/mastra\//,
+    reason: 'mastra is the shared agent service; routes are its callers',
+  },
+  {
+    to: /^app\/actions\/agent-events\/intents\.ts$/,
+    reason: 'the intent taxonomy is shared by the classifier and the agent definitions',
+  },
+  {
+    to: /^app\/actions\/chat\/run-store\.ts$/,
+    reason: 'the chat run store is shared by the chat route and the admin chatlog view',
+  },
+  {
+    to: /^app\/actions\/lists\/list-input\.ts$/,
+    reason: 'list input parsing is shared by the HTML and API list controllers',
+  },
+]
+
+/**
+ * The owning feature of an action module: its first segment under
+ * `app/actions/`. The root map (`app/actions/controller.tsx`) is its own owner
+ * so its re-export stays subject to the same rule.
+ */
+function actionOwner(file: string): string | undefined {
+  if (file === 'app/actions/controller.tsx') return '(root)'
+  return /^app\/actions\/([^/]+)\//.exec(file)?.[1]
+}
+
+function isCrossActionEdge(edge: ImportEdge): boolean {
+  let fromOwner = actionOwner(edge.from)
+  let toOwner = actionOwner(edge.to)
+  return (
+    fromOwner !== undefined &&
+    toOwner !== undefined &&
+    fromOwner !== toOwner &&
+    !edge.to.includes('/public/')
+  )
+}
+
+function isSharedSeam(edge: ImportEdge): boolean {
+  return SHARED_SEAMS.some(
+    (seam) => (!seam.from || seam.from.test(edge.from)) && seam.to.test(edge.to),
+  )
+}
+
 function violations(rule: Rule): string[] {
   return edges
     .filter((edge) => rule.from(edge.from) && !rule.allows(edge.to))
@@ -171,4 +250,27 @@ describe('layering', () => {
       )
     })
   }
+
+  it('limits cross-action imports to documented shared seams', () => {
+    let crossAction = edges.filter(isCrossActionEdge)
+    let offenders = crossAction
+      .filter((edge) => !isSharedSeam(edge))
+      .map((edge) => `${edge.from} -> ${edge.to}`)
+
+    assert.deepEqual(
+      offenders,
+      [],
+      `Undocumented cross-action imports (${offenders.length}):\n\n  ` +
+        offenders.join('\n  ') +
+        '\n\nAn action is a feature, not a shared module. Move the shared value to app/utils/, ' +
+        'or add a SHARED_SEAMS entry in this file with the reason a reviewer can re-check.',
+    )
+
+    // Guard: the seam table is only meaningful while it still describes the
+    // tree. If this drops to zero, the edge scanner or `actionOwner` broke.
+    assert.ok(
+      crossAction.length >= 10,
+      `expected >= 10 cross-action imports, found ${crossAction.length}`,
+    )
+  })
 })
