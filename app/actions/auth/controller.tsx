@@ -15,8 +15,8 @@ import { hashPassword } from '../../utils/password-hash.ts'
 import { validatePasswordComplexity, PASSWORD_MIN_LENGTH } from '../../utils/password-complexity.ts'
 import { createRateLimiter } from '../../utils/rate-limiter.ts'
 import {
-  checkLoginRateLimit,
-  recordLoginFailure,
+  reserveLoginAttempt,
+  refundLoginAttempt,
   resetLoginFailures,
   __resetLoginRateLimits,
   type LoginBlockReason,
@@ -104,7 +104,7 @@ export const authLogin = createController(routes.auth.login, {
 
       let ip = connectionIp(context.request)
       let email = parsed.value.email.toLowerCase()
-      let block = checkLoginRateLimit(parsed.value.email, ip)
+      let block = reserveLoginAttempt(parsed.value.email, ip)
       if (block) {
         await logSecurityEvent(context.db, {
           event_type: 'login_locked',
@@ -127,7 +127,7 @@ export const authLogin = createController(routes.auth.login, {
       let user = await verifyCredentials(passwordProvider, context)
 
       if (user == null) {
-        recordLoginFailure(parsed.value.email, ip)
+        // The reservation stands: a failed attempt is what consumes the budget.
         await logSecurityEvent(context.db, { event_type: 'login_failed', email, ip })
         return context.render(
           <LoginPage error="Invalid email or password." returnTo={returnTo} values={values} />,
@@ -135,6 +135,7 @@ export const authLogin = createController(routes.auth.login, {
         )
       }
 
+      refundLoginAttempt(parsed.value.email, ip)
       resetLoginFailures(parsed.value.email)
 
       let session = completeAuth(context)

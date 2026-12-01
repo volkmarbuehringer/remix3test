@@ -9,8 +9,8 @@ import { verifyPassword, spendPasswordCheckTime } from '../../../utils/password-
 import { upgradePasswordHash } from '../../../utils/password-upgrade.ts'
 import { generateApiToken, hashToken, computeTokenExpiry } from '../../../utils/api-token.ts'
 import {
-  checkLoginRateLimit,
-  recordLoginFailure,
+  reserveLoginAttempt,
+  refundLoginAttempt,
   resetLoginFailures,
 } from '../../../utils/login-rate-limit.ts'
 import { connectionIp } from '../../../utils/request-ip.ts'
@@ -60,7 +60,7 @@ export default createAction(routes.api.login, {
     // The lockout state is shared with the browser login, so alternating
     // endpoints cannot double the guessing budget.
     let ip = connectionIp(context.request) || 'unknown'
-    let block = checkLoginRateLimit(email, ip)
+    let block = reserveLoginAttempt(email, ip)
     if (block) {
       let dbForLock = context.get(databaseContext)
       if (dbForLock) {
@@ -89,14 +89,12 @@ export default createAction(routes.api.login, {
       // does not reveal whether the account exists. Derived at the current work
       // factor, so bumping the hash cost cannot silently reopen the oracle.
       await spendPasswordCheckTime(password)
-      recordLoginFailure(email, ip)
       await logSecurityEvent(db, { event_type: 'api_login_failed', email, ip })
       return Response.json({ error: 'Invalid email or password' }, { status: 401 })
     }
 
     let valid = await verifyPassword(password, user.password_hash)
     if (!valid) {
-      recordLoginFailure(email, ip)
       await logSecurityEvent(db, {
         event_type: 'api_login_failed',
         user_id: user.id,
@@ -107,7 +105,6 @@ export default createAction(routes.api.login, {
     }
 
     if (user.email_verified !== 1) {
-      recordLoginFailure(email, ip)
       await logSecurityEvent(db, {
         event_type: 'api_login_failed',
         user_id: user.id,
@@ -118,8 +115,9 @@ export default createAction(routes.api.login, {
       return Response.json({ error: 'Email not verified' }, { status: 403 })
     }
 
-    // Only failures consume the budget; a successful login clears the
-    // per-account failure state (matching the browser login).
+    // Give back the slot reserved for this attempt, then clear the account's
+    // prior failures; the IP bucket keeps them (matching the browser login).
+    refundLoginAttempt(email, ip)
     resetLoginFailures(email)
 
     // Upgrade a hash minted at a weaker work factor; best-effort, so a failed

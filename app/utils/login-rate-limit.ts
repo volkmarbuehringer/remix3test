@@ -9,8 +9,13 @@ import { createRateLimiter } from './rate-limiter.ts'
  * escalating account lockout at all. Keys are normalized here so the two paths
  * cannot diverge (the browser form schema only trims, while the API lowercases).
  *
- * Only failed attempts consume the budget; a successful login resets the
- * per-email state. The IP bucket is deliberately not reset on success.
+ * An attempt is **reserved before** the caller does its database lookup and
+ * password hash, then refunded when the credentials turn out to be valid. The
+ * earlier check → await PBKDF2 → record order let a parallel burst all pass the
+ * check and overshoot the window by the number of in-flight requests: 5/15 s
+ * became "5 per event-loop turn". Only failures end up consuming the budget,
+ * and a successful login also clears the account's prior failures. The IP
+ * bucket is deliberately not reset on success.
  *
  * State is in-memory and per-process, like every other limiter in this app.
  * Backing it with a shared store (Redis/PostgreSQL) is a separate follow-up.
@@ -39,8 +44,14 @@ function normalizeIp(ip: string): string {
   return ip || 'unknown'
 }
 
-/** Returns null when the attempt is allowed, otherwise the tier that blocked. */
-export function checkLoginRateLimit(email: string, ip: string): LoginRateLimitBlock | null {
+/**
+ * Reserves one login attempt, or returns the tier that blocks it.
+ *
+ * The four checks and the four `set()` calls run in one synchronous block with
+ * no `await` between them, so concurrent requests cannot all observe a free
+ * slot. Callers must `refundLoginAttempt()` when the credentials verify.
+ */
+export function reserveLoginAttempt(email: string, ip: string): LoginRateLimitBlock | null {
   let key = normalizeEmail(email)
   let ipKey = normalizeIp(ip)
 
@@ -60,16 +71,21 @@ export function checkLoginRateLimit(email: string, ip: string): LoginRateLimitBl
   if (!ipCheck.allowed) {
     return { reason: 'ip', retryAfterSeconds: ipCheck.retryAfter ?? 60 }
   }
-  return null
-}
 
-/** Count one failed login attempt against both the email and IP budgets. */
-export function recordLoginFailure(email: string, ip: string): void {
-  let key = normalizeEmail(email)
   shortLimiter.set(key)
   mediumLimiter.set(key)
   longLimiter.set(key)
-  ipLimiter.set(normalizeIp(ip))
+  ipLimiter.set(ipKey)
+  return null
+}
+
+/** Gives back the slot taken by {@link reserveLoginAttempt} after a success. */
+export function refundLoginAttempt(email: string, ip: string): void {
+  let key = normalizeEmail(email)
+  shortLimiter.refund(key)
+  mediumLimiter.refund(key)
+  longLimiter.refund(key)
+  ipLimiter.refund(normalizeIp(ip))
 }
 
 /** Clear the per-email failure state after a successful login. */

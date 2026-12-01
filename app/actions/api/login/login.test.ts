@@ -236,4 +236,26 @@ describe('API login shares the browser account lockout (H1)', () => {
       assert.equal(response.status, 401, 'the reset leaves a full fresh budget')
     }
   })
+
+  it('caps a parallel burst at the window size', async () => {
+    // The regression: check() → await PBKDF2 → record() let every request in a
+    // burst observe a free slot, so 5/15 s became "5 per event-loop turn".
+    // Reserving before the hash means only the first five may start.
+    __resetLoginRateLimits()
+    let email = `api-burst-${Date.now()}@example.com`
+
+    let responses = await Promise.all(
+      Array.from({ length: 8 }, () => postApiLogin(email, 'wrong-password')),
+    )
+    let statuses = responses.map((response) => response.status)
+
+    assert.equal(statuses.filter((status) => status === 401).length, 5, 'five guesses may start')
+    assert.equal(statuses.filter((status) => status === 429).length, 3, 'the rest are throttled')
+
+    let throttled = responses.filter((response) => response.status === 429)
+    assert.ok(
+      throttled.every((response) => response.headers.get('Retry-After')),
+      'every throttled response carries Retry-After',
+    )
+  })
 })

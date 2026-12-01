@@ -26,6 +26,13 @@ export interface RateLimiter {
   /** Atomically checks and sets. Returns false if rate-limited. */
   attempt(key?: number | string): boolean
 
+  /**
+   * Releases one counted attempt for a key. Used by login throttling, which
+   * reserves a slot before the (slow) password check and gives it back when the
+   * attempt turns out to be legitimate.
+   */
+  refund(key?: number | string): void
+
   /** Remove every tracked entry. Used by test isolation helpers that must
    *  clear a shared limiter without knowing each key it has seen. */
   clear(): void
@@ -102,6 +109,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       attempt(): boolean {
         return true
       },
+      refund(): void {},
       state(): { count: number; remaining: number; reset: number } | null {
         return { count: 0, remaining: maxAttempts, reset: 0 }
       },
@@ -145,6 +153,20 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
         entry.attempts++
       }
       return true
+    },
+
+    refund(key?: number | string): void {
+      let k = getKey(key)
+      let entry = entries.get(k)
+      if (!entry) return
+      // Outside the window the entry no longer counts; drop it rather than
+      // reviving a stale `firstAt`.
+      if (Date.now() - entry.firstAt > windowMs) {
+        entries.delete(k)
+        return
+      }
+      entry.attempts = Math.max(0, entry.attempts - 1)
+      if (entry.attempts === 0) entries.delete(k)
     },
 
     state(key?: number | string): { count: number; remaining: number; reset: number } | null {
