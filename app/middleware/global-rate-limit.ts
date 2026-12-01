@@ -1,11 +1,21 @@
 import type { Middleware } from 'remix/router'
 import { Logger } from 'remix/middleware/logger'
+import { getCspNonce } from 'remix/middleware/csp'
 import { html } from 'remix/html-template'
 
 import { createRateLimiter } from '../utils/rate-limiter.ts'
 import { connectionIp } from '../utils/request-ip.ts'
 import { isTest } from '../config.ts'
 
+/**
+ * Coarse per-IP request ceiling.
+ *
+ * The 429 page renders inside the router, so `csp()` has already established
+ * the request nonce; its inline `<style>` carries that nonce because
+ * `style-src-elem` denies inline styles without one. Standalone use (no `csp()`
+ * in the chain) still returns the page — it just renders unstyled instead of
+ * failing.
+ */
 export function globalRateLimit(options?: {
   maxPerWindow?: number | undefined
   windowMs?: number
@@ -38,6 +48,8 @@ export function globalRateLimit(options?: {
         }),
       )
       let retryAfter = check.retryAfter ?? Math.ceil(windowMs / 1000)
+      let nonce = getCspNonce(context)
+      let nonceAttribute = nonce ? html.raw` nonce="${nonce}"` : ''
       return new Response(
         String(
           html`<!doctype html>
@@ -45,7 +57,7 @@ export function globalRateLimit(options?: {
               <head>
                 <meta charset="utf-8" />
                 <title>Zu viele Anfragen — newapp</title>
-                <style>
+                <style${nonceAttribute}>
                   body {
                     font-family: 'JetBrains Mono', ui-monospace, monospace;
                     background: #f7fbff;
@@ -96,6 +108,9 @@ export function globalRateLimit(options?: {
           headers: {
             'Retry-After': String(retryAfter),
             'Content-Type': 'text/html; charset=utf-8',
+            // A cacheable 429 would let a shared cache extend the block past
+            // the window the limiter actually enforces.
+            'Cache-Control': 'no-store',
             'Ratelimit-Limit': String(maxPerWindow),
             'Ratelimit-Remaining': '0',
             'Ratelimit-Reset': String(retryAfter),
