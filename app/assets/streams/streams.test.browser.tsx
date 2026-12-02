@@ -531,6 +531,22 @@ describe('ConnectionIndicator component', () => {
     )
   })
 
+  it('closes its EventSource when the entry is disposed', async () => {
+    installSseMock()
+    resetCreatedEventSources()
+
+    let result = render(<ConnectionIndicator url="/test/subscribe" />)
+    cleanup = result.cleanup
+
+    await new Promise((r) => setTimeout(r, 20))
+
+    let sources = getCreatedEventSources()
+    assert.equal(sources.length, 1, 'the indicator should open one subscription')
+    result.cleanup()
+    cleanup = () => {}
+    assert.equal(sources[0]!.closed, true, 'disposal must close the SSE connection')
+  })
+
   it('updates to connected when EventSource opens', async () => {
     installSseMock()
     resetCreatedEventSources()

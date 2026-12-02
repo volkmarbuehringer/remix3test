@@ -38,7 +38,7 @@ export const FrameFallback = clientEntry(
     let observer: IntersectionObserver | undefined
 
     handle.queueTask(() => {
-      if (timerStarted) return
+      if (handle.signal.aborted || timerStarted) return
       timerStarted = true
 
       let startTimer = () => {

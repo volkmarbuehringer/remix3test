@@ -42,50 +42,66 @@ export const ConnectionIndicator = clientEntry(
 
     // Post-hydration setup: establish the SSE connection
     handle.queueTask(() => {
-      if (!subscriptionUrl) return
+      if (handle.signal.aborted || !subscriptionUrl) return
 
       eventSource = new EventSource(subscriptionUrl)
 
-      eventSource.addEventListener('open', () => {
-        state = 'connected'
-        void handle.update()
-      })
+      eventSource.addEventListener(
+        'open',
+        () => {
+          state = 'connected'
+          void handle.update()
+        },
+        { signal: handle.signal },
+      )
 
-      eventSource.addEventListener('connected', () => {
-        state = 'connected'
-        void handle.update()
-      })
+      eventSource.addEventListener(
+        'connected',
+        () => {
+          state = 'connected'
+          void handle.update()
+        },
+        { signal: handle.signal },
+      )
 
-      eventSource.addEventListener('invalidate', () => {
-        let reloadMode = handle.props.reloadMode ?? 'frame'
-        let skipReloadParams = handle.props.skipReloadParams ?? []
-        // Skip reload if any guard params are present (e.g., editing, creating)
-        if (skipReloadParams.length > 0) {
-          let params = new URLSearchParams(window.location.search)
-          for (let p of skipReloadParams) {
-            if (params.has(p)) return
+      eventSource.addEventListener(
+        'invalidate',
+        () => {
+          let reloadMode = handle.props.reloadMode ?? 'frame'
+          let skipReloadParams = handle.props.skipReloadParams ?? []
+          // Skip reload if any guard params are present (e.g., editing, creating)
+          if (skipReloadParams.length > 0) {
+            let params = new URLSearchParams(window.location.search)
+            for (let p of skipReloadParams) {
+              if (params.has(p)) return
+            }
           }
-        }
-        // An invalidate event signals that data has changed on the server.
-        // Reload according to the reloadMode: window reload for standalone
-        // pages, frame reload for pages inside a Remix Frame.
-        if (reloadMode === 'window') {
-          window.location.reload()
-        } else {
-          handle.frame.reload().catch(() => {})
-        }
-      })
+          // An invalidate event signals that data has changed on the server.
+          // Reload according to the reloadMode: window reload for standalone
+          // pages, frame reload for pages inside a Remix Frame.
+          if (reloadMode === 'window') {
+            window.location.reload()
+          } else {
+            handle.frame.reload().catch(() => {})
+          }
+        },
+        { signal: handle.signal },
+      )
 
-      eventSource.addEventListener('error', () => {
-        // EventSource auto-reconnects; show reconnecting on error.
-        // If readyState is CLOSED, it won't auto-reconnect.
-        if (eventSource?.readyState === EventSource.CLOSED) {
-          state = 'disconnected'
-        } else {
-          state = 'reconnecting'
-        }
-        void handle.update()
-      })
+      eventSource.addEventListener(
+        'error',
+        () => {
+          // EventSource auto-reconnects; show reconnecting on error.
+          // If readyState is CLOSED, it won't auto-reconnect.
+          if (eventSource?.readyState === EventSource.CLOSED) {
+            state = 'disconnected'
+          } else {
+            state = 'reconnecting'
+          }
+          void handle.update()
+        },
+        { signal: handle.signal },
+      )
 
       // Clean up the EventSource when this entry is removed from the DOM
       handle.signal.addEventListener('abort', () => {

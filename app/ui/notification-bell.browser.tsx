@@ -47,7 +47,7 @@ export const NotificationBell = clientEntry(
     }
 
     handle.queueTask(() => {
-      if (started) return
+      if (handle.signal.aborted || started) return
       started = true
 
       syncCount()
@@ -55,16 +55,18 @@ export const NotificationBell = clientEntry(
       let { eventsUrl } = handle.props
       if (!eventsUrl || typeof EventSource === 'undefined') return
       eventSource = new EventSource(eventsUrl)
-      eventSource.addEventListener('new', () => {
-        count++
-        void handle.update()
-        // Reconcile: a read refetch started before this event would otherwise
-        // settle on a pre-new count.
-        syncCount()
-      })
-      eventSource.addEventListener('read', () => {
-        syncCount()
-      })
+      eventSource.addEventListener(
+        'new',
+        () => {
+          count++
+          void handle.update()
+          // Reconcile: a read refetch started before this event would otherwise
+          // settle on a pre-new count.
+          syncCount()
+        },
+        { signal: handle.signal },
+      )
+      eventSource.addEventListener('read', () => syncCount(), { signal: handle.signal })
       handle.signal.addEventListener('abort', () => {
         eventSource?.close()
         eventSource = null

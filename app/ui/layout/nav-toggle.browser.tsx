@@ -59,6 +59,8 @@ export const NavToggle = clientEntry(
     // §"DOM references, global events, and cleanup"): setup also runs during
     // SSR, and the queued task is a no-op there.
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
+
       document.addEventListener(
         'click',
         (event) => {
@@ -83,6 +85,18 @@ export const NavToggle = clientEntry(
           capture: true,
         })
       }
+
+      // A parent swap can dispose this entry while the modal is open. The
+      // dialog's platform close path never runs in that case, so release the
+      // reference-counted page lock with the entry rather than the drawer.
+      handle.signal.addEventListener(
+        'abort',
+        () => {
+          unlockScroll?.()
+          unlockScroll = null
+        },
+        { once: true },
+      )
     })
 
     return () => {

@@ -127,10 +127,11 @@ export const NotificationsLive = clientEntry(
     }
 
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       let { eventsUrl } = handle.props
       if (eventsUrl && typeof EventSource !== 'undefined') {
         let source = new EventSource(eventsUrl)
-        source.addEventListener('new', () => queueReload())
+        source.addEventListener('new', () => queueReload(), { signal: handle.signal })
         handle.signal.addEventListener('abort', () => source.close())
       }
       document.addEventListener('submit', onSubmit, { capture: true, signal: handle.signal })

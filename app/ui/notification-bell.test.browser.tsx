@@ -82,6 +82,25 @@ describe('NotificationBell', () => {
     }
   })
 
+  it('closes its EventSource when the entry is disposed', async () => {
+    let restore = stubFetchCount(0)
+    installSseMock()
+    resetCreatedEventSources()
+
+    let result = renderBell()
+    cleanup = result.cleanup
+
+    await new Promise((r) => setTimeout(r, 20))
+
+    let sources = getCreatedEventSources()
+    assert.equal(sources.length, 1, 'the bell should open one subscription')
+    result.cleanup()
+    cleanup = () => {}
+    assert.equal(sources[0]!.closed, true, 'disposal must close the SSE connection')
+
+    restore()
+  })
+
   it('shows no badge when the unread count is zero (no live events)', async () => {
     let restore = stubFetchCount(0)
     installSseMock()

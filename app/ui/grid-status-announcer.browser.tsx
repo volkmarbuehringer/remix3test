@@ -34,6 +34,7 @@ export const GridStatusAnnouncer = clientEntry(
     // §"DOM references, global events, and cleanup"): setup also runs during
     // SSR, and the queued task is a no-op there.
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       let lastAnnounced = ''
       let scheduled = false
 

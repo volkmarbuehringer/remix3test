@@ -256,6 +256,7 @@ export const AdminChatlogDetail = clientEntry(
     )
 
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       // ── Restore the remembered transcript after a frame reload ──────────
       void restoreSelection(handle)
 

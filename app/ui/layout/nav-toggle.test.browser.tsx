@@ -186,6 +186,27 @@ describe('NavToggle (real browser)', () => {
     assert.equal(isPageScrollLocked(), false, 'scroll should be unlocked')
   })
 
+  it('releases the scroll lock when the entry is disposed while the drawer is open', async () => {
+    let { btn, drawer } = mount()
+    renderEntry()
+
+    btn.focus()
+    btn.click()
+    assert.equal(isPageScrollLocked(), true, 'sanity: the open drawer holds the lock')
+
+    cleanup!()
+    cleanup = null
+    result = null
+
+    await waitForScrollUnlock()
+    assert.equal(
+      isPageScrollLocked(),
+      false,
+      'disposing the entry must release the lock even though the dialog stays open',
+    )
+    drawer.close()
+  })
+
   it('does nothing when the drawer markup is absent', () => {
     // The entry bails when getElementById finds nothing — no throw on pages
     // without the drawer.

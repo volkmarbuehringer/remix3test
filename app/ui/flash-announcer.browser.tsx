@@ -35,6 +35,7 @@ export const FlashAnnouncer = clientEntry(
     // §"DOM references, global events, and cleanup"): setup also runs during
     // SSR, and the queued task is a no-op there.
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       // Per-banner text: a later navigation can reuse the same element, and a
       // repeated message in a new banner must still be announced.
       let announced = new WeakMap<Element, string>()
