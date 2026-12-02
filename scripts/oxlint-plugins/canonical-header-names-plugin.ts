@@ -65,6 +65,10 @@ function quoteLike(raw: string | null, value: string): string {
   return `${quote}${escaped}${quote}`
 }
 
+function isInitObjectProperty(node: ESTree.ObjectPropertyKind): node is ESTree.ObjectProperty {
+  return node.type === 'Property' && node.kind === 'init' && !node.method
+}
+
 function getStaticPropertyName(node: ESTree.ObjectProperty): string | null {
   if (node.computed) {
     return null
@@ -123,7 +127,7 @@ function reportHeaderName(
 
 function checkHeadersInitObject(context: Context, node: ESTree.ObjectExpression): void {
   for (let property of node.properties) {
-    if (property.type !== 'Property') {
+    if (!isInitObjectProperty(property)) {
       continue
     }
 
