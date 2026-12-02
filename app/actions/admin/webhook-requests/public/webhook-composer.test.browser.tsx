@@ -27,6 +27,19 @@ function csrfValue(result: Pick<RenderResult, 'container'>): string | undefined 
   return result.container.querySelector<HTMLInputElement>('input[name="_csrf"]')?.value
 }
 
+function rowElements(result: Pick<RenderResult, 'container'>): HTMLTableRowElement[] {
+  return [...result.container.querySelectorAll<HTMLTableRowElement>('tbody tr')]
+}
+
+async function waitFor(predicate: () => boolean, timeout = 3000): Promise<boolean> {
+  let deadline = Date.now() + timeout
+  while (Date.now() < deadline) {
+    if (predicate()) return true
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  return predicate()
+}
+
 describe('WebhookComposer edit target', () => {
   it('adopts the new row when a frame reload points the entry at another edit target', async (t) => {
     let result = render(
@@ -52,10 +65,9 @@ describe('WebhookComposer edit target', () => {
     )
     result.root.flush()
 
-    assert.deepEqual(
-      rowValues(result),
-      ['beta', '2'],
-      "a reused entry must not keep showing the previous row's payload",
+    assert.ok(
+      await waitFor(() => rowValues(result).join('|') === 'beta|2'),
+      "a reused entry must replace the previous row's payload after the exit settles",
     )
     assert.equal(
       formAction(result),
@@ -86,5 +98,82 @@ describe('WebhookComposer edit target', () => {
     result.root.flush()
 
     assert.deepEqual(rowValues(result), ['alpha-edited', '1'])
+  })
+})
+
+describe('WebhookComposer row presence animation', () => {
+  it('animates only client-added rows', async (t) => {
+    let result = render(<WebhookComposer csrfToken="csrf-test" initialPayload='{"alpha":"1"}' />)
+    t.after(result.cleanup)
+
+    // Server-rendered rows must not flash in on mount.
+    for (let row of rowElements(result)) {
+      assert.equal(row.getAnimations().length, 0, 'initial rows must not animate')
+    }
+
+    let add = result.container.querySelector<HTMLButtonElement>('[data-webhook-add-row]')
+    assert.ok(add, 'the add-row control must render')
+    await result.act(() => add!.click())
+
+    let rows = rowElements(result)
+    let added = rows[rows.length - 1]
+    assert.ok(added, 'the new row must render')
+    assert.ok(
+      added.getAnimations().length > 0,
+      'a client-added row must start its entrance animation',
+    )
+  })
+
+  it('retains a removed row for its exit, then focuses the next row', async (t) => {
+    let result = render(
+      <WebhookComposer csrfToken="csrf-test" initialPayload='{"alpha":"1","beta":"2"}' />,
+    )
+    t.after(result.cleanup)
+
+    let [first, second] = rowElements(result)
+    assert.ok(first && second, 'both payload rows must render')
+    let remove = first.querySelector<HTMLButtonElement>('button[type="button"]')
+    assert.ok(remove, 'the first row must offer a remove button')
+
+    await result.act(() => remove!.click())
+
+    let exiting = result.container.querySelector<HTMLElement>('[data-webhook-row]')
+    assert.ok(exiting, 'the removed row must stay in the DOM while it animates')
+    assert.ok(exiting!.getAnimations().length > 0, 'the exit animation must start synchronously')
+    assert.equal(
+      document.activeElement,
+      second.querySelector('button[type="button"]'),
+      'focus must move to the surviving row remove button',
+    )
+
+    assert.ok(
+      await waitFor(() => rowElements(result).length === 1),
+      'the exiting row must be removed once the animation settles',
+    )
+    assert.deepEqual(rowValues(result), ['beta', '2'])
+  })
+
+  it('replaces the last row and focuses its key input', async (t) => {
+    let result = render(<WebhookComposer csrfToken="csrf-test" />)
+    t.after(result.cleanup)
+
+    let only = rowElements(result)[0]
+    assert.ok(only, 'the empty starter row must render')
+    let remove = only.querySelector<HTMLButtonElement>('button[type="button"]')
+    assert.ok(remove)
+
+    await result.act(() => remove!.click())
+
+    let replacement = rowElements(result)[rowElements(result).length - 1]
+    assert.ok(replacement, 'removing the last row must add a replacement')
+    assert.equal(
+      document.activeElement,
+      replacement.querySelector('input[type="text"]'),
+      'focus must land in the replacement row',
+    )
+    assert.ok(
+      await waitFor(() => rowElements(result).length === 1),
+      'the old row must be removed after its exit',
+    )
   })
 })

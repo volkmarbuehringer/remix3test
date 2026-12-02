@@ -1,6 +1,8 @@
 import { clientEntry, css, on, type Handle } from 'remix/component'
+import { animateEntrance, animateExit } from '@remix-run/ui/animation'
 import { theme } from '../../../../ui/theme/theme.ts'
 import { routes } from '../../../../routes.ts'
+import { entrance, exit } from '../../../../utils/motion.ts'
 
 interface Row {
   id: number
@@ -25,6 +27,37 @@ interface WebhookComposerProps {
 }
 
 let nextId = 0
+
+/**
+ * Payload rows are client-owned and keyed. Only rows added by this entry get an
+ * entrance; rows from the server render (initial load / edit-target switch) stay
+ * still. `initial: false` is not used because it would also skip the first
+ * insertion of every new row key.
+ */
+const rowEntrance = animateEntrance(
+  entrance({
+    opacity: 0,
+    transform: 'translateY(-4px)',
+    duration: 120,
+    easing: 'ease-out',
+  }),
+)
+
+/**
+ * Table-row exit is opacity/translate only: animating a `<tr>`'s height is not
+ * reliable across engines. The retained row keeps its old DOM state, so
+ * `pointer-events` is disabled immediately while it fades.
+ */
+const rowExit = animateExit(
+  exit({
+    opacity: 0,
+    transform: 'translateX(-8px)',
+    pointerEvents: 'none',
+    duration: 140,
+    easing: 'ease-in',
+    transition: { pointerEvents: { duration: 0 } },
+  }),
+)
 
 function newRow(): Row {
   return { id: nextId++, key: '', value: '' }
@@ -63,6 +96,9 @@ export const WebhookComposer = clientEntry(
   function WebhookComposer(handle: Handle<WebhookComposerProps>) {
     let loadedEditId = handle.props.editId
     let rows = initialRows(handle.props.initialPayload)
+    // Rows added by this entry (not server-rendered initial rows). The view
+    // applies animateEntrance only to these.
+    let enteringRowIds = new Set<number>()
 
     function assembledPayload(): Record<string, string> {
       let obj: Record<string, string> = {}
@@ -75,14 +111,51 @@ export const WebhookComposer = clientEntry(
     }
 
     function addRow() {
-      rows = [...rows, newRow()]
+      let row = newRow()
+      rows = [...rows, row]
+      enteringRowIds.add(row.id)
       void handle.update()
+      // The insert event has fired by the next commit; drop the marker so a
+      // later render does not keep carrying the entrance mixin.
+      handle.queueTask(() => {
+        enteringRowIds.delete(row.id)
+      })
+    }
+
+    /** Focus the replacement/neighbour after a removal; the exiting row is retained. */
+    function focusRow(id: number | null, focusKeyInput = false) {
+      handle.queueTask(() => {
+        if (id !== null) {
+          let row = document.querySelector<HTMLElement>(`[data-webhook-row="${id}"]`)
+          let target = focusKeyInput
+            ? row?.querySelector<HTMLInputElement>('input[type="text"]')
+            : row?.querySelector<HTMLButtonElement>('button[type="button"]')
+          if (target) {
+            target.focus()
+            return
+          }
+        }
+        document.querySelector<HTMLButtonElement>('[data-webhook-add-row]')?.focus()
+      })
     }
 
     function removeRow(id: number) {
+      let index = rows.findIndex((row) => row.id === id)
+      if (index === -1) return
+      let nextFocusId = rows[index + 1]?.id ?? rows[index - 1]?.id ?? null
       rows = rows.filter((r) => r.id !== id)
-      if (rows.length === 0) rows = [newRow()]
+      let replacement: Row | null = null
+      if (rows.length === 0) {
+        let next = newRow()
+        replacement = next
+        rows = [next]
+        enteringRowIds.add(next.id)
+        handle.queueTask(() => {
+          enteringRowIds.delete(next.id)
+        })
+      }
       void handle.update()
+      focusRow(nextFocusId ?? replacement?.id ?? null, replacement !== null)
     }
 
     function updateKey(id: number, key: string) {
@@ -105,6 +178,7 @@ export const WebhookComposer = clientEntry(
       if (props.editId !== loadedEditId) {
         loadedEditId = props.editId
         rows = initialRows(props.initialPayload)
+        enteringRowIds.clear()
       }
       let isEdit = !!props.editId
 
@@ -156,7 +230,11 @@ export const WebhookComposer = clientEntry(
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <tr key={row.id}>
+                    <tr
+                      key={row.id}
+                      data-webhook-row={row.id}
+                      mix={[...(enteringRowIds.has(row.id) ? [rowEntrance] : []), rowExit]}
+                    >
                       <td mix={tdKey}>
                         <input
                           type="text"
@@ -197,7 +275,7 @@ export const WebhookComposer = clientEntry(
               </table>
             </div>
 
-            <button type="button" mix={[addBtnStyle, on('click', addRow)]}>
+            <button type="button" data-webhook-add-row="" mix={[addBtnStyle, on('click', addRow)]}>
               + Add Row
             </button>
 
