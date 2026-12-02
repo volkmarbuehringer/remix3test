@@ -185,6 +185,10 @@ describe('ListsClient loading state', () => {
     )
     assert.ok(remove)
     await mounted.result.act(() => remove!.click())
+    assert.ok(
+      await waitFor(() => itemIds(container).length === 1),
+      'the exiting row should be removed before the next list loads',
+    )
     assert.deepEqual(itemIds(container), ['a2'])
     assert.ok(await waitFor(() => buttonByText(container, 'Rückgängig') !== undefined))
 

@@ -55,6 +55,10 @@ export const ListsClient = clientEntry(
   import.meta.url + '#ListsClient',
   function ListsClient(handle: Handle<{ initialState?: ListInitialState | null }>) {
     let items: ListItem[] = []
+    // Ids added by this client entry (not hydrated/frame-loaded rows). The view
+    // applies animateEntrance only to these, so initial render, hydration, and
+    // list switches never flash the whole list.
+    let enteringItemIds = new Set<string>()
     let title = ''
     let description = ''
     let newItemLabel = ''
@@ -1267,6 +1271,7 @@ export const ListsClient = clientEntry(
     // Hydrate from server-injected initial state
     let hydrateFromInitialState = (state: ListInitialState) => {
       items = cloneItems(state.items)
+      enteringItemIds.clear()
       title = state.title ?? ''
       description = state.description
       descriptionMode = 'auto'
@@ -1518,20 +1523,42 @@ export const ListsClient = clientEntry(
       disarmClear()
       if (!newItemLabel.trim()) return
       // Use crypto.randomUUID() for stable client-side id
-      items = appendItem(items, createItem(newItemLabel, crypto.randomUUID(), Date.now()))
+      let added = createItem(newItemLabel, crypto.randomUUID(), Date.now())
+      items = appendItem(items, added)
+      enteringItemIds.add(added.id)
       newItemLabel = ''
       if (newItemRef) newItemRef.value = ''
       setDirty()
       void handle.update()
+      // The insert event has fired by the next commit; drop the marker so the
+      // next render does not keep carrying the entrance mixin.
+      handle.queueTask(() => {
+        enteringItemIds.delete(added.id)
+      })
       setTimeout(scrollToBottom, 0)
       scheduleAutosave(true)
     }
 
     let deleteItem = (index: number) => {
-      openItemMenuId = null
-      disarmClear()
       if (!items[index]) return
+      // Close the row menu in its own commit before starting the exit. The
+      // exiting keyed node is retained as-is, so deleting in the same render
+      // would animate the still-open menu along with the row. `closeItemMenu`
+      // is intentionally not called by the delete buttons for this reason.
+      if (openItemMenuId !== null) {
+        openItemMenuId = null
+        void handle.update()
+        handle.queueTask(() => deleteItem(index))
+        return
+      }
+      disarmClear()
       let removedId = items[index].id
+      // The exiting row is retained briefly by animateExit, so focus can no
+      // longer fall through to the next row implicitly. Pick the surviving
+      // visible neighbour before the state update and move focus there.
+      let visible = visibleItems()
+      let visibleIndex = visible.findIndex((item) => item.id === removedId)
+      let nextFocusId = visible[visibleIndex + 1]?.id ?? visible[visibleIndex - 1]?.id ?? null
       showUndo('delete', cloneItems(items))
       // Simply filter — no id rewriting
       items = deleteItemAt(items, index)
@@ -1541,6 +1568,7 @@ export const ListsClient = clientEntry(
       }
       setDirty()
       void handle.update()
+      focusItemTrigger(nextFocusId)
     }
 
     let toggleDone = (index: number) => {
@@ -1994,6 +2022,7 @@ export const ListsClient = clientEntry(
       editDue,
       editTags,
       selectedItemIds,
+      enteringItemIds,
       copyBusy,
       copyError,
       copyNotice,

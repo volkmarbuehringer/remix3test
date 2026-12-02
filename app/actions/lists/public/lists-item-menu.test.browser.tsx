@@ -141,6 +141,28 @@ describe('lists row menu actions', () => {
     assert.equal(focusedItemId(), 'a')
   })
 
+  it('retains a deleted row for its exit animation, then removes it', async () => {
+    let result = renderEditor()
+    await openMenu(result, 'a')
+
+    await result.act(() => menuButton(result.container, 'a', 'Löschen').click())
+    await result.act(() => settle())
+
+    let exiting = result.container.querySelector<HTMLElement>('[data-item-id="a"]')
+    assert.ok(exiting, 'the deleted row must stay in the DOM while the exit animation runs')
+    assert.ok(
+      exiting!.getAnimations().length > 0,
+      'the exit animation must start synchronously in beforeRemove',
+    )
+
+    await result.act(() => settle(250))
+    assert.equal(
+      result.container.querySelector('[data-item-id="a"]'),
+      null,
+      'the row must be removed once the exit animation settles',
+    )
+  })
+
   it('returns focus to the next row after deleting', async () => {
     let result = renderEditor()
     await openMenu(result, 'b')

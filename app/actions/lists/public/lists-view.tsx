@@ -1,5 +1,7 @@
 import { type RemixNode, css, on, ref } from 'remix/component'
+import { animateEntrance, animateExit } from '@remix-run/ui/animation'
 import { theme } from '../../../ui/theme/theme.ts'
+import { entrance, exit } from '../../../utils/motion.ts'
 import { frames, routes } from '../../../routes.ts'
 import button, { buttonLink } from '../../../ui/theme/button.ts'
 import { Glyph } from '../../../ui/theme/glyph/glyph.tsx'
@@ -157,6 +159,8 @@ export type ListsEditorView = {
   editDue: string
   editTags: string
   selectedItemIds: Set<string>
+  /** Rows added client-side this commit; only these get an entrance animation. */
+  enteringItemIds: ReadonlySet<string>
   copyBusy: boolean
   copyError: string
   copyNotice: string
@@ -258,6 +262,46 @@ export type ListsEditorView = {
   onPickerSearchRef: (el: HTMLInputElement | null) => void
   onLiveRegion: (el: HTMLElement | null) => void
 }
+
+/**
+ * Entrance for client-added rows only. Initial and frame-loaded rows never get
+ * this mixin, so hydration and list switches do not flash the whole list;
+ * `initial: false` is not used because it would skip the first insertion of
+ * every new row key too.
+ */
+const rowEntrance = animateEntrance(
+  entrance({
+    opacity: 0,
+    transform: 'translateY(4px)',
+    duration: 140,
+    easing: 'ease-out',
+  }),
+)
+
+/**
+ * Row removal (#12481): keep the keyed row in flow briefly, collapse its box,
+ * then let the runtime remove it. `overflow` and `pointer-events` apply
+ * immediately (duration 0) so the collapsing content is clipped and the
+ * exiting row cannot be clicked; `exit()` disables the animation under reduced
+ * motion.
+ */
+const rowExit = animateExit(
+  exit({
+    opacity: 0,
+    height: '0px',
+    paddingTop: '0px',
+    paddingBottom: '0px',
+    borderBottomWidth: '0px',
+    overflow: 'hidden',
+    pointerEvents: 'none',
+    duration: 160,
+    easing: 'ease-in',
+    transition: {
+      overflow: { duration: 0 },
+      pointerEvents: { duration: 0 },
+    },
+  }),
+)
 
 export function renderListsEditor(view: ListsEditorView): RemixNode {
   // Loading feedback for a frame swap (list switch, sidebar-search submit,
@@ -1703,6 +1747,8 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                         }
                         startEditing(realIndex)
                       }),
+                      ...(view.enteringItemIds.has(item.id) ? [rowEntrance] : []),
+                      rowExit,
                     ]}
                     role="listitem"
                     draggable={rowDraggable}
@@ -1958,7 +2004,8 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                               iconActionStyle,
                               iconActionDangerStyle,
                               on('click', () => {
-                                closeItemMenu()
+                                // deleteItem closes the menu in a separate
+                                // commit before the exit animation starts.
                                 deleteItem(realIndex)
                               }),
                             ]}
@@ -2101,10 +2148,10 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                             button({ tone: 'dangerOutline' }),
                             itemMenuItemStyle,
                             on('click', () => {
-                              let nextVisibleId = vis[index + 1]?.id ?? vis[index - 1]?.id ?? null
-                              closeItemMenu()
+                              // deleteItem closes the menu in a separate
+                              // commit, focuses the neighbour, and starts the
+                              // exit animation.
                               deleteItem(realIndex)
-                              focusItemTrigger(nextVisibleId)
                             }),
                           ]}
                         >

@@ -69,6 +69,7 @@ function renderWithSpy(items: ListItem[]): Counts {
     editDue: '',
     editTags: '',
     selectedItemIds: new Set<string>(),
+    enteringItemIds: new Set<string>(),
     copyBusy: false,
     copyError: '',
     copyNotice: '',

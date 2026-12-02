@@ -68,6 +68,23 @@ async function flushAsyncWork(result: ReturnType<typeof renderEditor>): Promise<
   }
 }
 
+/**
+ * Deleted rows stay in the DOM for the animateExit duration (160 ms), so row-id
+ * assertions must wait for the keyed node to be removed instead of sampling
+ * synchronously after the click.
+ */
+async function waitForRowExit(
+  result: ReturnType<typeof renderEditor>,
+  expected: string[],
+): Promise<void> {
+  let deadline = Date.now() + 2000
+  while (Date.now() < deadline) {
+    if (JSON.stringify(itemIdsOf(result.container)) === JSON.stringify(expected)) return
+    await result.act(() => new Promise<void>((resolve) => realSetTimeout(resolve, 16)))
+  }
+  assert.deepEqual(itemIdsOf(result.container), expected, 'the exiting row should be removed')
+}
+
 async function respondToNextFetch(result: ReturnType<typeof renderEditor>): Promise<void> {
   let respond = deferredResponses.shift()
   assert.ok(respond, 'expected a deferred fetch response')
@@ -248,7 +265,7 @@ describe('ListsClient autosave', () => {
     assert.ok(deleteSelected, 'the delete-selected control should render')
     await result.act(() => deleteSelected!.click())
 
-    assert.deepEqual(itemIdsOf(result.container), ['keep'])
+    await waitForRowExit(result, ['keep'])
     timers.advance(1500)
     await flushAsyncWork(result)
     assert.equal(calls.length, 1, 'the deletion should autosave')
@@ -277,7 +294,7 @@ describe('ListsClient undo', () => {
     assert.ok(clear, 'the clear-completed control should render')
     await result.act(() => clear!.click())
 
-    assert.deepEqual(itemIdsOf(result.container), ['open'])
+    await waitForRowExit(result, ['open'])
     assert.ok(result.container.textContent?.includes('Erledigte Elemente gelöscht.'))
 
     let undo = buttonByText(result.container, 'Rückgängig')
@@ -337,5 +354,59 @@ describe('ListsClient undo', () => {
     timers.advance(5000)
     await flushAsyncWork(result)
     assert.equal(calls.length, 2)
+  })
+})
+
+describe('row presence animation', () => {
+  it('animates a client-added row on insertion', async () => {
+    let result = renderEditor({
+      id: 7,
+      title: 'L',
+      description: '',
+      items: [],
+      updated_at: 111,
+    })
+
+    let newItem = result.container.querySelector(
+      'textarea[placeholder="Neues Element eingeben…"]',
+    ) as HTMLTextAreaElement
+    assert.ok(newItem, 'the new-item textarea should render')
+    newItem.value = 'Neu'
+    newItem.dispatchEvent(new Event('input', { bubbles: true }))
+    await result.act(() => {
+      newItem.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      )
+    })
+
+    let row = result.container.querySelector<HTMLElement>('[data-item-id]')
+    assert.ok(row, 'the new row should render')
+    assert.ok(
+      row.getAnimations().length > 0,
+      'a client-added row should start its entrance animation',
+    )
+  })
+
+  it('does not animate rows present at mount', () => {
+    let result = renderEditor({
+      id: 7,
+      title: 'L',
+      description: '',
+      items: [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+      ],
+      updated_at: 111,
+    })
+
+    let rows = [...result.container.querySelectorAll<HTMLElement>('[data-item-id]')]
+    assert.equal(rows.length, 2)
+    for (let row of rows) {
+      assert.equal(
+        row.getAnimations().length,
+        0,
+        'hydrated/frame-loaded rows must not flash in on mount',
+      )
+    }
   })
 })
