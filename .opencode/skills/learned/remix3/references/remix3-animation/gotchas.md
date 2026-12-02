@@ -50,6 +50,24 @@ async function waitDialogGone() {
 
 The runtime removes the node once teardown settles (`reconcile.ts` `remove()` → `performHostNodeRemoval`), so no manual cleanup is needed.
 
+**Keyed row presence in client-owned lists (lists editor).** Do not put `animateEntrance` on every row: server-rendered and frame-loaded rows would flash on hydration and list switches. Gate entrance on a transient set of client-added ids instead of `initial: false` — `initial: false` skips the first insertion of *every new key*, so new rows would never animate.
+
+```tsx
+let enteringItemIds = new Set<string>()
+// on add:
+//   enteringItemIds.add(item.id)
+//   void handle.update()
+//   handle.queueTask(() => enteringItemIds.delete(item.id)) // after the insert event
+// in the row render:
+//   ...(view.enteringItemIds.has(item.id) ? [rowEntrance] : [])
+```
+
+- Exit retention keeps the removed node with its **old DOM state**. Close an open row menu in its own commit before removing the row (`update()` + `handle.queueTask(() => deleteItem(index))`), or the retained node animates the still-open menu and synchronous tests still find it.
+- The retained row also blocks implicit focus fallthrough. Compute the surviving visible neighbour before the state update and move focus there after it; do not rely on the deleted node being gone.
+- Apply `overflow: hidden` / `pointer-events: none` immediately with `transition: { overflow: { duration: 0 }, pointerEvents: { duration: 0 } }` so a collapsing row clips its content and cannot be clicked mid-exit.
+- Undo that reclaims a still-exiting key retargets to natural styles; it does not replay the entrance animation.
+- Browser tests: `getAnimations()` is observable synchronously after the removal click, but row/menu assertions must poll for DOM removal. Guard two cases separately: a client-added row has `getAnimations().length > 0`, while rows present at mount have `length === 0`.
+
 **App seams:**
 
 - `app/utils/motion.ts` re-exports `prefersReducedMotion()` from `@remix-run/ui/animation` and exports `entrance(config)`/`exit(config)`, which return `false` under reduced motion. `exit()` is used by the lists editor's row deletion (`lists-view.tsx`), and `entrance()` by its client-added row entrance; both configs are module-scoped, so the preference is read when the editor module loads. Server-rendered panels cannot use these mixins: `animateEntrance`/`animateExit` are `ssr: false`, so they use `app/ui/mixins/panel-entrance.ts` (`panelEntrance`, the shell's `app-panel-enter` keyframes) instead.
