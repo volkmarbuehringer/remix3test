@@ -64,7 +64,7 @@
   },
   "devDependencies": {
     "@fission-ai/openspec": "^2.2.0",
-    "@oxlint/plugins": "^1.95.0",
+    "@oxlint/plugins": "^1.96.0",
     "@types/bun": "^1.4.5",
     "@types/node": "26.6.11",
     "@types/nodemailer": "^8.0.2",
@@ -73,8 +73,8 @@
     "html-validate": "^11.24.0",
     "knip": "^6.49.0",
     "mastra": "^1.40.2",
-    "oxfmt": "^0.80.0",
-    "oxlint": "^1.95.0",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2009",
     "playwright": "^1.65.1",
     "typescript": "7.0.2"
