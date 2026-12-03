@@ -173,7 +173,7 @@ describe('refreshPinDocs', () => {
       [doc]: [
         '**Anchor:** installed `remix 3.2.0` at preview release `' +
           OLD_TAG +
-          '` (source `aaaaaaaa`; all 15 guides byte-identical to `a5cc1ea2`).',
+          '` (source `aaaaaaaa`; the `12345678` → `aaaaaaaa` range changed only chapter 12; all 15 guides byte-identical to `a5cc1ea2`).',
         '**2026-11-15 re-audit.** Re-checked against `' +
           OLD_TAG +
           '` / source `aaaaaaaa`; the pinned build is history here.',
@@ -197,6 +197,25 @@ describe('refreshPinDocs', () => {
       text.includes('Re-checked against `' + OLD_TAG + '` / source `aaaaaaaa`'),
       'audit line kept',
     )
+    assert.ok(
+      text.includes('the `12345678` → `aaaaaaaa` range changed only chapter 12'),
+      'historical range endpoint kept',
+    )
+  })
+
+  it('leaves clearance paragraphs and their ranges alone', () => {
+    let learned = '.opencode/skills/learned/example.md'
+    let text = [
+      '**Current-range app clearance (`aaaaaaaa` → `bbbbbbbb`):** no source change.',
+      '**Previous-range clearance (`cccccccc` → `aaaaaaaa`):** no source change.',
+    ].join('\n')
+    let root = fixture({ [learned]: text + '\n' })
+
+    let result = refreshPinDocs(root, change)
+
+    assert.deepEqual(result.updated, [])
+    assert.deepEqual(result.skipped, [learned + ':1', learned + ':2'])
+    assert.equal(fs.readFileSync(path.join(root, learned), 'utf8'), text + '\n')
   })
 
   it('reports without writing in dry-run mode', () => {

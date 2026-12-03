@@ -31,9 +31,15 @@ const DOC_ANCHOR_MARKER = '**Anchor:**'
 // same applies to "Revalidated: … against preview release `…`" headers: they
 // record when a skill was last checked, so a later bump is not a revalidation.
 // "Current range summary:" is hand-authored prose and is left alone; the
-// separate "Current pin:" line below it is the mechanical endpoint.
+// separate "Current pin:" line below it is the mechanical endpoint. Clearance
+// paragraphs name historical ranges, so the bump must not rewrite them either.
 const HISTORICAL_LINE = /\b(?:Since|Re-?validated|Validated|Current range)\b|\bolder\s+than\b/i
+const CLEARANCE_LINE = /\b(?:Current|Previous)-range(?: app)? clearance\b/i
 const PIN_LINE = /Current pin: `([0-9a-f]{8})` → `([0-9a-f]{8})` \((\d+) commits?\)/
+// A historical commit range such as `8a8adc7b` → `0add353d`. The old source
+// is the *end* of such a range on the guide-coverage anchor, so replacing it
+// blindly would rewrite history to point at the new pin.
+const SOURCE_RANGE = /(`(?:[0-9a-f]{8}|[0-9a-f]{40})`\s*→\s*`(?:[0-9a-f]{8}|[0-9a-f]{40})`)/gi
 
 function source8(source: string): string {
   return /^[0-9a-f]{8,}$/i.test(source) ? source.slice(0, 8) : source
@@ -59,7 +65,13 @@ function replacePins(
   // Sources are 8- or 40-hex; anything else (a tag used as a fallback when the
   // GitHub lookup failed) must not be interpolated into a RegExp.
   if (oldSource && /^[0-9a-f]{8,}$/i.test(oldSource)) {
-    next = next.replace(new RegExp(`\\b${oldSource}\\b`, 'g'), newSource)
+    let source = new RegExp(`\\b${oldSource}\\b`, 'g')
+    // Keep `old` → `new` commit ranges intact, even when their endpoint is the
+    // source being retired. The capture group makes split() retain each range.
+    next = next
+      .split(SOURCE_RANGE)
+      .map((part, index) => (index % 2 === 1 ? part : part.replace(source, newSource)))
+      .join('')
   }
   return next
 }
@@ -67,8 +79,8 @@ function replacePins(
 /**
  * Rewrites the mechanical "current pin" strings in the learned skills, the
  * AGENTS.md pin sentence, and the guide-coverage anchor. Historical statements
- * ("Since preview build …") and the editorial bump summaries are left alone;
- * the caller prints those TODOs.
+ * ("Since preview build …"), commit ranges, clearance paragraphs, and the
+ * editorial bump summaries are left alone; the caller prints those TODOs.
  *
  * `dryRun` reports what would change without writing anything.
  */
@@ -119,7 +131,7 @@ export function refreshPinDocs(
         (change.oldTag.length > 0 && line.includes(change.oldTag)) ||
         (oldSource.length > 0 && line.includes(oldSource))
       if (!mentionsOldPin) continue
-      if (HISTORICAL_LINE.test(line)) {
+      if (HISTORICAL_LINE.test(line) || CLEARANCE_LINE.test(line)) {
         skipped.push(`${path.relative(root, file)}:${index + 1}`)
         continue
       }
