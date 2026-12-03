@@ -3,6 +3,7 @@ import * as assert from 'remix/assert'
 import {
   clientEntry,
   css,
+  on,
   run,
   type AppRuntime,
   type Handle,
@@ -13,10 +14,15 @@ import { renderToString } from 'remix/component/server'
 // ---------------------------------------------------------------------------
 // Client-entry props cross the SSR boundary as JSON. Since remix #12125,
 // elements carried in `children`/`fallback` may contain css() mixins (including
-// mix arrays), and hydration must restore their styles. on()/ref()/custom
-// mixins are deliberately not serializable, so this guard stays limited to the
-// supported element+mixin path the app uses in client-entry slots.
+// mix arrays), and hydration must restore their styles. Since #12233 a nested
+// clientEntry() passed the same way hydrates as its own boundary instead of
+// flattening into static markup. on()/ref()/custom mixins are deliberately not
+// serializable, so this guard stays limited to the supported element+mixin and
+// nested-entry paths the app uses in client-entry slots.
 // ---------------------------------------------------------------------------
+
+const STYLED_SLOT_MODULE = '/assets/styled-slot-hydration.js'
+const NESTED_ENTRY_MODULE = '/assets/nested-entry-hydration.js'
 
 interface StyledSlotProps {
   children?: RemixNode
@@ -24,7 +30,7 @@ interface StyledSlotProps {
 }
 
 const StyledSlotEntry = clientEntry(
-  '/assets/styled-slot-hydration.js#StyledSlotEntry',
+  `${STYLED_SLOT_MODULE}#StyledSlotEntry`,
   function StyledSlotEntry(handle: Handle<StyledSlotProps>) {
     return () => (
       <section data-styled-slot-entry>
@@ -34,6 +40,31 @@ const StyledSlotEntry = clientEntry(
     )
   },
 )
+
+const NestedEntry = clientEntry(
+  `${NESTED_ENTRY_MODULE}#NestedEntry`,
+  function NestedEntry(handle: Handle) {
+    let clicks = 0
+    return () => (
+      <button
+        type="button"
+        id="nested-entry-button"
+        mix={on('click', () => {
+          clicks += 1
+          void handle.update()
+        })}
+      >
+        nested clicks {clicks}
+      </button>
+    )
+  },
+)
+
+function loadModule(moduleUrl: string, exportName: string) {
+  if (moduleUrl === STYLED_SLOT_MODULE && exportName === 'StyledSlotEntry') return StyledSlotEntry
+  if (moduleUrl === NESTED_ENTRY_MODULE && exportName === 'NestedEntry') return NestedEntry
+  throw new Error(`Unexpected client entry module: ${moduleUrl}#${exportName}`)
+}
 
 let runtime: AppRuntime | null = null
 
@@ -82,14 +113,7 @@ describe('client-entry serialized props', () => {
     )
     installServerHtml(html)
 
-    runtime = run({
-      loadModule(moduleUrl, exportName) {
-        if (moduleUrl === '/assets/styled-slot-hydration.js' && exportName === 'StyledSlotEntry') {
-          return StyledSlotEntry
-        }
-        throw new Error(`Unexpected client entry module: ${moduleUrl}#${exportName}`)
-      },
-    })
+    runtime = run({ loadModule })
     await runtime.ready()
     runtime.flush()
 
@@ -102,5 +126,28 @@ describe('client-entry serialized props', () => {
     let fallback = document.querySelector<HTMLElement>('#styled-fallback')
     assert.ok(fallback, 'the serialized fallback element must hydrate')
     assert.equal(getComputedStyle(fallback).color, 'rgb(10, 20, 30)')
+  })
+
+  it('hydrates a nested client entry passed in children', async () => {
+    let html = await renderToString(
+      <StyledSlotEntry>
+        <NestedEntry />
+      </StyledSlotEntry>,
+    )
+    installServerHtml(html)
+
+    runtime = run({ loadModule })
+    await runtime.ready()
+    runtime.flush()
+
+    let button = document.querySelector<HTMLButtonElement>('#nested-entry-button')
+    assert.ok(button, 'the nested client entry must hydrate inside the children slot')
+    assert.equal(button.parentElement?.id, 'children-slot')
+    assert.equal(button.textContent, 'nested clicks 0')
+
+    button.click()
+    runtime.flush()
+    assert.equal(button.textContent, 'nested clicks 1')
+    assert.equal(document.querySelector('#children-slot button'), button)
   })
 })
