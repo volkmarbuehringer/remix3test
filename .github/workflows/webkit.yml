@@ -52,7 +52,7 @@ jobs:
       SEED_USER_PASSWORD: ci-user-password
       PUBLIC_ORIGIN: http://localhost:44100
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
         with:
           # Must match package.json "packageManager"; v6 fails when they differ.
