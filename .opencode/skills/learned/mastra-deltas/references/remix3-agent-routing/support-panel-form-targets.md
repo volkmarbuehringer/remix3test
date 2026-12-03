@@ -30,7 +30,7 @@ real attribute bug (fixed in item #3):
 Vendor form interception resolves through an **uncanceled** native submit:
 `createFormNavigationResolver`'s `onFormData` bails while the submit event is
 still dispatching or was canceled — `event.currentTarget !== null ||
-event.defaultPrevented` (`frame.ts:2657` at source `0add353d`), so
+event.defaultPrevented` (`frame.ts:2657` at source `2e20ee3f`), so
 
 - an app listener that calls `e.preventDefault()` in the `submit` handler
   cancels the submission entirely — no `formdata`, no runtime frame fetch;
