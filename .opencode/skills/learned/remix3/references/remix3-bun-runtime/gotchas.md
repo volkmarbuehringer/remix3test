@@ -2,7 +2,7 @@
 
 **Source:** consolidated from `remix3-bun-runtime` notes (entrypoint, MIME, pnpm shim, runner, SSR signal, TS scoping, validation)
 
-**Extracted:** 2026-09-19; last vendor re-check 2026-11-11; re-pinned 2026-11-30 at preview release `v0.0.20261202-main-89de1e2b` / source `89de1e2b` (no Bun-specific delta; Bun 1.4.4)
+**Extracted:** 2026-09-19; last vendor re-check 2026-11-11; re-pinned 2026-11-30 at preview release `v0.0.20261203-main-cfaab6cf` / source `cfaab6cf` (no Bun-specific delta; Bun 1.4.4)
 **Context:** Running this app under Bun (`server.bun.ts`, `test:bun`) and the Node/Bun divergences that don't show up in the Node suite.
 
 ## Entrypoint shares the router and handler
@@ -69,7 +69,7 @@ Detection: the target prints a Node version, `process.versions.bun` is undefined
 
 Plain `bun run remix test` goes through the pnpm shim and runs the whole suite under Node; the tell is Node's `module.register()` DEP0205 warning and `IS_BUN === false`. `bun --bun run remix test` also works.
 
-`@remix-run/test` is Bun-aware (`src/lib/runtime.ts`: `IS_BUN = typeof process.versions.bun === 'string'`): native Bun `Glob` for discovery (pnpm symlink cycles), `importModule()` skips `@remix-run/node-tsx` (Node APIs that fail in Bun if statically imported), and the Node V8 coverage loader is skipped — `--coverage` is not meaningful under Bun. Browser + e2e work unchanged; Playwright needs no adjustment.
+`@remix-run/test` is Bun-aware (`src/lib/runtime.ts`: `IS_BUN = typeof process.versions.bun === 'string'`): native Bun `Glob` for discovery (pnpm symlink cycles), `importModule()` skips `@remix-run/node-tsx` (Node APIs that fail in Bun if statically imported), and the Node V8 coverage loader is skipped — `--coverage` is not meaningful under Bun. Browser and e2e tests work under Bun, but upstream #12492 scopes its Bun scripts to server + e2e (`--type server --type e2e`); this app's `test:bun` follows that, leaving the browser suite to Node (`npm run test:browser`). E2E remains in the Bun job and Playwright needs no adjustment.
 
 ## SSR `handle.signal` is not an `AbortSignal`
 

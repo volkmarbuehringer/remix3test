@@ -24,7 +24,7 @@
     "test:mobile": "npm run test:mobile:browser && npm run test:mobile:pages",
     "test:mobile:browser": "PLAYWRIGHT_MOBILE=1 NODE_ENV=test remix test --type browser --concurrency 3 --project mobile-chrome --project mobile-safari-sized",
     "test:mobile:pages": "PLAYWRIGHT_MOBILE=1 NODE_ENV=test remix test --type e2e --concurrency 2 --project mobile-chrome --project mobile-safari-sized app/actions/home/home-nav-responsive.test.e2e.ts app/actions/mobile-route-matrix.test.e2e.ts app/actions/admin/admin-grids-responsive.test.e2e.ts app/actions/settings/settings-responsive.test.e2e.ts app/actions/auth/auth-responsive.test.e2e.ts",
-    "test:bun": "NODE_ENV=test bun node_modules/remix/dist/cli-entry.js test --type server --concurrency 6 && NODE_ENV=test bun node_modules/remix/dist/cli-entry.js test --type browser --concurrency 3 && NODE_ENV=test bun node_modules/remix/dist/cli-entry.js test --type e2e --concurrency 2",
+    "test:bun": "NODE_ENV=test bun node_modules/remix/dist/cli-entry.js test --type server --concurrency 6 && NODE_ENV=test bun node_modules/remix/dist/cli-entry.js test --type e2e --concurrency 2",
     "db:migrate": "node --env-file-if-exists=.env --import remix/node-tsx scripts/db.ts migrate",
     "db:status": "node --env-file-if-exists=.env --import remix/node-tsx scripts/db.ts status",
     "db:rollback": "node --env-file-if-exists=.env --import remix/node-tsx scripts/db.ts rollback",
@@ -54,12 +54,12 @@
     "@mastra/memory": "^1.41.3",
     "@mastra/observability": "^1.24.3",
     "@mastra/pg": "^1.38.0",
-    "@remix-run/ui": "https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/ui.tgz",
+    "@remix-run/ui": "https://github.com/remix-run/previews/releases/download/v0.0.20261203-main-cfaab6cf/ui.tgz",
     "date-holidays": "^4.0.0",
     "nodemailer": "^10.6.2",
     "pdfmake": "^0.3.15",
     "pg": "^8.23.1",
-    "remix": "https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/remix.tgz",
+    "remix": "https://github.com/remix-run/previews/releases/download/v0.0.20261203-main-cfaab6cf/remix.tgz",
     "zod": "^4.6.7"
   },
   "devDependencies": {

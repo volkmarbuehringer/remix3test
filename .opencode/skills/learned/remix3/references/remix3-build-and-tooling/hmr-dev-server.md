@@ -6,7 +6,7 @@
 **Revalidated:** 2026-12-01 against preview release `v0.0.20261201-main-9345dc17` / source `9345dc17` (#12472 moves the proxy `listen()` before the child spawn; #12471 adds the 30 s SSE heartbeat; the 2026-11-13 findings below were checked against `v0.20261113.33720-main-5af14d52` / source `5af14d52`: `@remix-run/node-hmr` 1.0.0, `@remix-run/assets` and `@remix-run/component-hmr` from that release; `hmr.ts` delegates to `createHmrReadyFetch()`; #12290 fixes nested-closure forward references).
 **Context:** This app adopted the opt-in HMR dev server from `@remix-run/node-hmr` + `@remix-run/component-hmr`. `npm run hmr` runs `hmr.ts`, which spawns `server.ts` as a child behind a readiness-gated loopback proxy (proxy :44100, SSE :44101, child :44102). These are the app-specific pitfalls hit while wiring and smoke-testing it; re-grep the installed `@remix-run/node-hmr` / `@remix-run/assets` before trusting a line number after a bump.
 
-## Current API anchors (release `v0.0.20261202-main-89de1e2b`)
+## Current API anchors (release `v0.0.20261203-main-cfaab6cf`)
 
 - `run(entry, options)` at `@remix-run/node-hmr/dist/index.d.ts:114`; `RunOptions` at `:4` with `browserHmrChannel` at `:9`, plus `cwd`/`entryArgs`/`env`/`nodeArgs`/`watch`.
 - `createHmrReadyFetch(runner, fetch, options)` at `dist/index.d.ts:126`; `dist/index.js:17` uses `shouldRetrySafeUnavailableRequest` (`:81`) for GET/HEAD on `502/503/504` **or** a thrown error.
@@ -14,7 +14,7 @@
 - `REMIX_NODE_HMR` is injected by the runner itself (`dist/lib/runner.js:17`, `buildChildProcessEnv` at `:887`) — never set it yourself.
 - The `fingerprint cannot be used with watch mode` guard is at `@remix-run/assets/dist/lib/asset-server.js:811` (source `src/lib/asset-server.ts:1342`).
 - The browser HMR channel is an **EventSource** at `http://127.0.0.1:<HMR_PORT>/hmr` (`@remix-run/assets/dist/lib/hmr.js:90`; channel default host `127.0.0.1`, port `proxy + 1`), not a WebSocket on the proxy port.
-- `componentHmr` setup-state rewriting lives in `@remix-run/component-hmr/dist/lib/transform.js` (`createHmrImplementationBody` builds the retained setup source at `:780-810`; `rewriteReferences` at `:860`; the former `createSetupSource` helper is gone, at source `89de1e2b`).
+- `componentHmr` setup-state rewriting lives in `@remix-run/component-hmr/dist/lib/transform.js` (`createHmrImplementationBody` builds the retained setup source at `:780-810`; `rewriteReferences` at `:860`; the former `createSetupSource` helper is gone, at source `cfaab6cf`).
 
 ## Problem
 
@@ -150,15 +150,17 @@ The HMR proxy forwards `X-Forwarded-Proto`/`Host`/`Port` (`xForwardedHeaders: tr
 
 ```ts
 const isHmr = process.env.REMIX_NODE_HMR === '1'
-const handler = createRequestListener(
-  (request, client) => handleRequest(request, client?.address ?? ''),
-  { trustProxy: isHmr },
-)
+const server = await serve({
+  port,
+  hostname: host,
+  trustProxy: isHmr,
+  fetch: (request, client) => handleRequest(request, client.address),
+})
 ```
 
-`REMIX_NODE_HMR` is injected by the node-hmr runner itself. Production (`npm run start`) never sets it, so `trustProxy` stays `false` there — the app's no-trusted-reverse-proxy stance (`X-Client-Ip` from the TCP socket, `app/utils/server-handler.ts`) is preserved. Also reuse `isHmr` for the `emitServerReady`/`disconnect` guards.
+`serve()` creates the listener via `createRequestListener`; the HMR proxy in `hmr.ts` still uses `http.createServer()` + `createRequestListener` directly. `REMIX_NODE_HMR` is injected by the node-hmr runner itself. Production (`npm run start`) never sets it, so `trustProxy` stays `false` there — the app's no-trusted-reverse-proxy stance (`X-Client-Ip` from the TCP socket, `app/utils/server-handler.ts`) is preserved. Also reuse `isHmr` for the `emitServerReady`/`disconnect` guards. The full `serve()` options (TLS, `onError`, shutdown) are in `remix-controllers/request-middleware.md`.
 
-The Bun entry (`server.bun.ts`) does not use `createRequestListener` or the HMR proxy, so it needs no equivalent. #11902 also changed `fetch-proxy` to strip hop-by-hop/`Connection`-listed headers and `Content-Length`, and `request-listener` to reject conflicting HTTP/2 `Host`/`:authority` with a 400 — no app change required.
+The Bun entry (`server.bun.ts`) does not use `serve()`/`createRequestListener` or the HMR proxy, so it needs no equivalent. #11902 also changed `fetch-proxy` to strip hop-by-hop/`Connection`-listed headers and `Content-Length`, and `request-listener` to reject conflicting HTTP/2 `Host`/`:authority` with a 400 — no app change required.
 
 ## `componentHmr` setup-state rewrite order (fixed upstream in #12290)
 

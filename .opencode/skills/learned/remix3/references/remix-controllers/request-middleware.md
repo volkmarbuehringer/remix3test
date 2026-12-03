@@ -6,26 +6,52 @@
 
 **Re-validated (2026-11-27):** against preview release `v0.0.20261127-main-42167fd8` / source `42167fd8` (`remix` `3.3.0` / `@remix-run/fetch-router` + `@remix-run/node-fetch-server` as installed). The guide chapter is unchanged from the `ca504176` content anchor. #12463 adds the single-chunk `Content-Length` path to `node-fetch-server`'s response writer but leaves request/abort semantics unchanged; #12450/#12451's single-pass listener and #12447’s async no-return behavior still hold: `runMiddleware()` waits for downstream work before rejecting an aborted request, and `throwIfRequestAborted()` does not follow a Promise response. Current listener anchors: `isRequestAbortError` at `request-listener.ts:241`, the aborted-response skip in `sendResponseForRequest` at `:176`, `reader.cancel()` at `:938`/`:945`/`:963`/`:972`, and `createClientAddress` at `:460-470`.
 
+**App server entry (2026-12-03):** `server.ts` now starts through `serve()` from `@remix-run/node-fetch-server` (#12491), which creates the `createRequestListener` internally; the anchors below are updated to `server.ts:66-73` and the shutdown block at `:95-129`.
+
 **Context:** Changing the Node/Bun server entry, the root middleware chain (`app/middleware/root.ts`), or anything that reads `request.body` / `request.signal` or the typed `AppContext`.
 
 ## Problem
 
-Guide 03 describes the portable path and the middleware contract, but this app assembles its own root chain in `app/middleware/root.ts` and its own boundary behavior in `server.ts`, `server.bun.ts`, and `app/utils/server-handler.ts`. Error handling has moved to `createRequestListener({ onError })`, and the app derives `AppContext` from a stored chain rather than the guide's inline `RouterContext<typeof router>`. This reference records those seams and the ordering rules the app depends on.
+Guide 03 describes the portable path and the middleware contract, but this app assembles its own root chain in `app/middleware/root.ts` and its own boundary behavior in `server.ts`, `server.bun.ts`, and `app/utils/server-handler.ts`. Error handling has moved to the `onError` option; since #12491 the Node entry starts through `serve()`, which creates the `createRequestListener` internally. The app derives `AppContext` from a stored chain rather than the guide's inline `RouterContext<typeof router>`. This reference records those seams and the ordering rules the app depends on.
 
 ## Solution
 
-### `createRequestListener` options: `host`, `protocol`, `onError`
+### `serve()` and `createRequestListener` options
+
+- Since #12491, `server.ts:66-73` starts the app through `serve()`:
+
+  ```ts
+  const server = await serve({
+    port,
+    hostname: host,
+    trustProxy: isHmr,
+    ...(tls ? { tls } : {}),
+    fetch: (request: Request, client: ClientAddress) => handleRequest(request, client.address),
+    onError: handleServerError,
+  })
+  ```
+
+  `serve()` creates the `createRequestListener` internally, so `trustProxy`, `onError`, and `protocol` keep their listener semantics. `tls: { key, cert }` replaces the former `https.createServer` branch; use conditional spread instead of `tls: undefined` under `exactOptionalPropertyTypes`. `await serve()` resolves after the socket is listening, so HMR `emitServerReady()` and the startup log stay after it.
 
 - Guide §"createRequestListener". `host` and `protocol` pin the values used to build `request.url`; `trustProxy` trusts `Forwarded`/`X-Forwarded-*` (covered by `security-gotchas`); `onError(error)` logs and may return the response sent instead of the default `500`. When `host` or `protocol` is set, it takes precedence over trusted proxy headers (`node_modules/remix/src/node-fetch-server/README.md`).
-- App seam: `server.ts:33-42` calls `createRequestListener((request, client) => handleRequest(request, client.address), { trustProxy: isHmr, onError(error) { console.error(error); return renderServerError() } })`. `onError` is the Node boundary's 500 path; `createServerHandler` (`app/utils/server-handler.ts:92-100`) only stamps `X-Client-Ip` and calls `router.fetch` — it does **not** catch. `server.bun.ts` catches its own async rejection because it bypasses `createRequestListener`. `trustProxy` is `true` only for the HMR dev proxy, never in production.
+- App seam: `server.ts:66-73` passes `trustProxy: isHmr` and `onError: handleServerError` to `serve()`; `onError` remains the Node boundary's 500 path. `createServerHandler` (`app/utils/server-handler.ts:92-100`) only stamps `X-Client-Ip` and calls `router.fetch` — it does **not** catch. `server.bun.ts` catches its own async rejection because it bypasses `serve()`/`createRequestListener`. `trustProxy` is `true` only for the HMR dev proxy, never in production.
 
-  `host` and `protocol` are intentionally unset: production serves TLS directly (`https.createServer`) and derives external links from `PUBLIC_ORIGIN` rather than the request Host; the dev HMR child is the only `trustProxy: true` caller and binds `127.0.0.1` (`hmr.ts`). Do not enable `trustProxy` in production without a reverse proxy that overwrites `Forwarded`/`X-Forwarded-*`, or a client can spoof the protocol/host/address the app sees.
+  `host` and `protocol` are intentionally unset: production serves TLS through `serve()`'s `tls` option and derives external links from `PUBLIC_ORIGIN` rather than the request Host; the dev HMR child is the only `trustProxy: true` caller and binds `127.0.0.1` (`hmr.ts`). Do not enable `trustProxy` in production without a reverse proxy that overwrites `Forwarded`/`X-Forwarded-*`, or a client can spoof the protocol/host/address the app sees.
+
+### Server lifecycle: `stop()` / `stop(true)`
+
+- `serve()` returns `{ port, hostname, url, protocol, pendingRequests, server, stop(), stop(true), closeIdleConnections(), ref(), unref() }`.
+- App shutdown (`server.ts:95-129`): `stopSessionMaintenance()`, then `await server.stop()` with a 10 s timer that calls `server.stop(true)`; a second signal calls `stop(true)` immediately.
+- `stop()` already closes idle and zero-byte sockets, so the old manual `closeAllConnections()`/`closeIdleConnections()` drain is gone. Keep `assetServer.close()`/`closeAppDatabase()` after the drain, and still run cleanup if `stop()` rejects.
+- `stop(true)` during a graceful `stop()` escalates and returns the same promise; it is safe as the timeout/second-signal path.
+- `hmr.ts` is intentionally not migrated: its proxy listener remains `http.createServer()` + `createRequestListener(fetchWithReadyTimeout)` because it serves the dev proxy/SSE channel, not the app. `server.bun.ts` keeps `Bun.serve()`.
+- Guard: `server-startup.test.ts` spawns `server.ts` with `PORT=0`, `HOST=127.0.0.1`, `NODE_ENV=test`, parses `Server listening on http://127.0.0.1:<port>`, GETs `/` for 200, sends SIGTERM, and asserts exit 0 plus `[shutdown] SIGTERM: draining connections`.
 
 ### The `(request, client)` second argument and the low-level exports
 
 - Guide §"createRequestListener". The handler receives `client: ClientAddress` with `address`, `family` (`IPv4` | `IPv6`), and `port` (installed `node-fetch-server/src/lib/fetch-handler.ts`).
-- App seam: `server.ts` imports `type ClientAddress` and uses only `client.address`; `createServerHandler` stamps it as `X-Client-Ip` before `router.fetch` (`app/utils/server-handler.ts`), which `app/utils/request-ip.ts` (`connectionIp`, `sourceIp`) and the rate limiter read. `server.bun.ts` mirrors the same contract from Bun's `runtime.requestIP(request)?.address` because it never goes through `createRequestListener`. If you add client-address-dependent middleware, consume `X-Client-Ip` (the boundary already set it) rather than re-deriving it from arbitrary headers.
-- The same package also exports the low-level `createRequest(req, res, options)` and `sendResponse(res, response)` (node-fetch-server README, "Low-level API"). This app has no caller (grep `createRequest(`/`sendResponse(` is empty) and no reason to add one: `createRequestListener` already covers the flow, and the app needs the URL construction and `onError` behavior that live in `server.ts`.
+- App seam: `server.ts:66-73`'s `serve()` `fetch` callback imports `type ClientAddress` and uses only `client.address`; `serve()` delegates to `createRequestListener`, so the value is still the TCP-socket address unless `trustProxy` is on. `createServerHandler` stamps it as `X-Client-Ip` before `router.fetch` (`app/utils/server-handler.ts`), which `app/utils/request-ip.ts` (`connectionIp`, `sourceIp`) and the rate limiter read. `server.bun.ts` mirrors the same contract from Bun's `runtime.requestIP(request)?.address` because it never goes through `serve()`/`createRequestListener`. If you add client-address-dependent middleware, consume `X-Client-Ip` (the boundary already set it) rather than re-deriving it from arbitrary headers.
+- The same package also exports the low-level `createRequest(req, res, options)` and `sendResponse(res, response)` (node-fetch-server README, "Low-level API"). This app has no caller (grep `createRequest(`/`sendResponse(` is empty) and no reason to add one: `serve()` already covers the flow, and the app needs the URL construction and `onError` behavior that live in `server.ts`.
 
 ### `compression()`: negotiation, guards, and the before-`staticFiles()` rule
 

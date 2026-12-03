@@ -1,7 +1,5 @@
-import * as http from 'node:http'
-import * as https from 'node:https'
 import * as fs from 'node:fs'
-import { createRequestListener, type ClientAddress } from 'remix/node-fetch-server'
+import { serve, type ClientAddress } from 'remix/node-fetch-server'
 
 import { assetServer } from './app/assets.ts'
 import { createNewappRouter } from './app/router.ts'
@@ -31,14 +29,6 @@ const isHmr = process.env.REMIX_NODE_HMR === '1'
 
 const handleRequest = createServerHandler(router)
 
-const handler = createRequestListener(
-  (request: Request, client: ClientAddress) => handleRequest(request, client.address),
-  {
-    trustProxy: isHmr,
-    onError: handleServerError,
-  },
-)
-
 const isProduction = process.env.NODE_ENV === 'production'
 
 const multiInstance = multiInstanceWarning()
@@ -54,12 +44,15 @@ if (isProduction && configuredPublicOrigin() === undefined) {
   )
 }
 
-let server: http.Server | https.Server
+const host = process.env.HOST || (isProduction ? '0.0.0.0' : 'localhost')
+
+let tls: { key: Buffer; cert: Buffer } | undefined = undefined
 if (isProduction) {
-  let key: Buffer, cert: Buffer
   try {
-    key = fs.readFileSync('key.pem')
-    cert = fs.readFileSync('cert.pem')
+    tls = {
+      key: fs.readFileSync('key.pem'),
+      cert: fs.readFileSync('cert.pem'),
+    }
   } catch {
     console.error('Missing TLS certificate files (key.pem, cert.pem)')
     console.error('Generate self-signed certificates for your VPS IP:')
@@ -68,56 +61,63 @@ if (isProduction) {
     console.error('    -addext "subjectAltName = IP:<VPS_IP_ADDRESS>"')
     process.exit(1)
   }
-  server = https.createServer({ key, cert }, handler)
-} else {
-  server = http.createServer(handler)
 }
 
-const host = process.env.HOST || (isProduction ? '0.0.0.0' : 'localhost')
-server.listen(port, host, () => {
-  if (isHmr) {
-    import('remix/node-hmr/runtime')
-      .then((nodeHmr) => nodeHmr.emitServerReady())
-      .catch((error) => console.error('Failed to emit server-ready signal', error))
-  }
-  console.log(
-    `Server listening on ${isProduction ? 'https' : 'http'}://${host}:${hmrProxyPort ?? port}`,
-  )
-  if (!isProduction) {
-    console.log('')
-    console.log('Demo accounts (passwords: SEED_ADMIN_PASSWORD / SEED_USER_PASSWORD in .env):')
-    console.log('  Admin:    admin@newapp.com')
-    console.log('  Customer: user@newapp.com')
-    console.log('')
-  }
+const server = await serve({
+  port,
+  hostname: host,
+  trustProxy: isHmr,
+  ...(tls ? { tls } : {}),
+  fetch: (request: Request, client: ClientAddress) => handleRequest(request, client.address),
+  onError: handleServerError,
 })
+
+if (isHmr) {
+  import('remix/node-hmr/runtime')
+    .then((nodeHmr) => nodeHmr.emitServerReady())
+    .catch((error) => console.error('Failed to emit server-ready signal', error))
+}
+console.log(
+  `Server listening on ${isProduction ? 'https' : 'http'}://${host}:${hmrProxyPort ?? server.port}`,
+)
+if (!isProduction) {
+  console.log('')
+  console.log('Demo accounts (passwords: SEED_ADMIN_PASSWORD / SEED_USER_PASSWORD in .env):')
+  console.log('  Admin:    admin@newapp.com')
+  console.log('  Customer: user@newapp.com')
+  console.log('')
+}
 
 const SHUTDOWN_TIMEOUT_MS = 10_000
 
 let shuttingDown = false
 
 async function shutdown(reason: string) {
-  if (shuttingDown) return
+  if (shuttingDown) {
+    await server.stop(true).catch((error) => {
+      console.error('[shutdown] failed to force-close connections:', error)
+    })
+    return
+  }
   shuttingDown = true
   console.log(`[shutdown] ${reason}: draining connections`)
   stopSessionMaintenance()
 
-  await new Promise<void>((resolve) => {
-    let timer = setTimeout(() => {
-      console.warn('[shutdown] drain timed out; closing remaining connections')
-      server.closeAllConnections()
-      resolve()
-    }, SHUTDOWN_TIMEOUT_MS)
-    timer.unref()
-
-    server.close(() => {
-      clearTimeout(timer)
-      resolve()
+  let timer = setTimeout(() => {
+    console.warn('[shutdown] drain timed out; closing remaining connections')
+    void server.stop(true).catch((error) => {
+      console.error('[shutdown] failed to force-close connections:', error)
     })
-    // Keep-alive clients can otherwise hold the server open until their idle
-    // timeout even though no request is in flight.
-    server.closeIdleConnections()
-  })
+  }, SHUTDOWN_TIMEOUT_MS)
+  timer.unref()
+
+  try {
+    await server.stop()
+  } catch (error) {
+    console.error('[shutdown] failed to drain connections:', error)
+  } finally {
+    clearTimeout(timer)
+  }
 
   let results = await Promise.allSettled([assetServer.close(), closeAppDatabase()])
   let failed = results.find((result) => result.status === 'rejected')

@@ -1,5 +1,5 @@
 import type { Middleware } from 'remix/router'
-import { Accept, Cookie, SuperHeaders, type SetCookie } from 'remix/headers'
+import { Cookie, SuperHeaders, type SetCookie } from 'remix/headers'
 import { getCspNonce, inheritCspNonce } from 'remix/middleware/csp'
 import { frames } from '../routes.ts'
 
@@ -68,7 +68,7 @@ export function frameRedirects(): Middleware {
     // of the pre-redirect session.
     let redirectCookies = new SuperHeaders(response.headers).setCookie
     let headers = new SuperHeaders()
-    headers.accept = new Accept('text/html')
+    headers.accept.set('text/html')
     headers.set('X-Remix-Frame', 'true')
     headers.set('X-Remix-Target', target)
     headers.set('X-Remix-Redirect-Depth', String(depth + 1))
@@ -194,10 +194,7 @@ function withRedirectSetCookies(
   if (redirectCookies.length === 0) return response
 
   let headers = new SuperHeaders(response.headers)
-  headers.setCookie = [
-    ...redirectCookies.map((cookie) => cookie.toString()),
-    ...headers.setCookie.map((cookie) => cookie.toString()),
-  ]
+  headers.setCookie.unshift(...redirectCookies.map((cookie) => cookie.toString()))
 
   return new Response(response.body, {
     status: response.status,

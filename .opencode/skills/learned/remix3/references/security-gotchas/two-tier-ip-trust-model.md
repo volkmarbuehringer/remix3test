@@ -14,7 +14,7 @@ Using a single `sourceIp()` function with a fallback chain (`X-Forwarded-For` �
 
 Use **two tiers** of IP resolution. The working implementation is `app/utils/request-ip.ts`:
 
-- `connectionIp(request)` — Tier 1 (trusted): reads `X-Client-Ip`, the header stamped by `app/utils/server-handler.ts` (`createServerHandler`, around `:98`) from the TCP-socket address that `server.ts` passes in (`createRequestListener`'s `(request, client)` argument, `server.ts:33-42`).
+- `connectionIp(request)` — Tier 1 (trusted): reads `X-Client-Ip`, the header stamped by `app/utils/server-handler.ts` (`createServerHandler`, around `:98`) from the TCP-socket address that `server.ts` passes in (`serve()`'s `fetch(request, client)` callback, which delegates to `createRequestListener`, `server.ts:66-73`).
 - `isLocalhost(ip)` — matches `127.0.0.1`, `::1`, `::ffff:127.0.0.1`.
 - `sourceIp(request)` — Tier 2 (untrusted): fallback chain `X-Client-Ip` → `Cf-Connecting-Ip` → `X-Forwarded-For` → `X-Real-Ip`, for audit logging only.
 
@@ -46,7 +46,7 @@ Use `sourceIp()` for non-security purposes:
 ## CRITICAL: `trustProxy` Determines Whether `X-Client-Ip` Is Spoofable
 
 The claim that `X-Client-Ip` "cannot be spoofed" is **only true when
-`trustProxy: false`**. When `createRequestListener` is passed
+`trustProxy: false`**. When `serve()`/`createRequestListener` is passed
 `{ trustProxy: true }`, the framework derives `client.address` from the
 client-controlled `X-Forwarded-For` header (falling back to the socket IP
 only when absent). That spoofed value is then stamped into `X-Client-Ip`,
@@ -54,14 +54,14 @@ which silently re-enables every attack the two-tier model was meant to stop:
 
 ```ts
 // VULNERABLE — client.address is taken from spoofable X-Forwarded-For
-const handler = createRequestListener(handler, { trustProxy: true })
+const server = await serve({ fetch: handler, trustProxy: true })
 ```
 
 ### Correct server.ts / server handler
 
-See `server.ts:33-42` + `app/utils/server-handler.ts:92-100` — `server.ts` receives the
-TCP-socket address as `client.address` and hands it to `createServerHandler`,
-which stamps `X-Client-Ip` from that value
+See `server.ts:66-73` + `app/utils/server-handler.ts:92-100` — `serve()`'s
+`fetch` callback receives the TCP-socket address as `client.address` and hands
+it to `createServerHandler`, which stamps `X-Client-Ip` from that value
 (`request.headers.set('X-Client-Ip', clientIp)`, always `set()` so a
 client-supplied value is overwritten). `server.ts` passes
 `{ trustProxy: isHmr }` (true only under `REMIX_NODE_HMR=1`, i.e. dev/HMR), so
