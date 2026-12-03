@@ -1,7 +1,7 @@
 import { rawSql, type Database } from 'remix/data-table'
-import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
+import { orderByExpression, toSqlOrderDirection } from './order-by.ts'
 import { int8, int8Aggregate, likePattern, queryRow, queryRows } from './rows.ts'
 
 export interface AdminMessageRow {
@@ -43,8 +43,8 @@ export async function listMessages(
   sortColumn?: string,
   direction?: 'asc' | 'desc',
 ): Promise<AdminMessageRow[]> {
-  let orderCol = SORT_EXPRS[sortColumn ?? 'created_at'] ?? SORT_EXPRS.created_at
-  let orderDir = compileOrderByDirection(direction ?? 'desc')
+  let orderCol = orderByExpression(SORT_EXPRS, sortColumn) ?? SORT_EXPRS.created_at
+  let orderDir = toSqlOrderDirection(direction ?? 'desc')
   let pattern = likePattern(filter)
   let where = ''
   let params: unknown[] = [limit, offset]

@@ -49,6 +49,17 @@
     "no-async-promise-executor": "off",
     "no-control-regex": "off",
     "no-useless-catch": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "remix/data-table/sql-helpers",
+            "message": "Deprecated by remix #12497 and removed in the next Data Table major. Use toSqlOrderDirection() from app/data/rows.ts for ORDER BY direction, and bind values with sql/rawSql."
+          }
+        ]
+      }
+    ],
     "jsdoc/require-yields": "off"
   },
   "overrides": [

@@ -1,9 +1,9 @@
 import { gte, lt, rawSql, sql, type Database } from 'remix/data-table'
-import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
 import { appointments, type Appointment } from './schema.ts'
 import { isExclusionConstraintError } from '../utils/db-errors.ts'
+import { orderByExpression, toSqlOrderDirection } from './order-by.ts'
 import { int8, likePattern, queryRows, queryRow } from './rows.ts'
 import {
   isDateInPast,
@@ -417,9 +417,9 @@ export async function listAppointments(
     params.push(todayMidnight)
   }
 
-  let adminOrderCol = ADMIN_ORDER_BY_COLUMNS[column]
+  let adminOrderCol = orderByExpression(ADMIN_ORDER_BY_COLUMNS, column)
   if (!adminOrderCol) throw new Error(`Invalid sort column: ${column}`)
-  let orderDir = compileOrderByDirection(direction)
+  let orderDir = toSqlOrderDirection(direction)
   paramIndex++
   query += ` ORDER BY ${adminOrderCol} ${orderDir}, a.id DESC`
   query += ` LIMIT $${paramIndex}`
@@ -630,9 +630,9 @@ export async function listAppointmentsNew(
     params.push(todayMidnight)
   }
 
-  let newOrderCol = APPOINTMENTS_NEW_ORDER_BY_COLUMNS[column]
+  let newOrderCol = orderByExpression(APPOINTMENTS_NEW_ORDER_BY_COLUMNS, column)
   if (!newOrderCol) throw new Error(`Invalid sort column: ${column}`)
-  let orderDir = compileOrderByDirection(direction)
+  let orderDir = toSqlOrderDirection(direction)
   paramIndex++
   query += ` ORDER BY ${newOrderCol} ${orderDir}, a.start_min ${orderDir}`
   query += ` LIMIT $${paramIndex}`

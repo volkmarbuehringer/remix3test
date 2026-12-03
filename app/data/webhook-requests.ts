@@ -1,7 +1,7 @@
 import { rawSql, sql, type Database } from 'remix/data-table'
-import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
+import { orderByExpression, toSqlOrderDirection } from './order-by.ts'
 import { int8, likePattern, queryRows, queryRow } from './rows.ts'
 
 const webhookRequestRowSchema = z.object({
@@ -104,9 +104,9 @@ export async function listWebhookRequests(
   }
 
   paramIndex++
-  let orderCol = WEBHOOK_REQUESTS_ORDER_BY_COLUMNS[column]
+  let orderCol = orderByExpression(WEBHOOK_REQUESTS_ORDER_BY_COLUMNS, column)
   if (!orderCol) throw new Error(`Invalid sort column: ${column}`)
-  let orderDir = compileOrderByDirection(direction)
+  let orderDir = toSqlOrderDirection(direction)
   query += ` ORDER BY ${orderCol} ${orderDir}, id DESC`
   query += ` LIMIT $${paramIndex}`
   params.push(pageSize + 1)

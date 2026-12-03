@@ -1,7 +1,7 @@
 import { rawSql, sql, type Database } from 'remix/data-table'
-import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
+import { orderByExpression, toSqlOrderDirection } from './order-by.ts'
 import { int8, likePattern, queryRows, queryRow, int8Aggregate } from './rows.ts'
 
 export interface OfferingConfigRow {
@@ -148,8 +148,8 @@ export async function listOfferingConfigs(
     JOIN resources r ON r.id = oc.resource_id${where}
   `
 
-  let orderCol = OFFERING_CONFIGS_ORDER_BY_COLUMNS[column] ?? 'oc.id'
-  let orderDir = compileOrderByDirection(direction)
+  let orderCol = orderByExpression(OFFERING_CONFIGS_ORDER_BY_COLUMNS, column) ?? 'oc.id'
+  let orderDir = toSqlOrderDirection(direction)
   query += ` ORDER BY ${orderCol} ${orderDir}`
   query += ` LIMIT $${params.length + 1} OFFSET $${params.length + 2}`
   params.push(pageSize, offset)

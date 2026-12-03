@@ -1,7 +1,7 @@
 import { rawSql, sql, type Database, type SqlStatement } from 'remix/data-table'
-import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 import { getPeriodRange, getTodayUtcMidnight } from '../utils/date-utils.ts'
+import { orderByExpression, toSqlOrderDirection } from './order-by.ts'
 import { int8, likePattern, queryRows, queryRow, int8Aggregate } from './rows.ts'
 
 const offeringRowSchema = z.object({
@@ -95,9 +95,9 @@ export async function listOfferings(
 ): Promise<{ rows: OfferingRow[]; hasMore: boolean }> {
   let { offset, pageSize, column, direction, filter, period, status } = opts
 
-  let orderCol = OFFERINGS_ORDER_BY_COLUMNS[column]
+  let orderCol = orderByExpression(OFFERINGS_ORDER_BY_COLUMNS, column)
   if (!orderCol) throw new Error(`Invalid sort column: ${column}`)
-  let orderDir = compileOrderByDirection(direction)
+  let orderDir = toSqlOrderDirection(direction)
   let where = offeringsWhereStatement({ filter, period, status })
   let orderBy = rawSql(`ORDER BY ${orderCol} ${orderDir}, id DESC`)
 

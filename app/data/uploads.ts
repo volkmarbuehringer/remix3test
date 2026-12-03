@@ -1,7 +1,7 @@
 import { sql, rawSql, type SqlStatement, type Database } from 'remix/data-table'
-import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
+import { toSqlOrderDirection } from './order-by.ts'
 import { int8, likePattern, queryRows, queryRow, int8Aggregate } from './rows.ts'
 import { envPositiveNumber } from '../config.ts'
 
@@ -78,7 +78,7 @@ function orderByStatement(sortColumn: string, sortDirection: 'asc' | 'desc'): Sq
   if (!(UPLOAD_SORT_FIELDS as readonly string[]).includes(sortColumn)) {
     return rawSql('ORDER BY created_at DESC, id DESC')
   }
-  let dir = compileOrderByDirection(sortDirection)
+  let dir = toSqlOrderDirection(sortDirection)
   return rawSql(`ORDER BY ${sortColumn} ${dir}, id ${dir}`)
 }
 

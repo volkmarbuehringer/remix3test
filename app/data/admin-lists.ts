@@ -1,8 +1,8 @@
 import { rawSql, type Database } from 'remix/data-table'
-import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
 import { listItemsArray } from './list-json.ts'
+import { orderByExpression, toSqlOrderDirection } from './order-by.ts'
 import { int8, int8Aggregate, likePattern, queryRow, queryRows } from './rows.ts'
 
 const listWireSchema = z.object({
@@ -178,8 +178,8 @@ export async function searchLists(
   direction?: 'asc' | 'desc',
   status?: string,
 ): Promise<ListRow[]> {
-  let column: string = SORT_EXPRS[sortColumn ?? ''] ?? 'lists.created_at'
-  let orderDir = compileOrderByDirection(direction ?? 'desc')
+  let column = orderByExpression(SORT_EXPRS, sortColumn) ?? 'lists.created_at'
+  let orderDir = toSqlOrderDirection(direction ?? 'desc')
 
   let { where, params } = buildListWhere(searchPattern, status)
   params.push(limit, offset)

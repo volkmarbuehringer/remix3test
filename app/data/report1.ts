@@ -1,7 +1,7 @@
 import { rawSql, sql, type Database } from 'remix/data-table'
-import { compileOrderByDirection } from 'remix/data-table/sql-helpers'
 import { z } from 'zod/v4'
 
+import { orderByExpression, toSqlOrderDirection } from './order-by.ts'
 import { likePattern, queryRows, int8Aggregate } from './rows.ts'
 
 const report1RowSchema = z.object({
@@ -110,13 +110,13 @@ export async function runReport1(
 
   query += ` GROUP BY u.id, u.name, u.email`
 
-  let sortExpr = ORDER_BY_COLUMNS[column]
+  let sortExpr = orderByExpression(ORDER_BY_COLUMNS, column)
   if (!sortExpr) {
     throw new Error(`Invalid report1 sort column: ${column}`)
   }
 
   paramIndex++
-  let orderDir = compileOrderByDirection(direction)
+  let orderDir = toSqlOrderDirection(direction)
   query += ` ORDER BY ${sortExpr} ${orderDir}, u.id DESC`
   query += ` LIMIT $${paramIndex}`
   params.push(effectivePageSize + 1)
