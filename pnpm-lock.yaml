@@ -223,7 +223,7 @@ importers:
         version: 8.23.1
       remix:
         specifier: https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/remix.tgz
-        version: https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/remix.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(pg@8.23.1)(playwright@1.65.1)
+        version: https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/remix.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(pg@8.23.1)(playwright@1.65.2)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -253,8 +253,8 @@ importers:
         specifier: ^11.24.0
         version: 11.24.0
       knip:
-        specifier: ^6.49.0
-        version: 6.49.0(@clack/prompts@1.9.0)
+        specifier: ^6.50.0
+        version: 6.50.0(@clack/prompts@1.9.0)
       mastra:
         specifier: ^1.40.2
         version: 1.40.2(@hono/node-server@2.1.11(hono@4.13.22))(@mastra/core@1.86.0(supports-color@7.2.0)(zod@4.6.7))(bare-buffer@3.7.3)(supports-color@7.2.0)(zod@4.6.7)
@@ -268,8 +268,8 @@ importers:
         specifier: ^7.0.2009
         version: 7.0.2009
       playwright:
-        specifier: ^1.65.1
-        version: 1.65.1
+        specifier: ^1.65.2
+        version: 1.65.2
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -3215,6 +3215,10 @@ packages:
   get-tsconfig@4.14.3:
     resolution: {integrity: sha512-++QEw4DIY7WGoukz+/+A/8dGYPT9l9yIadnmSgZ8Rjr3YVSVDipQSO9CdnJo9ePqFqUUqh+wk9uIaoiAwsiPkA==}
 
+  globster@1.0.0:
+    resolution: {integrity: sha512-APS1ERVB06jZGI7HCr323vfva/KBXaZSPruNagnawp6UnKyGR823oVCRDAwETTHd7EI73outBLz2WNfUdS15+Q==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
@@ -3399,8 +3403,8 @@ packages:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
 
-  knip@6.49.0:
-    resolution: {integrity: sha512-8Gf4R0xcJx1NdNKfr6gOGgSVBE1flB+KHPKPybDTKJ/hPtnswxyFE7Zpsk71kBvzAKReezakbe3DbQ0qAT4vzA==}
+  knip@6.50.0:
+    resolution: {integrity: sha512-Z7bBHdRKZoj/mXV7SRbvnoy8A/81z5GpJihjGX9r1OfUJw/LQv+E9PlQ7qkSrWIZ0DDnc87S9OvmsJQ2BxFGOg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
@@ -3801,8 +3805,8 @@ packages:
     resolution: {integrity: sha512-J5ApzjyRkkf601HpEeykoiCvzHQjWxPAHhyjFcEUP2SWq0+35NKh8TLhpLw+Dkq5TZBFvUM6UigdE9hIVYTl5w==}
     engines: {node: '>=20'}
 
-  package-manager-detector@1.9.0:
-    resolution: {integrity: sha512-zAMfbta9nPA8AKkA4WdmNAT8R8s6Dk0/xwPsqNnRidMFcLo1YkLuPDTgs2f64XdzS8vbLNnoJ+uUIkgbz7oRHA==}
+  package-manager-detector@1.10.0:
+    resolution: {integrity: sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==}
 
   parse-ms@4.0.0:
     resolution: {integrity: sha512-TXfryirbmq34y8QBwgqCVLi+8oA3oWx2eAnSn62ITyEhEYaWRlVZ2DvMM9eZbMs/RfxPu/PK/aBLyGj4IrqMHw==}
@@ -3905,13 +3909,13 @@ packages:
   pkg-types@2.4.0:
     resolution: {integrity: sha512-07Fys7iVx0X6TcviMOgogM1Lk33ZyqOezMnU79S+kffWqwolG/5W9V8EgQSeYCIfFTYVgssRbnH630Oa2+soBA==}
 
-  playwright-core@1.65.1:
-    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.65.1:
-    resolution: {integrity: sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==}
+  playwright@1.65.2:
+    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -5675,7 +5679,7 @@ snapshots:
       '@remix-run/fetch-router': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/fetch-router.tgz
       '@remix-run/session': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/session.tgz
 
-  '@remix-run/cli@https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/cli.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(pg@8.23.1)(playwright@1.65.1)':
+  '@remix-run/cli@https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/cli.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(pg@8.23.1)(playwright@1.65.2)':
     dependencies:
       '@remix-run/assets': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/assets.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
       '@remix-run/data-table': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/data-table.tgz
@@ -5683,7 +5687,7 @@ snapshots:
       '@remix-run/data-table-postgres': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/data-table-postgres.tgz(pg@8.23.1)
       '@remix-run/data-table-sqlite': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/data-table-sqlite.tgz
       '@remix-run/terminal': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/terminal.tgz
-      '@remix-run/test': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/test.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.65.1)
+      '@remix-run/test': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/test.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.65.2)
       jsonc-parser: 3.3.1
       semver: 7.8.6
     transitivePeerDependencies:
@@ -5892,7 +5896,7 @@ snapshots:
 
   '@remix-run/terminal@https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/terminal.tgz': {}
 
-  '@remix-run/test@https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/test.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.65.1)':
+  '@remix-run/test@https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/test.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.65.2)':
     dependencies:
       '@remix-run/node-tsx': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/node-tsx.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
       '@remix-run/terminal': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/terminal.tgz
@@ -5907,7 +5911,7 @@ snapshots:
       source-map-js: 1.2.2
       v8-to-istanbul: 9.3.0
     optionalDependencies:
-      playwright: 1.65.1
+      playwright: 1.65.2
     transitivePeerDependencies:
       - '@emnapi/core'
       - '@emnapi/runtime'
@@ -6664,7 +6668,7 @@ snapshots:
   formatly@0.12.3(@clack/prompts@1.9.0):
     dependencies:
       fd-package-json: 2.0.0
-      package-manager-detector: 1.9.0
+      package-manager-detector: 1.10.0
       parse-standard-args: 0.3.0(@clack/prompts@1.9.0)
       tinyexec: 1.4.0
       zod: 4.6.7
@@ -6696,6 +6700,10 @@ snapshots:
   get-tsconfig@4.14.3:
     dependencies:
       resolve-pkg-maps: 1.0.0
+
+  globster@1.0.0:
+    dependencies:
+      picomatch: 4.0.7
 
   graceful-fs@4.2.12: {}
 
@@ -6835,17 +6843,17 @@ snapshots:
 
   kleur@4.1.5: {}
 
-  knip@6.49.0(@clack/prompts@1.9.0):
+  knip@6.50.0(@clack/prompts@1.9.0):
     dependencies:
       formatly: 0.12.3(@clack/prompts@1.9.0)
       get-tsconfig: 4.14.3
+      globster: 1.0.0
       jiti: 2.7.0
       oxc-parser: 0.160.0
       oxc-resolver: 11.24.2
       picomatch: 4.0.7
       smol-toml: 1.9.1
       strip-json-comments: 5.0.3
-      tinyglobby: 0.2.17
       unbash: 6.0.5
       yaml: 2.9.1
     transitivePeerDependencies:
@@ -7561,7 +7569,7 @@ snapshots:
     dependencies:
       is-network-error: 1.3.2
 
-  package-manager-detector@1.9.0: {}
+  package-manager-detector@1.10.0: {}
 
   parse-ms@4.0.0: {}
 
@@ -7687,11 +7695,11 @@ snapshots:
       exsolve: 1.2.0
       pathe: 2.0.3
 
-  playwright-core@1.65.1: {}
+  playwright-core@1.65.2: {}
 
-  playwright@1.65.1:
+  playwright@1.65.2:
     dependencies:
-      playwright-core: 1.65.1
+      playwright-core: 1.65.2
 
   png-js@3.0.0:
     dependencies:
@@ -7800,14 +7808,14 @@ snapshots:
 
   remend@1.5.1: {}
 
-  remix@https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/remix.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(pg@8.23.1)(playwright@1.65.1):
+  remix@https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/remix.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(pg@8.23.1)(playwright@1.65.2):
     dependencies:
       '@remix-run/assert': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/assert.tgz
       '@remix-run/assets': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/assets.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
       '@remix-run/async-context-middleware': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/async-context-middleware.tgz
       '@remix-run/auth': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/auth.tgz
       '@remix-run/auth-middleware': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/auth-middleware.tgz
-      '@remix-run/cli': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/cli.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(pg@8.23.1)(playwright@1.65.1)
+      '@remix-run/cli': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/cli.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(pg@8.23.1)(playwright@1.65.2)
       '@remix-run/component': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/component.tgz
       '@remix-run/component-hmr': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/component-hmr.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
       '@remix-run/compression-middleware': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/compression-middleware.tgz
@@ -7850,10 +7858,10 @@ snapshots:
       '@remix-run/static-middleware': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/static-middleware.tgz
       '@remix-run/tar-parser': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/tar-parser.tgz
       '@remix-run/terminal': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/terminal.tgz
-      '@remix-run/test': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/test.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.65.1)
+      '@remix-run/test': https://github.com/remix-run/previews/releases/download/v0.0.20261202-main-89de1e2b/test.tgz(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.65.2)
     optionalDependencies:
       pg: 8.23.1
-      playwright: 1.65.1
+      playwright: 1.65.2
     transitivePeerDependencies:
       - '@emnapi/core'
       - '@emnapi/runtime'
