@@ -8,6 +8,7 @@ import {
   recordSseRejection,
   renderMetrics,
   resetMetrics,
+  setPendingRequestsSource,
 } from './metrics.ts'
 
 describe('metrics registry', () => {
@@ -34,6 +35,20 @@ describe('metrics registry', () => {
     assert.match(text, /http_request_duration_seconds_bucket\{le="\+Inf"\} 3/)
     assert.match(text, /http_request_duration_seconds_count 3/)
     assert.match(text, /http_requests_in_flight 1/)
+  })
+
+  it('reads the server pending-requests gauge lazily', () => {
+    setPendingRequestsSource(() => 3)
+    assert.match(renderMetrics(), /# TYPE http_server_pending_requests gauge/)
+    assert.match(renderMetrics(), /http_server_pending_requests 3/)
+
+    setPendingRequestsSource(() => Number.NaN)
+    assert.match(renderMetrics(), /http_server_pending_requests 0/)
+
+    setPendingRequestsSource(() => {
+      throw new Error('server already stopped')
+    })
+    assert.match(renderMetrics(), /http_server_pending_requests 0/)
   })
 
   it('tracks live SSE connections and cap rejections', () => {

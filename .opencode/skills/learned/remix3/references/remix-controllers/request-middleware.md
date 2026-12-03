@@ -44,8 +44,9 @@ Guide 03 describes the portable path and the middleware contract, but this app a
 - App shutdown (`server.ts:95-129`): `stopSessionMaintenance()`, then `await server.stop()` with a 10 s timer that calls `server.stop(true)`; a second signal calls `stop(true)` immediately.
 - `stop()` already closes idle and zero-byte sockets, so the old manual `closeAllConnections()`/`closeIdleConnections()` drain is gone. Keep `assetServer.close()`/`closeAppDatabase()` after the drain, and still run cleanup if `stop()` rejects.
 - `stop(true)` during a graceful `stop()` escalates and returns the same promise; it is safe as the timeout/second-signal path.
+- `server.ts` and `server.bun.ts` call `setPendingRequestsSource(() => server.pendingRequests)` after start; `renderMetrics()` reads it lazily as `http_server_pending_requests`. That is the server-handle gauge; `http_requests_in_flight` remains the middleware-observed gauge.
 - `hmr.ts` is intentionally not migrated: its proxy listener remains `http.createServer()` + `createRequestListener(fetchWithReadyTimeout)` because it serves the dev proxy/SSE channel, not the app. `server.bun.ts` keeps `Bun.serve()`.
-- Guard: `server-startup.test.ts` spawns `server.ts` with `PORT=0`, `HOST=127.0.0.1`, `NODE_ENV=test`, parses `Server listening on http://127.0.0.1:<port>`, GETs `/` for 200, sends SIGTERM, and asserts exit 0 plus `[shutdown] SIGTERM: draining connections`.
+- Guard: `server-startup.test.ts` spawns `server.ts` (Node) or `server.bun.ts` (Bun) with `PORT=0`, `HOST=127.0.0.1`, `NODE_ENV=test`, parses `Server listening on http://127.0.0.1:<port>`, GETs `/` for 200, sends SIGTERM, and asserts exit 0 plus `[shutdown] SIGTERM: draining connections`; each runtime case skips under the other.
 
 ### The `(request, client)` second argument and the low-level exports
 

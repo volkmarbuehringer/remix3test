@@ -7,6 +7,7 @@ import { initializeAppDatabase, closeAppDatabase } from './app/db.ts'
 import { createServerHandler, handleServerError } from './app/utils/server-handler.ts'
 import { configuredPublicOrigin } from './app/utils/public-origin.ts'
 import { multiInstanceWarning } from './app/utils/multi-instance.ts'
+import { setPendingRequestsSource } from './app/utils/metrics.ts'
 import { startSessionMaintenance, stopSessionMaintenance } from './app/middleware/session.ts'
 
 await initializeAppDatabase()
@@ -71,6 +72,7 @@ const server = await serve({
   fetch: (request: Request, client: ClientAddress) => handleRequest(request, client.address),
   onError: handleServerError,
 })
+setPendingRequestsSource(() => server.pendingRequests)
 
 if (isHmr) {
   import('remix/node-hmr/runtime')

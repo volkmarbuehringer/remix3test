@@ -20,6 +20,16 @@ let durationCount = 0
 let inFlight = 0
 let sseActive = 0
 let sseRejected = 0
+let pendingRequestsSource: (() => number) | undefined
+
+/**
+ * Wire the server entrypoint's own in-flight counter into the registry. The
+ * Node `serve()` and Bun `Bun.serve()` handles both expose `pendingRequests`;
+ * read it lazily at scrape time so the gauge reflects the current value.
+ */
+export function setPendingRequestsSource(source: (() => number) | undefined): void {
+  pendingRequestsSource = source
+}
 
 /** Increment the in-flight gauge when a request enters the logger. */
 export function recordRequestStart(): void {
@@ -96,6 +106,21 @@ export function renderMetrics(): string {
   lines.push('# TYPE http_requests_in_flight gauge')
   lines.push(`http_requests_in_flight ${inFlight}`)
 
+  let pendingRequests = 0
+  if (pendingRequestsSource) {
+    try {
+      let value = pendingRequestsSource()
+      pendingRequests = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0
+    } catch {
+      pendingRequests = 0
+    }
+  }
+  lines.push(
+    '# HELP http_server_pending_requests In-flight HTTP requests tracked by the server entrypoint.',
+  )
+  lines.push('# TYPE http_server_pending_requests gauge')
+  lines.push(`http_server_pending_requests ${pendingRequests}`)
+
   lines.push('# HELP sse_connections_active Live SSE subscribers in this process.')
   lines.push('# TYPE sse_connections_active gauge')
   lines.push(`sse_connections_active ${sseActive}`)
@@ -116,4 +141,5 @@ export function resetMetrics(): void {
   inFlight = 0
   sseActive = 0
   sseRejected = 0
+  pendingRequestsSource = undefined
 }

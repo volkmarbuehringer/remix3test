@@ -24,6 +24,8 @@ describe('metrics endpoint', () => {
     assert.match(body, /# TYPE http_requests_total counter/)
     assert.match(body, /# TYPE http_request_duration_seconds histogram/)
     assert.match(body, /http_requests_in_flight \d+/)
+    assert.match(body, /# TYPE http_server_pending_requests gauge/)
+    assert.match(body, /http_server_pending_requests \d+/)
   })
 
   it('requires the configured bearer token', async () => {

@@ -25,6 +25,10 @@ const server = Bun.serve({
 
 `server.requestIP()` is the TCP socket address, so `X-Client-Ip` stays unspoofable (see `security-gotchas` → `references/two-tier-ip-trust-model.md`). Bun auto-loads `.env` — no `--env-file` flag.
 
+## Shutdown must mirror the Node entry
+
+`Bun.serve()`'s `server.stop()` already closes idle keep-alive connections and waits for in-flight requests, but it has no timeout or second-signal escalation. `server.bun.ts` mirrors `server.ts`: `SHUTDOWN_TIMEOUT_MS = 10_000`, a timer calls `server.stop(true)`, a second `SIGINT`/`SIGTERM` calls `server.stop(true)` immediately, and cleanup failures exit 1. `server.stop(true)` terminates in-flight requests and closes websockets. Keep the two entries in sync; `server-startup.test.ts` covers both entries (the Node case skips under Bun and the Bun case skips under Node), each asserting GET `/` → 200, SIGTERM → exit 0, and `[shutdown] SIGTERM: draining connections`.
+
 ## `File` appends `;charset=utf-8`
 
 ```js

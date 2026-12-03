@@ -10,6 +10,7 @@ import { initializeAppDatabase, closeAppDatabase } from './app/db.ts'
 import { createServerHandler, renderServerError } from './app/utils/server-handler.ts'
 import { configuredPublicOrigin } from './app/utils/public-origin.ts'
 import { multiInstanceWarning } from './app/utils/multi-instance.ts'
+import { setPendingRequestsSource } from './app/utils/metrics.ts'
 
 await initializeAppDatabase()
 
@@ -69,7 +70,7 @@ const server = Bun.serve({
   ...(isProduction ? { tls: loadTls() } : {}),
   fetch(request, runtime) {
     // requestIP() is the TCP socket address, so X-Client-Ip stays unspoofable
-    // (mirrors the Node entry's createRequestListener client.address).
+    // (mirrors the Node entry's serve() client.address).
     let clientIp = runtime.requestIP(request)?.address ?? ''
     return handleRequest(request, clientIp).catch((error) => {
       if (!(request.signal.aborted && error === request.signal.reason)) {
@@ -79,6 +80,7 @@ const server = Bun.serve({
     })
   },
 })
+setPendingRequestsSource(() => server.pendingRequests)
 
 console.log(
   'Server listening on ' + (isProduction ? 'https' : 'http') + '://' + hostname + ':' + server.port,
@@ -91,15 +93,44 @@ if (!isProduction) {
   console.log('')
 }
 
+const SHUTDOWN_TIMEOUT_MS = 10_000
+
 let shuttingDown = false
 
-async function shutdown() {
-  if (shuttingDown) return
+async function shutdown(reason: string) {
+  if (shuttingDown) {
+    await server.stop(true).catch((error) => {
+      console.error('[shutdown] failed to force-close connections:', error)
+    })
+    return
+  }
   shuttingDown = true
-  await server.stop()
-  await Promise.allSettled([closeAppDatabase(), assetServer.close()])
+  console.log(`[shutdown] ${reason}: draining connections`)
+
+  let timer = setTimeout(() => {
+    console.warn('[shutdown] drain timed out; closing remaining connections')
+    void server.stop(true).catch((error) => {
+      console.error('[shutdown] failed to force-close connections:', error)
+    })
+  }, SHUTDOWN_TIMEOUT_MS)
+  timer.unref()
+
+  try {
+    await server.stop()
+  } catch (error) {
+    console.error('[shutdown] failed to drain connections:', error)
+  } finally {
+    clearTimeout(timer)
+  }
+
+  let results = await Promise.allSettled([closeAppDatabase(), assetServer.close()])
+  let failed = results.find((result) => result.status === 'rejected')
+  if (failed) {
+    console.error('[shutdown] cleanup failed:', failed.reason)
+    process.exit(1)
+  }
   process.exit(0)
 }
 
-process.on('SIGINT', () => void shutdown())
-process.on('SIGTERM', () => void shutdown())
+process.on('SIGINT', () => void shutdown('SIGINT'))
+process.on('SIGTERM', () => void shutdown('SIGTERM'))
