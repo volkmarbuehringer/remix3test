@@ -1,5 +1,6 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
+import { button as buttonBehavior } from '@remix-run/ui/button'
 import { theme } from '../ui/theme/theme.ts'
 import { buttonLink } from '../ui/theme/button.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
@@ -886,10 +887,13 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
                           <Glyph name="edit" width={13} height={13} />
                         </a>
 
-                        {/* Blocked actions stay focusable (aria-disabled +
-                              type="button") so keyboard users can reveal the
-                              cluster and hear why the action is unavailable;
-                              native `disabled` drops them from the tab order. */}
+                        {/* Blocked actions use the vendor button() mixin's
+                              focusable-disabled behavior (aria-disabled,
+                              data-disabled, capture-phase activation guard)
+                              plus type={blocked ? 'button' : 'submit'} so
+                              keyboard users can reveal the cluster and hear
+                              why the action is unavailable; native `disabled`
+                              drops them from the tab order. */}
                         <RestfulForm
                           method="POST"
                           action={routes.admin.users.toggleDisabled.href({ id: row.id })}
@@ -913,9 +917,12 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
                           />
                           <button
                             type={toggleBlocked ? 'button' : 'submit'}
-                            aria-disabled={toggleBlocked ? 'true' : undefined}
                             mix={[
                               table.actionSeg,
+                              buttonBehavior({
+                                disabled: toggleBlocked,
+                                focusableWhenDisabled: true,
+                              }),
                               toggleBlocked ? actionSegDisabledStyle : undefined,
                             ]}
                             aria-label={
@@ -956,10 +963,13 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
                           />
                           <button
                             type={isSelf ? 'button' : 'submit'}
-                            aria-disabled={isSelf ? 'true' : undefined}
                             mix={[
                               table.actionSeg,
                               table.actionSegDanger,
+                              buttonBehavior({
+                                disabled: isSelf,
+                                focusableWhenDisabled: true,
+                              }),
                               isSelf ? actionSegDisabledStyle : undefined,
                             ]}
                             aria-label={

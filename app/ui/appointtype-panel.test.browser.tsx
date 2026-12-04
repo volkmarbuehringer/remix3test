@@ -183,6 +183,49 @@ describe('AppointTypePanel', () => {
     assert.equal(document.activeElement, input, 'the entry focuses it for immediate typing')
   })
 
+  it('exposes a resting row as a keyboard button and drops the role while editing', async () => {
+    stubFetch()
+    await mountPanel()
+
+    let row = typeRow(1)
+    assert.equal(row.getAttribute('role'), 'button')
+    assert.equal(row.tabIndex, 0)
+    assert.equal(row.getAttribute('aria-label'), 'Beratung bearbeiten')
+
+    row.focus()
+    await result!.act(() => {
+      row.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      )
+    })
+
+    let input = renameInput('Typnamen bearbeiten')
+    assert.ok(input, 'Enter opens the inline rename input')
+    assert.equal(document.activeElement, input, 'the rename input takes focus')
+
+    // The editing row contains a text input, so it must stop claiming button
+    // semantics while the editor is open.
+    let editingRow = typeRow(1)
+    assert.equal(editingRow.getAttribute('role'), null, 'no role="button" around the input')
+    assert.equal(editingRow.getAttribute('tabindex'), null, 'the editing row leaves the tab order')
+  })
+
+  it('activates a row with Space', async () => {
+    stubFetch()
+    await mountPanel()
+
+    let row = typeRow(2)
+    row.focus()
+    await result!.act(() => {
+      row.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
+      row.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true }))
+    })
+
+    let input = renameInput('Typnamen bearbeiten')
+    assert.ok(input, 'Space opens the inline rename input')
+    assert.equal(document.activeElement, input)
+  })
+
   it('Enter commits a renamed title via PATCH with the csrf header', async () => {
     stubFetch()
     await mountPanel()

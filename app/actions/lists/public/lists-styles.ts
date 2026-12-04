@@ -1170,7 +1170,7 @@ export const iconActionStyle = css({
   color: theme.colors.text.secondary,
   cursor: 'pointer',
   '&:hover': { background: theme.surface.lvl3, color: theme.colors.text.primary },
-  '&:disabled': { opacity: 0.4, cursor: 'not-allowed' },
+  '&:disabled, &[aria-disabled="true"]': { opacity: 0.4, cursor: 'not-allowed' },
   // 30px buttons are hard to hit on a phone; 44px is the recommended touch
   // target. On touch this only renders the edit-mode save/cancel group (the
   // view cluster is replaced by the row menu).

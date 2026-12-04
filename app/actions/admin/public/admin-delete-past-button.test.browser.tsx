@@ -63,13 +63,23 @@ afterEach(() => {
 })
 
 describe('DeletePastButton', () => {
-  it('is disabled and explains itself when there is nothing to delete', () => {
+  it('stays focusable and inert when there is nothing to delete', () => {
     let result = renderButton({ pastCount: 0 })
     let button = buttonOf(result.container)
 
-    assert.equal(button.disabled, true)
+    assert.equal(button.disabled, false, 'no native disabled: the button stays focusable')
+    assert.equal(button.getAttribute('aria-disabled'), 'true')
+    assert.ok(
+      button.hasAttribute('data-disabled'),
+      'the button() mixin must mark the disabled state',
+    )
+    assert.equal(button.tabIndex, 0, 'the blocked button stays in the tab order')
     assert.equal(button.getAttribute('title'), 'Keine vergangenen Angebote zu löschen.')
     assert.equal(button.textContent, 'Vergangene löschen')
+
+    button.click()
+    assert.equal(confirmMessage, '', 'a disabled click must not open the confirmation')
+    assert.equal(submitted.length, 0, 'a disabled click must not submit')
   })
 
   it('submits the grid state after confirmation', () => {

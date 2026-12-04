@@ -1,5 +1,6 @@
 import { type RemixNode, css, on, ref } from 'remix/component'
 import { animateEntrance, animateExit } from '@remix-run/ui/animation'
+import { button as buttonBehavior } from '@remix-run/ui/button'
 import { theme } from '../../../ui/theme/theme.ts'
 import { entrance, exit } from '../../../utils/motion.ts'
 import { frames, routes } from '../../../routes.ts'
@@ -521,11 +522,11 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
             <button
               mix={[
                 button({ tone: 'primary' }),
+                buttonBehavior({ disabled: saving, focusableWhenDisabled: true }),
                 on('click', () => {
                   void saveNow(true)
                 }),
               ]}
-              disabled={saving}
             >
               + Liste hinzufügen
             </button>
@@ -534,11 +535,11 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
               <button
                 mix={[
                   button({ tone: 'secondary' }),
+                  buttonBehavior({ disabled: saving, focusableWhenDisabled: true }),
                   on('click', () => {
                     void copyCurrentList()
                   }),
                 ]}
-                disabled={saving}
                 title="Diese Liste duplizieren"
               >
                 ⧉ Duplizieren
@@ -562,8 +563,11 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
               </a>
               {isDirty() && (
                 <button
-                  mix={[button({ tone: 'secondary' }), on('click', discardChanges)]}
-                  disabled={saving}
+                  mix={[
+                    button({ tone: 'secondary' }),
+                    buttonBehavior({ disabled: saving, focusableWhenDisabled: true }),
+                    on('click', discardChanges),
+                  ]}
                   title="Ungespeicherte Änderungen verwerfen"
                 >
                   ↶ Verwerfen
@@ -576,11 +580,11 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                   // Keep it quiet (secondary) and let the status pill carry the
                   // everyday save state.
                   button({ tone: 'secondary' }),
+                  buttonBehavior({ disabled: !isDirty() || saving, focusableWhenDisabled: true }),
                   on('click', () => {
                     void flushNow()
                   }),
                 ]}
-                disabled={!isDirty() || saving}
                 title="Jetzt speichern — Änderungen werden sonst automatisch gespeichert"
               >
                 Speichern
@@ -1211,9 +1215,14 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                   >
                     ? Tastatur-Hilfe
                   </button>
+                  {/* Unavailable menu actions stay focusable so their titles
+                      stay reachable; button() also suppresses activation. */}
                   <button
-                    mix={[button({ tone: 'secondary' }), on('click', clearDone)]}
-                    disabled={items.filter((item) => item.done === true).length === 0}
+                    mix={[
+                      button({ tone: 'secondary' }),
+                      buttonBehavior({ disabled: doneCount === 0, focusableWhenDisabled: true }),
+                      on('click', clearDone),
+                    ]}
                     title="Alle erledigten Elemente aus der Liste entfernen"
                   >
                     ✔ Nur Erledigte löschen
@@ -1222,9 +1231,12 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                     mix={[
                       button({ tone: 'secondary' }),
                       dangerTextStyle,
+                      buttonBehavior({
+                        disabled: selectedItemIds.size === 0,
+                        focusableWhenDisabled: true,
+                      }),
                       on('click', deleteSelected),
                     ]}
-                    disabled={selectedItemIds.size === 0}
                     title="Ausgewählte Elemente aus der Liste entfernen (auch verborgene)"
                   >
                     {selectedItemIds.size > 0
@@ -1236,9 +1248,12 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                       button({ tone: 'secondary' }),
                       dangerTextStyle,
                       ...(clearArmed ? [dangerArmedStyle] : []),
+                      buttonBehavior({
+                        disabled: items.length === 0,
+                        focusableWhenDisabled: true,
+                      }),
                       on('click', clearAll),
                     ]}
-                    disabled={items.length === 0}
                     title="Alle Elemente dieser Liste löschen"
                   >
                     {clearArmed ? 'Wirklich alle löschen?' : '✕ Alle löschen'}
@@ -1322,16 +1337,22 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
               </button>
               <button
                 type="button"
-                mix={[button({ tone: 'secondary' }), on('click', () => setDoneSelected(true))]}
-                disabled={copyBusy}
+                mix={[
+                  button({ tone: 'secondary' }),
+                  buttonBehavior({ disabled: copyBusy, focusableWhenDisabled: true }),
+                  on('click', () => setDoneSelected(true)),
+                ]}
                 title="Alle ausgewählten Elemente als erledigt markieren (auch verborgene)"
               >
                 ✓ Als erledigt
               </button>
               <button
                 type="button"
-                mix={[button({ tone: 'secondary' }), on('click', () => setDoneSelected(false))]}
-                disabled={copyBusy}
+                mix={[
+                  button({ tone: 'secondary' }),
+                  buttonBehavior({ disabled: copyBusy, focusableWhenDisabled: true }),
+                  on('click', () => setDoneSelected(false)),
+                ]}
                 title="Alle ausgewählten Elemente als offen markieren (auch verborgene)"
               >
                 ○ Als offen
@@ -1341,9 +1362,9 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                 type="button"
                 mix={[
                   button({ tone: 'secondary' }),
+                  buttonBehavior({ disabled: copyBusy, focusableWhenDisabled: true }),
                   on('click', (e) => openBulkPicker('copy', e.currentTarget)),
                 ]}
-                disabled={copyBusy}
                 title="Ausgewählte Elemente in eine andere Liste kopieren"
               >
                 ⧉ In Liste kopieren
@@ -1352,9 +1373,9 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                 type="button"
                 mix={[
                   button({ tone: 'primary' }),
+                  buttonBehavior({ disabled: copyBusy, focusableWhenDisabled: true }),
                   on('click', (e) => openBulkPicker('move', e.currentTarget)),
                 ]}
-                disabled={copyBusy}
                 title="Ausgewählte Elemente in eine andere Liste verschieben"
               >
                 → In Liste verschieben
@@ -2019,13 +2040,16 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                               <button
                                 mix={[
                                   iconActionStyle,
+                                  buttonBehavior({
+                                    disabled: index === 0,
+                                    focusableWhenDisabled: true,
+                                  }),
                                   on('click', () => {
                                     closeItemMenu()
                                     moveUp(realIndex)
                                     focusItemAction(item.id, 'Nach oben')
                                   }),
                                 ]}
-                                disabled={index === 0}
                                 title="Nach oben"
                                 aria-label="Nach oben"
                               >
@@ -2035,13 +2059,16 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                                 mix={[
                                   iconActionStyle,
                                   iconActionLastStyle,
+                                  buttonBehavior({
+                                    disabled: index === vis.length - 1,
+                                    focusableWhenDisabled: true,
+                                  }),
                                   on('click', () => {
                                     closeItemMenu()
                                     moveDown(realIndex)
                                     focusItemAction(item.id, 'Nach unten')
                                   }),
                                 ]}
-                                disabled={index === vis.length - 1}
                                 title="Nach unten"
                                 aria-label="Nach unten"
                               >
@@ -2075,7 +2102,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                                 ? el
                                     .closest<HTMLElement>('[data-item-id]')
                                     ?.querySelector<HTMLButtonElement>(
-                                      '[data-item-actions] button:not(:disabled)',
+                                      '[data-item-actions] button:not(:disabled):not([aria-disabled="true"])',
                                     )
                                 : el.querySelector<HTMLButtonElement>('button')
                               target?.focus()
@@ -2105,13 +2132,16 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                               mix={[
                                 button({ tone: 'secondary' }),
                                 itemMenuItemStyle,
+                                buttonBehavior({
+                                  disabled: index === 0,
+                                  focusableWhenDisabled: true,
+                                }),
                                 on('click', () => {
                                   closeItemMenu()
                                   moveUp(realIndex)
                                   focusItemTrigger(item.id)
                                 }),
                               ]}
-                              disabled={index === 0}
                             >
                               Nach oben
                             </button>
@@ -2120,13 +2150,16 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                               mix={[
                                 button({ tone: 'secondary' }),
                                 itemMenuItemStyle,
+                                buttonBehavior({
+                                  disabled: index === vis.length - 1,
+                                  focusableWhenDisabled: true,
+                                }),
                                 on('click', () => {
                                   closeItemMenu()
                                   moveDown(realIndex)
                                   focusItemTrigger(item.id)
                                 }),
                               ]}
-                              disabled={index === vis.length - 1}
                             >
                               Nach unten
                             </button>

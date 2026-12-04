@@ -1,4 +1,5 @@
 import { clientEntry, css, on, ref, type Handle } from 'remix/component'
+import { button as buttonBehavior } from '@remix-run/ui/button'
 import { theme } from '../ui/theme/theme.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 import { Separator } from '../ui/theme/separator/separator.ts'
@@ -58,9 +59,14 @@ export const AppointTypePanel = clientEntry(
                 <div
                   key={t.id}
                   data-type-id={t.id}
+                  aria-label={editingId === t.id ? undefined : `${t.title} bearbeiten`}
                   mix={[
                     typeItemStyle,
                     editingId === t.id ? editingItemStyle : undefined,
+                    // The resting row is the click-to-rename affordance. While
+                    // editing it contains a text input, so it must not keep
+                    // role="button"/tabindex.
+                    editingId === t.id ? undefined : buttonBehavior(),
                     on('click', () => startRename(t)),
                     on('pointerdown', (e) => handlePointerDown(t, e)),
                     on('pointerup', () => handlePointerUp()),
@@ -381,6 +387,10 @@ const typeItemStyle = css({
   userSelect: 'none',
   '&:hover': {
     backgroundColor: theme.surface.lvl2,
+  },
+  '&:focus-visible': {
+    outline: `2px solid ${theme.colors.focus.ring}`,
+    outlineOffset: '-2px',
   },
 })
 

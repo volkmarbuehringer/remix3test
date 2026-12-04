@@ -60,6 +60,13 @@ function moveButton(
   )
 }
 
+function assertBlocked(button: HTMLButtonElement | null | undefined, label: string): void {
+  assert.ok(button, `${label} must render`)
+  assert.equal(button.disabled, false, `${label} must stay focusable`)
+  assert.equal(button.getAttribute('aria-disabled'), 'true', `${label} must be announced disabled`)
+  assert.ok(button.hasAttribute('data-disabled'), `${label} must carry the styling marker`)
+}
+
 function filterInput(container: HTMLElement): HTMLInputElement {
   return container.querySelector('#lists-inner-filter') as HTMLInputElement
 }
@@ -232,11 +239,12 @@ describe('lists view controls', () => {
     // Boundaries follow the *visible* subset: 'a' and 'b' are neither the
     // first nor last item in the persisted array, but they are the first/last
     // visible rows.
-    assert.equal(moveButton(container, 'a', 'Nach oben')?.disabled, true)
-    assert.equal(moveButton(container, 'b', 'Nach unten')?.disabled, true)
+    assertBlocked(moveButton(container, 'a', 'Nach oben'), 'a: move up')
+    assertBlocked(moveButton(container, 'b', 'Nach unten'), 'b: move down')
     let upB = moveButton(container, 'b', 'Nach oben')
     assert.ok(upB)
     assert.equal(upB!.disabled, false)
+    assert.equal(upB!.getAttribute('aria-disabled'), null)
 
     // Capture the autosave payload so we can prove hidden rows keep their
     // slots: moving 'b' over 'a' swaps their positions, leaving x/y in place.
@@ -253,8 +261,8 @@ describe('lists view controls', () => {
 
     await result.act(() => upB!.click())
     assert.ok(await waitFor(() => itemIds(container).join(',') === 'b,a'))
-    assert.equal(moveButton(container, 'b', 'Nach oben')?.disabled, true)
-    assert.equal(moveButton(container, 'a', 'Nach unten')?.disabled, true)
+    assertBlocked(moveButton(container, 'b', 'Nach oben'), 'b: move up')
+    assertBlocked(moveButton(container, 'a', 'Nach unten'), 'a: move down')
 
     assert.ok(await waitFor(() => sent !== null, 2000))
     assert.deepEqual(

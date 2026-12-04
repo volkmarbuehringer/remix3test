@@ -1,4 +1,5 @@
 import { clientEntry, on, type Handle } from 'remix/component'
+import { button as buttonBehavior } from '@remix-run/ui/button'
 import button from '../../../ui/theme/button.ts'
 import { requestConfirm } from '../../../ui/confirm-delete.browser.tsx'
 
@@ -60,8 +61,16 @@ export const DeletePastButton = clientEntry(
       return (
         <button
           type="button"
-          mix={[button({ tone: 'dangerOutline' }), clickHandler]}
-          disabled={pastCount === 0}
+          mix={[
+            button({ tone: 'dangerOutline' }),
+            // Nothing to delete: keep the button focusable/hoverable so its
+            // title stays reachable, and let button() suppress activation.
+            buttonBehavior({
+              disabled: pastCount === 0,
+              focusableWhenDisabled: true,
+            }),
+            clickHandler,
+          ]}
           title={pastCount === 0 ? 'Keine vergangenen Angebote zu löschen.' : undefined}
         >
           Vergangene löschen{pastCount > 0 ? ` (${pastCount})` : ''}

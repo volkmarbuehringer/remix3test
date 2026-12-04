@@ -251,6 +251,7 @@ Rendering, `css()`/`@remix-run/ui`, theme tokens, motion, frames, and client ent
 | Sharing a value with descendants (`handle.context`), a stable DOM id (`handle.id`), or a browser-reactive context value (`TypedEventTarget`) | `references/remix3-rendering-ui/component-context-and-handle-id.md` |
 | Adding to `<head>` (meta/og, modulepreload, styles, CSP nonce), wiring the browser entry/import map, or `context.render(tree, ResponseInit)` | `references/remix3-rendering-ui/document-shell-and-asset-entry.md` |
 | Choosing between app-owned `css()` and an `@remix-run/ui` primitive, or whether to wrap/replace a vendor component | `references/remix3-rendering-ui/first-party-ui-blocks.md` |
+| A disabled button must stay focusable/hoverable (tooltip reason, in-flight state, blocked row action), or a clickable row should act as a button | `references/remix3-rendering-ui/button-behavior.md` |
 | Rendering raw HTML through a prop (`innerHTML`, iframe `srcDoc`/`srcdoc`) and `Framework invariant: Invalid … prop` after a bump | `references/remix3-rendering-ui/unsafe-html.md` |
 | Returning an HTML string outside the component runtime (standalone error pages, frame fragments, email/RSS), with XSS-safe interpolation | `references/remix3-rendering-ui/html-template.md` |
 | A hover/focus reveal stays pinned open, two toolbars show after a reorder (`:focus-within` trap), or a row-action overlay appears on row hover | `references/remix3-css-and-layout/hover-reveal.md` |
@@ -314,7 +315,7 @@ Rendering, `css()`/`@remix-run/ui`, theme tokens, motion, frames, and client ent
 
 - The shell is app-owned: `app/ui/document.tsx` plus request-scoped `getAssetEntry()` middleware state (the guide's `app/actions/document.tsx` + `scriptEntry` shape does not exist here). Global head/import-map/preload work belongs on document responses only — `loadAssetEntry` skips frame requests, so a fragment never has an entry.
 - `handle.context` is **component-tree** context; the request context is the separate `remix/middleware/async-context` `getContext()`. Never mix them; `handle.context.set` schedules no render.
-- Style the native control with `css()` before reaching for an `@remix-run/ui` primitive, and interactive controls need a `clientEntry` boundary. `button()` must keep upstream's `type="button"` default; an anchor styled as a button uses `buttonLink()` — never nest `<button>` in `<a>`.
+- Style the native control with `css()` before reaching for an `@remix-run/ui` primitive, and interactive controls need a `clientEntry` boundary. `button()` must keep upstream's `type="button"` default; an anchor styled as a button uses `buttonLink()` — never nest `<button>` in `<a>`. A button that must stay focusable/hoverable while disabled uses the behavior-only `buttonBehavior` (`{ disabled, focusableWhenDisabled: true }`) with the app styling wrapper, not native `disabled`; see `remix3-rendering-ui/button-behavior.md`.
 - Raw-HTML props accept only the opaque `unsafeHTML()` value, which authorizes but does not sanitize. Outside the runtime, use the `html` tagged template; dropping the tag drops XSS escaping.
 
 **CSS & layout**

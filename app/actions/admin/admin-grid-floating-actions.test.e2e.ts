@@ -361,10 +361,24 @@ describe('admin grids: floating row actions', () => {
       let group = document.querySelector(
         '[data-users-table] tbody tr[data-self="true"] [data-row-actions]',
       ) as HTMLElement
+      let active = document.activeElement as HTMLButtonElement | null
+      let blocked = [
+        ...document.querySelectorAll<HTMLButtonElement>(
+          '[data-users-table] tbody tr[data-self="true"] [data-row-actions] button[aria-disabled="true"]',
+        ),
+      ]
       return {
-        activeLabel: document.activeElement?.getAttribute('aria-label') ?? '',
-        activeDisabled: document.activeElement?.getAttribute('aria-disabled'),
+        activeLabel: active?.getAttribute('aria-label') ?? '',
+        activeDisabled: active?.getAttribute('aria-disabled'),
+        activeNativeDisabled: active?.disabled,
+        activePointerEvents: active ? getComputedStyle(active).pointerEvents : 'missing',
         groupOpacity: group ? getComputedStyle(group).opacity : 'missing',
+        blockedCount: blocked.length,
+        blocked: blocked.map((button) => ({
+          dataDisabled: button.hasAttribute('data-disabled'),
+          type: button.getAttribute('type'),
+          nativeDisabled: button.disabled,
+        })),
       }
     })
     assert.ok(
@@ -377,9 +391,55 @@ describe('admin grids: floating row actions', () => {
       'users: the blocked action must stay announced as disabled',
     )
     assert.equal(
+      state.activeNativeDisabled,
+      false,
+      'users: the blocked action must stay focusable, not natively disabled',
+    )
+    assert.notEqual(
+      state.activePointerEvents,
+      'none',
+      'users: the blocked action must stay hoverable',
+    )
+    assert.equal(
       state.groupOpacity,
       '1',
       'users: focusing the blocked action must reveal the cluster',
+    )
+    assert.equal(state.blockedCount, 2, 'users: both blocked own-row actions must be announced')
+    for (let button of state.blocked) {
+      assert.equal(button.dataDisabled, true, 'users: the button() mixin must mark data-disabled')
+      assert.equal(button.type, 'button', 'users: blocked actions must not submit')
+      assert.equal(button.nativeDisabled, false, 'users: blocked actions must stay focusable')
+    }
+
+    await page.evaluate(() => {
+      let form = document.querySelector(
+        '[data-users-table] tbody tr[data-self="true"] [data-toggle-form]',
+      ) as HTMLFormElement | null
+      if (!form) throw new Error('blocked toggle form missing')
+      let target = window as unknown as { __blockedSubmits: number }
+      target.__blockedSubmits = 0
+      form.addEventListener('submit', () => {
+        target.__blockedSubmits += 1
+      })
+    })
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Space')
+    // Playwright treats `aria-disabled="true"` as not enabled, so dispatch the
+    // click the way an uninformed pointer user would: the browser still fires it.
+    await page.evaluate(() => {
+      document
+        .querySelector<HTMLButtonElement>(
+          '[data-users-table] tbody tr[data-self="true"] [data-toggle-form] button',
+        )
+        ?.click()
+    })
+    assert.equal(
+      await page.evaluate(
+        () => (window as unknown as { __blockedSubmits: number }).__blockedSubmits,
+      ),
+      0,
+      'users: click, Enter, and Space must not submit the surrounding form',
     )
   })
 })

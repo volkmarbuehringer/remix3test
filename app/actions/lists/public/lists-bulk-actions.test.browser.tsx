@@ -352,6 +352,27 @@ describe('searchable target picker', () => {
   })
 })
 
+describe('unavailable bulk actions', () => {
+  it('keeps a disabled menu action focusable and inert', async () => {
+    let result = mount([])
+    let container = result.container as HTMLElement
+    let clearAll = buttonByText(container, 'Alle löschen')
+    assert.ok(clearAll, 'the more menu must offer clear-all')
+    assert.equal(clearAll!.disabled, false, 'no native disabled: the action stays focusable')
+    assert.equal(clearAll!.getAttribute('aria-disabled'), 'true')
+    assert.ok(clearAll!.hasAttribute('data-disabled'), 'the button() mixin must mark the state')
+    assert.equal(clearAll!.tabIndex, 0, 'the disabled action stays in the tab order')
+
+    await result.act(() => clearAll!.click())
+    assert.equal(
+      buttonByText(container, 'Wirklich alle löschen?'),
+      undefined,
+      'a disabled click must not arm clear-all',
+    )
+    assert.equal(calls.length, 0, 'a disabled click must not mutate')
+  })
+})
+
 describe('single-row move', () => {
   it('moves one item through the existing endpoint from the row menu', async () => {
     let result = mount([

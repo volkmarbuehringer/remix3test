@@ -237,7 +237,9 @@ describe('row affordances', () => {
 
     let save = container.querySelector('[data-manual-save]') as HTMLButtonElement
     assert.ok(save, 'the manual save escape hatch stays available')
-    assert.equal(save.disabled, true, 'a clean list does not offer a pointless save')
+    assert.equal(save.disabled, false, 'no native disabled: a clean list keeps Save focusable')
+    assert.equal(save.getAttribute('aria-disabled'), 'true')
+    assert.ok(save.hasAttribute('data-disabled'), 'the button() mixin marks the clean state')
     assert.ok(container.querySelector('[data-save-status]'), 'the status pill stays visible')
   })
 })

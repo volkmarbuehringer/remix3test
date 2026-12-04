@@ -1,4 +1,5 @@
 import { clientEntry, css, on, type Handle } from 'remix/component'
+import { button as buttonBehavior } from '@remix-run/ui/button'
 import { theme } from '../../../ui/theme/theme.ts'
 
 const refreshBtnStyle = css({
@@ -14,7 +15,7 @@ const refreshBtnStyle = css({
   fontSize: theme.fontSize.sm,
   cursor: 'pointer',
   '&:hover': { background: theme.surface.lvl3, color: theme.colors.text.primary },
-  '&:disabled': { opacity: 0.6, cursor: 'default' },
+  '&[data-disabled]': { opacity: 0.6, cursor: 'default' },
   '&:focus-visible': {
     outline: `2px solid ${theme.colors.focus.ring}`,
     outlineOffset: '1px',
@@ -34,9 +35,13 @@ export const FrameRefreshButton = clientEntry(
     return () => (
       <button
         type="button"
-        disabled={pending}
+        aria-busy={pending}
         mix={[
           refreshBtnStyle,
+          // Stay focusable while a reload is in flight: disabling the focused
+          // button natively would drop focus to body, and button() already
+          // suppresses the duplicate activation.
+          buttonBehavior({ disabled: pending, focusableWhenDisabled: true }),
           on('click', async () => {
             if (pending) return
             pending = true
