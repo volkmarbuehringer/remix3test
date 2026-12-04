@@ -10,12 +10,18 @@ export { prefersReducedMotion }
 
 type AnimationConfig = Parameters<typeof animateEntrance>[0]
 type ExitConfig = Parameters<typeof animateExit>[0]
+type StaticExitConfig = Exclude<ExitConfig, (node: Element) => unknown>
 
 export function entrance(config: AnimationConfig): AnimationConfig {
   return prefersReducedMotion() ? false : config
 }
 
-/** Exit config; returns `false` so the node is removed immediately under reduced motion. */
-export function exit(config: ExitConfig): ExitConfig {
-  return prefersReducedMotion() ? false : config
+/**
+ * Exit config. Returns the lazy callback form (#12481) so
+ * `prefersReducedMotion()` is read when removal begins, not when the entry
+ * module loads — a live preference change then takes effect on the next exit.
+ * Returning `false` skips the animation and removes the node immediately.
+ */
+export function exit(config: StaticExitConfig): (node: Element) => StaticExitConfig {
+  return () => (prefersReducedMotion() ? false : config)
 }

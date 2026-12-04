@@ -79,6 +79,24 @@ function settle(ms = 0) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms))
 }
 
+/** Answers only the reduced-motion query; restores the previous implementation. */
+function stubReducedMotion(): () => void {
+  let original = window.matchMedia
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('prefers-reduced-motion'),
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+  return () => {
+    window.matchMedia = original
+  }
+}
+
 // `focusItemTrigger` prefers the kebab on touch and the row on pointer devices.
 function focusedItemId(): string | null {
   let attribute = window.matchMedia('(hover: none)').matches
@@ -161,6 +179,27 @@ describe('lists row menu actions', () => {
       null,
       'the row must be removed once the exit animation settles',
     )
+  })
+
+  it('reads reduced motion at removal time, not when the entry module loads', async () => {
+    let result = renderEditor()
+    await openMenu(result, 'a')
+
+    // `exit()` used to capture the preference at module load. Stubbing it only
+    // now proves the #12481 lazy config is consulted when the row is removed.
+    let restore = stubReducedMotion()
+    try {
+      await result.act(() => menuButton(result.container, 'a', 'Löschen').click())
+      await result.act(() => settle())
+
+      assert.equal(
+        result.container.querySelector('[data-item-id="a"]'),
+        null,
+        'reduced motion must skip the exit and remove the row immediately',
+      )
+    } finally {
+      restore()
+    }
   })
 
   it('returns focus to the next row after deleting', async () => {
