@@ -1,6 +1,6 @@
 ---
 name: dev-gotchas
-description: "Use when a TypeScript/JavaScript pattern behaves unexpectedly (async function returning void resolving early, TS7 recursive assignability flipping with module ordering, typeof import() rejected by consistent-type-imports, ES-module imports tests cannot substitute, exactOptionalPropertyTypes TS23xx errors, spread Maximum call stack size exceeded, copy-pasted multi-line object blocks, process.env snapshots breaking test overrides, narrowing lost in nested functions, as-unknown-as bridges, opt-in lint rules like consistent-return), a rate limiter blocks unexpectedly (default maxAttempts=1 breaking multi-step flows, windowMs=0 silently blocking same-ms requests), a repo-wide format:fix (oxfmt/prettier/black/gofmt) rewrote files you never edited (classify format-only vs content by whitespace-stripped hash, revert only provably format-only files), a tools.write payload dies with a bare parse error or generated source lost a backslash (backtick and dollar-brace transport table, read-back verification), or a whole-file write persisted a harness line-truncated marker (detect, recover from the pre-corruption commit, re-apply later edits)."
+description: "Use when a TypeScript/JavaScript pattern behaves unexpectedly (async function returning void resolving early, TS7 recursive assignability flipping with module ordering, typeof import() rejected by consistent-type-imports, ES-module imports tests cannot substitute, exactOptionalPropertyTypes TS23xx errors, spread Maximum call stack size exceeded, copy-pasted multi-line object blocks, process.env or matchMedia snapshots breaking test overrides, narrowing lost in nested functions, as-unknown-as bridges, opt-in lint rules like consistent-return), a rate limiter blocks unexpectedly (default maxAttempts=1 breaking multi-step flows, windowMs=0 silently blocking same-ms requests), a repo-wide format:fix (oxfmt/prettier/black/gofmt) rewrote files you never edited (classify format-only vs content by whitespace-stripped hash, revert only provably format-only files), a tools.write payload dies with a bare parse error or generated source lost a backslash (backtick and dollar-brace transport table, read-back verification), or a whole-file write persisted a harness line-truncated marker (detect, recover from the pre-corruption commit, re-apply later edits)."
 user-invocable: false
 origin: consolidated
 ---
@@ -40,7 +40,7 @@ This skill is the **index** for TypeScript/JavaScript deltas that bite at runtim
 | The same multi-line object-literal fragment is copy-pasted across many call sites and one composite helper + spread should replace it | `references/typescript-gotchas/repeated-block-collapse-refactor.md` |
 | Building a typed in-process event pipeline consumed as an async iterable (SSE/log stream) with breadth-first traversal and cycle protection | `references/typescript-gotchas/eventbus-bfs-async-generator.md` |
 | `exactOptionalPropertyTypes: true` reports TS2379/TS2375/TS2345/TS2322/TS2412/TS2769 because an object literal passes `T | undefined` into `x?: T` | `references/typescript-gotchas/exact-optional-property-types.md` |
-| A central-config `const` does not observe a test's runtime `process.env` override | `references/typescript-gotchas/env-snapshot-vs-call-time.md` |
+| A central-config `const` does not observe a test's runtime `process.env` override, or a module-scope `matchMedia` read freezes while the preference changes | `references/typescript-gotchas/env-snapshot-vs-call-time.md` |
 | A guarded `let` is still `T | undefined` inside a nested function (forcing `x!`), or a structural interface's `opts?: any` breaks when changed to `unknown` | `references/typescript-gotchas/let-narrowing-and-any-opts.md` |
 | A vendor payload validated with zod loses events: `.optional()` rejects the vendor's `null`, or one unexpected nested field fails the whole `safeParse` and the caller skips it | `references/typescript-gotchas/zod-vendor-boundary-leniency.md` |
 | The same `x as unknown as VendorInterface` appears at 3+ call sites, or a vendor class is not assignable to a minimal structural interface | `references/typescript-gotchas/guarded-structural-adapter.md` |
@@ -97,6 +97,7 @@ This skill is the **index** for TypeScript/JavaScript deltas that bite at runtim
 **Env: snapshot at load vs read at call time (`references/typescript-gotchas/env-snapshot-vs-call-time.md`)**
 
 - A `config.ts` constant (`isProduction = nodeEnv === 'production'`) is frozen at import time; a test that sets `process.env.NODE_ENV = 'production'` then calls a request-time check sees the old value and the assertion silently no-ops. Keep fixed flags as constants, but expose a **call-time** accessor (`isProductionEnv()`) for anything overridable, and have `requireEnv` / `envString` / `envPositiveNumber` read on each call.
+- The same rule covers browser environment state read at module scope (`prefersReducedMotion()`/`matchMedia`): defer the read into the vendor's lazy config callback when one exists, and test laziness by stubbing after import.
 
 **Captured `let` narrowing and `any`-opts contravariance (`references/typescript-gotchas/let-narrowing-and-any-opts.md`)**
 
@@ -126,7 +127,7 @@ This skill is the **index** for TypeScript/JavaScript deltas that bite at runtim
 - A repetitive bulk refactor copies the same multi-line object fragment across many call sites.
 - You are building an in-process typed event pipeline consumed as a stream.
 - You enable `exactOptionalPropertyTypes` (or a dependency bump starts passing `T | undefined` into an `x?: T`) and see TS2379/TS2375/TS2345/TS2322/TS2412/TS2769 — see `references/typescript-gotchas/exact-optional-property-types.md`.
-- A central config's `const` does not observe a test's runtime `process.env` override, or a request-time decision reads a stale snapshot.
+- A central config's `const` does not observe a test's runtime `process.env` override, a request-time decision reads a stale snapshot, or a module-scope `matchMedia`/browser-preference read freezes while the environment changes.
 - A guard narrows a value but a nested helper still requires `!`, or replacing `any` with `unknown` in a structural interface stops the vendor class / test doubles from typechecking.
 - A zod schema at a vendor/stream boundary silently loses events — suspect `.optional()` rejecting the vendor's `null`, or a single bad field failing the whole parse.
 - The same `as unknown as VendorInterface` cast is repeated across call sites and should collapse into one runtime-checked adapter.

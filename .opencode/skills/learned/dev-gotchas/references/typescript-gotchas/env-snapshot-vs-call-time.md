@@ -54,8 +54,39 @@ if (!isProductionEnv()) return requestOrigin
 
 Use the same rule for string/number helpers: read on each call rather than exporting a `const` snapshot, so `withEnv(...)`-style tests keep working.
 
+### Browser environment reads
+
+The same rule applies to browser state that can change while the module is
+loaded: `matchMedia('(prefers-reduced-motion: reduce)')`, `navigator.*`, and
+viewport width. A helper called at module scope freezes the first answer:
+
+```ts
+// Read at import: a live preference change never reaches the exit.
+export function exit(config: ExitConfig): ExitConfig {
+  return prefersReducedMotion() ? false : config
+}
+```
+
+When a vendor mixin accepts a lazy config callback, read the environment there
+instead of wrapping the config at module scope:
+
+```ts
+// animateExit((node) => config) evaluates when removal begins.
+export function exit(config: StaticExitConfig): (node: Element) => StaticExitConfig {
+  return () => (prefersReducedMotion() ? false : config)
+}
+```
+
+**Test for laziness, not just the outcome.** Stubbing the environment *before*
+the module is imported cannot distinguish an eager read from a lazy one — both
+observe the stub. Install the stub after import, trigger the behavior, and
+assert the lazy branch. To prove the test is meaningful, temporarily restore
+the eager helper and confirm the test fails.
+
 ## When to Use
 
 - A test overrides `process.env.X` (e.g. `NODE_ENV`, `PUBLIC_ORIGIN`) and a central-config refactor makes an assertion silently no-op.
 - A module exports `const IS_PRODUCTION = process.env.NODE_ENV === 'production'` used in a request-time security branch.
 - You are centralizing env access: snapshot genuinely fixed flags, but make anything overridable a function.
+- A browser preference (`matchMedia`, `navigator`, viewport) is captured in a module-scope helper and must react to a live change, especially when a vendor mixin offers a lazy config callback.
+- A test stubs an environment value before importing the module and would pass even if the helper still read it eagerly; stub after import and verify the eager version fails.
