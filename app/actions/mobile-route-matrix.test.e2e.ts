@@ -158,6 +158,7 @@ const CASES: MobilePageCase[] = [
  * only this run's rows.
  */
 const TOKEN = `[MOBILE-MATRIX ${Date.now()}-${Math.random().toString(36).slice(2, 8)}]`
+let offeringFixtureDays: number[] = []
 
 async function openAdminPage(t: TestContext): Promise<Page> {
   let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
@@ -187,6 +188,20 @@ async function seedGridFixtures(): Promise<void> {
   tomorrow.setUTCHours(0, 0, 0, 0)
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
   let day = tomorrow.getTime()
+
+  // The demo offering seed covers Mon-Fri of the current week, so from Friday
+  // onward the default "pending" offerings grid can hold fewer than two rows.
+  // Add two isolated far-future offerings so the card-background assertion is
+  // date-independent, and keep their days for exact cleanup.
+  let offeringDayBase = day + (400 + Math.floor(Math.random() * 1000)) * 86_400_000
+  offeringFixtureDays = [offeringDayBase, offeringDayBase + 86_400_000]
+  await pool.query(
+    `INSERT INTO appointoffering (day, resource_id, during, created_at, updated_at)
+     VALUES
+       ($1, $3, int4range(480, 1080, '[)'), $4, $4),
+       ($2, $3, int4range(480, 1080, '[)'), $4, $4)`,
+    [offeringFixtureDays[0], offeringFixtureDays[1], resourceId, now],
+  )
 
   // Two future appointments: /appointments/new filters by owner and pending
   // date, while /verwaltung/appointments lists every row. Non-overlapping
@@ -270,6 +285,9 @@ async function seedGridFixtures(): Promise<void> {
 
 async function cleanGridFixtures(): Promise<void> {
   __setTestChatlogFixtures(undefined)
+  await pool.query('DELETE FROM appointoffering WHERE day = ANY($1::bigint[])', [
+    offeringFixtureDays,
+  ])
   await pool.query('DELETE FROM appointments WHERE title LIKE $1', [`${TOKEN}%`])
   await pool.query('DELETE FROM lists WHERE title LIKE $1', [`${TOKEN}%`])
   await pool.query('DELETE FROM webhook_requests WHERE source_ip = $1', [TOKEN])

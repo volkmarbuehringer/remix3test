@@ -2,7 +2,7 @@
 
 **Source:** consolidated from `remix3-bun-runtime` notes (entrypoint, MIME, pnpm shim, runner, SSR signal, TS scoping, validation)
 
-**Extracted:** 2026-09-19; last vendor re-check 2026-11-11; re-pinned 2026-12-03 at preview release `v0.0.20261203-main-2e20ee3f` / source `2e20ee3f` (no Bun-specific delta; Bun 1.4.4)
+**Extracted:** 2026-09-19; last vendor re-check 2026-11-11; re-pinned 2026-12-03 at preview release `v0.0.20261204-main-122d2187` / source `122d2187` (no Bun-specific delta; Bun 1.4.4)
 **Context:** Running this app under Bun (`server.bun.ts`, `test:bun`) and the Node/Bun divergences that don't show up in the Node suite.
 
 ## Entrypoint shares the router and handler
