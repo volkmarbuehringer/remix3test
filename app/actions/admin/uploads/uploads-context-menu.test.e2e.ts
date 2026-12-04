@@ -58,6 +58,19 @@ describe('admin uploads: row context menu hydrates', () => {
       .addCookies([{ name: 'session', value: auth!.cookie.slice(8), url: server.baseUrl }])
     await page.goto(routes.admin.uploads.index.href())
 
+    // The menu surface portals to <body> with a small `--rmx-layer-order`
+    // z-index instead of the native top layer. The shell's content wrapper must
+    // stay an isolated stacking context or the app's own z-index layers (sticky
+    // nav, grid overlays) paint above the menu.
+    let appIsolation = await page
+      .locator('[data-app-content]')
+      .evaluate((element) => getComputedStyle(element).isolation)
+    assert.equal(
+      appIsolation,
+      'isolate',
+      'app content must isolate its z-index layers for portaled menu surfaces',
+    )
+
     let row = page.locator(`[data-upload-filename="${filename}"]`)
     await row.waitFor({ timeout: 15_000 })
 

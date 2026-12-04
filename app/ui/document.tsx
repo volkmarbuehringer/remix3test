@@ -29,6 +29,20 @@ interface DocumentProps {
 
 const DEFAULT_TITLE = readAppDisplayName('Newapp')
 
+// Vendor popovers/dialogs portal to <body> and paint with a small
+// `--rmx-layer-order` z-index (default `--rmx-layer-base: 0`), so they no
+// longer sit in the browser's top layer. Keeping the app's own z-index layers
+// (sticky nav, grids, dialogs' in-page neighbours) inside one isolated
+// stacking context lets those portaled surfaces paint above all of them.
+// Portals must stay outside this wrapper (they target <body>).
+const appContentCss = css({
+  display: 'flex',
+  flexDirection: 'column',
+  flex: '1 1 0',
+  minHeight: 0,
+  isolation: 'isolate',
+})
+
 function getThemeFromCookie(): string | null {
   try {
     let cookieHeader = getContext().request.headers.get('Cookie') ?? ''
@@ -190,7 +204,9 @@ export function Document(handle: Handle<DocumentProps>) {
           <FlashAnnouncer />
           <ToastHost />
           <ConfirmDelete />
-          {children}
+          <div data-app-content="" mix={appContentCss}>
+            {children}
+          </div>
           {/* Shell-owned portal destination (app/ui/overlay-root.tsx). It must
               stay outside every frame and after the shell so client overlay
               layers land last in DOM/tab order and outside the named

@@ -125,6 +125,7 @@ Do **not** use for:
 - Resolve the container on each render; creating the root after the host renders leaves the host on the body fallback.
 - Frame HTML patches exclude portal marker ranges (`excludePortalRanges`), so a frame update does not clobber them; a frame navigation that unmounts the client entry still disposes the portal.
 - No host mounted → the event is dropped. Document that the imperative helper is a no-op in SSR/isolated tests.
+- Vendor `menu.Portal`/`dialog.Portal` rely on the shell content wrapper's `isolation: isolate` (`app/ui/document.tsx`, `[data-app-content]`) so their small `--rmx-layer-order` z-index paints above the app's layers. `OverlayPortal` targets `#app-overlay-root`, which sits after that wrapper in `<body>`; keep both destinations outside the app's stacking context.
 - Do not append a new per-feature root to `document.body`; extend this one.
 
 ## App seams
