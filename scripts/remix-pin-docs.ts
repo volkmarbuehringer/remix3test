@@ -1,5 +1,6 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { createHash } from 'node:crypto'
 
 type PinChange = {
   oldTag: string
@@ -8,6 +9,14 @@ type PinChange = {
   newSource: string
   /** Commits between the old and new source, for the mechanical analysis line. */
   commits: number | undefined
+}
+
+/** Installed guide chapters that differ between two installs. */
+export type GuideDelta = {
+  /** Chapter ids (`01`, `02`, …) whose bytes changed. */
+  changed: string[]
+  /** Chapter ids whose bytes are identical (or were absent on both sides). */
+  unchanged: string[]
 }
 
 type PinDocsResult = {
@@ -23,6 +32,57 @@ const AGENTS_FILE = 'AGENTS.md'
 // refreshed; the audit entries around it are history and must not be rewritten.
 const DOC_ANCHOR_FILES = [path.join('docs', 'guide-skill-coverage.md')]
 const DOC_ANCHOR_MARKER = '**Anchor:**'
+const GUIDE_DELTA_MARKER = 'Guide delta for this bump:'
+const GUIDE_CHAPTER_FILE = /^(\d{2})-[^/]+\.md$/
+
+/**
+ * Hash the installed guide chapters (`01-start-here.md`, …) by chapter id so a
+ * bump can report which guides actually changed instead of guessing. Returns
+ * `undefined` when the install does not expose a guides directory.
+ */
+export function snapshotGuideHashes(directory: string): Map<string, string> | undefined {
+  if (!fs.existsSync(directory)) return undefined
+
+  let hashes = new Map<string, string>()
+  for (let entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    let chapter = GUIDE_CHAPTER_FILE.exec(entry.name)?.[1]
+    if (!chapter) continue
+    let bytes = fs.readFileSync(path.join(directory, entry.name))
+    hashes.set(chapter, createHash('sha256').update(bytes).digest('hex'))
+  }
+  return hashes
+}
+
+/** Compare two snapshots; a chapter present on only one side counts as changed. */
+export function compareGuideHashes(
+  before: Map<string, string>,
+  after: Map<string, string>,
+): GuideDelta {
+  let chapters = [...new Set([...before.keys(), ...after.keys()])].toSorted()
+  let changed = chapters.filter((chapter) => before.get(chapter) !== after.get(chapter))
+  let unchanged = chapters.filter((chapter) => before.get(chapter) === after.get(chapter))
+  return { changed, unchanged }
+}
+
+/** The sentence written at the end of the guide-coverage anchor line. */
+export function formatGuideDelta(delta: GuideDelta): string {
+  let total = delta.changed.length + delta.unchanged.length
+  if (total === 0) return `${GUIDE_DELTA_MARKER} no installed guide chapters were found.`
+
+  if (delta.changed.length === 0) {
+    return `${GUIDE_DELTA_MARKER} all ${total} installed chapters are byte-identical.`
+  }
+
+  let suffix =
+    delta.unchanged.length === 0
+      ? 'no chapters are unchanged.'
+      : `the remaining ${delta.unchanged.length} are byte-identical.`
+  return (
+    `${GUIDE_DELTA_MARKER} ${delta.changed.length} of ${total} chapters changed ` +
+    `(${delta.changed.join(', ')}); ${suffix}`
+  )
+}
 
 // Lines such as "Since preview build `3273a048` (#12153)",
 // "Since #12183 (pin `848e2fbe`)", "since #12290 (preview `5af14d52`)",
@@ -82,12 +142,16 @@ function replacePins(
  * ("Since preview build …"), commit ranges, clearance paragraphs, and the
  * editorial bump summaries are left alone; the caller prints those TODOs.
  *
+ * When `guideDelta` is supplied (the bump script hashes the installed guides
+ * before and after the install), the anchor's generated `Guide delta for this
+ * bump:` sentence is replaced too.
+ *
  * `dryRun` reports what would change without writing anything.
  */
 export function refreshPinDocs(
   root: string,
   change: PinChange,
-  options: { dryRun?: boolean } = {},
+  options: { dryRun?: boolean; guideDelta?: GuideDelta } = {},
 ): PinDocsResult {
   let oldSource = source8(change.oldSource)
   let newSource = source8(change.newSource)
@@ -146,6 +210,34 @@ export function refreshPinDocs(
     if (changed) {
       updated.push(path.relative(root, file))
       if (!options.dryRun) fs.writeFileSync(file, lines.join('\n'))
+    }
+  }
+
+  if (options.guideDelta) {
+    let coverageFile = path.join(root, DOC_ANCHOR_FILES[0]!)
+    let relative = path.relative(root, coverageFile)
+    if (!fs.existsSync(coverageFile)) {
+      skipped.push(`${relative}: anchor file not found`)
+    } else {
+      let before = fs.readFileSync(coverageFile, 'utf8')
+      let lines = before.split('\n')
+      let index = lines.findIndex((line) => line.startsWith(DOC_ANCHOR_MARKER))
+      if (index === -1) {
+        skipped.push(`${relative}: anchor line not found`)
+      } else {
+        let line = lines[index]!
+        let markerIndex = line.indexOf(GUIDE_DELTA_MARKER)
+        let sentence = formatGuideDelta(options.guideDelta)
+        let next =
+          markerIndex === -1
+            ? `${line} ${sentence}`
+            : `${line.slice(0, markerIndex).trimEnd()} ${sentence}`
+        if (next !== line) {
+          lines[index] = next
+          if (!updated.includes(relative)) updated.push(relative)
+          if (!options.dryRun) fs.writeFileSync(coverageFile, lines.join('\n'))
+        }
+      }
     }
   }
 

@@ -159,14 +159,16 @@ another. Both tag shapes are parsed by `scripts/preview-release-tag.ts`.
 `npm run update:remix` automates the release flow: read `releases/latest`,
 rewrite both specs, install, verify one release tag, frozen check, skill links,
 current-pin string refresh (historical `Since …` lines skipped; the analysis
-`Current pin` line is refreshed too; `--no-docs` opts out), analysis-doc gate,
-typecheck/lint/format/tests, then the pin-history entry + newest-first table row
-(editorial bullets remain TODO). `npm run remix:pin:check` verifies lock/tag
-unification and the analysis `Current install`/`Current pin` lines, HEADs the
-assets, and warns when the pin is not the newest main release or is older than
-five days. Install retries use the universal `--config.fetch-retries=…` /
-`--config.fetch-retry-*-timeout=…` form because pnpm 12 removed the dedicated
-`--fetch-retries`/`--fetch-retry-*` flags.
+`Current pin` line is refreshed too; `--no-docs` opts out), guide-delta refresh
+(hash the installed `node_modules/remix/guides/NN-*.md` before and after the
+install and rewrite the guide-coverage anchor's `Guide delta for this bump:`
+sentence), analysis-doc gate, typecheck/lint/format/tests, then the pin-history
+entry + newest-first table row (editorial bullets remain TODO). `npm run
+remix:pin:check` verifies lock/tag unification and the analysis `Current
+install`/`Current pin` lines, HEADs the assets, and warns when the pin is not
+the newest main release or is older than five days. Install retries use the
+universal `--config.fetch-retries=…` / `--config.fetch-retry-*-timeout=…` form
+because pnpm 12 removed the dedicated `--fetch-retries`/`--fetch-retry-*` flags.
 
 ### Bumping across a breaking change (`update:remix` is not atomic)
 

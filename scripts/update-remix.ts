@@ -5,7 +5,13 @@ import * as path from 'node:path'
 import { changelogHighlights, newChangelogSections } from './changelog-sections.ts'
 import { sortReleasesByPublishedAt } from './preview-release-order.ts'
 import { MAIN_RELEASE_TAG_RE, releaseAssetUrlRe } from './preview-release-tag.ts'
-import { checkAnalysisDoc, refreshPinDocs } from './remix-pin-docs.ts'
+import {
+  checkAnalysisDoc,
+  compareGuideHashes,
+  formatGuideDelta,
+  refreshPinDocs,
+  snapshotGuideHashes,
+} from './remix-pin-docs.ts'
 import { createTail, formatStepFailure, StepFailure } from './update-remix-failure.ts'
 import {
   buildPinHistoryRow,
@@ -1099,6 +1105,7 @@ async function main(): Promise<void> {
   }
 
   console.log('\n== Installing ==')
+  let guideHashesBefore = snapshotGuideHashes(path.join(ROOT, 'node_modules', 'remix', 'guides'))
   relinkIntoStore(options.storeDir, false)
   let rewritten = rewritePackageJson(release)
   if (rewritten) console.log('Updated package.json tarball specs')
@@ -1114,14 +1121,25 @@ async function main(): Promise<void> {
   console.log('\n== Vendor skill symlink ==')
   repointSkillLinks(targetTag)
 
+  let guideHashesAfter = snapshotGuideHashes(path.join(ROOT, 'node_modules', 'remix', 'guides'))
+  let guideDelta =
+    guideHashesBefore && guideHashesAfter
+      ? compareGuideHashes(guideHashesBefore, guideHashesAfter)
+      : undefined
+  if (guideDelta) console.log(`\n${formatGuideDelta(guideDelta)}`)
+
   if (!options.noDocs && oldPin.kind === 'release' && oldPin.tag) {
-    let docs = refreshPinDocs(ROOT, {
-      oldTag: oldPin.tag,
-      oldSource: oldPin.source ?? oldPin.build,
-      newTag: targetTag,
-      newSource: targetSource,
-      commits: subjects?.length,
-    })
+    let docs = refreshPinDocs(
+      ROOT,
+      {
+        oldTag: oldPin.tag,
+        oldSource: oldPin.source ?? oldPin.build,
+        newTag: targetTag,
+        newSource: targetSource,
+        commits: subjects?.length,
+      },
+      { ...(guideDelta ? { guideDelta } : {}) },
+    )
     if (docs.updated.length > 0) {
       console.log(`\nRefreshed current-pin strings in ${docs.updated.length} file(s).`)
       run('npx', ['oxfmt', ...docs.updated, '--write'], true)

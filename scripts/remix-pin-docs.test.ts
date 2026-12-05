@@ -7,8 +7,11 @@ import {
   checkAgentsDoc,
   checkAnalysisDoc,
   compareAnalysisDoc,
+  compareGuideHashes,
+  formatGuideDelta,
   readAnalysisExpectation,
   refreshPinDocs,
+  snapshotGuideHashes,
   type AnalysisExpectation,
 } from './remix-pin-docs.ts'
 
@@ -415,5 +418,102 @@ describe('AGENTS.md pin drift', () => {
 
   it('keeps the real AGENTS current bump on the current install', () => {
     assert.deepEqual(checkAgentsDoc(ROOT, readAnalysisExpectation(ROOT)), [])
+  })
+})
+
+describe('guide delta', () => {
+  it('detects changed, added, and removed guide chapters by hash', () => {
+    let root = fixture({
+      'before/01-start-here.md': 'one',
+      'before/02-routing.md': 'two before',
+      'before/03-request-handling.md': 'three',
+      'after/01-start-here.md': 'one',
+      'after/02-routing.md': 'two after',
+      'after/04-rendering-ui.md': 'four',
+    })
+
+    let before = snapshotGuideHashes(path.join(root, 'before'))
+    let after = snapshotGuideHashes(path.join(root, 'after'))
+    assert.ok(before && after)
+
+    assert.deepEqual(compareGuideHashes(before, after), {
+      changed: ['02', '03', '04'],
+      unchanged: ['01'],
+    })
+    assert.equal(snapshotGuideHashes(path.join(root, 'missing')), undefined)
+  })
+
+  it('formats zero, one, and several changed chapters', () => {
+    assert.equal(
+      formatGuideDelta({ changed: [], unchanged: ['01', '02'] }),
+      'Guide delta for this bump: all 2 installed chapters are byte-identical.',
+    )
+    assert.equal(
+      formatGuideDelta({ changed: ['03'], unchanged: ['01', '02'] }),
+      'Guide delta for this bump: 1 of 3 chapters changed (03); the remaining 2 are byte-identical.',
+    )
+    assert.equal(
+      formatGuideDelta({ changed: ['01', '03'], unchanged: [] }),
+      'Guide delta for this bump: 2 of 2 chapters changed (01, 03); no chapters are unchanged.',
+    )
+  })
+
+  it('replaces the generated guide-delta sentence and is idempotent', () => {
+    let coverage = 'docs/guide-skill-coverage.md'
+    let learned = '.opencode/skills/learned/example.md'
+    let root = fixture({
+      [coverage]:
+        '**Anchor:** installed at `' +
+        OLD_TAG +
+        '`. Guide delta for this bump: 2 of 15 chapters changed (01, 02); the remaining 13 are byte-identical.',
+      [learned]: 'The example URL uses ' + OLD_TAG + '.',
+    })
+
+    let guideDelta = { changed: ['03'], unchanged: ['01', '02'] }
+    let result = refreshPinDocs(root, change, { guideDelta })
+
+    assert.deepEqual(result.updated.toSorted(), [coverage, learned].toSorted())
+    let text = fs.readFileSync(path.join(root, coverage), 'utf8')
+    assert.ok(text.includes('`' + NEW_TAG + '`'), 'anchor tag refreshed')
+    assert.ok(
+      text.endsWith(
+        'Guide delta for this bump: 1 of 3 chapters changed (03); the remaining 2 are byte-identical.',
+      ),
+      'guide delta replaced',
+    )
+
+    let again = refreshPinDocs(root, change, { guideDelta })
+    assert.deepEqual(again.updated, [])
+  })
+
+  it('appends the generated sentence when the anchor has none', () => {
+    let coverage = 'docs/guide-skill-coverage.md'
+    let root = fixture({
+      [coverage]: '**Anchor:** installed at `' + OLD_TAG + '`.',
+    })
+
+    refreshPinDocs(root, change, {
+      guideDelta: { changed: [], unchanged: ['01', '02'] },
+    })
+
+    let text = fs.readFileSync(path.join(root, coverage), 'utf8')
+    assert.ok(
+      text.endsWith('Guide delta for this bump: all 2 installed chapters are byte-identical.'),
+      'guide delta appended',
+    )
+  })
+
+  it('does not write the guide delta in dry-run mode', () => {
+    let coverage = 'docs/guide-skill-coverage.md'
+    let original = '**Anchor:** installed at `' + OLD_TAG + '`.'
+    let root = fixture({ [coverage]: original })
+
+    let result = refreshPinDocs(root, change, {
+      dryRun: true,
+      guideDelta: { changed: ['01'], unchanged: [] },
+    })
+
+    assert.deepEqual(result.updated, [coverage])
+    assert.equal(fs.readFileSync(path.join(root, coverage), 'utf8'), original)
   })
 })
