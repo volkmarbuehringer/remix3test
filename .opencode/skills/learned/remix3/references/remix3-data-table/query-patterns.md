@@ -28,6 +28,8 @@ let result = await db.findMany(lists, {
 
 `inList(column, values)` builds an `IN` predicate (`valueType: 'value'`), so the adapter expands a proper clause. The subpath export and its types are the authority — the installed `src/data-table/README.md` has no "Operators" section.
 
+**Predicate branding (source `5651744e`, #12508):** only values returned by the operator helpers are predicates. They are registered in an internal `WeakSet` and frozen (including `in`/`notIn` value arrays); a plain object is always a `WhereObject` equality filter, even when it carries a `type` key, and `join()`/predicate normalization throw on an unbranded predicate. Build every predicate with `eq`/`and`/`or`/`ilike`/`inList` from `remix/data-table` — never hand-write `{ type: 'comparison', ... }`.
+
 **Input order is not preserved** — rows come back in table order. If exact input order matters, use `db.exec` with `array_position($1::integer[], id)` (see `raw-sql-sort-filter.md`); no app route currently needs this.
 
 ## Dynamic sort column in `orderBy`
