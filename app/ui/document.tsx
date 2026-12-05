@@ -68,6 +68,7 @@ export function Document(handle: Handle<DocumentProps>) {
     // <meta name="color-scheme" content="light dark"> already handles.
     let dataTheme = theme === 'dark' || theme === 'light' ? theme : undefined
     let nonce = getCspNonce()
+    let entry = getAssetEntry()
 
     return (
       <html
@@ -168,7 +169,6 @@ export function Document(handle: Handle<DocumentProps>) {
           <script nonce={nonce}>{themeBootstrapScript}</script>
           <script nonce={nonce}>{viewportBootstrapScript}</script>
           {(() => {
-            let entry = getAssetEntry()
             if (!entry) return null
             return (
               <>
@@ -184,6 +184,16 @@ export function Document(handle: Handle<DocumentProps>) {
               </>
             )
           })()}
+          {/* Guide 04 §"Document shells, head content, and HTML responses": the
+              browser entry script belongs in <head>. It is a module script, so it
+              is deferred until the document is parsed. The fallback covers a
+              document rendered outside the asset-entry middleware; a real
+              document request fails loudly before this can reach the browser. */}
+          <script
+            type="module"
+            src={entry?.href ?? routes.assets.href({ path: 'app/assets/entry.tsx' })}
+            nonce={nonce}
+          />
         </head>
         <body
           mix={css({
@@ -212,11 +222,6 @@ export function Document(handle: Handle<DocumentProps>) {
               layers land last in DOM/tab order and outside the named
               view-transition regions. */}
           <div id={APP_OVERLAY_ROOT_ID} />
-          {(() => {
-            let entry = getAssetEntry()
-            let src = entry?.href ?? routes.assets.href({ path: 'app/assets/entry.tsx' })
-            return <script type="module" src={src} nonce={nonce} />
-          })()}
         </body>
       </html>
     )

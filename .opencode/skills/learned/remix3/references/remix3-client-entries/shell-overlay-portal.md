@@ -15,14 +15,14 @@
 
 ### 1. One destination in the shell
 
-`app/ui/document.tsx` renders the destination after the shell, outside every frame and before the entry script:
+`app/ui/document.tsx` renders the destination after the shell and outside every frame:
 
 ```tsx
 {children}
 <div id={APP_OVERLAY_ROOT_ID} />
 ```
 
-After the shell keeps overlay content last in DOM/tab order and outside the named `app-header` / `app-sidebar` / `admin-lists-content` view-transition regions. Do not hide the element; it stays empty until a portal uses it.
+After the shell keeps overlay content last in DOM/tab order and outside the named `app-header` / `app-sidebar` / `admin-lists-content` view-transition regions. The browser entry script lives in `<head>` (guide 04), so it is not a sibling after this root. Do not hide the element; it stays empty until a portal uses it.
 
 ### 2. SSR-safe portal wrapper
 
