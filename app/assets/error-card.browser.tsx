@@ -16,7 +16,7 @@ function ErrorCard(handle: Handle<ErrorCardProps>) {
   return () => {
     let { eyebrow, title, message, action, animated } = handle.props
     return (
-      <div mix={animated ? [cardCss, animateGentlyIn] : cardCss}>
+      <div mix={animated ? [cardCss, animateEntrance(entrance(cardEntranceConfig))] : cardCss}>
         <p mix={eyebrowCss}>{eyebrow}</p>
         <h1 mix={titleCss}>{title}</h1>
         <p mix={messageCss}>{message}</p>
@@ -45,15 +45,18 @@ const cardCss = css({
   boxShadow: '0 20px 45px rgba(15, 23, 42, 0.08)',
 })
 
-const animateGentlyIn = animateEntrance(
-  entrance({
-    opacity: 0,
-    transform: 'translateY(-14px) scale(0.97)',
-    ...spring('smooth'),
-    // Fade on a short tween while the translate/scale keeps the spring (#12220).
-    transition: { opacity: { duration: 120, easing: 'ease-out' } },
-  }),
-)
+/**
+ * Entrance config for the fatal/error card. `entrance()` is evaluated at the
+ * mix site so a mid-session reduced-motion change is read at insertion; WAAPI
+ * ignores the shell's CSS guard.
+ */
+const cardEntranceConfig = {
+  opacity: 0,
+  transform: 'translateY(-14px) scale(0.97)',
+  ...spring('smooth'),
+  // Fade on a short tween while the translate/scale keeps the spring (#12220).
+  transition: { opacity: { duration: 120, easing: 'ease-out' } },
+} as const
 
 const eyebrowCss = css({
   margin: '0 0 12px',

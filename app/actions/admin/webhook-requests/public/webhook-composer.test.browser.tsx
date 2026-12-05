@@ -40,6 +40,24 @@ async function waitFor(predicate: () => boolean, timeout = 3000): Promise<boolea
   return predicate()
 }
 
+/** Answers only the reduced-motion query; restores the previous implementation. */
+function stubReducedMotion(): () => void {
+  let original = window.matchMedia
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('prefers-reduced-motion'),
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+  return () => {
+    window.matchMedia = original
+  }
+}
+
 describe('WebhookComposer edit target', () => {
   it('adopts the new row when a frame reload points the entry at another edit target', async (t) => {
     let result = render(
@@ -121,6 +139,29 @@ describe('WebhookComposer row presence animation', () => {
     assert.ok(
       added.getAnimations().length > 0,
       'a client-added row must start its entrance animation',
+    )
+  })
+
+  it('reads reduced motion at insertion, not when the entry module loads', async (t) => {
+    // Stub only after the module (and its animation configs) loaded, so a
+    // module-scope read would still animate.
+    let restore = stubReducedMotion()
+    t.after(restore)
+
+    let result = render(<WebhookComposer csrfToken="csrf-test" initialPayload='{"alpha":"1"}' />)
+    t.after(result.cleanup)
+
+    let add = result.container.querySelector<HTMLButtonElement>('[data-webhook-add-row]')
+    assert.ok(add, 'the add-row control must render')
+    await result.act(() => add!.click())
+
+    let rows = rowElements(result)
+    let added = rows[rows.length - 1]
+    assert.ok(added, 'the new row must render')
+    assert.equal(
+      added.getAnimations().length,
+      0,
+      'a reduced-motion preference at insertion must skip the entrance',
     )
   })
 

@@ -121,6 +121,24 @@ function typeTitle(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
+/** Answers only the reduced-motion query; restores the previous implementation. */
+function stubReducedMotion(): () => void {
+  let original = window.matchMedia
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('prefers-reduced-motion'),
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+  return () => {
+    window.matchMedia = original
+  }
+}
+
 beforeEach(() => {
   calls = []
   installCsrf('tok')
@@ -385,6 +403,43 @@ describe('row presence animation', () => {
       row.getAnimations().length > 0,
       'a client-added row should start its entrance animation',
     )
+  })
+
+  it('reads reduced motion at insertion, not when the entry module loads', async () => {
+    // The preference is stubbed only after the entry module (and its animation
+    // configs) have loaded, so a module-scope read would still animate.
+    let restore = stubReducedMotion()
+    try {
+      let result = renderEditor({
+        id: 7,
+        title: 'L',
+        description: '',
+        items: [],
+        updated_at: 111,
+      })
+
+      let newItem = result.container.querySelector(
+        'textarea[placeholder="Neues Element eingeben…"]',
+      ) as HTMLTextAreaElement
+      assert.ok(newItem, 'the new-item textarea should render')
+      newItem.value = 'Neu'
+      newItem.dispatchEvent(new Event('input', { bubbles: true }))
+      await result.act(() => {
+        newItem.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        )
+      })
+
+      let row = result.container.querySelector<HTMLElement>('[data-item-id]')
+      assert.ok(row, 'the new row should render')
+      assert.equal(
+        row.getAnimations().length,
+        0,
+        'a reduced-motion preference at insertion must skip the entrance',
+      )
+    } finally {
+      restore()
+    }
   })
 
   it('does not animate rows present at mount', () => {

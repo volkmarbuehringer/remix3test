@@ -43,6 +43,24 @@ afterEach(() => {
   cleanup = null
 })
 
+/** Answers only the reduced-motion query; restores the previous implementation. */
+function stubReducedMotion(): () => void {
+  let original = window.matchMedia
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('prefers-reduced-motion'),
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+  return () => {
+    window.matchMedia = original
+  }
+}
+
 /** Animation observation: wait for WAAPI animations to finish and opacity to land. */
 async function waitForCardSettled(card: Element): Promise<void> {
   for (let frame = 0; frame < 120; frame++) {
@@ -122,5 +140,24 @@ describe('ErrorCard', () => {
 
     let opacity = Number.parseFloat(getComputedStyle(container.querySelector('div')!).opacity)
     assert.equal(opacity, 1)
+  })
+
+  it('reads reduced motion when the card mounts, not when the module loads', () => {
+    // Stubbed after the module (and its entrance config) loaded: a module-scope
+    // read would still start a WAAPI entrance the CSS guard cannot stop.
+    let restore = stubReducedMotion()
+    try {
+      let { container } = mount({
+        eyebrow: 'Fatal',
+        title: 'T',
+        message: 'M',
+        animated: true,
+      })
+      let card = container.querySelector('div')!
+      assert.equal(card.getAnimations({ subtree: true }).length, 0)
+      assert.equal(Number.parseFloat(getComputedStyle(card).opacity), 1)
+    } finally {
+      restore()
+    }
   })
 })

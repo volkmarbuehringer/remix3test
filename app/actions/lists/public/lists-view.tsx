@@ -268,16 +268,16 @@ export type ListsEditorView = {
  * Entrance for client-added rows only. Initial and frame-loaded rows never get
  * this mixin, so hydration and list switches do not flash the whole list;
  * `initial: false` is not used because it would skip the first insertion of
- * every new row key too.
+ * every new row key too. `entrance()` is evaluated at the mix site, not here:
+ * the reduced-motion preference must be read when the row is inserted
+ * (guide 07 §"Reduced-motion behavior"), so a mid-session OS change applies.
  */
-const rowEntrance = animateEntrance(
-  entrance({
-    opacity: 0,
-    transform: 'translateY(4px)',
-    duration: 140,
-    easing: 'ease-out',
-  }),
-)
+const rowEntranceConfig = {
+  opacity: 0,
+  transform: 'translateY(4px)',
+  duration: 140,
+  easing: 'ease-out',
+} as const
 
 /**
  * Row removal (#12481): keep the keyed row in flow briefly, collapse its box,
@@ -1768,7 +1768,9 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                         }
                         startEditing(realIndex)
                       }),
-                      ...(view.enteringItemIds.has(item.id) ? [rowEntrance] : []),
+                      ...(view.enteringItemIds.has(item.id)
+                        ? [animateEntrance(entrance(rowEntranceConfig))]
+                        : []),
                       rowExit,
                     ]}
                     role="listitem"

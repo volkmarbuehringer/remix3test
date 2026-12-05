@@ -12,6 +12,13 @@ type AnimationConfig = Parameters<typeof animateEntrance>[0]
 type ExitConfig = Parameters<typeof animateExit>[0]
 type StaticExitConfig = Exclude<ExitConfig, (node: Element) => unknown>
 
+/**
+ * Entrance config. Call this where the mixin is created (render), not at module
+ * load: guide 07 §"Reduced-motion behavior" and the vendor animation README
+ * both require the preference to be read at the moment the node is inserted.
+ * A module constant would keep animating WAAPI work after the OS preference
+ * changes mid-session (the shell's CSS guard cannot stop WAAPI).
+ */
 export function entrance(config: AnimationConfig): AnimationConfig {
   return prefersReducedMotion() ? false : config
 }

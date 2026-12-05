@@ -32,16 +32,15 @@ let nextId = 0
  * Payload rows are client-owned and keyed. Only rows added by this entry get an
  * entrance; rows from the server render (initial load / edit-target switch) stay
  * still. `initial: false` is not used because it would also skip the first
- * insertion of every new row key.
+ * insertion of every new row key. `entrance()` is evaluated at the mix site so
+ * the reduced-motion preference is read at insertion, not entry load.
  */
-const rowEntrance = animateEntrance(
-  entrance({
-    opacity: 0,
-    transform: 'translateY(-4px)',
-    duration: 120,
-    easing: 'ease-out',
-  }),
-)
+const rowEntranceConfig = {
+  opacity: 0,
+  transform: 'translateY(-4px)',
+  duration: 120,
+  easing: 'ease-out',
+} as const
 
 /**
  * Table-row exit is opacity/translate only: animating a `<tr>`'s height is not
@@ -233,7 +232,12 @@ export const WebhookComposer = clientEntry(
                     <tr
                       key={row.id}
                       data-webhook-row={row.id}
-                      mix={[...(enteringRowIds.has(row.id) ? [rowEntrance] : []), rowExit]}
+                      mix={[
+                        ...(enteringRowIds.has(row.id)
+                          ? [animateEntrance(entrance(rowEntranceConfig))]
+                          : []),
+                        rowExit,
+                      ]}
                     >
                       <td mix={tdKey}>
                         <input
