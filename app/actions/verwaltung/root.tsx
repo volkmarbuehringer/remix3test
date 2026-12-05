@@ -14,6 +14,7 @@ import {
   setPageSize,
 } from '../../utils/get-page-size.ts'
 import { routes } from '../../routes.ts'
+import { flashError } from '../../utils/flash.ts'
 export default createController(routes.verwaltung, {
   middleware: [requireAuth(), requireAdmin()],
 
@@ -32,11 +33,20 @@ export default createController(routes.verwaltung, {
           let parsed = s.parseSafe(pageKeyFormSchema, context.formData)
           if (parsed.success && isPageSizeKey(parsed.value.pageKey)) {
             clearPageSize(session, parsed.value.pageKey)
+          } else {
+            flashError(session, 'Unbekannter Seitenbereich.')
           }
         } else {
           let parsed = s.parseSafe(pageSizeFormSchema, context.formData)
           if (parsed.success && isPageSizeKey(parsed.value.pageKey)) {
             setPageSize(session, parsed.value.pageSize, parsed.value.pageKey)
+          } else {
+            flashError(
+              session,
+              parsed.success
+                ? 'Unbekannter Seitenbereich.'
+                : (parsed.issues[0]?.message ?? 'Ungültige Einträge pro Seite.'),
+            )
           }
         }
       }

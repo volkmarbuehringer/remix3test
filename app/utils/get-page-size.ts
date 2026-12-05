@@ -106,9 +106,8 @@ const pageSizeSubmission = f
  * Form-data schema for the "Einträge pro Seite" submissions every grid
  * round-trips. `pageKey` is an opaque string here — whitelist it against
  * `PAGE_SIZE_KEYS` with `isPageSizeKey` before trusting it. An invalid or
- * missing size (from either field) fails the parse so the controller silently
- * ignores the submission (same behavior as the previously hand-rolled field
- * checks).
+ * missing size (from either field) fails the parse and every controller flashes
+ * the schema message instead of silently dropping the submission.
  */
 export const pageSizeFormSchema = pageSizeSubmission
   .refine(

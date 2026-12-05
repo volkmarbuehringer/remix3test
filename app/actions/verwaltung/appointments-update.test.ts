@@ -385,6 +385,39 @@ describe('Admin Appointments Controller', () => {
       assert.ok(err?.includes('Eintrag nicht gefunden'), 'flash error should be set')
     })
 
+    it('checks the row before validation for a non-existent appointment ID', async () => {
+      // Guide 09: existence comes before parsing, so a missing row is a
+      // not-found PRG even when the submitted body is also invalid. Before the
+      // fix this returned 400 with an invisible field error (no edit panel).
+      let body = new URLSearchParams({
+        resource_id: String(resourceId),
+        user_id: String(userId),
+        title: '',
+        date: offeringDateStr,
+        start_min: '480',
+        end_min: '540',
+      })
+      let response = await router.fetch(`${ADMIN_APPT_URL}/9999999`, {
+        method: 'PUT',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': adminCsrfToken,
+        },
+        body: body.toString(),
+        redirect: 'manual',
+      })
+
+      assert.equal(response.status, 303, 'not-found wins over validation')
+      let location = response.headers.get('Location') ?? ''
+      assert.ok(location.startsWith('/verwaltung/appointments'), 'should redirect to the grid list')
+
+      let rawSid = await readSessionId(adminCookie)
+      let session = await sessionStorage.read(rawSid)
+      let err = session.get('error') as string | undefined
+      assert.ok(err?.includes('Eintrag nicht gefunden'), 'flash error should be set')
+    })
+
     it('redirects with a flash error for a non-numeric appointment ID', async () => {
       let body = new URLSearchParams({ title: 'Ungültige ID' })
       let response = await router.fetch(`${ADMIN_APPT_URL}/abc`, {

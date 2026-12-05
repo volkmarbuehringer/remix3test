@@ -1,9 +1,9 @@
 import type { Handle, RemixNode } from 'remix/component'
 import { css } from 'remix/component'
-import button from '../ui/theme/button.ts'
 import { theme } from '../ui/theme/theme.ts'
 
 import { CsrfTokenInput } from './csrf-token-input.tsx'
+import { PendingSubmitButton } from './pending-submit.browser.tsx'
 import { PasswordToggle } from '../ui/password-toggle.browser.tsx'
 
 export type AuthFormErrors = {
@@ -63,9 +63,9 @@ export function AuthForm(handle: Handle<AuthFormProps>) {
           </p>
         ) : null}
         {children}
-        <button type="submit" mix={[button({ tone: 'primary' }), submitButton]}>
+        <PendingSubmitButton fullWidth size="lg" stretch={false}>
           {submitLabel}
-        </button>
+        </PendingSubmitButton>
         {footer ? <div mix={footerContainer}>{footer}</div> : null}
       </form>
     )
@@ -125,11 +125,6 @@ const errorBanner = css({
   color: theme.colors.action.danger.foreground,
   margin: 0,
   padding: theme.space.md,
-})
-
-const submitButton = css({
-  width: '100%',
-  minHeight: theme.control.height.lg,
 })
 
 const footerContainer = css({

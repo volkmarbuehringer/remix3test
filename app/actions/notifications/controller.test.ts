@@ -5,6 +5,7 @@ import { router } from '../../test-router.ts'
 import { createAuthCookieWithCsrfForUser, createTestUser } from '../../../test/utils.ts'
 import { routes } from '../../routes.ts'
 import { initializeAppDatabase } from '../../db.ts'
+import { readSessionId, sessionStorage } from '../../middleware/session.ts'
 import { pool } from '../../../test/pool.ts'
 
 const BASE = 'https://remix.run'
@@ -285,7 +286,7 @@ describe('Notifications controller', () => {
     )
   })
 
-  it('POST /notifications/page-size ignores an invalid size', async () => {
+  it('POST /notifications/page-size reports an invalid size', async () => {
     let { id, email } = await createFreshUser()
     await createNotificationFor(id, 'confirmation')
     let session = await getSessionFor(email)
@@ -301,6 +302,14 @@ describe('Notifications controller', () => {
       redirect: 'manual',
     })
     assert.equal(response.status, 303)
+
+    let rawSid = await readSessionId(session.cookie)
+    let stored = await sessionStorage.read(rawSid)
+    let err = stored?.get('error') as string | undefined
+    assert.ok(
+      err?.includes('Ganze Zahl zwischen'),
+      'an invalid size must surface the schema error instead of being ignored',
+    )
 
     let page = await router.fetch(`${BASE}${routes.notifications.index.href()}`, {
       headers: { Cookie: session.cookie },

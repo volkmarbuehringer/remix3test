@@ -5,6 +5,7 @@
 The `parseSafe`-based direct re-render pattern and the schema traps that come with it. Read this when the task involves:
 
 - Re-rendering a form with `status: 400`, `formValues`, and `fieldErrors`
+- Resolving the target row before parsing so a missing row is not a silent 400
 - Preserving values in inputs and `<select>` elements
 - Using `parseSafe` with declarative schemas
 - The `coerce.number()` empty-select pitfall and Postgres `number` vs URL `string` mismatch
@@ -15,9 +16,46 @@ For admin grid state and the 400 grid-error path, see `admin-grid-state.md`.
 
 ## Pattern: direct re-render
 
-Use the guide's `parseSafe` re-render pattern (`node_modules/remix/guides/09-forms-and-mutations.md` §"Return validation failures with the form"): parse first, and on failure re-render with the raw submitted values plus per-field issues and `{ status: 400 }`. The deltas below are what the guide cannot know.
+Use the guide's `parseSafe` re-render pattern (`node_modules/remix/guides/09-forms-and-mutations.md` §"Return validation failures with the form"): resolve the target row first, then parse, and on failure re-render with the raw submitted values plus per-field issues and `{ status: 400 }`. The deltas below are what the guide cannot know.
 
 **Value priority:** on failure, `formValues` (raw submitted strings) > row data (DB) > defaults. Read them in the render function, not the factory closure — a clientEntry keeps setup state across frame reloads (see `remix3 § UI > Frames`).
+
+### Resolve the target row before parsing
+
+The guide changed at `eaa28493` (#12509): the edit action loads the album and
+returns 404 before `parseSafe`. Do the same in every update action.
+
+If parse runs first, a deleted/missing row with an invalid body enters the 400
+branch. That branch renders with `editRow: null`, so an edit panel gated on
+`editRow || creating` never renders and `fieldErrors` have nowhere to display —
+a silent failed save. The same missing row with a valid body reaches the
+not-found PRG, so the status depends on body validity.
+
+```ts
+let existing = await findRow(context.db, id)
+if (!existing) {
+  flashError(context.session, 'Eintrag nicht gefunden.')
+  return redirect(gridUrl(formData), 303) // or 404, matching the surface
+}
+
+let parsed = s.parseSafe(schema, formData)
+if (!parsed.success) {
+  let data = await loadPageData(context, {
+    editRow: existing,
+    formValues: readFormFieldValues(keys, formData),
+    fieldErrors: issuesToFieldErrors(parsed.issues),
+    ...gridStateOverrides(gridStateFromFormData(formData)),
+  })
+  return renderPage(context, data, { status: 400 })
+}
+```
+
+- Reuse `existing` in the 400 branch; do not re-query.
+- Keep the app's missing-row convention: grid editors flash + PRG 303; full-page
+  records may return 404. Do not let a missing row render a 400 with no form.
+- Fixed in the `resources`, `offerings`, and `appointments` update handlers on
+  2026-12-05; regression tests cover missing row + invalid body.
+- Audit any handler that still calls `parseSafe` before `findOne`/`fetchEditRow`.
 
 ### Select Fields: Preserve Selection
 

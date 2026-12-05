@@ -374,14 +374,22 @@ export default createController(routes.verwaltung.resources, {
         return redirect(resourcesGridUrl(formData), 303)
       }
 
+      // Existence comes before parsing (guide 09 §"Parse and save the submitted
+      // form"): a missing row is a not-found outcome even when the body is also
+      // invalid, and it must not render a 400 page without the edit panel.
+      let existing = (await db.findOne(resources, { where: { id } })) as ResourceRow | null
+      if (!existing) {
+        flashError(context.session, 'Eintrag nicht gefunden.')
+        return redirect(resourcesGridUrl(formData), 303)
+      }
+
       let result = s.parseSafe(resourceSaveSchema, formData)
 
       if (!result.success) {
         let formValues = readFormFieldValues(RESOURCE_FORM_KEYS, formData)
         let fieldErrors = issuesToFieldErrors(result.issues)
-        let editRow = (await db.findOne(resources, { where: { id } })) as ResourceRow | null
         let data = await loadResourcePageData(context, {
-          editRow,
+          editRow: existing,
           formValues,
           fieldErrors,
           ...gridStateOverrides(gridValues),

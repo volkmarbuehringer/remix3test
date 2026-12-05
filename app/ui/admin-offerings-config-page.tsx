@@ -23,6 +23,9 @@ interface AdminOfferingsConfigPageProps {
   filter: string
   period?: string
   status?: string
+  formValues?: Record<string, string> | undefined
+  fieldErrors?: Record<string, string> | undefined
+  formError?: string | undefined
 }
 
 const DAYS = [
@@ -49,8 +52,15 @@ function fmt(minutes: number): string {
 const dayRowStyle = css({
   display: 'flex',
   alignItems: 'center',
+  flexWrap: 'wrap',
   gap: theme.space.sm,
   padding: `${theme.space.xs} 0`,
+})
+
+const inlineErrorStyle = css({
+  flexBasis: '100%',
+  fontSize: theme.fontSize.xs,
+  color: theme.colors.action.danger.background,
 })
 
 const timeSelectStyle = css({
@@ -76,8 +86,20 @@ const dayCheckboxStyle = css({
 
 export function AdminOfferingsConfigPage(handle: Handle<AdminOfferingsConfigPageProps>) {
   return () => {
-    let { resources, config, resourceId, offset, sort, order, filter, period, status } =
-      handle.props
+    let {
+      resources,
+      config,
+      resourceId,
+      offset,
+      sort,
+      order,
+      filter,
+      period,
+      status,
+      formValues,
+      fieldErrors,
+      formError,
+    } = handle.props
     let rules: Record<string, [number, number]> = (config?.rules ?? {}) as Record<
       string,
       [number, number]
@@ -99,6 +121,11 @@ export function AdminOfferingsConfigPage(handle: Handle<AdminOfferingsConfigPage
             </div>
 
             <div mix={table.panelBody}>
+              {formError ? (
+                <p role="alert" mix={table.errorBanner}>
+                  {formError}
+                </p>
+              ) : null}
               <div mix={table.fieldGroup}>
                 <label mix={table.label}>Ressource</label>
                 <select
@@ -117,10 +144,27 @@ export function AdminOfferingsConfigPage(handle: Handle<AdminOfferingsConfigPage
               </div>
 
               {DAYS.map((day) => {
-                let rule = rules[day.key]
-                let hasRule = !!rule
-                let startMin = rule ? rule[0] : 480
-                let endMin = rule ? rule[1] : 1020
+                // After a validation failure, the submitted values win over
+                // the stored config (guide 09: preserve the user's input).
+                let submittedEnabled = formValues?.[`${day.key}_enabled`] === '1'
+                let rule = formValues ? undefined : rules[day.key]
+                let hasRule = formValues ? submittedEnabled : !!rule
+                let startMin = formValues
+                  ? Number(formValues[`${day.key}_start`])
+                  : rule
+                    ? rule[0]
+                    : 480
+                let endMin = formValues
+                  ? Number(formValues[`${day.key}_end`])
+                  : rule
+                    ? rule[1]
+                    : 1020
+                if (!Number.isFinite(startMin)) startMin = 480
+                if (!Number.isFinite(endMin)) endMin = 1020
+                let startError = fieldErrors?.[`${day.key}_start`]
+                let endError = fieldErrors?.[`${day.key}_end`]
+                let rowError = startError ?? endError
+                let errorId = `cfg-${day.key}-error`
                 return (
                   <div key={day.key} mix={dayRowStyle}>
                     <input
@@ -137,7 +181,13 @@ export function AdminOfferingsConfigPage(handle: Handle<AdminOfferingsConfigPage
                     >
                       {day.label}
                     </label>
-                    <select name={`${day.key}_start`} mix={timeSelectStyle}>
+                    <select
+                      id={`cfg-${day.key}-start`}
+                      name={`${day.key}_start`}
+                      aria-invalid={rowError ? true : undefined}
+                      aria-describedby={rowError ? errorId : undefined}
+                      mix={timeSelectStyle}
+                    >
                       {TIME_OPTIONS.map((min) => (
                         <option key={min} value={min} selected={min === startMin}>
                           {fmt(min)}
@@ -149,13 +199,24 @@ export function AdminOfferingsConfigPage(handle: Handle<AdminOfferingsConfigPage
                     >
                       –
                     </span>
-                    <select name={`${day.key}_end`} mix={timeSelectStyle}>
+                    <select
+                      id={`cfg-${day.key}-end`}
+                      name={`${day.key}_end`}
+                      aria-invalid={rowError ? true : undefined}
+                      aria-describedby={rowError ? errorId : undefined}
+                      mix={timeSelectStyle}
+                    >
                       {TIME_END_OPTIONS.map((min) => (
                         <option key={min} value={min} selected={min === endMin}>
                           {fmt(min)}
                         </option>
                       ))}
                     </select>
+                    {rowError ? (
+                      <span id={errorId} role="alert" mix={inlineErrorStyle}>
+                        {rowError}
+                      </span>
+                    ) : null}
                   </div>
                 )
               })}

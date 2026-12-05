@@ -390,6 +390,39 @@ describe('Admin Offerings Controller', () => {
       )
     })
 
+    it('checks the row before validation when updating a missing offering', async () => {
+      // Guide 09: existence comes before parsing, so a missing row is a
+      // not-found PRG even when the submitted body is also invalid.
+      let body = new URLSearchParams({
+        resource_id: String(resourceId),
+        day: 'not-a-date',
+        start_min: '480',
+        end_min: '540',
+        _csrf: adminCsrfToken,
+        _offset: '',
+        _sort: '',
+        _order: '',
+        _filter: '',
+      })
+      let response = await router.fetch(`${ADMIN_OFFERINGS_URL}/999999999`, {
+        method: 'PUT',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': adminCsrfToken,
+        },
+        body: body.toString(),
+      })
+      assert.equal(response.status, 303, 'not-found wins over validation')
+      let location = response.headers.get('Location') || ''
+      assert.ok(location.startsWith('/verwaltung/offerings'), 'should redirect to the grid list')
+
+      let rawSid = await readSessionId(adminCookie)
+      let session = await sessionStorage.read(rawSid)
+      let err = session.get('error') as string | undefined
+      assert.ok(err?.includes('Eintrag nicht gefunden'), 'flash error should be set')
+    })
+
     it('rejects a non-calendar edit date with a day field error (no misleading past-date error)', async () => {
       // 2026-02-31 rolls over to 2026-03-03 (past), which today surfaces the
       // misleading form-level "Vergangenheit" error instead of a day field error.
@@ -537,7 +570,7 @@ describe('Admin Offerings Controller', () => {
       }
     })
 
-    it('redirects (PRG) with a flash error on config-save failure (no JSON 400)', async () => {
+    it('re-renders at 400 when the config resource id is missing', async () => {
       let fresh = await createAuthCookieWithCsrfForUser('admin@newapp.com')
       assert.ok(fresh?.cookie, 'fresh admin session must be created')
 
@@ -553,18 +586,9 @@ describe('Admin Offerings Controller', () => {
         headers: { Cookie: fresh.cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
         body: body.toString(),
       })
-      assert.equal(
-        response.status,
-        303,
-        'config parse failure should PRG back to the grid, not JSON 400',
-      )
-      let location = response.headers.get('Location') || ''
-      assert.ok(location.startsWith('/verwaltung/offerings'), 'should redirect to the grid list')
-
-      let rawSid = await readSessionId(fresh.cookie)
-      let session = await sessionStorage.read(rawSid)
-      let err = session.get('error') as string | undefined
-      assert.ok(err, 'a flash error should be set')
+      assert.equal(response.status, 400, 'config validation failure must re-render at 400')
+      let text = await response.text()
+      assert.ok(text.includes('Ressource ist erforderlich.'), 'the form error must be visible')
     })
 
     it('preserves grid state on config-save success', async () => {
@@ -646,13 +670,11 @@ describe('Admin Offerings Controller', () => {
           headers: { Cookie: fresh.cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
           body: body.toString(),
         })
-        assert.equal(response.status, 303, 'invalid week should PRG back to the grid')
-
-        let rawSid = await readSessionId(fresh.cookie)
-        let session = await sessionStorage.read(rawSid)
-        let err = session.get('error') as string | undefined
+        assert.equal(response.status, 400, 'invalid week should re-render at 400')
+        let text = await response.text()
+        assert.ok(text.includes('Woche hinzufügen'), 'the week panel must stay open')
         assert.ok(
-          err?.includes('Ungültige Kalenderwoche'),
+          text.includes('Ungültige Kalenderwoche'),
           `year=${year} week=${week} must be rejected`,
         )
       }
@@ -699,12 +721,16 @@ describe('Admin Offerings Controller', () => {
             headers: { Cookie: fresh.cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
             body: body.toString(),
           })
-          assert.equal(response.status, 303, 'invalid minutes should PRG back to the grid')
-
-          let rawSid = await readSessionId(fresh.cookie)
-          let session = await sessionStorage.read(rawSid)
-          let err = session.get('error') as string | undefined
-          assert.ok(err?.includes('Ungültige Zeitangabe'), `${start}-${end} must be rejected`)
+          assert.equal(response.status, 400, 'invalid minutes should re-render at 400')
+          let text = await response.text()
+          assert.ok(text.includes('Konfiguration'), 'the config panel must stay open')
+          assert.ok(text.includes('Ungültige Zeitangabe'), `${start}-${end} must be rejected`)
+          assert.ok(
+            text.includes('aria-invalid="true"') &&
+              text.includes('aria-describedby="cfg-monday-error"') &&
+              text.includes('id="cfg-monday-error"'),
+            'the day control must be linked to its error message (guide 09)',
+          )
 
           let stored = await pool.query(
             'SELECT rules FROM offering_configs WHERE resource_id = $1',

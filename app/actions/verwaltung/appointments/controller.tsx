@@ -473,11 +473,21 @@ export default createController(routes.verwaltung.appointments, {
         flashError(context.session, 'Ungültige ID.')
         return redirect(appointmentsGridUrl(formData), 303)
       }
+
+      // Existence comes before parsing (guide 09 §"Parse and save the submitted
+      // form"): a missing row is a not-found outcome even when the body is also
+      // invalid, and it must not render a 400 page without the edit panel.
+      let existing = await fetchAppointmentEditRow(context.db, updateId)
+      if (!existing) {
+        flashError(context.session, 'Eintrag nicht gefunden.')
+        return redirect(appointmentsGridUrl(formData), 303)
+      }
+
       if (auth?.ok) {
         let authUserId = (auth.identity as { id: number }).id
         if (process.env.NODE_ENV !== 'test' && !appointmentsUpdateLimiter.attempt(authUserId)) {
           let data = await loadAppointmentPageData(context, {
-            editRow: await fetchAppointmentEditRow(context.db, updateId),
+            editRow: existing,
             formValues,
             formError: 'Bitte warten Sie, bevor Sie einen Termin bearbeiten.',
             ...gridStateOverrides(gridValues),
@@ -486,13 +496,12 @@ export default createController(routes.verwaltung.appointments, {
         }
       }
 
-      let id = context.params.id
+      let id = updateId
 
       let resourceIdRaw = formValues.resource_id ?? ''
       if (!resourceIdRaw.trim()) {
-        let editRow = await fetchAppointmentEditRow(context.db, id)
         let data = await loadAppointmentPageData(context, {
-          editRow,
+          editRow: existing,
           formValues,
           fieldErrors: { resource_id: 'ist erforderlich.' },
           ...gridStateOverrides(gridValues),
@@ -501,9 +510,8 @@ export default createController(routes.verwaltung.appointments, {
       }
       let userIdRaw = formValues.user_id ?? ''
       if (!userIdRaw.trim()) {
-        let editRow = await fetchAppointmentEditRow(context.db, id)
         let data = await loadAppointmentPageData(context, {
-          editRow,
+          editRow: existing,
           formValues,
           fieldErrors: { user_id: 'ist erforderlich.' },
           ...gridStateOverrides(gridValues),
@@ -515,9 +523,8 @@ export default createController(routes.verwaltung.appointments, {
 
       if (!result.success) {
         let fieldErrors = issuesToFieldErrors(result.issues)
-        let editRow = await fetchAppointmentEditRow(context.db, id)
         let data = await loadAppointmentPageData(context, {
-          editRow,
+          editRow: existing,
           formValues,
           fieldErrors,
           ...gridStateOverrides(gridValues),
@@ -528,9 +535,8 @@ export default createController(routes.verwaltung.appointments, {
       let { resource_id, user_id, title, date, start_min, end_min } = result.value
 
       if (end_min <= start_min) {
-        let editRow = await fetchAppointmentEditRow(context.db, id)
         let data = await loadAppointmentPageData(context, {
-          editRow,
+          editRow: existing,
           formValues,
           formError: 'muss nach der Startzeit liegen.',
           fieldErrors: { end_min: 'muss nach der Startzeit liegen.' },
@@ -543,9 +549,8 @@ export default createController(routes.verwaltung.appointments, {
       let dayMs = new Date(date + 'T00:00:00Z').getTime()
 
       if (isDateInPast(dayMs)) {
-        let editRow = await fetchAppointmentEditRow(context.db, id)
         let data = await loadAppointmentPageData(context, {
-          editRow,
+          editRow: existing,
           formValues,
           formError: 'Termine in der Vergangenheit können nicht erstellt oder bearbeitet werden.',
           ...gridStateOverrides(gridValues),
@@ -555,9 +560,8 @@ export default createController(routes.verwaltung.appointments, {
 
       let bookable = await isSlotBookable(context.db, dayMs, resource_id, start_min, end_min)
       if (!bookable) {
-        let editRow = await fetchAppointmentEditRow(context.db, id)
         let data = await loadAppointmentPageData(context, {
-          editRow,
+          editRow: existing,
           formValues,
           formError: 'Der gewünschte Zeitraum liegt außerhalb der Buchungszeiten.',
           ...gridStateOverrides(gridValues),

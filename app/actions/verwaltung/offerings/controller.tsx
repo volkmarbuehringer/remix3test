@@ -55,6 +55,21 @@ const hd = new Holidays('DE', 'rp')
 
 const OFFERINGS_PAGE_SIZE = 12
 
+const OFFERING_CONFIG_DAY_KEYS = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+] as const
+
+const OFFERING_CONFIG_FORM_KEYS = [
+  'resource_id',
+  ...OFFERING_CONFIG_DAY_KEYS.flatMap((key) => [`${key}_enabled`, `${key}_start`, `${key}_end`]),
+] as const
+
 const OFFERINGS_SORTABLE_FIELDS = [
   'ao.id',
   'ao.day',
@@ -111,6 +126,8 @@ async function loadOfferingPageData(
         | 'filter'
         | 'period'
         | 'status'
+        | 'configResourceId'
+        | 'addWeek'
       >
     >
   >,
@@ -160,8 +177,9 @@ async function loadOfferingPageData(
   let fieldErrors = overrides?.fieldErrors ?? undefined
   let formError = overrides?.formError ?? undefined
 
-  let configResourceId = parseId(context.url.searchParams.get('config'))
-  let addWeek = context.url.searchParams.get('addweek') === 'true'
+  let configResourceId =
+    overrides?.configResourceId ?? parseId(context.url.searchParams.get('config'))
+  let addWeek = overrides?.addWeek ?? context.url.searchParams.get('addweek') === 'true'
 
   let offeringConfig: OfferingConfig | null = null
   if (configResourceId !== undefined && configResourceId > 0) {
@@ -409,14 +427,22 @@ export default createController(routes.verwaltung.offerings, {
         return redirect(offeringsGridUrl(formData), 303)
       }
 
+      // Existence comes before parsing (guide 09 §"Parse and save the submitted
+      // form"): a missing row is a not-found outcome even when the body is also
+      // invalid, and it must not render a 400 page without the edit panel.
+      let existing = await fetchOfferingEditRow(context.db, id)
+      if (!existing) {
+        flashError(context.session, 'Eintrag nicht gefunden.')
+        return redirect(offeringsGridUrl(formData), 303)
+      }
+
       let formValues = readFormFieldValues(OFFERING_FORM_KEYS, formData)
       let gridValues = gridStateFromFormData(formData)
 
       let validated = validateOfferingForm(formData)
       if (!validated.ok) {
-        let editRow = await fetchOfferingEditRow(context.db, id)
         let data = await loadOfferingPageData(context, {
-          editRow,
+          editRow: existing,
           formValues,
           ...validated.error,
           ...gridStateOverrides(gridValues),
@@ -506,6 +532,8 @@ export default createController(routes.verwaltung.offerings, {
 
     async configSave(context) {
       let formData = context.formData
+      let gridValues = gridStateFromFormData(formData)
+      let formValues = readFormFieldValues(OFFERING_CONFIG_FORM_KEYS, formData)
 
       let result = s.parseSafe(
         f.object({
@@ -517,16 +545,26 @@ export default createController(routes.verwaltung.offerings, {
       )
 
       if (!result.success) {
-        flashError(context.session, result.issues[0]?.message ?? 'Ungültige Anfrage.')
-        return redirect(offeringsGridUrl(formData), 303)
+        // A validation failure re-renders at 400 (guide 09). Without a valid
+        // resource id there is no panel to reopen, so the form error is shown
+        // above the grid instead of losing the submission in a redirect.
+        let data = await loadOfferingPageData(context, {
+          configResourceId: 0,
+          addWeek: false,
+          creating: false,
+          editRow: null,
+          formValues,
+          formError: 'Ressource ist erforderlich.',
+          ...gridStateOverrides(gridValues),
+        })
+        return renderOfferingsPage(context, data, { status: 400 })
       }
 
       let resourceId = parseInt(result.value.resource_id, 10)
 
-      let DAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
       let rules: Record<string, [number, number]> = {}
-      let invalidMinutes = false
-      for (let key of DAY_KEYS) {
+      let invalidDayKey: string | undefined
+      for (let key of OFFERING_CONFIG_DAY_KEYS) {
         let enabled = formData.get(`${key}_enabled`)
         if (enabled !== '1') continue
         let startStr = formData.get(`${key}_start`)
@@ -542,15 +580,24 @@ export default createController(routes.verwaltung.offerings, {
           end > 1440 ||
           start >= end
         ) {
-          invalidMinutes = true
+          invalidDayKey = key
           break
         }
         rules[key] = [start, end]
       }
 
-      if (invalidMinutes) {
-        flashError(context.session, 'Ungültige Zeitangabe in der Konfiguration.')
-        return redirect(offeringsGridUrl(formData), 303)
+      if (invalidDayKey) {
+        let data = await loadOfferingPageData(context, {
+          configResourceId: resourceId,
+          addWeek: false,
+          creating: false,
+          editRow: null,
+          formValues,
+          fieldErrors: { [`${invalidDayKey}_start`]: 'Ungültige Zeitangabe.' },
+          formError: 'Ungültige Zeitangabe in der Konfiguration.',
+          ...gridStateOverrides(gridValues),
+        })
+        return renderOfferingsPage(context, data, { status: 400 })
       }
 
       await context.db.transaction(async (tx) => {
@@ -569,6 +616,8 @@ export default createController(routes.verwaltung.offerings, {
 
     async weekGenerate(context) {
       let formData = context.formData
+      let gridValues = gridStateFromFormData(formData)
+      let formValues = readFormFieldValues(['year', 'week'], formData)
 
       let result = s.parseSafe(
         f.object({
@@ -579,8 +628,20 @@ export default createController(routes.verwaltung.offerings, {
       )
 
       if (!result.success) {
-        flashError(context.session, result.issues[0]?.message ?? 'Ungültige Anfrage.')
-        return redirect(offeringsGridUrl(formData), 303)
+        let fieldErrors = issuesToFieldErrors(result.issues)
+        if (fieldErrors.year) fieldErrors.year = 'Jahr ist erforderlich.'
+        if (fieldErrors.week) fieldErrors.week = 'Woche ist erforderlich.'
+        let data = await loadOfferingPageData(context, {
+          addWeek: true,
+          configResourceId: 0,
+          creating: false,
+          editRow: null,
+          formValues,
+          fieldErrors,
+          formError: 'Bitte wählen Sie Jahr und Woche aus.',
+          ...gridStateOverrides(gridValues),
+        })
+        return renderOfferingsPage(context, data, { status: 400 })
       }
 
       let year = parseInt(result.value.year, 10)
@@ -591,8 +652,17 @@ export default createController(routes.verwaltung.offerings, {
       // The UI offers 2026–2030; [2000,2100] leaves room for planning without
       // accepting absurd epochs.
       if (year < 2000 || year > 2100 || week < 1 || week > isoWeeksInYear(year)) {
-        flashError(context.session, 'Ungültige Kalenderwoche.')
-        return redirect(offeringsGridUrl(formData), 303)
+        let data = await loadOfferingPageData(context, {
+          addWeek: true,
+          configResourceId: 0,
+          creating: false,
+          editRow: null,
+          formValues,
+          fieldErrors: { week: 'Ungültige Kalenderwoche.' },
+          formError: 'Ungültige Kalenderwoche.',
+          ...gridStateOverrides(gridValues),
+        })
+        return renderOfferingsPage(context, data, { status: 400 })
       }
 
       let resourceIds = await listResourceIdsWithConfigs(context.db)

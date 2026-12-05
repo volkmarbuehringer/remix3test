@@ -8,6 +8,7 @@ Keeping admin CRUD grid state (sort/filter/pagination) across a failed POST, and
 - Hidden inputs and `app/utils/grid-state.ts` helpers
 - `renderGridFormError` and why the grid error path returns **400** (HTML 4xx fragments still swap into the frame)
 - Page-level vs form-level error banners, and avoiding double display
+- URL-selected side panels (`?config=`, `?addweek=`) that must reopen on a 400
 - Optional update fields: keeping absence real so a partial submit cannot rewrite the row
 - Unicode escapes in JSX text
 
@@ -22,6 +23,33 @@ Admin CRUD forms often have sort/filter/pagination state that must survive POST 
 Extract one `loadXxxPageData(context, overrides?)` used by both the GET index and every POST-error re-render. `overrides?.foo ?? urlParam` — the override wins, the URL is the fallback. Include the grid fields (`offset`, `hasMore`, `prev/nextOffset`, `sortColumn`, `sortDirection`, `filter`) plus the panel/error fields (`editRow`, `creating`, `formValues`, `fieldErrors`, `formError`).
 
 Reference: `app/actions/admin/webhook-requests/controller.tsx:100` (`loadPageData`), `app/actions/client/controller.tsx:177` (`loadGridData`) and `:249` (`renderClientsError`).
+
+### Reopen URL-Selected Panels on 400
+
+A side panel selected by a URL query (`?config=<id>`, `?addweek=true`) disappears
+on POST because the action path carries no query. `loadPageData` must accept
+override selectors too, and the failure branch must force them on:
+
+```ts
+let data = await loadPageData(context, {
+  configResourceId: resourceId,
+  addWeek: false,
+  creating: false,
+  editRow: null,
+  formValues,
+  fieldErrors,
+  formError,
+  ...gridStateOverrides(gridValues),
+})
+return renderPage(context, data, { status: 400 })
+```
+
+- Without the override, the 400 response renders the grid with no panel; field
+  errors are invisible even though values are preserved.
+- For a panel whose rules/fields come from the DB, derive the rendered controls
+  from `formValues` when present, falling back to stored data only on GET.
+- Reference: `app/actions/verwaltung/offerings/controller.tsx` (`configSave`,
+  `weekGenerate`) and the 2026-12-05 regression tests.
 
 ### Grid State from FormData
 

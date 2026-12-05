@@ -24,6 +24,7 @@ import { PageSection, panelCss } from '../../ui/page-primitives.tsx'
 import { CsrfTokenInput } from '../../ui/csrf-token-input.tsx'
 import { PageSizeControl } from '../../ui/page-size-control.tsx'
 import { notificationsChannel, broadcastNotificationRead } from '../../utils/notifications-sse.ts'
+import { flashError } from '../../utils/flash.ts'
 import { NotificationsLive } from './public/notifications-live.tsx'
 import {
   listUserNotifications,
@@ -75,6 +76,8 @@ export default createController(routes.notifications, {
           let parsed = s.parseSafe(pageSizeFormSchema, context.formData)
           if (parsed.success) {
             setPageSize(session, parsed.value.pageSize, PAGE_SIZE_KEYS.notifications)
+          } else {
+            flashError(session, parsed.issues[0]?.message ?? 'Ungültige Einträge pro Seite.')
           }
         }
       }

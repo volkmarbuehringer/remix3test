@@ -1,7 +1,11 @@
-import { clientEntry, on, type Handle } from 'remix/component'
+import { clientEntry, css, on, type Handle } from 'remix/component'
 import button from './theme/button.ts'
 import { Glyph, type GlyphName } from './theme/glyph/glyph.tsx'
 import { table } from './mixins/admin-table.ts'
+
+const fullWidthStyle = css({
+  width: '100%',
+})
 
 interface PendingSubmitButtonProps {
   /** Resting label; the submit button text as rendered in the HTML. */
@@ -15,6 +19,14 @@ interface PendingSubmitButtonProps {
    * form-actions layout; the messages compose footer keeps its natural width.
    */
   stretch?: boolean
+  /** Theme tone for the underlying button mixin. */
+  tone?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'neutral'
+  /** Theme size for the underlying button mixin. */
+  size?: 'md' | 'lg'
+  /** Fill the form width (full-document auth forms). */
+  fullWidth?: boolean
+  /** Optional accessible name when the visible label is not descriptive enough. */
+  ariaLabel?: string
 }
 
 /**
@@ -38,13 +50,24 @@ export const PendingSubmitButton = clientEntry(
     let pending = false
 
     return () => {
-      let { children, pendingLabel, icon, stretch = true } = handle.props
+      let {
+        children,
+        pendingLabel,
+        icon,
+        stretch = true,
+        tone = 'primary',
+        size = 'md',
+        fullWidth = false,
+        ariaLabel,
+      } = handle.props
       let label = pending ? (pendingLabel ?? `${children}…`) : children
       return (
         <button
           type="submit"
+          aria-label={ariaLabel}
           mix={[
-            button({ tone: 'primary' }),
+            button({ tone, size }),
+            fullWidth ? fullWidthStyle : undefined,
             on('rmx:navigation', async (event, signal) => {
               pending = true
               void handle.update()

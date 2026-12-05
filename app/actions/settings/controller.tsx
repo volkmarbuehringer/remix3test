@@ -38,10 +38,11 @@ import { sendAccountDeletionEmail } from '../../utils/send-email.ts'
 import { input } from '../../ui/mixins/input.ts'
 import { CsrfTokenInput } from '../../ui/csrf-token-input.tsx'
 import { PasswordToggle } from '../../ui/password-toggle.browser.tsx'
+import { PendingSubmitButton } from '../../ui/pending-submit.browser.tsx'
 import { PageSizeCustomInput, PageSizeSelect } from '../../ui/page-size-control.tsx'
 import { buttonLink } from '../../ui/theme/button.ts'
 import { segmentedButton } from '../../ui/mixins/segmented.ts'
-import { flashSuccess } from '../../utils/flash.ts'
+import { flashError, flashSuccess } from '../../utils/flash.ts'
 import { logEvent } from '../../utils/log-event.ts'
 
 const changePasswordLimiter = createRateLimiter({ windowMs: 15_000, perUser: true, maxAttempts: 5 })
@@ -210,6 +211,8 @@ export default createController(routes.settings, {
           if (parsed.success) {
             session.set('pageSize', parsed.value.pageSize)
             flashSuccess(session, 'Einträge pro Seite gespeichert.')
+          } else {
+            flashError(session, parsed.issues[0]?.message ?? 'Ungültige Einträge pro Seite.')
           }
         }
         return redirect(`${routes.settings.index.href()}?tab=display`, 303)
@@ -558,9 +561,9 @@ function SettingsTabs(handle: Handle<SettingsPageProps>) {
                     <span>Eigene Größe</span>
                     <PageSizeCustomInput id="page-size-custom" />
                   </label>
-                  <button type="submit" mix={submitButton} aria-label="Anzeige speichern">
+                  <PendingSubmitButton size="lg" stretch={false} ariaLabel="Anzeige speichern">
                     Speichern
-                  </button>
+                  </PendingSubmitButton>
                 </div>
               </form>
             </div>
@@ -619,9 +622,9 @@ function SettingsTabs(handle: Handle<SettingsPageProps>) {
                     errorId="confirm-password-error"
                   />
 
-                  <button type="submit" mix={submitButton} aria-label="Passwort speichern">
+                  <PendingSubmitButton size="lg" ariaLabel="Passwort speichern">
                     Speichern
-                  </button>
+                  </PendingSubmitButton>
                 </div>
               </form>
             </div>
@@ -672,9 +675,9 @@ function SettingsTabs(handle: Handle<SettingsPageProps>) {
                     />
                     <span>Ich möchte mein Konto dauerhaft löschen</span>
                   </label>
-                  <button type="submit" mix={deleteButtonCss}>
+                  <PendingSubmitButton tone="danger" size="lg">
                     Konto dauerhaft löschen
-                  </button>
+                  </PendingSubmitButton>
                 </div>
               </form>
             </div>
@@ -979,61 +982,10 @@ const hintTextCss = css({
   margin: '0 0 1rem',
 })
 
-const submitButton = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  justifySelf: 'start',
-  minHeight: '44px',
-  padding: '0.5rem 1.5rem',
-  fontSize: theme.fontSize.sm,
-  fontWeight: theme.fontWeight.semibold,
-  color: 'white',
-  background: theme.colors.action.primary.background,
-  border: 'none',
-  borderRadius: theme.radius.md,
-  cursor: 'pointer',
-  transition: 'opacity 150ms ease',
-  '&:hover': {
-    opacity: 0.9,
-  },
-  '&:disabled': {
-    opacity: 0.5,
-    cursor: 'not-allowed',
-  },
-  '@media (max-width: 768px)': {
-    padding: '0.35rem 1rem',
-  },
-})
-
 const warningTextCss = css({
   color: theme.colors.action.danger.border,
   fontSize: theme.fontSize.xs,
   margin: '0 0 1rem',
-})
-
-const deleteButtonCss = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  justifySelf: 'start',
-  minHeight: '44px',
-  padding: '0.5rem 1.5rem',
-  fontSize: theme.fontSize.sm,
-  fontWeight: theme.fontWeight.semibold,
-  color: 'white',
-  background: theme.colors.action.danger.background,
-  border: 'none',
-  borderRadius: theme.radius.md,
-  cursor: 'pointer',
-  transition: 'opacity 150ms ease',
-  '&:hover': {
-    opacity: 0.9,
-  },
-  '&:disabled': {
-    opacity: 0.5,
-    cursor: 'not-allowed',
-  },
 })
 
 const confirmLabelCss = css({

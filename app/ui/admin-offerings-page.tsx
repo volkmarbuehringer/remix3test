@@ -846,6 +846,9 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
                     filter={filter ?? ''}
                     period={period ?? ''}
                     status={status ?? ''}
+                    formValues={formValues}
+                    fieldErrors={fieldErrors}
+                    formError={formError}
                   />
                 ) : addWeek ? (
                   <AdminOfferingsWeekPage
@@ -855,6 +858,9 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
                     filter={filter ?? ''}
                     period={period ?? ''}
                     status={status ?? ''}
+                    formValues={formValues}
+                    fieldErrors={fieldErrors}
+                    formError={formError}
                   />
                 ) : null}
               </div>

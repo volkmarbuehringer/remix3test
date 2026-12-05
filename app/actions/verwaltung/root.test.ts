@@ -281,7 +281,7 @@ describe('Verwaltung Dashboard', () => {
       )
     })
 
-    it('ignores an unknown page key', async () => {
+    it('ignores an unknown page key but reports it', async () => {
       let auth = await freshAdmin()
 
       let response = await pageSizePost(auth, {
@@ -295,6 +295,25 @@ describe('Verwaltung Dashboard', () => {
       let sid = await readSessionId(auth.cookie)
       let session = await sessionStorage.read(sid)
       assert.equal(session?.get('pageSizes'), undefined, 'unknown keys are not stored')
+      assert.ok(session?.get('error'), 'unknown keys must not fail silently')
+    })
+
+    it('reports an invalid page size instead of silently ignoring it', async () => {
+      let auth = await freshAdmin()
+
+      let response = await pageSizePost(auth, {
+        _action: 'page-size',
+        pageKey: 'verwaltung.offerings',
+        pageSize: '999',
+        returnTo: '/verwaltung/offerings',
+      })
+      assert.equal(response.status, 303)
+
+      let sid = await readSessionId(auth.cookie)
+      let session = await sessionStorage.read(sid)
+      let err = session?.get('error') as string | undefined
+      assert.ok(err?.includes('Ganze Zahl zwischen'), 'the schema message must be flashed')
+      assert.equal(session?.get('pageSizes'), undefined, 'the invalid size must not be stored')
     })
   })
 })

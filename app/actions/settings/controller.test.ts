@@ -10,6 +10,7 @@ import { db, initializeAppDatabase } from '../../db.ts'
 import { pool } from '../../../test/pool.ts'
 import { hashPassword } from '../../utils/password-hash.ts'
 import { hashToken } from '../../utils/api-token.ts'
+import { readSessionId, sessionStorage } from '../../middleware/session.ts'
 
 const BASE = 'https://remix.run'
 
@@ -350,6 +351,28 @@ describe('Settings controller', () => {
         location === routes.settings.index.href() + '?tab=display',
         'should keep the display tab active after saving',
       )
+    })
+
+    it('reports an invalid page size instead of silently ignoring it', async () => {
+      let session = await createAuthCookieWithCsrfForUser(testUserEmail)
+      if (!session) throw new Error('Could not create auth session')
+
+      let response = await router.fetch(`${BASE}${routes.settings.action.href()}`, {
+        method: 'POST',
+        headers: { Cookie: session.cookie },
+        body: new URLSearchParams({
+          _action: 'set-page-size',
+          pageSize: '999',
+          _csrf: session.csrfToken,
+        }),
+        redirect: 'manual',
+      })
+
+      assert.equal(response.status, 303)
+      let rawSid = await readSessionId(session.cookie)
+      let stored = await sessionStorage.read(rawSid)
+      let err = stored?.get('error') as string | undefined
+      assert.ok(err?.includes('Ganze Zahl zwischen'), 'the schema message must be flashed')
     })
 
     it('saves a custom page size from the free-form input', async () => {

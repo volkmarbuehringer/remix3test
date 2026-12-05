@@ -19,6 +19,9 @@ interface AdminOfferingsWeekPageProps {
   filter: string
   period?: string
   status?: string
+  formValues?: Record<string, string> | undefined
+  fieldErrors?: Record<string, string> | undefined
+  formError?: string | undefined
 }
 
 function weekDateRange(year: number, week: number): string {
@@ -37,10 +40,20 @@ const noteStyle = css({
   lineHeight: '1.4',
 })
 
+const inlineErrorStyle = css({
+  fontSize: theme.fontSize.xs,
+  color: theme.colors.action.danger.background,
+})
+
 export function AdminOfferingsWeekPage(handle: Handle<AdminOfferingsWeekPageProps>) {
   return () => {
-    let { offset, sort, order, filter, period, status } = handle.props
+    let { offset, sort, order, filter, period, status, formValues, fieldErrors, formError } =
+      handle.props
     let years = Array.from({ length: 5 }, (_, i) => 2026 + i)
+    let selectedYear = Number(formValues?.year ?? years[0])
+    let selectedWeek = Number(formValues?.week ?? 0)
+    let yearError = fieldErrors?.year
+    let weekError = fieldErrors?.week
 
     return (
       <div mix={panelEntrance}>
@@ -56,6 +69,11 @@ export function AdminOfferingsWeekPage(handle: Handle<AdminOfferingsWeekPageProp
             </div>
 
             <div mix={table.panelBody}>
+              {formError ? (
+                <p role="alert" mix={table.errorBanner}>
+                  {formError}
+                </p>
+              ) : null}
               <div mix={noteStyle}>
                 Erzeugt Angebote für alle Ressourcen mit Konfiguration. Feiertage werden automatisch
                 übersprungen. Ohne Konfigurationen?{' '}
@@ -82,14 +100,21 @@ export function AdminOfferingsWeekPage(handle: Handle<AdminOfferingsWeekPageProp
                   id="aw-year"
                   name="year"
                   required
+                  aria-invalid={yearError ? true : undefined}
+                  aria-describedby={yearError ? 'aw-year-error' : undefined}
                   mix={[input.base, input.focus, table.select]}
                 >
                   {years.map((y) => (
-                    <option key={y} value={y}>
+                    <option key={y} value={y} selected={y === selectedYear}>
                       {y}
                     </option>
                   ))}
                 </select>
+                {yearError ? (
+                  <span id="aw-year-error" role="alert" mix={inlineErrorStyle}>
+                    {yearError}
+                  </span>
+                ) : null}
               </div>
 
               {/* Week */}
@@ -101,9 +126,11 @@ export function AdminOfferingsWeekPage(handle: Handle<AdminOfferingsWeekPageProp
                   id="aw-week"
                   name="week"
                   required
+                  aria-invalid={weekError ? true : undefined}
+                  aria-describedby={weekError ? 'aw-week-error' : undefined}
                   mix={[input.base, input.focus, table.select]}
                 >
-                  <option value="" disabled selected>
+                  <option value="" disabled selected={!selectedWeek}>
                     Woche auswählen...
                   </option>
                   {years.map((y) => {
@@ -111,13 +138,23 @@ export function AdminOfferingsWeekPage(handle: Handle<AdminOfferingsWeekPageProp
                     return Array.from({ length: max }, (_, i) => {
                       let w = i + 1
                       return (
-                        <option key={`${y}-${w}`} value={w} data-year={y}>
+                        <option
+                          key={`${y}-${w}`}
+                          value={w}
+                          data-year={y}
+                          selected={w === selectedWeek && y === selectedYear}
+                        >
                           KW {w} — {weekDateRange(y, w)}
                         </option>
                       )
                     })
                   })}
                 </select>
+                {weekError ? (
+                  <span id="aw-week-error" role="alert" mix={inlineErrorStyle}>
+                    {weekError}
+                  </span>
+                ) : null}
               </div>
 
               <div mix={table.actions}>

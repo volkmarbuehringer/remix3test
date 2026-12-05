@@ -581,6 +581,39 @@ describe('Admin Resources Controller', () => {
       assert.ok(err?.includes('Eintrag nicht gefunden'), 'flash error should be set')
     })
 
+    it('checks the row before validation when updating a not-found row', async () => {
+      // Guide 09: existence comes before parsing, so a missing row is a
+      // not-found PRG even when the submitted body is also invalid. Before the
+      // fix this returned 400 with an invisible field error (no edit panel).
+      let body = new URLSearchParams({
+        name: 'x',
+        description: '',
+        capabilities: '',
+        _csrf: adminCsrfToken,
+        _offset: '',
+        _sort: '',
+        _order: '',
+        _filter: '',
+      })
+      let response = await router.fetch(`${BASE}/verwaltung/resources/9999999`, {
+        method: 'PUT',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': adminCsrfToken,
+        },
+        body: body.toString(),
+      })
+      assert.equal(response.status, 303, 'not-found wins over validation')
+      let location = response.headers.get('Location') || ''
+      assert.ok(location.startsWith('/verwaltung/resources'), 'should redirect to the grid list')
+
+      let rawSid = await readSessionId(adminCookie)
+      let session = await sessionStorage.read(rawSid)
+      let err = session.get('error') as string | undefined
+      assert.ok(err?.includes('Eintrag nicht gefunden'), 'flash error should be set')
+    })
+
     it('redirects with a flash error for a non-numeric id (int4 guard)', async () => {
       let body = new URLSearchParams({
         title: 'Invalid id update',
