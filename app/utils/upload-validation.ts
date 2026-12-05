@@ -15,6 +15,16 @@ export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 /** Maximum number of files accepted in one upload request. */
 export const MAX_UPLOAD_FILES = 20
 
+/**
+ * Whole multipart body budget for one upload request: every allowed file plus
+ * multipart framing overhead (part headers and boundaries). The parser's own
+ * default is `maxFiles * maxFileSize` plus 1 MiB; keep the explicit cap in step
+ * with it so a full batch of maximum-size files is not rejected for its
+ * framing. Shared by the buffered and streaming parsers so their caps cannot
+ * drift apart.
+ */
+export const MAX_UPLOAD_REQUEST_BYTES = MAX_UPLOAD_FILES * MAX_UPLOAD_BYTES + 1024 * 1024
+
 export const ALLOWED_EXTENSIONS = new Set([
   '.jpg',
   '.jpeg',

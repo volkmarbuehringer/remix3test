@@ -3,6 +3,11 @@ import * as assert from 'remix/assert'
 
 import { router } from '../test-router.ts'
 import { MAX_FORM_BODY_BYTES } from './uploads.ts'
+import {
+  MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_FILES,
+  MAX_UPLOAD_REQUEST_BYTES,
+} from '../utils/upload-validation.ts'
 
 const BASE = 'https://remix.run'
 
@@ -43,5 +48,30 @@ describe('uploadFormData malformed multipart handling', () => {
 
     assert.equal(response.status, 413)
     assert.equal(await response.text(), 'Anfrage zu groß.')
+  })
+
+  it('answers a too-long multipart part header with a 400, not 413', async () => {
+    let boundary = 'x'
+    let pad = 'a'.repeat(9000)
+    let body =
+      `--${boundary}\r\n` +
+      `Content-Disposition: form-data; name="email"; X-Pad="${pad}"\r\n` +
+      `\r\n` +
+      'user@example.com\r\n' +
+      `--${boundary}--\r\n`
+    let response = await router.fetch(`${BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+      body,
+    })
+
+    assert.equal(response.status, 400, 'a part-header limit is a malformed request')
+    assert.ok((await response.text()).includes('Ungültige Formulardaten'))
+  })
+
+  it('keeps a multipart framing budget above the bare file bytes', () => {
+    // Guide 11 §"Limit upload size": the whole-body default is
+    // `maxFiles * maxFileSize` plus 1 MiB for part headers and boundaries.
+    assert.equal(MAX_UPLOAD_REQUEST_BYTES, MAX_UPLOAD_FILES * MAX_UPLOAD_BYTES + 1024 * 1024)
   })
 })

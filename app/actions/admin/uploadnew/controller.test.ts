@@ -276,6 +276,12 @@ describe('Admin UploadNew controller (filesystem bytes + DB metadata)', () => {
     assert.equal(download.status, 200)
     assert.equal(download.headers.get('Content-Type'), 'image/png')
     assert.match(download.headers.get('Content-Disposition') ?? '', /^attachment;/)
+    assert.equal(
+      download.headers.get('Cache-Control'),
+      'private, no-cache',
+      'signed-in-only files must not be stored by shared caches',
+    )
+    assert.equal(download.headers.get('X-Content-Type-Options'), 'nosniff')
     let bytes = Buffer.from(await download.arrayBuffer())
     assert.ok(bytes.equals(PNG_BYTES), 'the download should return the stored bytes')
   })

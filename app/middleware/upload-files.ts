@@ -23,6 +23,7 @@ import { getCurrentUserSafely } from '../utils/context.ts'
 import {
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_FILES,
+  MAX_UPLOAD_REQUEST_BYTES,
   extensionOf,
   formatBytes,
   normalizeMimeType,
@@ -111,9 +112,10 @@ export function createUploadFilesParser(): Middleware<{
   return formData({
     uploadHandler: storeUploadedFile,
     maxFileSize: MAX_UPLOAD_BYTES,
-    // The parser's default is `maxFiles * maxFileSize + 1 MiB`, so make the
-    // request bound explicit instead of inheriting a ~1 GiB implicit limit.
-    maxTotalSize: MAX_UPLOAD_FILES * MAX_UPLOAD_BYTES,
+    // The parser's default is `maxFiles * maxFileSize + 1 MiB`; keep the same
+    // whole-body budget as the buffered route so multipart framing does not
+    // reject a full batch of maximum-size files.
+    maxTotalSize: MAX_UPLOAD_REQUEST_BYTES,
     maxFiles: MAX_UPLOAD_FILES,
   })
 }

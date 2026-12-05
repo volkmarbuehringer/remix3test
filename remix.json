@@ -12,7 +12,26 @@
       "app/ui/**",
       "app/assets/**",
       "app/routes.ts",
-      "app/utils/**"
+      // Browser-shared utilities only. Never `app/utils/**`: guide 11 treats
+      // allowFiles as a security boundary, and a broad glob exposed every
+      // server utility (secrets, password hashing, API tokens). The fitness
+      // test app/asset-boundary.test.ts derives this list from the real
+      // browser graph and fails on a missing or over-broad util.
+      "app/utils/appointment.ts",
+      "app/utils/appointtype-drag.ts",
+      "app/utils/date-utils.ts",
+      "app/utils/frame-transition.ts",
+      "app/utils/frame-utils.ts",
+      "app/utils/grid-state.ts",
+      "app/utils/ids.ts",
+      "app/utils/lists-keyboard.ts",
+      "app/utils/markdown.ts",
+      "app/utils/math.ts",
+      "app/utils/message-limits.ts",
+      "app/utils/motion.ts",
+      "app/utils/scroll-lock.ts",
+      "app/utils/upload-selection.ts",
+      "app/utils/upload-validation.ts"
     ],
     "allowPackages": ["@remix-run/ui", "remix"],
     "denyFiles": ["app/**/*.server.*", "app/**/*.test.*"]

@@ -1134,6 +1134,7 @@ describe('Admin Uploads controller', () => {
     let disposition = ContentDisposition.from(response.headers.get('Content-Disposition'))
     assert.equal(disposition.type, 'attachment')
     assert.equal(disposition.filename, 'uplctl-download.txt')
+    assert.equal(response.headers.get('X-Content-Type-Options'), 'nosniff')
     assert.equal(await response.text(), content.toString())
 
     let etag = response.headers.get('ETag')
@@ -1152,6 +1153,23 @@ describe('Admin Uploads controller', () => {
     assert.equal(partial.status, 206)
     assert.equal(partial.headers.get('Content-Range'), `bytes 0-3/${content.byteLength}`)
     assert.equal(await partial.text(), '0123')
+
+    // The app opts text downloads into ranges (guide 11 §"Send stored and
+    // on-disk files" defaults them off for compressible types so compression
+    // still applies). Pin the trade-off: a range-enabled response is not
+    // compressed, so the 206 body stays the exact byte window.
+    let compressedRange = await router.fetch(url, {
+      headers: { Cookie: session.cookie, 'Accept-Encoding': 'gzip', Range: 'bytes=0-3' },
+    })
+    assert.equal(compressedRange.status, 206)
+    assert.equal(compressedRange.headers.get('Content-Encoding'), null)
+    assert.equal(await compressedRange.text(), '0123')
+
+    let compressedFull = await router.fetch(url, {
+      headers: { Cookie: session.cookie, 'Accept-Encoding': 'gzip' },
+    })
+    assert.equal(compressedFull.headers.get('Content-Encoding'), null)
+    assert.equal(await compressedFull.text(), content.toString())
 
     let unsatisfiable = await router.fetch(url, {
       headers: { Cookie: session.cookie, Range: 'bytes=-0' },

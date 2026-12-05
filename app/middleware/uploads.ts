@@ -13,6 +13,7 @@ import { routes } from '../routes.ts'
 import {
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_FILES,
+  MAX_UPLOAD_REQUEST_BYTES,
   UPLOAD_TOO_LARGE_MESSAGE,
   normalizeMimeType,
   validateUploadMetadata,
@@ -31,9 +32,6 @@ export { uploadLimitErrorCode }
  * a few KiB, so 64 MiB is a generous ceiling.
  */
 export const MAX_FORM_BODY_BYTES = 64 * 1024 * 1024
-
-/** Upload action budget: every allowed file plus multipart framing overhead. */
-const MAX_UPLOAD_REQUEST_BYTES = MAX_UPLOAD_FILES * MAX_UPLOAD_BYTES + 1024 * 1024
 
 /** A request body that the global form parser would read (method + media type). */
 function isFormRequest(request: Request): boolean {
@@ -281,10 +279,16 @@ export function uploadFormData(): Middleware<{
           return redirect(`${indexUrl}?uploadError=${code}`, 303)
         }
       }
-      // A size cap on a non-upload form is a client error, not a malformed body.
-      // `uploadLimitErrorCode` maps every parser limit error the vendor throws.
-      if (uploadLimitErrorCode(error) != null) {
-        return payloadTooLargeResponse()
+      // A limit error on a non-upload form is a client error, not a malformed
+      // body. `uploadLimitErrorCode` maps every parser limit error the vendor
+      // throws. Guide 11 §"Limit upload size" classifies a file/total size cap
+      // as 413, while too many files/parts or an oversized part header is a
+      // malformed request (400).
+      let limitCode = uploadLimitErrorCode(error)
+      if (limitCode != null) {
+        return limitCode === 'file_too_large' || limitCode === 'total_too_large'
+          ? payloadTooLargeResponse()
+          : invalidFormDataResponse()
       }
       // `parseFormData()` wraps an invalid multipart stream in a
       // `FormDataParseError` (the underlying `MultipartParseError` is its
