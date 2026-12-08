@@ -1,4 +1,5 @@
 import * as assert from 'remix/assert'
+import { FastResponse } from 'remix/node-fetch-server'
 import { afterEach, describe, it } from 'remix/test'
 
 import { router } from '../../test-router.ts'
@@ -19,6 +20,14 @@ describe('metrics endpoint', () => {
     let response = await router.fetch(METRICS_URL)
 
     assert.equal(response.status, 200)
+    assert.ok(response instanceof FastResponse, 'metrics uses the direct-write path on Node')
+    assert.equal(
+      response.headers.get('Set-Cookie'),
+      null,
+      'a scrape must not mint a session cookie',
+    )
+    assert.ok(response.headers.get('Content-Security-Policy'), 'the direct-write path keeps CSP')
+    assert.ok(response.headers.get('X-Request-Id'), 'the direct-write path keeps the request id')
     assert.match(response.headers.get('Content-Type') ?? '', /text\/plain/)
     let body = await response.text()
     assert.match(body, /# TYPE http_requests_total counter/)

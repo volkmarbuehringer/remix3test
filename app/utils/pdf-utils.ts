@@ -4,6 +4,8 @@ import pdfmake from 'pdfmake'
 import type { TDocumentDefinitions } from 'pdfmake/interfaces.js'
 import { SuperHeaders } from 'remix/headers'
 
+import { fastResponse } from './fast-response.ts'
+
 let initialized = false
 
 function ensureFonts() {
@@ -39,7 +41,9 @@ export async function generatePdfBuffer(docDef: TDocumentDefinitions): Promise<B
 /**
  * Wrap a PDF buffer as an attachment-download Response with the standard
  * headers (Content-Type, Content-Disposition, Content-Length, nosniff) used
- * by the PDF export routes.
+ * by the PDF export routes. Returns a `FastResponse` so Node's `serve()` writes
+ * the bytes directly; the Bun entry materializes it before `Bun.serve()` (see
+ * `app/utils/bun-response.ts`).
  *
  * Exports are generated per request from session-scoped rows (owner filters,
  * admin views) and their URL carries no user identity, so a shared cache must
@@ -53,6 +57,6 @@ export function pdfAttachmentResponse(buffer: Buffer, filename: string): Respons
   headers.contentDisposition = { type: 'attachment', filename }
   headers.contentLength = buffer.length
   headers.set('X-Content-Type-Options', 'nosniff')
-  headers.set('Cache-Control', 'private, no-store')
-  return new Response(new Uint8Array(buffer), { headers })
+  headers.set('Cache-Control', 'private, no-store, no-transform')
+  return fastResponse(new Uint8Array(buffer), { headers })
 }

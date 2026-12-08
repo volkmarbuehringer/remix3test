@@ -2,7 +2,7 @@
 
 **Source:** consolidated from `remix3-bun-runtime` notes (entrypoint, MIME, pnpm shim, runner, SSR signal, TS scoping, validation)
 
-**Extracted:** 2026-09-19; last vendor re-check 2026-11-11; re-pinned 2026-12-05 at preview release `v0.0.20261208-main-f2e79b36` / source `f2e79b36` (no Bun-specific delta; Bun 1.4.4)
+**Extracted:** 2026-09-19; last vendor re-check 2026-12-08; re-pinned 2026-12-08 at preview release `v0.0.20261208-main-f2e79b36` / source `f2e79b36` (Bun 1.4.5)
 **Context:** Running this app under Bun (`server.bun.ts`, `test:bun`) and the Node/Bun divergences that don't show up in the Node suite.
 
 ## Entrypoint shares the router and handler
@@ -19,11 +19,33 @@ const server = Bun.serve({
     : {}),
   fetch(request, runtime) {
     return handleRequest(request, runtime.requestIP(request)?.address ?? '')
+      .then(toBunCompatibleResponse)
   },
 })
 ```
 
 `server.requestIP()` is the TCP socket address, so `X-Client-Ip` stays unspoofable (see `security-gotchas` → `references/two-tier-ip-trust-model.md`). Bun auto-loads `.env` — no `--env-file` flag.
+
+## `FastResponse` must be materialized at the Bun boundary
+
+`FastResponse` from `remix/node-fetch-server` (#12510) inherits `Response.prototype`, so `instanceof Response` is true, but `Bun.serve()` rejects the wrapper:
+
+```
+error: Expected a Response object, but received 'FastResponse { ... }'
+```
+
+Bun then serves its development fallback page with status 200. Node's `serve()` writes `FastResponse` directly, so keep `FastResponse` in the route helpers (PDF downloads, `/metrics`) and adapt only at the Bun entry via `app/utils/bun-response.ts`:
+
+```ts
+export function toBunCompatibleResponse(response: Response): Response {
+  if (!(response instanceof FastResponse)) return response
+  return new Response(response.body, response)
+}
+```
+
+`new Response(response.body, response)` materializes the lazy native response and preserves status, headers, and streaming. Guarded by `app/utils/bun-response.test.ts`; `server-startup.test.ts` fetches `/metrics` through the Bun entry under `npm run test:bun`.
+
+Node-side, `securityHeaders()`, `fastResponseCsp()`, and `requestId()` mutate a `FastResponse`'s headers in place instead of rebuilding it, and `/metrics` also bypasses `session()`/`loadAuth()`/`skipCsrf()` through `exceptMetrics()`: the session middleware rebuilds any response whose `Set-Cookie` it appends, which would materialize the wrapper before either server entry sees it.
 
 ## Shutdown must mirror the Node entry
 

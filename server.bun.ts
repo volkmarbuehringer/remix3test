@@ -7,6 +7,7 @@ import * as fs from 'node:fs'
 import { assetServer } from './app/assets.ts'
 import { createNewappRouter } from './app/router.ts'
 import { initializeAppDatabase, closeAppDatabase } from './app/db.ts'
+import { toBunCompatibleResponse } from './app/utils/bun-response.ts'
 import { createServerHandler, renderServerError } from './app/utils/server-handler.ts'
 import { configuredPublicOrigin } from './app/utils/public-origin.ts'
 import { multiInstanceWarning } from './app/utils/multi-instance.ts'
@@ -72,11 +73,11 @@ const server = Bun.serve({
     // requestIP() is the TCP socket address, so X-Client-Ip stays unspoofable
     // (mirrors the Node entry's serve() client.address).
     let clientIp = runtime.requestIP(request)?.address ?? ''
-    return handleRequest(request, clientIp).catch((error) => {
+    return handleRequest(request, clientIp).then(toBunCompatibleResponse, (error) => {
       if (!(request.signal.aborted && error === request.signal.reason)) {
         console.error(error)
       }
-      return renderServerError()
+      return toBunCompatibleResponse(renderServerError())
     })
   },
 })

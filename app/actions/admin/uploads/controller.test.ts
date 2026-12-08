@@ -1509,8 +1509,8 @@ describe('Admin Uploads controller', () => {
     assert.equal(buffer.subarray(0, 4).toString('latin1'), '%PDF')
     assert.equal(
       response.headers.get('Cache-Control'),
-      'private, no-store',
-      'the owner-scoped export must not be stored by shared caches',
+      'private, no-store, no-transform',
+      'the owner-scoped export must not be stored or transformed',
     )
   })
 

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 
 import { createContextKey, type Middleware } from 'remix/router'
 
+import { isFastResponse } from '../utils/fast-response.ts'
+
 /**
  * Per-request correlation id. Read it with `context.get(RequestId)` or the
  * `context.requestId` property; `getRequestId(request)` is available to code
@@ -41,6 +43,10 @@ export function requestId(): Middleware<{
     context.set(RequestId, id, { property: 'requestId' })
 
     let response = await next()
+    if (isFastResponse(response)) {
+      response.headers.set('X-Request-Id', id)
+      return response
+    }
     let headers = new Headers(response.headers)
     headers.set('X-Request-Id', id)
     return new Response(response.body, {

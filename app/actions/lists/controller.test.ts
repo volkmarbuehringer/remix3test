@@ -1,5 +1,6 @@
 import { describe, it, before } from 'remix/test'
 import * as assert from 'remix/assert'
+import { FastResponse } from 'remix/node-fetch-server'
 
 import { db, initializeAppDatabase } from '../../db.ts'
 import { LIST_ITEM_LABEL_MAX_CHARS } from '../../data/lists.ts'
@@ -296,8 +297,11 @@ describe('Lists controller', () => {
         headers: { Cookie: userCookie },
       })
       assert.equal(response.status, 200)
+      assert.ok(response instanceof FastResponse, 'PDF downloads use the direct-write path')
+      assert.ok(response.headers.get('Content-Security-Policy'), 'the direct-write path keeps CSP')
+      assert.ok(response.headers.get('X-Request-Id'), 'the direct-write path keeps the request id')
       assert.equal(response.headers.get('Content-Type'), 'application/pdf')
-      assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+      assert.equal(response.headers.get('Cache-Control'), 'private, no-store, no-transform')
       assert.ok((response.headers.get('Content-Disposition') ?? '').includes(`liste-${id}-`))
       let bytes = new Uint8Array(await response.arrayBuffer())
       assert.equal(String.fromCharCode(...bytes.subarray(0, 4)), '%PDF')

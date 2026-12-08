@@ -59,6 +59,36 @@ Guide 03 describes the portable path and the middleware contract, but this app a
 - Guide §"Middleware ordering" and §"Common middleware: form-data, render, static files, compression, logging" state the ordering rule: a response wrapper must run before the early response it should wrap, so `compression()` must precede `staticFiles()`. The middleware negotiates `br`, `gzip`, `deflate` from `Accept-Encoding` and skips already-compressed responses, responses that advertise range support (`Accept-Ranges: bytes`), non-compressible MIME types, and bodies below the threshold (default 1024 bytes, enforced only when `Content-Length` is present) — see `node_modules/remix/src/compression-middleware/README.md`.
 - App seam: the root chain follows the guide — `securityHeaders()` → `csp()` → `compression()` → `staticFiles('./public', { index: false, cacheControl: … })` (`app/middleware/root.ts:63-90`). The vendor `csp()` sits between them so static responses still get the policy/nonce; `securityHeaders()` owns the non-CSP hardening headers and cache policy. Consequences: static responses are wrapped by `securityHeaders()`, `csp()`, and `compression()`; `.woff2` files are skipped by the already-compressed MIME guard, and `fonts.css` is text but at ~495 bytes it is below the default 1024-byte threshold, so the current file is **not** actually compressed. Raise the file above the threshold or pass `compression({ threshold })` before relying on compressing it. Requests that reach actions are also wrapped, because `compression()` sits before the session/database/render stack. Keep `compression()` above `staticFiles()` if you add large static text. The app uses the default compression options; `app/middleware/compression.test.ts` proves a real HTML response comes back `Content-Encoding: gzip` and gunzips to the document.
 
+### `FastResponse` and the middleware stack (2026-12-08)
+
+`FastResponse` (#12510) is only written directly by Node's `serve()`; `Bun.serve()` rejects the wrapper. The app uses it for PDF attachments (`app/utils/pdf-utils.ts`) and `/metrics` (`app/actions/metrics/controller.tsx`) through `app/utils/fast-response.ts` (`fastResponse()` / `isFastResponse()`; the cast bridges Bun's `Response.textStream` augmentation). Any outer middleware that rebuilds a response would materialize the wrapper:
+
+- `requestId()` and `securityHeaders()` set their headers on `FastResponse.headers` in place and return the same response.
+- `csp()` is configured with `filter: (response) => !isFastResponse(response)`; the inner `fastResponseCsp()` stamps the enforced + report-only policies in place.
+- `compression()` leaves the wrapper alone: metrics sets `Cache-Control: no-transform`, and PDF is non-compressible.
+- `session()` rebuilds only when it appends `Set-Cookie`. `/metrics` is bearer-token-only, so the root chain wraps `session()`, `loadAuth()`, and `skipCsrf()` in `exceptMetrics()` to avoid minting a session (and rebuilding the response) on every scrape. Auth-dependent routes keep the normal chain.
+- `server.bun.ts` materializes the wrapper with `toBunCompatibleResponse()` (`app/utils/bun-response.ts`) before `Bun.serve()`.
+
+Guards: `app/utils/{pdf-utils,bun-response}.test.ts`, `app/actions/metrics/controller.test.ts` (asserts `instanceof FastResponse`, CSP, request id, and no `Set-Cookie`), the PDF download route test in `app/actions/lists/controller.test.ts`, and `server-startup.test.ts` under both Node and Bun. Keep the `FastResponse` construction at the route helper, not at the server boundary: by then the body is already a native stream.
+
+### Conditional middleware without losing context typing
+
+Wrapping a context-providing middleware in a plain `Middleware` erases its context-transform type, so `context.session` / `context.auth` disappear from downstream controllers. Generic over the middleware's call signature and return `M` so the transform survives:
+
+```ts
+type MiddlewareHandler = (
+  context: Parameters<Middleware>[0],
+  next: Parameters<Middleware>[1],
+) => ReturnType<Middleware>
+
+function exceptPath<M extends MiddlewareHandler>(middleware: M, path: string): M {
+  return ((context, next) =>
+    context.url.pathname === path ? next() : middleware(context, next)) as M
+}
+```
+
+`exceptMetrics()` in `app/middleware/root.ts` uses this to skip `session()`, `loadAuth()`, and `skipCsrf()` for `/metrics`. Do not type the parameter as `Middleware` — its default transform is `readonly []`, and returning it drops the `Session`/`Auth` keys from `AppContext`; `Middleware<any>` also fails the repo's `no-explicit-any` lint. Typecheck is the guard.
+
 ### `logger()` and `context.logger(...)`
 
 - Guide §"Common middleware: form-data, render, static files, compression, logging": `logger()` logs the request and downstream response and provides `context.logger(...)`; put it first so early responses and `404`s are logged. The logger README documents the token `format` option, `colors`, a custom `log`, and `context.get(Logger)`.
@@ -69,8 +99,8 @@ Guide 03 describes the portable path and the middleware contract, but this app a
 
 - Guide §"Middleware ordering". Three scopes: router middleware (before route matching, every request), controller middleware (direct actions of one controller), and action middleware (one action); the full order is router, then controller, then action, then handler. Choose order by dependency and wrapping: provider before consumer, response-wrapper before the early response it wraps, work after a fast path that does not need it.
 - App chain: `createNewappMiddleware(cookie, storage)` in `app/middleware/root.ts:61-136` is the single router middleware tuple, built with `createMiddleware(...)` so its type survives. Order-dependent pairs the app relies on:
-  - `securityHeaders()` before `csp()`, `compression()`, and `staticFiles()` so static responses still carry the hardening headers and the CSP (`:63`–`:90`). `csp()` must come after `securityHeaders()` (it owns the nonce/policy) and before `compression()`/`staticFiles()` so those responses are stamped.
-  - `session(cookie, storage)` before `asyncContext()`, `loadDatabase()`, `loadAuth()`, and `skipCsrf()` (`:105`–`:122`).
+  - `securityHeaders()` before `csp()`, `compression()`, and `staticFiles()` so static responses still carry the hardening headers and the CSP (`:63`–`:90`). `csp()` must come after `securityHeaders()` (it owns the nonce/policy) and before `compression()`/`staticFiles()` so those responses are stamped. `fastResponseCsp()` runs immediately inside `csp()` for the FastResponse direct-write path.
+  - `session(cookie, storage)` before `asyncContext()`, `loadDatabase()`, `loadAuth()`, and `skipCsrf()` (`:105`–`:122`). `session`, `loadAuth`, and `skipCsrf` are wrapped in `exceptMetrics()` so `/metrics` stays sessionless.
   - `loadDatabase()` before `loadAuth()` (`:111` vs `:112`); `loadAuth` calls `context.get(databaseContext)` and throws `Expected database middleware before session auth scheme` if the DB was not set first (`app/middleware/auth.ts`).
   - `uploadClaimScope()`/`uploadFilesScope()` before `uploadFormData()` (`:114`/`:118` vs `:119`), and `uploadFormData()` before `methodOverride()` (`:120`), matching guide §"Common middleware: form-data, render, static files, compression, logging".
   - `methodOverride()` before `jsonBody()` and `skipCsrf()`; `skipCsrf()` must stay after `uploadFormData()` because `csrf()` reads the token from `context.get(FormData)`. The upload middleware itself performs pre-parse 401/403 checks because auth and request context now run earlier (`:105`–`:119`).

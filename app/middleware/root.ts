@@ -25,6 +25,7 @@ import { csp } from 'remix/middleware/csp'
 import { loadAssetEntry } from './asset-entry.ts'
 import {
   contentSecurityPolicy,
+  fastResponseCsp,
   reportOnlyContentSecurityPolicy,
   securityHeaders,
 } from './security-headers.ts'
@@ -35,6 +36,7 @@ import { frameRedirects } from './frame-redirect.ts'
 import { viewportClass } from './viewport-class.ts'
 import { adminAreaBoundary } from './admin-area.ts'
 import { getRequestId, requestId } from './request-id.ts'
+import { isFastResponse } from '../utils/fast-response.ts'
 import { getAuthState } from '../utils/context.ts'
 import { connectionIp, sourceIp } from '../utils/request-ip.ts'
 import { recordHttpRequest, recordRequestStart } from '../utils/metrics.ts'
@@ -127,6 +129,24 @@ export function requestLogger(): Middleware<{
   }
 }
 
+/**
+ * Metrics scrapes are bearer-token authenticated and must not mint a session
+ * per scrape. The vendor session middleware rebuilds the response to append a
+ * `Set-Cookie`, which would materialize the `/metrics` FastResponse; skipping
+ * the session, auth, and CSRF middlewares keeps the direct-write path and
+ * avoids a session-storage write per scrape. The metrics controller still
+ * enforces its own token.
+ */
+type MiddlewareHandler = (
+  context: Parameters<Middleware>[0],
+  next: Parameters<Middleware>[1],
+) => ReturnType<Middleware>
+
+function exceptMetrics<M extends MiddlewareHandler>(middleware: M): M {
+  return ((context, next) =>
+    context.url.pathname === '/metrics' ? next() : middleware(context, next)) as M
+}
+
 export function createNewappMiddleware(cookie: Cookie, storage: SessionStorage) {
   return createMiddleware(
     requestId(),
@@ -135,15 +155,17 @@ export function createNewappMiddleware(cookie: Cookie, storage: SessionStorage) 
     // Vendor CSP middleware owns the request nonce and policy. `render()`
     // inherits the nonce for generated import maps, module preloads, and CSS
     // mixin styles, and internal frame requests inherit it before child
-    // handlers run. `filter: () => true` preserves the previous behavior of
-    // stamping the CSP on non-HTML responses too.
+    // handlers run. Non-HTML responses keep the policy too.
     csp({
       policy: contentSecurityPolicy,
       // Trusted Types rollout: report-only until the vendor runtime can emit
       // TrustedHTML. Violations land on /csp-reports.
       reportOnlyPolicy: reportOnlyContentSecurityPolicy,
-      filter: () => true,
+      // `FastResponse` carries its policy from `fastResponseCsp()` instead;
+      // rebuilding it here would materialize the direct-write wrapper.
+      filter: (response) => !isFastResponse(response),
     }),
+    fastResponseCsp(),
     compression(),
     // Root-served static files (self-hosted fonts under `public/`). Runs after
     // `securityHeaders()`/`csp()` so static responses still get the headers, and
@@ -179,14 +201,14 @@ export function createNewappMiddleware(cookie: Cookie, storage: SessionStorage) 
     // uploadFormData() can reject unauthenticated multipart requests before a
     // single byte is parsed or stored. The parser still runs before route-level
     // requireAuth(), so upload ownership is claimed in the action afterwards.
-    session(cookie, storage),
+    exceptMetrics(session(cookie, storage)),
     // Mirrors the client's layout breakpoint from the `viewport` cookie into the
     // session, so the page-size resolution can pick a phone-sized default.
     // Must run after session() — it writes to the session.
     viewportClass(),
     asyncContext(),
     loadDatabase(),
-    loadAuth(),
+    exceptMetrics(loadAuth()),
     mailer(),
     uploadClaimScope(),
     // Per-request scope for the filesystem streaming handler (see
@@ -196,7 +218,7 @@ export function createNewappMiddleware(cookie: Cookie, storage: SessionStorage) 
     uploadFormData(),
     methodOverride(),
     jsonBody({ maxSize: 256 * 1024 }),
-    skipCsrf(),
+    exceptMetrics(skipCsrf()),
     loadAssetEntry(),
     // Guide ch. 6: the server renderer's onError is the reporting hook for
     // render errors on document and browser-initiated frame requests. The

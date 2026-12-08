@@ -4,6 +4,7 @@ import { createAction } from 'remix/router'
 
 import { envString, isProductionEnv } from '../../config.ts'
 import { system } from '../../routes.ts'
+import { fastResponse } from '../../utils/fast-response.ts'
 import { renderMetrics } from '../../utils/metrics.ts'
 
 /**
@@ -33,10 +34,11 @@ export default createAction(system.metrics, {
       })
     }
 
-    return new Response(renderMetrics(), {
+    return fastResponse(renderMetrics(), {
       headers: {
         'Content-Type': 'text/plain; version=0.0.4; charset=utf-8',
-        'Cache-Control': 'no-store',
+        // `no-transform` keeps `compression()` from rebuilding the response.
+        'Cache-Control': 'no-store, no-transform',
       },
     })
   },

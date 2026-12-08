@@ -1,9 +1,15 @@
+import { FastResponse } from 'remix/node-fetch-server'
 import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 
 import { pdfAttachmentResponse } from './pdf-utils.ts'
 
 describe('pdfAttachmentResponse', () => {
+  it('returns a direct-write FastResponse on Node', () => {
+    let response = pdfAttachmentResponse(Buffer.from('%PDF-test-bytes'), 'x.pdf')
+    assert.ok(response instanceof FastResponse)
+  })
+
   it('returns a PDF attachment response with correct headers', () => {
     let buffer = Buffer.from('%PDF-test-bytes')
     let response = pdfAttachmentResponse(buffer, 'test-export-2026_01.pdf')
@@ -15,7 +21,7 @@ describe('pdfAttachmentResponse', () => {
     assert.equal(response.headers.get('Content-Length'), String(buffer.length))
     assert.equal(
       response.headers.get('Cache-Control'),
-      'private, no-store',
+      'private, no-store, no-transform',
       'session-scoped exports must not be stored by shared caches',
     )
   })

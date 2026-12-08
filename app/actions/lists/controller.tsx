@@ -304,7 +304,7 @@ export default createController(routes.lists, {
         )
         let filename = `liste-${row.id}-${new Date().toISOString().slice(0, 10)}.pdf`
         let response = pdfAttachmentResponse(buffer, filename)
-        response.headers.set('Cache-Control', 'private, no-store')
+        response.headers.set('Cache-Control', 'private, no-store, no-transform')
         return response
       } catch (error) {
         logEvent(context.logger, 'error', 'pdf.list_generation_failed', {

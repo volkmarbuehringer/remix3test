@@ -1,8 +1,9 @@
 import type { Middleware } from 'remix/router'
 import { getContext } from 'remix/middleware/async-context'
 import { getCspNonce as getRequestCspNonce } from 'remix/middleware/csp'
-import { SuperHeaders, type ContentSecurityPolicyInit } from 'remix/headers'
+import { SuperHeaders, ContentSecurityPolicy, type ContentSecurityPolicyInit } from 'remix/headers'
 
+import { isFastResponse } from '../utils/fast-response.ts'
 import { isProduction } from '../config.ts'
 
 /**
@@ -229,11 +230,57 @@ export function securityHeaders(): Middleware {
       }
     }
 
+    if (isFastResponse(response)) {
+      // Keep the direct-write wrapper intact: apply the computed headers to the
+      // existing response instead of rebuilding it.
+      for (let [name, value] of headers) {
+        if (name === 'set-cookie') continue
+        if (response.headers.get(name) !== value) response.headers.set(name, value)
+      }
+      return response
+    }
+
     return new Response(response.body, {
       status: response.status,
       statusText: response.statusText,
       headers,
     })
+  }
+}
+
+/**
+ * Stamps the same CSP headers as the vendor `csp()` middleware onto a
+ * `FastResponse` in place.
+ *
+ * `csp()` rebuilds every response it processes, which would materialize a
+ * `FastResponse` into a native `Response` before Node's `serve()` can write it
+ * directly. The root chain skips `FastResponse` in `csp()` and runs this
+ * middleware just inside it; `securityHeaders()` then updates the same
+ * response in place instead of rebuilding it.
+ */
+export function fastResponseCsp(): Middleware {
+  return async (context, next) => {
+    let response = await next()
+    if (!isFastResponse(response) || response.status === 304) return response
+
+    let nonce = getRequestCspNonce(context)
+    if (!nonce) return response
+
+    let headers = new Headers(response.headers)
+    headers.append(
+      'Content-Security-Policy',
+      ContentSecurityPolicy.from(contentSecurityPolicy({ nonce })).toString(),
+    )
+    headers.append(
+      'Content-Security-Policy-Report-Only',
+      ContentSecurityPolicy.from(reportOnlyContentSecurityPolicy).toString(),
+    )
+
+    for (let [name, value] of headers) {
+      if (name === 'set-cookie') continue
+      response.headers.set(name, value)
+    }
+    return response
   }
 }
 
