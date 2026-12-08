@@ -752,8 +752,8 @@ export const ListsClient = clientEntry(
           return
         }
         // On touch the "?" button is folded into the "…" menu, so restore
-        // focus to that menu's summary instead.
-        document.querySelector<HTMLElement>('[data-lists-more] summary')?.focus()
+        // focus to that menu's trigger instead.
+        document.querySelector<HTMLElement>('[data-lists-more-trigger]')?.focus()
       })
       void handle.update()
     }
@@ -1730,32 +1730,15 @@ export const ListsClient = clientEntry(
       )
     })
 
-    // The "Weitere Aktionen" menu is a native <details>, which otherwise never
-    // dismisses: it stays open after choosing an action and ignores outside
-    // clicks and Escape. Close it from one delegated set of document listeners,
-    // registered after the client commit (guide 05).
+    // The row menu is not a menu-primitive surface, so it needs its own
+    // outside-pointer dismissal. This covers both the inline touch menu and the
+    // desktop pinned overlay. A tap on the kebab or inside the action cluster is
+    // left to the action handlers, which manage the toggle.
     handle.queueTask(() => {
-      let closeMoreMenus = (except?: Node) => {
-        for (let menu of Array.from(
-          document.querySelectorAll<HTMLDetailsElement>('details[data-lists-more][open]'),
-        )) {
-          if (except && menu.contains(except)) continue
-          menu.open = false
-        }
-      }
-
       document.addEventListener(
         'pointerdown',
         (e) => {
           let target = e.target as Node | null
-          let summary = target instanceof Element ? target.closest('summary') : null
-          // Let the native toggle run; just dismiss any other open menu.
-          closeMoreMenus(summary ?? target ?? undefined)
-
-          // The row menu is not a <details>, so it needs its own outside-
-          // pointer dismissal. This covers both the inline touch menu and the
-          // desktop pinned overlay. A tap on the kebab or inside the action
-          // cluster is left to the action handlers, which manage the toggle.
           if (openItemMenuId !== null && target instanceof Element) {
             if (
               !target.closest('[data-item-menu]') &&
@@ -1771,33 +1754,16 @@ export const ListsClient = clientEntry(
       )
 
       document.addEventListener(
-        'click',
-        (e) => {
-          let target = e.target as Node | null
-          if (target instanceof Element && target.closest('details[data-lists-more] button')) {
-            closeMoreMenus()
-          }
-        },
-        { signal: handle.signal },
-      )
-
-      document.addEventListener(
         'keydown',
         (e) => {
           if (e.key !== 'Escape') return
           // The row menu is the topmost transient surface: close it first and
           // return focus to the kebab that opened it.
-          if (openItemMenuId !== null) {
-            let id = openItemMenuId
-            openItemMenuId = null
-            void handle.update()
-            focusItemTrigger(id)
-            return
-          }
-          let open = document.querySelector<HTMLDetailsElement>('details[data-lists-more][open]')
-          if (!open) return
-          open.open = false
-          open.querySelector('summary')?.focus()
+          if (openItemMenuId === null) return
+          let id = openItemMenuId
+          openItemMenuId = null
+          void handle.update()
+          focusItemTrigger(id)
         },
         { signal: handle.signal },
       )

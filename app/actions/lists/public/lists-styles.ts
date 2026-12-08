@@ -421,21 +421,6 @@ export const touchOnlyToolbarActionStyle = css({
   },
 })
 
-export const touchOnlyMenuActionStyle = css({
-  display: 'none',
-  width: '100%',
-  minHeight: '44px',
-  justifyContent: 'center',
-  '@media (max-width: 768px)': {
-    display: 'flex',
-  },
-  '&[aria-pressed="true"]': {
-    background: theme.colors.action.primary.background,
-    borderColor: theme.colors.action.primary.background,
-    color: theme.colors.action.primary.foreground,
-  },
-})
-
 export const shortcutListStyle = css({
   margin: 0,
   padding: 0,
@@ -465,27 +450,28 @@ export const shortcutKeyStyle = css({
   fontSize: theme.fontSize.xs,
 })
 
-// "…" overflow menu that holds the destructive list actions so they stay out
-// of the everyday toolbar and out of the way.
-export const menuDetailsStyle = css({
-  position: 'relative',
-})
-
-export const menuSummaryStyle = css({
+// "…" overflow menu trigger that holds the list actions so they stay out of
+// the everyday toolbar and out of the way.
+export const menuTriggerStyle = css({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
   width: '26px',
   height: '26px',
+  padding: 0,
   border: `1px solid ${theme.colors.border.strong}`,
   borderRadius: theme.radius.sm,
   background: theme.surface.lvl1,
   color: theme.colors.text.secondary,
   cursor: 'pointer',
-  listStyle: 'none',
   fontSize: theme.fontSize.sm,
+  lineHeight: 1,
   userSelect: 'none',
   ':hover': {
+    background: theme.surface.lvl3,
+    color: theme.colors.text.primary,
+  },
+  '&[aria-expanded="true"]': {
     background: theme.surface.lvl3,
     color: theme.colors.text.primary,
   },
@@ -495,20 +481,15 @@ export const menuSummaryStyle = css({
   },
 })
 
-export const menuPanelStyle = css({
-  position: 'absolute',
-  top: 'calc(100% + 4px)',
-  right: 0,
-  zIndex: 20,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.space.xs,
-  padding: theme.space.sm,
-  minWidth: '230px',
-  borderRadius: theme.radius.md,
-  border: `1px solid ${theme.colors.border.default}`,
-  backgroundColor: theme.surface.lvl1,
-  boxShadow: theme.shadow.md,
+// The menu's items are 32px tall by default. At the narrow breakpoint the
+// reverse/shuffle/help actions live only here, so give every row the 44px
+// touch target the old folded buttons had.
+export const menuTouchActionStyle = css({
+  '@media (max-width: 768px)': {
+    '&[role^="menuitem"]': {
+      minHeight: '44px',
+    },
+  },
 })
 
 export const countTextStyle = css({

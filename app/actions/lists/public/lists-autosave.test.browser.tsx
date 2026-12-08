@@ -116,6 +116,27 @@ function buttonByText(container: HTMLElement, text: string): HTMLButtonElement |
   )
 }
 
+/**
+ * The list-level destructive actions now live in the portaled menu primitive.
+ * Open the overflow first, then click the item by its visible text.
+ */
+async function clickMoreMenuItem(result: ReturnType<typeof renderEditor>, text: string) {
+  let trigger = result.container.querySelector(
+    '[data-lists-more-trigger]',
+  ) as HTMLButtonElement | null
+  assert.ok(trigger, 'the overflow menu trigger must render')
+  await result.act(() => trigger!.click())
+  assert.equal(trigger!.getAttribute('aria-expanded'), 'true', 'the overflow menu opens')
+
+  let menu = document.querySelector<HTMLElement>('[data-lists-more-menu]')
+  assert.ok(menu, 'the overflow menu must render')
+  let item = [...menu!.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((candidate) =>
+    candidate.textContent?.includes(text),
+  )
+  assert.ok(item, `the overflow menu must offer "${text}"`)
+  await result.act(() => item!.click())
+}
+
 function typeTitle(input: HTMLInputElement, value: string) {
   input.value = value
   input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -279,9 +300,7 @@ describe('ListsClient autosave', () => {
       })
     }
 
-    let deleteSelected = buttonByText(result.container, 'Auswahl löschen')
-    assert.ok(deleteSelected, 'the delete-selected control should render')
-    await result.act(() => deleteSelected!.click())
+    await clickMoreMenuItem(result, 'Auswahl löschen')
 
     await waitForRowExit(result, ['keep'])
     timers.advance(1500)
@@ -308,9 +327,7 @@ describe('ListsClient undo', () => {
       updated_at: 111,
     })
 
-    let clear = buttonByText(result.container, 'Nur Erledigte löschen')
-    assert.ok(clear, 'the clear-completed control should render')
-    await result.act(() => clear!.click())
+    await clickMoreMenuItem(result, 'Nur Erledigte löschen')
 
     await waitForRowExit(result, ['open'])
     assert.ok(result.container.textContent?.includes('Erledigte Elemente gelöscht.'))
@@ -338,7 +355,7 @@ describe('ListsClient undo', () => {
       updated_at: 111,
     })
 
-    await result.act(() => buttonByText(result.container, 'Nur Erledigte löschen')!.click())
+    await clickMoreMenuItem(result, 'Nur Erledigte löschen')
 
     // Fire the 1.5s autosave but leave its PATCH pending.
     timers.advance(1500)

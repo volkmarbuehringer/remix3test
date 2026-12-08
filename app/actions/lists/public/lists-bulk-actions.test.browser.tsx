@@ -149,6 +149,24 @@ async function selectItem(result: ReturnType<typeof mount>, id: string) {
   await result.act(() => box.click())
 }
 
+async function openMoreMenu(result: ReturnType<typeof mount>): Promise<HTMLElement> {
+  let trigger = result.container.querySelector(
+    '[data-lists-more-trigger]',
+  ) as HTMLButtonElement | null
+  assert.ok(trigger, 'the overflow menu trigger must render')
+  await result.act(() => trigger!.click())
+  assert.ok(await waitFor(() => trigger!.getAttribute('aria-expanded') === 'true'))
+  let menu = document.querySelector<HTMLElement>('[data-lists-more-menu]')
+  assert.ok(menu, 'the overflow menu must render')
+  return menu!
+}
+
+function menuItemByText(menu: ParentNode, text: string): HTMLElement | undefined {
+  return [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((item) =>
+    item.textContent?.includes(text),
+  )
+}
+
 async function openPicker(result: ReturnType<typeof mount>, action: string): Promise<HTMLElement> {
   let button = buttonByText(result.container as HTMLElement, action)
   assert.ok(button, `the bulk bar must offer "${action}"`)
@@ -353,19 +371,17 @@ describe('searchable target picker', () => {
 })
 
 describe('unavailable bulk actions', () => {
-  it('keeps a disabled menu action focusable and inert', async () => {
+  it('keeps a disabled menu action inert', async () => {
     let result = mount([])
-    let container = result.container as HTMLElement
-    let clearAll = buttonByText(container, 'Alle löschen')
+    let menu = await openMoreMenu(result)
+    let clearAll = menuItemByText(menu, 'Alle löschen')
     assert.ok(clearAll, 'the more menu must offer clear-all')
-    assert.equal(clearAll!.disabled, false, 'no native disabled: the action stays focusable')
     assert.equal(clearAll!.getAttribute('aria-disabled'), 'true')
-    assert.ok(clearAll!.hasAttribute('data-disabled'), 'the button() mixin must mark the state')
-    assert.equal(clearAll!.tabIndex, 0, 'the disabled action stays in the tab order')
+    assert.equal(clearAll!.hasAttribute('disabled'), false, 'menu items are divs, not buttons')
 
     await result.act(() => clearAll!.click())
     assert.equal(
-      buttonByText(container, 'Wirklich alle löschen?'),
+      menuItemByText(menu, 'Wirklich alle löschen?'),
       undefined,
       'a disabled click must not arm clear-all',
     )

@@ -66,6 +66,35 @@ async function waitFor(predicate: () => boolean, timeout = 3000): Promise<boolea
   return predicate()
 }
 
+async function openMoreMenu(result: ReturnType<typeof mount>): Promise<HTMLElement> {
+  let deadline = Date.now() + 3000
+  while (Date.now() < deadline) {
+    let trigger = result.container.querySelector(
+      '[data-lists-more-trigger]',
+    ) as HTMLButtonElement | null
+    assert.ok(trigger, 'the overflow menu trigger must render')
+    if (trigger.getAttribute('aria-expanded') === 'true') {
+      let menu = document.querySelector<HTMLElement>('[data-lists-more-menu]')
+      assert.ok(menu, 'the overflow menu must render')
+      return menu
+    }
+    await result.act(() => trigger.click())
+    if (await waitFor(() => trigger.getAttribute('aria-expanded') === 'true', 300)) {
+      let menu = document.querySelector<HTMLElement>('[data-lists-more-menu]')
+      assert.ok(menu, 'the overflow menu must render')
+      return menu
+    }
+  }
+  throw new Error('the overflow menu must open')
+}
+
+function moreMenuItem(text: string): HTMLElement | undefined {
+  let menu = document.querySelector<HTMLElement>('[data-lists-more-menu]')
+  return [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])].find((item) =>
+    item.textContent?.includes(text),
+  )
+}
+
 async function deleteFirstRow(result: ReturnType<typeof mount>) {
   let kebab = result.container.querySelector('[data-item-menu-button="a"]') as HTMLButtonElement
   await result.act(() => kebab.click())
@@ -198,14 +227,23 @@ describe('row affordances', () => {
   it('disarms the two-step clear-all when a bulk action runs', async () => {
     let result = mount()
     let container = result.container as HTMLElement
-    let arm = buttonByText(container, 'Alle löschen')
+
+    await openMoreMenu(result)
+    let arm = moreMenuItem('Alle löschen')
     assert.ok(arm)
     await result.act(() => arm!.click())
     assert.ok(
-      [...container.querySelectorAll('button')].some(
-        (button) => button.textContent?.trim() === 'Wirklich alle löschen?',
-      ),
+      await waitFor(() => moreMenuItem('Wirklich alle löschen?') !== undefined),
       'the first click arms the destructive action',
+    )
+    assert.ok(
+      await waitFor(
+        () =>
+          (container.querySelector('[data-lists-more-trigger]') as HTMLElement).getAttribute(
+            'aria-expanded',
+          ) === 'false',
+      ),
+      'the menu closes after arming',
     )
 
     await result.act(() =>
@@ -216,13 +254,12 @@ describe('row affordances', () => {
     await result.act(() => markDone!.click())
 
     assert.equal(
-      [...container.querySelectorAll('button')].some(
-        (button) => button.textContent?.trim() === 'Wirklich alle löschen?',
-      ),
-      false,
+      moreMenuItem('Wirklich alle löschen?'),
+      undefined,
       'a bulk mutation must reset the armed clear-all',
     )
-    assert.ok(buttonByText(container, 'Alle löschen'))
+    await openMoreMenu(result)
+    assert.ok(moreMenuItem('Alle löschen'), 'the unarmed label is shown when reopened')
   })
 
   it('uses the trash glyph for delete and keeps the manual save secondary', async () => {

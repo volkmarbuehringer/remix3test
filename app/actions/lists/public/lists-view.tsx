@@ -1,9 +1,12 @@
 import { type RemixNode, css, on, ref } from 'remix/component'
 import { animateEntrance, animateExit } from '@remix-run/ui/animation'
 import { button as buttonBehavior } from '@remix-run/ui/button'
+import * as menu from '@remix-run/ui/menu'
+import { onMenuSelect } from '@remix-run/ui/menu'
 import * as tooltip from '@remix-run/ui/tooltip'
 import { theme } from '../../../ui/theme/theme.ts'
 import { Tooltip } from '../../../ui/theme/tooltip.tsx'
+import { MenuItem, MenuList } from '../../../ui/theme/menu/index.tsx'
 import { entrance, exit } from '../../../utils/motion.ts'
 import { frames, routes } from '../../../routes.ts'
 import button, { buttonLink } from '../../../ui/theme/button.ts'
@@ -11,6 +14,7 @@ import { Glyph } from '../../../ui/theme/glyph/glyph.tsx'
 
 import type { ListsDragMixinDescriptor } from './lists-drag-mixin.ts'
 import type { ListTarget } from './lists-api.ts'
+import { touchOnlyMenuItem } from './lists-touch-menu.ts'
 import {
   type ItemPriority,
   type ListConflictState,
@@ -54,13 +58,11 @@ import {
   iconToolbarBtnStyle,
   pressedControlStyle,
   touchOnlyToolbarActionStyle,
-  touchOnlyMenuActionStyle,
   shortcutListStyle,
   shortcutRowStyle,
   shortcutKeyStyle,
-  menuDetailsStyle,
-  menuSummaryStyle,
-  menuPanelStyle,
+  menuTriggerStyle,
+  menuTouchActionStyle,
   countTextStyle,
   dangerTextStyle,
   dangerArmedStyle,
@@ -1192,93 +1194,111 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                   ? `${doneCount} von ${totalCount} erledigt`
                   : `${totalCount} Einträge`}
               </span>
-              <details mix={menuDetailsStyle} data-lists-more="">
-                <summary
-                  mix={menuSummaryStyle}
-                  aria-label="Weitere Aktionen"
-                  title="Weitere Aktionen"
-                >
-                  ⋯
-                </summary>
-                <div mix={menuPanelStyle}>
+              <menu.Context label="Weitere Aktionen">
+                <Tooltip label="Weitere Aktionen">
                   <button
                     type="button"
-                    data-reverse-menu-action
-                    aria-pressed={reverseView}
+                    data-lists-more-trigger=""
+                    aria-label="Weitere Aktionen"
                     mix={[
-                      button({ tone: 'secondary' }),
-                      touchOnlyMenuActionStyle,
-                      ...(reverseView ? [pressedControlStyle] : []),
-                      on('click', toggleReverse),
+                      menuTriggerStyle,
+                      menu.trigger({ placement: 'bottom-end', offset: 4 }),
+                      tooltip.trigger(),
                     ]}
+                  >
+                    ⋯
+                  </button>
+                </Tooltip>
+                <MenuList
+                  data-lists-more-menu=""
+                  mix={onMenuSelect((event) => {
+                    switch (event.item.name) {
+                      case 'reverse':
+                        toggleReverse()
+                        break
+                      case 'shuffle':
+                        reshuffle()
+                        break
+                      case 'help':
+                        // On touch the visible "?" control is folded away, so
+                        // the menu action owns focus restoration. The trigger
+                        // stays mounted while the modal help sheet is open.
+                        toggleHelp(document.querySelector<HTMLElement>('[data-lists-more-trigger]'))
+                        break
+                      case 'clearDone':
+                        clearDone()
+                        break
+                      case 'deleteSelected':
+                        deleteSelected()
+                        break
+                      case 'clearAll':
+                        clearAll()
+                        break
+                    }
+                  })}
+                >
+                  <MenuItem
+                    name="reverse"
+                    type="checkbox"
+                    checked={reverseView}
+                    label="Ansicht umkehren"
+                    searchValue={['Ansicht umkehren', 'umkehren']}
+                    data-reverse-menu-action=""
+                    mix={[menuTouchActionStyle, touchOnlyMenuItem]}
                   >
                     ↺ Ansicht umkehren
-                  </button>
-                  <button
-                    type="button"
-                    mix={[
-                      button({ tone: 'secondary' }),
-                      touchOnlyMenuActionStyle,
-                      on('click', reshuffle),
-                    ]}
+                  </MenuItem>
+                  <MenuItem
+                    name="shuffle"
+                    label="Ansicht mischen"
+                    searchValue={['Ansicht mischen', 'mischen']}
+                    mix={[menuTouchActionStyle, touchOnlyMenuItem]}
                   >
                     ⇄ Ansicht mischen
-                  </button>
-                  <button
-                    type="button"
-                    mix={[
-                      button({ tone: 'secondary' }),
-                      touchOnlyMenuActionStyle,
-                      on('click', (event) => toggleHelp(event.currentTarget)),
-                    ]}
+                  </MenuItem>
+                  <MenuItem
+                    name="help"
+                    label="Tastatur-Hilfe"
+                    searchValue={['Tastatur-Hilfe', 'hilfe']}
+                    mix={[menuTouchActionStyle, touchOnlyMenuItem]}
                   >
                     ? Tastatur-Hilfe
-                  </button>
-                  {/* Unavailable menu actions stay focusable so their titles
-                      stay reachable; button() also suppresses activation. */}
-                  <button
-                    mix={[
-                      button({ tone: 'secondary' }),
-                      buttonBehavior({ disabled: doneCount === 0, focusableWhenDisabled: true }),
-                      on('click', clearDone),
-                    ]}
+                  </MenuItem>
+                  <MenuItem
+                    name="clearDone"
+                    disabled={doneCount === 0}
+                    label="Nur Erledigte löschen"
                     title="Alle erledigten Elemente aus der Liste entfernen"
+                    mix={menuTouchActionStyle}
                   >
                     ✔ Nur Erledigte löschen
-                  </button>
-                  <button
-                    mix={[
-                      button({ tone: 'secondary' }),
-                      dangerTextStyle,
-                      buttonBehavior({
-                        disabled: selectedItemIds.size === 0,
-                        focusableWhenDisabled: true,
-                      }),
-                      on('click', deleteSelected),
-                    ]}
+                  </MenuItem>
+                  <MenuItem
+                    name="deleteSelected"
+                    disabled={selectedItemIds.size === 0}
+                    label="Auswahl löschen"
                     title="Ausgewählte Elemente aus der Liste entfernen (auch verborgene)"
+                    mix={[menuTouchActionStyle, dangerTextStyle]}
                   >
                     {selectedItemIds.size > 0
                       ? `✕ Auswahl löschen (${selectedItemIds.size})`
                       : '✕ Auswahl löschen'}
-                  </button>
-                  <button
+                  </MenuItem>
+                  <MenuItem
+                    name="clearAll"
+                    disabled={items.length === 0}
+                    label="Alle löschen"
+                    title="Alle Elemente dieser Liste löschen"
                     mix={[
-                      button({ tone: 'secondary' }),
+                      menuTouchActionStyle,
                       dangerTextStyle,
                       ...(clearArmed ? [dangerArmedStyle] : []),
-                      buttonBehavior({
-                        disabled: items.length === 0,
-                        focusableWhenDisabled: true,
-                      }),
-                      on('click', clearAll),
                     ]}
-                    title="Alle Elemente dieser Liste löschen"
                   >
                     {clearArmed ? 'Wirklich alle löschen?' : '✕ Alle löschen'}
-                  </button>
-                </div>
-              </details>
+                  </MenuItem>
+                </MenuList>
+              </menu.Context>
             </div>
           </div>
 

@@ -81,13 +81,16 @@ describe('lists editor layout', () => {
   it('renders the list-level toolbar and shows item label text', () => {
     let container = renderEditor()
 
-    // The toolbar surface: the sort control, the clear-completed action, the
+    // The toolbar surface: the sort control, the overflow menu trigger, the
     // duplicate action; plus the seeded completed item row.
     assert.ok(
       container.querySelector('select[aria-label="Sortieren"]'),
       'the sort control must render',
     )
-    assert.ok(buttonByText(container, 'Nur Erledigte löschen'), 'clear-completed must render')
+    assert.ok(
+      container.querySelector('[data-lists-more-trigger]'),
+      'the overflow menu trigger must render',
+    )
     assert.ok(buttonByText(container, 'Duplizieren'), 'duplicate must render')
     assert.ok(container.querySelector('[data-item-id="op-done"]'), 'the done row must render')
 

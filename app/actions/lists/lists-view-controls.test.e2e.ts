@@ -164,7 +164,10 @@ describe('lists status filter strip', () => {
         'none',
         'the ? control folds into the menu at 390px',
       )
-      await page.locator('[data-lists-more] summary').click()
+      // The menu opens from the client entry, not native markup like the old
+      // <details>, so wait for hydration before clicking.
+      await page.locator('[data-lists-ready]').waitFor({ timeout: 15_000 })
+      await page.locator('[data-lists-more-trigger]').click()
       let menuAction = page.locator('[data-reverse-menu-action]')
       await menuAction.waitFor({ state: 'visible', timeout: 5_000 })
       let menuActionHeight = await menuAction.evaluate(

@@ -1,114 +1,334 @@
-import { describe, it, afterEach } from 'remix/test'
+import { afterEach, beforeEach, describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 import { render } from 'remix/component/test'
 
 import { ListsClient } from './lists-client.tsx'
+import type { ListInitialState } from './lists-state.ts'
 
-// The "Weitere Aktionen" menu is a native <details>; ListsClient adds the
-// dismissal behavior (outside pointerdown, inner button click, Escape + focus
-// return). The wiring is prop-independent and document-scoped, so a fixture menu
-// is enough — no list state needed. Extracted from lists-client-ops.test.e2e.ts.
+// The "Weitere Aktionen" menu is the shared menu primitive: opening, dismissal,
+// focus restoration, arrow/typeahead navigation, and the checkbox role come
+// from `@remix-run/ui/menu`; these tests pin the list-specific wiring around it
+// (reverse view state, disabled actions, the two-step clear-all, help focus).
+// The folded toolbar actions stay visible by forcing the narrow breakpoint.
 
-const FIXTURE_HTML = `
-  <details data-lists-more>
-    <summary aria-label="Weitere Aktionen">⋯</summary>
-    <button type="button">Auswahl löschen</button>
-  </details>
-  <h2 id="menu-outside">Titel</h2>
-`
-
-let fixture: HTMLElement | null = null
+const originalFetch = window.fetch
+const originalMatchMedia = window.matchMedia
 let cleanup: (() => void) | null = null
 
-function mount(): HTMLElement {
-  let host = document.createElement('div')
-  host.innerHTML = FIXTURE_HTML
-  document.body.appendChild(host)
-  fixture = host
-  return host
+function stubFetch() {
+  window.fetch = (async () =>
+    new Response(
+      JSON.stringify({ id: 7, title: 'Menü', description: '', items: [], updated_at: 111 }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    )) as typeof window.fetch
 }
 
-function menuOf(host: HTMLElement): HTMLDetailsElement {
-  return host.querySelector('details[data-lists-more]') as HTMLDetailsElement
-}
-function summaryOf(host: HTMLElement): HTMLElement {
-  return menuOf(host).querySelector('summary') as HTMLElement
+function stubViewport(narrow: boolean) {
+  window.matchMedia = ((query: string) => {
+    if (query.includes('768px')) {
+      return {
+        matches: narrow,
+        media: query,
+        onchange: null,
+        addEventListener() {},
+        removeEventListener() {},
+        addListener() {},
+        removeListener() {},
+        dispatchEvent: () => false,
+      } as unknown as MediaQueryList
+    }
+    return originalMatchMedia.call(window, query)
+  }) as typeof window.matchMedia
 }
 
-function mountEntry() {
-  cleanup = render(<ListsClient initialState={null} />).cleanup
+function mount(items: ListInitialState['items'], narrow = true) {
+  stubFetch()
+  stubViewport(narrow)
+  let result = render(
+    <ListsClient
+      initialState={{
+        id: 7,
+        title: 'Menü',
+        description: '',
+        items,
+        updated_at: 111,
+      }}
+    />,
+  )
+  cleanup = result.cleanup
+  return result
 }
 
-function pointerDown(target: Element) {
-  target.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+type Mounted = ReturnType<typeof mount>
+
+async function waitFor(predicate: () => boolean, timeout = 3000): Promise<boolean> {
+  let deadline = Date.now() + timeout
+  while (Date.now() < deadline) {
+    if (predicate()) return true
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  return predicate()
+}
+
+function triggerOf(result: Mounted): HTMLButtonElement {
+  let trigger = result.container.querySelector('[data-lists-more-trigger]')
+  assert.ok(trigger, 'the overflow menu trigger must render')
+  return trigger as HTMLButtonElement
+}
+
+function menuOf(): HTMLElement {
+  let menu = document.querySelector<HTMLElement>('[data-lists-more-menu]')
+  assert.ok(menu, 'the overflow menu must render')
+  return menu
+}
+
+function itemByText(text: string): HTMLElement | undefined {
+  return [...menuOf().querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((item) =>
+    item.textContent?.includes(text),
+  )
+}
+
+function requireItem(text: string): HTMLElement {
+  let item = itemByText(text)
+  assert.ok(item, `the overflow menu must offer "${text}"`)
+  return item
+}
+
+async function openMenu(result: Mounted): Promise<HTMLElement> {
+  let trigger = triggerOf(result)
+  let deadline = Date.now() + 3000
+  while (Date.now() < deadline) {
+    if (trigger.getAttribute('aria-expanded') === 'true') return menuOf()
+    await result.act(() => trigger.click())
+    if (await waitFor(() => trigger.getAttribute('aria-expanded') === 'true', 300)) {
+      return menuOf()
+    }
+  }
+  throw new Error('clicking the trigger must open the menu')
+}
+
+async function settle(result: Mounted) {
+  await result.act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 }
 
 function pressEscape() {
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
 }
 
+function pressKey(key: string) {
+  let target = document.activeElement ?? document.body
+  target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+}
+
+function itemIds(container: HTMLElement): string[] {
+  return [...container.querySelectorAll('[data-item-id]')].map(
+    (item) => item.getAttribute('data-item-id') ?? '',
+  )
+}
+
+beforeEach(() => {
+  window.fetch = originalFetch
+  window.matchMedia = originalMatchMedia
+})
+
 afterEach(() => {
   cleanup?.()
   cleanup = null
-  fixture?.remove()
-  fixture = null
+  window.fetch = originalFetch
+  window.matchMedia = originalMatchMedia
 })
 
-describe('lists more menu dismissal', () => {
-  it('closes an open menu on Escape and returns focus to the summary', () => {
-    let host = mount()
-    mountEntry()
-    let menu = menuOf(host)
-    menu.open = true
+describe('lists overflow menu', () => {
+  it('opens on click and on Enter, and Escape closes it and restores trigger focus', async () => {
+    let result = mount([{ id: 'a', label: 'Alpha' }])
+    let trigger = triggerOf(result)
+
+    await openMenu(result)
+    assert.equal(
+      trigger.getAttribute('title'),
+      null,
+      'the shared tooltip replaces the native title',
+    )
+    assert.ok(
+      await waitFor(() => document.activeElement?.getAttribute('role') === 'menu'),
+      'opening focuses the menu list',
+    )
 
     pressEscape()
+    assert.ok(
+      await waitFor(() => trigger.getAttribute('aria-expanded') === 'false'),
+      'Escape closes the menu',
+    )
+    assert.ok(
+      await waitFor(() => document.activeElement === triggerOf(result)),
+      'closing restores focus to the trigger',
+    )
 
-    assert.equal(menu.open, false)
-    assert.equal(document.activeElement, summaryOf(host))
+    let reopened = triggerOf(result)
+    await result.act(() => {
+      reopened.focus()
+      reopened.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    assert.ok(
+      await waitFor(() => triggerOf(result).getAttribute('aria-expanded') === 'true'),
+      'Enter opens the menu',
+    )
   })
 
-  it('closes an open menu on an outside pointerdown', () => {
-    let host = mount()
-    mountEntry()
-    let menu = menuOf(host)
-    menu.open = true
+  it('navigates with arrows and typeahead', async () => {
+    let result = mount([{ id: 'a', label: 'Alpha' }])
+    await openMenu(result)
 
-    pointerDown(host.querySelector('#menu-outside') as HTMLElement)
+    await result.act(() => pressKey('ArrowDown'))
+    assert.ok(
+      await waitFor(
+        () => document.activeElement?.textContent?.includes('Ansicht umkehren') === true,
+      ),
+      'ArrowDown focuses the first enabled item',
+    )
 
-    assert.equal(menu.open, false)
+    await result.act(() => pressKey('ArrowDown'))
+    assert.ok(
+      await waitFor(
+        () => document.activeElement?.textContent?.includes('Ansicht mischen') === true,
+      ),
+      'ArrowDown moves to the next item',
+    )
+
+    await result.act(() => pressKey('h'))
+    assert.ok(
+      await waitFor(() => document.activeElement?.textContent?.includes('Tastatur-Hilfe') === true),
+      'typeahead jumps to a matching item',
+    )
   })
 
-  it('leaves the menu open when its own summary is pressed', () => {
-    let host = mount()
-    mountEntry()
-    let menu = menuOf(host)
-    menu.open = true
+  it('toggles reverse view through the checkbox item', async () => {
+    let result = mount([
+      { id: 'a', label: 'Alpha' },
+      { id: 'b', label: 'Beta' },
+    ])
+    await openMenu(result)
 
-    pointerDown(summaryOf(host))
+    let reverse = requireItem('Ansicht umkehren')
+    assert.equal(reverse.getAttribute('role'), 'menuitemcheckbox')
+    assert.equal(reverse.getAttribute('aria-checked'), 'false')
 
-    assert.equal(menu.open, true, 'the native toggle must be allowed to run')
+    await result.act(() => reverse.click())
+    assert.ok(
+      await waitFor(() => itemIds(result.container).join(',') === 'b,a'),
+      'the checkbox toggles the view order',
+    )
+    assert.ok(
+      await waitFor(() => triggerOf(result).getAttribute('aria-expanded') === 'false'),
+      'selecting the item closes the menu',
+    )
+
+    await openMenu(result)
+    assert.equal(requireItem('Ansicht umkehren').getAttribute('aria-checked'), 'true')
   })
 
-  it('closes the menu when one of its buttons is clicked', () => {
-    let host = mount()
-    mountEntry()
-    let menu = menuOf(host)
-    menu.open = true
+  it('disables actions that have nothing to act on', async () => {
+    let result = mount([{ id: 'a', label: 'Alpha' }])
+    await openMenu(result)
 
-    menuOf(host)
-      .querySelector('button')
-      ?.dispatchEvent(new Event('click', { bubbles: true }))
+    let clearDone = requireItem('Nur Erledigte löschen')
+    let deleteSelected = requireItem('Auswahl löschen')
+    let clearAll = requireItem('Alle löschen')
+    assert.equal(clearDone.getAttribute('aria-disabled'), 'true')
+    assert.equal(deleteSelected.getAttribute('aria-disabled'), 'true')
+    assert.equal(clearAll.getAttribute('aria-disabled'), null)
+    assert.equal(
+      clearDone.getAttribute('title'),
+      'Alle erledigten Elemente aus der Liste entfernen',
+      'the explanatory title stays reachable',
+    )
 
-    assert.equal(menu.open, false)
+    await result.act(() => clearDone.click())
+    assert.ok(
+      await waitFor(() => triggerOf(result).getAttribute('aria-expanded') === 'true'),
+      'a disabled item does not activate or close the menu',
+    )
+    assert.deepEqual(itemIds(result.container), ['a'])
   })
 
-  it('is a no-op on Escape when no menu is open', () => {
-    let host = mount()
-    mountEntry()
-    let menu = menuOf(host)
+  it('disables clear-all on an empty list', async () => {
+    let result = mount([])
+    await openMenu(result)
 
-    pressEscape()
+    let clearAll = requireItem('Alle löschen')
+    assert.equal(clearAll.getAttribute('aria-disabled'), 'true')
+    await result.act(() => clearAll.click())
 
-    assert.equal(menu.open, false)
+    assert.equal(requireItem('Alle löschen').textContent?.trim(), '✕ Alle löschen')
+  })
+
+  it('keeps the two-step clear-all confirmation', async () => {
+    let result = mount([
+      { id: 'a', label: 'Alpha' },
+      { id: 'b', label: 'Beta' },
+    ])
+    await openMenu(result)
+
+    await result.act(() => requireItem('Alle löschen').click())
+    assert.ok(
+      await waitFor(() => triggerOf(result).getAttribute('aria-expanded') === 'false'),
+      'the first click closes the menu without deleting',
+    )
+    assert.deepEqual(itemIds(result.container), ['a', 'b'])
+
+    await openMenu(result)
+    let armed = requireItem('Wirklich alle löschen?')
+    await result.act(() => armed.click())
+    assert.ok(
+      await waitFor(() => itemIds(result.container).length === 0),
+      'the second click clears the list',
+    )
+    assert.ok(
+      [...result.container.querySelectorAll('button')].some((button) =>
+        button.textContent?.includes('Rückgängig'),
+      ),
+      'clear-all still offers undo',
+    )
+  })
+
+  it('opens the help sheet from the folded action and restores focus to the trigger', async () => {
+    let result = mount([{ id: 'a', label: 'Alpha' }])
+    await openMenu(result)
+
+    await result.act(() => requireItem('Tastatur-Hilfe').click())
+    assert.ok(
+      await waitFor(() => result.container.querySelector('[data-help-dialog]') !== null),
+      'the help sheet opens from the menu',
+    )
+
+    let dialog = result.container.querySelector<HTMLDialogElement>('[data-help-overlay]')
+    assert.ok(dialog)
+    await result.act(() => dialog!.close())
+    assert.ok(
+      await waitFor(() => result.container.querySelector('[data-help-dialog]') === null),
+      'closing the sheet removes it',
+    )
+    assert.ok(
+      await waitFor(() => document.activeElement === triggerOf(result)),
+      'closing restores focus to the menu trigger',
+    )
+    await settle(result)
+  })
+
+  it('folds the toolbar actions out of the menu on wide viewports', async () => {
+    let result = mount([{ id: 'a', label: 'Alpha', done: true }], false)
+    await openMenu(result)
+
+    assert.equal(requireItem('Ansicht umkehren').hidden, true)
+    assert.equal(requireItem('Ansicht mischen').hidden, true)
+    assert.equal(requireItem('Tastatur-Hilfe').hidden, true)
+
+    await result.act(() => pressKey('ArrowDown'))
+    assert.ok(
+      await waitFor(
+        () => document.activeElement?.textContent?.includes('Nur Erledigte löschen') === true,
+      ),
+      'keyboard navigation skips the folded actions on desktop',
+    )
   })
 })
