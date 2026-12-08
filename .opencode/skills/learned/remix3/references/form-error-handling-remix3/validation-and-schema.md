@@ -276,6 +276,31 @@ was before the frame re-render. Add all three:
 
 Instead of local `issuesToFieldErrors` and `extractFormValues` functions, import from `app/utils/schema-utils.ts`. The shared `readFormFieldValues` is equivalent to the old `extractFormValues` — it reads raw string values from FormData before coercion, preserving exactly what the user typed.
 
+### Native form decoding (`fd.parseSafe`, experimental)
+
+`app/actions/auth/controller.tsx` uses
+`remix/data-schema/experimental/form` for the login form
+(`fd.object`/`fd.text`/`fd.password`). The API does not replace
+`app/utils/schema-utils.ts` everywhere; it is useful when the native control
+kind and failed-submission restoration matter.
+
+- `fd.text`/`fd.password` decode missing **and empty** entries to `undefined`;
+  `fd.number` also treats whitespace as empty. Wrap the value schema in
+  `s.optional(...)` when blank should reach the next layer (the login password
+  uses `fd.password(s.optional(s.string()))` so a blank password stays a 401
+  from `verifyCredentials()` rather than becoming a 400 field error).
+- Text is not trimmed by `fd`; keep the existing `trimmedText()` transform
+  before `emailCheck()`/length checks.
+- Failure gives `errors.fields` as `Readonly<Record<string, string[]>>` (take
+  the first message for the app's `Record<string,string>` page props),
+  `errors.form` for form-level messages, and `values` for restoration.
+  Passwords are always omitted from `values`; other sensitive scalars use
+  `{ sensitive: true }`.
+- `fd.parseSafe` validates once after decoding; a form object is also Standard
+  Schema, so core `s.parseSafe` works but drops restoration/projected errors.
+  Keep the stable `s.parseSafe` path for forms that already have explicit
+  `formValues` handling; the experimental export may change in a patch release.
+
 ### Cross-Field Validation
 
 Cross-field rules (e.g. `endMin > startMin`) remain manual post-parse checks in the controller, matching the timeboxer demo pattern for domain validations that involve multiple fields. Return the 400 re-render with both `formError` and the field error (reference: `app/actions/verwaltung/appointments/controller.tsx:375`).

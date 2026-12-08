@@ -1,8 +1,20 @@
-import { rawSql, sql, type Database } from 'remix/data-table'
+import { belongsTo, rawSql, sql, type Database } from 'remix/data-table'
 import { z } from 'zod/v4'
 
 import { orderByExpression, toSqlOrderDirection } from './order-by.ts'
-import { int8, likePattern, queryRows, queryRow, int8Aggregate } from './rows.ts'
+import { int8, likePattern, queryRows, int8Aggregate } from './rows.ts'
+import { offeringConfigs, resources } from './schema.ts'
+
+/**
+ * The edit panel loads one config with its resource. The single-row read uses
+ * the table API's relation loader (`db.find(..., { with })`) so the resource
+ * fields come from the same typed table definition and its `afterRead` hooks;
+ * the filtered/paginated grid keeps raw SQL because it sorts and filters on
+ * joined columns.
+ */
+const offeringConfigResource = belongsTo(offeringConfigs, resources, {
+  foreignKey: 'resource_id',
+})
 
 export interface OfferingConfigRow {
   id: number
@@ -162,15 +174,23 @@ export async function getOfferingConfig(
   db: Database,
   id: number,
 ): Promise<OfferingConfigRow | undefined> {
-  let row = await queryRow(
-    db,
-    sql`SELECT oc.id, oc.resource_id, r.name AS resource_name, r.description AS resource_description, oc.rules, oc.created_at, oc.updated_at
-     FROM offering_configs oc
-     JOIN resources r ON r.id = oc.resource_id
-     WHERE oc.id = ${id}`,
-    offeringConfigWireSchema,
+  let row = await db.find(
+    offeringConfigs,
+    { id },
+    {
+      with: { resource: offeringConfigResource },
+    },
   )
-  return row ? toOfferingConfigRow(row as Record<string, unknown>) : undefined
+  if (!row) return undefined
+  return toOfferingConfigRow({
+    id: row.id,
+    resource_id: row.resource_id,
+    resource_name: row.resource?.name ?? null,
+    resource_description: row.resource?.description ?? null,
+    rules: row.rules,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  })
 }
 
 /**

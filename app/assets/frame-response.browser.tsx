@@ -4,7 +4,31 @@ import type { FrameContent, ResolveFrameOptions } from 'remix/component'
 import { routes } from '../routes.ts'
 import { agentPrefillMap } from '../ui/agent-prefill-store.browser.ts'
 import { ErrorCard, actionLinkCss } from './error-card.browser.tsx'
+import { createFrameRequestManager } from './frame-request-manager.browser.ts'
 import { createAdminListsPanelCommit } from './frame-transition.browser.ts'
+
+const frameRequestController = new AbortController()
+const frameRequestManager = createFrameRequestManager(frameRequestController.signal)
+
+/**
+ * Drops pending coalesced frame requests without aborting the module-level
+ * owner. Called on `pagehide`: a bfcache restore reuses this module, so the
+ * manager must stay usable for the next navigation.
+ */
+export function invalidateFrameRequests(): void {
+  frameRequestManager.invalidate()
+}
+
+/**
+ * Stops coalesced frame requests when the app has hit its fatal-error path.
+ * A normal frame navigation keeps its request alive while at least one
+ * consumer still needs it (the manager owns that decision); this only tears
+ * down the module-level owner.
+ */
+export function abortFrameRequests(reason?: unknown): void {
+  frameRequestController.abort(reason ?? new DOMException('Frame requests aborted', 'AbortError'))
+  frameRequestManager.invalidate()
+}
 
 /**
  * Whether a frame source may be resolved into this document.
@@ -137,7 +161,10 @@ async function fetchFrameResponse(
       async fetch(fetchUrl, init) {
         let headers = new Headers(init.headers)
         if (prefillHeader !== undefined) headers.set('X-Agent-Prefill', prefillHeader)
-        let result = await fetch(fetchUrl, {
+        // Two frames navigating to the same source and target share one SSR
+        // request; each caller still receives its own unconsumed body. A
+        // mutation clears pending entries inside the manager.
+        let result = await frameRequestManager.fetch(fetchUrl, {
           ...init,
           headers,
           cache: 'no-store',

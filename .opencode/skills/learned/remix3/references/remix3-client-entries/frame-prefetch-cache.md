@@ -1,6 +1,6 @@
 # Frame prefetching with a one-shot response cache
 
-**Extracted:** 2026-10-23 · **Updated:** 2026-11-24 · **Pin checked:** 2026-12-05 at remix 3.4.0 (preview release `v0.0.20261208-main-5052d59d` / source `5052d59d`; `@remix-run/component` 1.4.0 is byte-identical to 1.3.0)
+**Extracted:** 2026-10-23 · **Updated:** 2026-12-08 · **Pin checked:** 2026-12-05 at remix 3.4.0 (preview release `v0.0.20261208-main-5052d59d` / source `5052d59d`; `@remix-run/component` 1.4.0 is byte-identical to 1.3.0)
 **Vendor:** `@remix-run/component/src/runtime/prefetch.ts` (`defaultPrefetch`, `createDefaultPrefetch`, `startPrefetching`, `startViewportPrefetching`, `getIntentAnchor`), `run.ts` (`prefetch` option), installed guide `node_modules/remix/guides/05-interactivity.md` §"Prefetch links before navigation".
 
 ## Why the default prefetcher is not enough here
@@ -21,6 +21,45 @@
 - `app/assets/frame-asset-prefetch.browser.ts` — `prefetchFrameAssetElements(elements, baseUrl)` is the production hint creator; `prefetchFrameAssets(response, sourceUrl)` is the standalone response-based path used by tests (and for the rare non-`ok` fragment, see below); `frameFragmentBaseUrl(fragment, responseUrl)` resolves the first `<base href>`. `clearPrefetchedAssets()` is the test-only pending-hint cleanup.
 - `app/assets/frame-response.browser.tsx` — one navigation request path through `defaultResolveFrame`; `classifyFrameResponse` is total over the vendor's rejected responses and is reused by the prefetcher.
 - `app/assets/entry.tsx` — `run({ prefetch })`; `resolveFrame` **awaits** `claimPrefetchedFrame` for a plain GET (method `get`/undefined, no `formData`), deletes the prefill entry on a hit, reconciles the redirect header for both cached and fetched responses, and only clears + fetches when the claim misses.
+
+## Navigation request coalescing (2026-12-08)
+
+The prefetch cache above is for one-shot warms. A separate manager coalesces
+**real navigations**: `app/assets/frame-request-manager.browser.ts` keys a
+pending GET by URL + `X-Remix-Target` + the request variant (headers,
+credentials, mode, cache, redirect, referrer, referrerPolicy, integrity),
+runs one fetch, and replays its body into each caller's own `ReadableStream`.
+`frame-response.browser.tsx` routes its `defaultResolveFrame` fetch override
+through it, so two frames navigating to the same source at once share one SSR
+while each still receives an unconsumed `Response` (and its own commit
+callback). Invariants:
+
+- **One fetch per variant; callers own their body.** A canceled caller leaves
+  the shared fetch alive until the last consumer aborts; the body prefix is
+  retained only while a new caller can still join. `FrameResponse` preserves
+  `url`/`redirected`/`type` and `clone()`, because `defaultResolveFrame`
+  attaches the frame commit to the returned response object.
+- **Resolve the default fetch at call time.** `createFrameRequestManager`
+  must default to `(url, init) => globalThis.fetch(url, init)`, not capture
+  `globalThis.fetch` at module load. Browser tests replace `window.fetch`
+  after import; a module-load capture silently bypasses the stub and hits the
+  network, which surfaces as undefined request assertions.
+- **Drain a non-GET stub response.** Mutations bypass the manager's stream
+  replay, so a test `TransformStream` writer blocks with no reader. Start
+  `response.text()` before writing/closing the stub body, or the test hangs
+  until the runner's file-progress timeout.
+- **A mutation invalidates.** Any non-GET clears pending entries and clears
+  again after it settles, so a GET that starts during a mutation cannot join
+  pre-mutation data; `invalidate()` drops the current set explicitly.
+- **Tear down with the document.** `entry.tsx` drops pending entries on
+  `pagehide` (without aborting the owner, so a bfcache restore can coalesce
+  again) and aborts the owner before the fatal card disposes the runtime, so a
+  bfcache restore cannot inherit a half-read shared response.
+- Tests: `app/assets/frame-request-manager.test.browser.ts` covers target
+  isolation, mutation invalidation, one-caller abort vs. survivor, all-callers
+  abort, and `invalidate()`. The resolver suites
+  (`frame-response.test.browser.ts`, `frame-prefetch.test.browser.ts`) still
+  cover the surrounding request policy.
 
 ## Invariants
 

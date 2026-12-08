@@ -13,7 +13,11 @@ import {
   clearPrefetchedFrames,
   prefetchFrame,
 } from './frame-prefetch.browser.ts'
-import { resolveFrameResponse } from './frame-response.browser.tsx'
+import {
+  abortFrameRequests,
+  invalidateFrameRequests,
+  resolveFrameResponse,
+} from './frame-response.browser.tsx'
 
 let app: ReturnType<typeof run>
 app = run({
@@ -82,6 +86,7 @@ async function handleFatalError(error: unknown) {
   // shows the message, so without this the stack is lost (guide 06 §"Handle failures
   // and cancellation" / ch. 12 §"Handle browser runtime errors at the app root").
   console.error(error)
+  abortFrameRequests(error)
   app.dispose()
   let errorCard = import('./error-card.browser.tsx')
   await fadeOutBody()
@@ -98,6 +103,11 @@ async function handleFatalError(error: unknown) {
 app.addEventListener('error', (event) => {
   void handleFatalError(event.error)
 })
+
+// A document being frozen or unloaded cannot finish a coalesced frame
+// response. Drop the pending set, but keep the owner alive: a bfcache restore
+// reuses this module and must be able to coalesce the next navigation.
+window.addEventListener('pagehide', () => invalidateFrameRequests())
 
 window.addEventListener('unhandledrejection', (event) => {
   // Treat the rejection as handled only because this root listener now reports

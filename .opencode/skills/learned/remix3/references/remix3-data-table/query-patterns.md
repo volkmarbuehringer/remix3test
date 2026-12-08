@@ -126,6 +126,25 @@ PostgreSQL rejects it (`invalid input syntax for type bigint`), so a
 - Regression: `app/input-validation.test.ts` (real router, every grid plus
   report1/uploads).
 
+## Single-row relation loading
+
+The app keeps filtered/sorted grids on raw SQL, but a **single-row edit load**
+can use the table API's relation loader:
+
+- `app/data/offering-configs-queries.ts` defines
+  `belongsTo(offeringConfigs, resources, { foreignKey: 'resource_id' })` and
+  `getOfferingConfig()` calls
+  `db.find(offeringConfigs, { id }, { with: { resource: relation } })`.
+- The relation runs the target table's `afterRead` hooks and returns
+  `resource: Resource | null`; map its fields into the existing row adapter
+  rather than casting the joined shape.
+- Keep `db.find(..., { with })` for a keyed single row. A paginated grid that
+  filters/sorts on joined columns still needs the raw-SQL path (and its wire
+  schema), because the relation loader does not replace the app's dynamic
+  sort/filter whitelist.
+- Regression: `app/data/offering-configs-queries.test.ts` asserts the joined
+  `resource_name`/`resource_description` against the stored resource.
+
 ## When to Use
 
 - A multi-ID filter (always `where: inList('id', ids)`); the error contains `ungültige Eingabesyntax für Typ integer` and a JSON-array string.

@@ -46,6 +46,13 @@ describe('offering-configs-queries', () => {
       assert.ok(row !== undefined)
       assert.equal(row!.resource_id, testResourceId)
       assert.ok(typeof row!.rules === 'object')
+      // The edit row loads its resource through `db.find(..., { with })`; the
+      // joined name/description must come from that relation, not a fixture.
+      let resource = await pool.query('SELECT name, description FROM resources WHERE id = $1', [
+        testResourceId,
+      ])
+      assert.equal(row!.resource_name, resource.rows[0].name)
+      assert.equal(row!.resource_description, resource.rows[0].description)
     }
   })
 

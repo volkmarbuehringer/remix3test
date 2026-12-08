@@ -2,6 +2,7 @@ import { verifyCredentials, completeAuth } from 'remix/auth'
 import * as s from 'remix/data-schema'
 import { email as emailCheck, minLength } from 'remix/data-schema/checks'
 import * as f from 'remix/data-schema/form-data'
+import * as fd from 'remix/data-schema/experimental/form'
 import { getContext } from 'remix/middleware/async-context'
 import { createAction, createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
@@ -51,10 +52,25 @@ import { flashSuccess } from '../../utils/flash.ts'
 
 // ── Login ──
 
-const loginSchema = f.object({
-  email: f.field(s.defaulted(trimmedText(), '').pipe(emailCheck())),
-  password: f.field(s.defaulted(s.string(), '')),
+const loginForm = fd.object({
+  email: fd.text(trimmedText().pipe(emailCheck())),
+  // Missing/empty stays undefined, so a blank password reaches
+  // `verifyCredentials()` and keeps the generic 401 instead of turning into a
+  // 400 field error. Passwords are omitted from failed-submission values.
+  password: fd.password(s.optional(s.string())),
 })
+
+/** `fd.parseSafe` groups messages per field; the page renders the first. */
+function firstFieldMessages(
+  errors: Readonly<Record<string, ReadonlyArray<string>>>,
+): Record<string, string> {
+  let result: Record<string, string> = {}
+  for (let [field, messages] of Object.entries(errors)) {
+    let message = messages[0]
+    if (message) result[field] = message
+  }
+  return result
+}
 
 // The login lockout state is shared with /api/login (see login-rate-limit.ts),
 // so both endpoints enforce the same escalating per-account tiers.
@@ -87,24 +103,24 @@ export const authLogin = createController(routes.auth.login, {
       // Guide 09 "Return validation failures with the form": re-render with the
       // submitted email so a failed sign-in does not clear the field. The
       // password is never echoed.
-      let values = { email: readFormFieldValues(['email'], context.formData).email }
-
-      let parsed = s.parseSafe(loginSchema, context.formData)
-      if (!parsed.success) {
+      let submission = fd.parseSafe(loginForm, context.formData)
+      if (!submission.success) {
         return context.render(
           <LoginPage
             error="Invalid email or password format."
-            errors={issuesToFieldErrors(parsed.issues)}
+            errors={firstFieldMessages(submission.errors.fields)}
             returnTo={returnTo}
-            values={values}
+            values={{
+              email: typeof submission.values.email === 'string' ? submission.values.email : '',
+            }}
           />,
           { status: 400 },
         )
       }
 
       let ip = connectionIp(context.request)
-      let email = parsed.value.email.toLowerCase()
-      let block = reserveLoginAttempt(parsed.value.email, ip)
+      let email = submission.value.email.toLowerCase()
+      let block = reserveLoginAttempt(submission.value.email, ip)
       if (block) {
         await logSecurityEvent(context.db, {
           event_type: 'login_locked',
@@ -116,7 +132,7 @@ export const authLogin = createController(routes.auth.login, {
           <LoginPage
             error={LOGIN_BLOCK_MESSAGES[block.reason]}
             returnTo={returnTo}
-            values={values}
+            values={{ email: submission.value.email }}
           />,
           {
             status: 429,
@@ -130,13 +146,17 @@ export const authLogin = createController(routes.auth.login, {
         // The reservation stands: a failed attempt is what consumes the budget.
         await logSecurityEvent(context.db, { event_type: 'login_failed', email, ip })
         return context.render(
-          <LoginPage error="Invalid email or password." returnTo={returnTo} values={values} />,
+          <LoginPage
+            error="Invalid email or password."
+            returnTo={returnTo}
+            values={{ email: submission.value.email }}
+          />,
           { status: 401 },
         )
       }
 
-      refundLoginAttempt(parsed.value.email, ip)
-      resetLoginFailures(parsed.value.email)
+      refundLoginAttempt(submission.value.email, ip)
+      resetLoginFailures(submission.value.email)
 
       let session = completeAuth(context)
       session.set('auth', { userId: user.id, tv: user.token_version })

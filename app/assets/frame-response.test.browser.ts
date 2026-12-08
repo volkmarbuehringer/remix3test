@@ -249,6 +249,44 @@ describe('resolveFrameResponse redirect handling', () => {
 // prefill and `no-store`.
 // ---------------------------------------------------------------------------
 
+describe('resolveFrameResponse request coalescing', () => {
+  it('shares one fetch between concurrent navigations to the same frame', async () => {
+    let calls = 0
+    let started!: () => void
+    let didStart = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    let finish!: (response: Response) => void
+    let pending = new Promise<Response>((resolve) => {
+      finish = resolve
+    })
+    window.fetch = (async () => {
+      calls += 1
+      started()
+      return pending
+    }) as typeof window.fetch
+
+    let url = new URL(`/admin/client?coalesce=${Date.now()}`, window.location.origin)
+    let first = resolveFrameResponse(url, { target: 'admin-content' })
+    let second = resolveFrameResponse(url, { target: 'admin-content' })
+    await didStart
+    // Let the second resolver subscribe before the shared response lands.
+    await Promise.resolve()
+    finish(
+      new Response('<div>shared grid</div>', {
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      }),
+    )
+
+    let [a, b] = await Promise.all([first, second])
+    assert.equal(calls, 1, 'two concurrent navigations must share one SSR request')
+    assert.ok(a instanceof Response && b instanceof Response)
+    assert.notEqual(a, b, 'each frame must receive its own response body')
+    assert.equal(await (a as Response).text(), '<div>shared grid</div>')
+    assert.equal(await (b as Response).text(), '<div>shared grid</div>')
+  })
+})
+
 describe('resolveFrameResponse request construction', () => {
   it('sends the runtime frame headers and same-origin mode', async () => {
     stubFetch(frameResponse())
