@@ -2,7 +2,7 @@
 
 ## What This Covers
 
-Read this when a Remix 3 page resolves frames for content the user cannot see yet — rows inside collapsed `<details>`, sections below the fold, a pane hidden until a selection exists — or when asked to make frames load lazily. The app uses the runtime's built-in `Frame loading="lazy"` (since #12229); its old app-owned `LazyFrame` client entry was removed when that landed.
+Read this when a Remix 3 page resolves frames for content the user cannot see yet — rows inside collapsed `<details>`, sections below the fold, a pane hidden until a selection exists — or when asked to make frames load lazily. The default remains the runtime's built-in `Frame loading="lazy"` (since #12229). On 2026-12-08 a scoped app-owned `LazyFrame` client entry was reintroduced from `~/remix/demos/lazy-frames` for the recent-activity fan-out (many frames nested inside collapsed disclosures); it is not a general replacement for the built-in.
 
 ## Which Frames Are Deferred (verified, pin `5052d59d`)
 
@@ -13,7 +13,7 @@ General rule before adding one: a frame may be deferred only when nothing needs 
 Verified adoption points:
 
 - **`/admin` section cards** (`app/ui/admin-page.tsx`): `admin-stats` and `admin-recent-activity` sit below the admin page scroller's fold at 1280×720. A fresh render ships reserved-height (15.5rem) `FrameFallback` slots; scrolling `System & Aktivität` into view requests each fragment exactly once, and further scrolling requests nothing more. `app/actions/admin/fragments/lazy-frames.test.e2e.ts` counts both routes — 0 before the scroll, 1 each afterwards. Trade-off: these two cards are JS-only; without JS they show the fallback's noscript copy.
-- **`/admin` recent-activity user details** (`app/ui/admin-fragments/recent-activity-fragment.tsx`): one nested frame per activity inside a collapsed `<details>`; zero user-detail requests while collapsed, one on open, retained on reopen. This was the first lazy adoption: every dashboard render used to resolve six of them — six `requireAuth`/`requireAdmin` passes, six `db.find(users, …)` session lookups, six renders — and inlined content hidden behind a collapsed disclosure.
+- **`/admin` recent-activity user details** (`app/ui/admin-fragments/recent-activity-fragment.tsx`): one nested frame per activity inside a collapsed `<details>`, now mounted through the scoped `LazyFrame`. The collapsed disclosure ships only a `[data-lazy-frame]` placeholder — no Frame instance, no `FrameFallback` entry — and opening one mounts the Frame, requests exactly one user-detail fragment, and retains it on reopen. The activity list shares one observer across its rows. This was the first lazy adoption: every dashboard render used to resolve six of them — six `requireAuth`/`requireAdmin` passes, six `db.find(users, …)` session lookups, six renders — and inlined content hidden behind a collapsed disclosure.
 - **`/admin/chatlog` detail pane** (`app/ui/admin-chatlog-page.tsx`): hidden (`display: none`) until a row is selected, so the empty `none` transcript is no longer resolved into every page render (nor fetched by the browser). Selecting a row still loads the transcript in place through `handle.frames.get(DETAIL_FRAME)`, the post-reload remembered selection is restored the same way, and a server-rendered `?detail=` document carries `data-chatlog-selected-id` so the entry keeps that pane open instead of collapsing it for empty sessionStorage. `app/actions/admin/chatlog/chatlog-detail-frame.test.e2e.ts` asserts one request per selection, a stable `/admin/chatlog` URL, a list that stays mounted, and the direct `?detail=` load; `app/actions/admin/admin-chatlog.test.ts` pins the server side (fallback shipped, no inlined transcript, no nested `<template>`).
 
 Must stay eager:
@@ -41,7 +41,7 @@ Must stay eager:
 - Ancestor reloads refresh loaded lazy frames in the background while keeping their content visible; changing `loading` to `'eager'` starts a deferred load immediately.
 - An unresolved lazy load cancelled by navigation resumes viewport observation; the fallback stays mounted until replacement content starts rendering.
 
-The old app-owned `LazyFrame` (custom `rootMargin`, `pauseAnimationsWhenInactive`) is gone; do not reintroduce a second lazy-frame implementation. A custom boundary or paused-animation case would wrap the built-in frame in a new app observer.
+The built-in `loading="lazy"` stays the default for a handful of section cards and panes. The scoped `app/ui/lazy-frame.browser.tsx` exists only for the fan-out case where a list would otherwise mount a Frame **and** a `FrameFallback` entry per row before the user opens any of them: it renders its server `children` until the host intersects, then mounts the Frame and forwards `name`/`fallback`. It shares one observer per `rootMargin`, offers `pauseAnimationsWhenInactive` (the built-in has no custom boundary), and unobserves/disconnects on unmount. Do not use it for named section targets, blocking/no-JS content, or navigation/form targets — those stay on the built-in or eager path. Ported from `~/remix/demos/lazy-frames/app/ui/public/lazy-frame.tsx`; tests are `app/ui/lazy-frame.test.browser.tsx` (no Frame before intersection, one shared observer per margin, retained after leaving the viewport, disconnect on unmount, paused/resumed animations).
 
 ## Trap: `name` Is Load-Bearing For Auth Failure
 
@@ -52,9 +52,9 @@ The old app-owned `LazyFrame` (custom `rootMargin`, `pauseAnimationsWhenInactive
 
 Nothing else addresses these names, so `name` reads as removable. Comment it.
 
-## No Client-Entry Boundary
+## Client-Entry Boundary
 
-The built-in lazy fallback is server-rendered and never crosses a client-entry props boundary, so a `css()` mixin on it hydrates normally. The general clientEntry serialization rules live in `references/remix3-frame-cliententry/cliententry-lifecycle.md` constraint 5.
+The built-in lazy fallback is server-rendered and never crosses a client-entry props boundary, so a `css()` mixin on it hydrates normally. The scoped `LazyFrame` is itself a client entry: its `children` and `fallback` are serialized client-entry props. Elements carrying `css()` mixins (including mix arrays) hydrate since #12125; do not pass `on`/`ref`/custom mixins or nest another client entry that cannot cross. The general clientEntry serialization rules live in `references/remix3-frame-cliententry/cliententry-lifecycle.md` constraint 5.
 
 ## Measuring Frame Fan-Out Server-Side
 
@@ -72,7 +72,7 @@ Scroll the app's page scroller, not the window: `[data-page-scroller]` (`app/ui/
 
 `app/actions/admin/chatlog/chatlog-detail-frame.test.e2e.ts` drives a seeded chatlog through the test fixtures: it asserts no transcript request while the pane is closed, exactly one after a row click, a list that stays mounted, an unchanged `/admin/chatlog` URL, a remembered selection that reopens after a document reload, and a direct `?detail=` document that keeps its server-opened pane and loads exactly one transcript.
 
-The built-in lazy-loading behavior itself is covered by the vendor `@remix-run/component` frame tests; the app no longer carries a browser test for its own deferral mechanism.
+The built-in lazy-loading behavior itself is covered by the vendor `@remix-run/component` frame tests. The scoped `LazyFrame` has its own browser suite (`app/ui/lazy-frame.test.browser.tsx`) for the app-owned observer/mounting contract; the recent-activity e2e also asserts the collapsed disclosure ships exactly one `[data-lazy-frame]` host.
 
 ## Checked-in HTML Artifacts In The Gallery
 

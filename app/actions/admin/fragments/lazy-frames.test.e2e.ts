@@ -11,15 +11,18 @@ import { initializeAppDatabase } from '../../../db.ts'
 // ---------------------------------------------------------------------------
 // /admin dashboard lazy frames — end-to-end behavior.
 //
-// Two layers are deferred with the runtime's built-in `loading="lazy"`:
+// Two layers are deferred:
 //
-// 1. The dashboard's own stats and recent-activity frames. They sit below the
-//    admin page scroller's fold, so a fresh /admin render ships only their
-//    reserved-height fallbacks. Scrolling "System & Aktivität" into view loads
-//    each fragment exactly once and keeps it mounted afterwards.
-// 2. The recent-activity fragment's per-activity user-detail frames, hidden
-//    inside collapsed `<details>`. While collapsed, no user-detail route may be
-//    requested; opening one loads exactly one frame.
+// 1. The dashboard's own stats and recent-activity frames use the runtime's
+//    built-in `loading="lazy"`. They sit below the admin page scroller's fold,
+//    so a fresh /admin render ships only their reserved-height fallbacks.
+//    Scrolling "System & Aktivität" into view loads each fragment exactly once
+//    and keeps it mounted afterwards.
+// 2. The recent-activity fragment's per-activity user-detail frames use the
+//    app's `LazyFrame` client entry, hidden inside collapsed `<details>`. While
+//    collapsed, no user-detail route may be requested and no Frame is mounted;
+//    opening one mounts the Frame and loads exactly one frame. The activity
+//    list shares one IntersectionObserver across all rows.
 //
 // Before the lazy conversion the fragment resolved six nested frames during the
 // parent render — content hidden behind a collapsed disclosure that the user
@@ -163,6 +166,13 @@ describe('admin dashboard: lazy frames', () => {
     await scrollSectionIntoView(page)
     let disclosure = page.locator('details').first()
     await disclosure.waitFor({ timeout: 15_000 })
+
+    // The collapsed disclosure ships the LazyFrame host, not a mounted Frame.
+    assert.equal(
+      await disclosure.locator('[data-lazy-frame]').count(),
+      1,
+      'the disclosure ships the LazyFrame host',
+    )
 
     // Collapsed: nothing requested, nothing in the DOM.
     assert.equal(userDetailRequests, 0, 'collapsed disclosures must not request user details')
