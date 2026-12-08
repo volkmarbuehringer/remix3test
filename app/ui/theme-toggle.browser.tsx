@@ -1,5 +1,5 @@
 import * as tooltip from '@remix-run/ui/tooltip'
-import { clientEntry, css, on, type Handle } from 'remix/component'
+import { clientEntry, css, on, ref, type Handle } from 'remix/component'
 
 import { theme } from './theme/theme.ts'
 import { Glyph } from './theme/glyph/glyph.tsx'
@@ -77,7 +77,16 @@ export const ThemeToggle = clientEntry(
         <button
           id="theme-toggle"
           aria-label="Design umschalten"
-          mix={[themeBtnCss, tooltip.trigger(), on('click', toggleTheme)]}
+          mix={[
+            themeBtnCss,
+            tooltip.trigger(),
+            // Hydration signal for e2e: the tooltip listeners are attached
+            // only after the client entry runs.
+            ref((el) => {
+              el.dataset.themeToggleReady = 'true'
+            }),
+            on('click', toggleTheme),
+          ]}
           type="button"
         >
           <Glyph name="moon" width={16} height={16} />

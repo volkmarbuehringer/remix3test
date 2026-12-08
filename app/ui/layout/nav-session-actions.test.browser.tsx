@@ -54,18 +54,12 @@ describe('NavSessionActions', () => {
     assert.equal(settings.hasAttribute('data-rmx-document'), true)
   })
 
-  it('opens the settings tooltip on keyboard focus and closes it with Escape', async () => {
+  it('opens the settings tooltip on keyboard focus and closes it with Escape', async (t) => {
     let result = mount()
     let settings = result.container.querySelector(
       'a[aria-label="Einstellungen"]',
     ) as HTMLElement | null
     assert.ok(settings)
-
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    let popup = [...document.querySelectorAll('[data-app-tooltip]')].find(
-      (node) => node.textContent?.trim() === 'Einstellungen',
-    ) as HTMLElement | undefined
-    assert.ok(popup, 'the settings tooltip should be portaled')
 
     // The header hides this group below 900px; the browser test viewport is
     // narrow, so make the wrapper visible before focusing its link.
@@ -73,12 +67,26 @@ describe('NavSessionActions', () => {
     assert.ok(wrapper)
     wrapper.style.display = 'flex'
 
-    settings.focus({ focusVisible: true })
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await result.act(() => settings.focus({ focusVisible: true }))
+    await t.waitFor(() => settings.getAttribute('data-state') === 'open')
+    // The popup mounts lazily on first open.
+    assert.ok(
+      await t.waitFor(() =>
+        [...document.querySelectorAll('[data-app-tooltip]')].some(
+          (node) => node.textContent?.trim() === 'Einstellungen',
+        ),
+      ),
+      'the settings tooltip should be portaled',
+    )
+    let popup = [...document.querySelectorAll('[data-app-tooltip]')].find(
+      (node) => node.textContent?.trim() === 'Einstellungen',
+    ) as HTMLElement
+    await t.waitFor(() => popup.hasAttribute('data-open'))
     assert.equal(popup.hasAttribute('data-open'), true, 'keyboard focus opens the tooltip')
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    // The exit transition keeps `data-open` until the fade finishes.
+    await t.waitFor(() => popup.hasAttribute('data-open') === false)
     assert.equal(popup.hasAttribute('data-open'), false, 'Escape closes the tooltip')
   })
 })

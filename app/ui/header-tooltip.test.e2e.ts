@@ -64,9 +64,11 @@ describe('header tooltips', () => {
       .addCookies([{ name: 'session', value: auth!.cookie.slice(8), url: server.baseUrl }])
     await page.goto(routes.home.href())
 
-    // The popup is portaled when the theme-toggle client entry hydrates.
-    await page.locator('#theme-toggle').waitFor({ state: 'visible', timeout: 15_000 })
-    await page.locator('[data-app-tooltip]').first().waitFor({ state: 'attached', timeout: 15_000 })
+    // The popup mounts lazily on first open, so wait for the theme-toggle
+    // entry to hydrate before focusing.
+    await page
+      .locator('#theme-toggle[data-theme-toggle-ready]')
+      .waitFor({ state: 'visible', timeout: 15_000 })
 
     await page.locator('#theme-toggle').focus()
     await page

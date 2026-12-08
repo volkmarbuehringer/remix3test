@@ -111,6 +111,27 @@ describe('AdminOfferingsRowMenu', () => {
     assert.ok(menuText().includes('Löschen'), 'delete should be in the menu')
   })
 
+  it('uses the shared tooltip instead of a native title', async (t) => {
+    let { container, act } = setup()
+    let trigger = triggerOf(container)
+
+    assert.equal(trigger.hasAttribute('title'), false, 'native title would double the tooltip')
+
+    await act(() => trigger.focus({ focusVisible: true }))
+    // The popup mounts lazily on first open.
+    assert.ok(
+      await t.waitFor(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-app-tooltip]')].some(
+          (node) => node.textContent?.trim() === 'Weitere Aktionen',
+        ),
+      ),
+    )
+    let popup = [...document.querySelectorAll<HTMLElement>('[data-app-tooltip]')].find(
+      (node) => node.textContent?.trim() === 'Weitere Aktionen',
+    )!
+    await t.waitFor(() => popup.hasAttribute('data-open'))
+  })
+
   it('opens the menu from the visible trigger', async (t) => {
     let { container, act } = setup()
     let trigger = triggerOf(container)

@@ -101,7 +101,7 @@ describe('NotificationBell', () => {
     restore()
   })
 
-  it('uses the vendor tooltip and keeps the German accessible name', async () => {
+  it('uses the vendor tooltip and keeps the German accessible name', async (t) => {
     let restore = stubFetchCount(0)
     installSseMock()
     resetCreatedEventSources()
@@ -116,10 +116,21 @@ describe('NotificationBell', () => {
     ) as HTMLElement | null
     assert.ok(link)
     assert.equal(link.hasAttribute('title'), false, 'native title would double the tooltip')
+
+    await result.act(() => link!.focus({ focusVisible: true }))
+    // The popup mounts lazily on first open.
+    assert.ok(
+      await t.waitFor(() =>
+        [...document.querySelectorAll('[data-app-tooltip]')].some(
+          (node) => node.textContent?.trim() === 'Benachrichtigungen',
+        ),
+      ),
+      'the bell tooltip should be portaled',
+    )
     let popup = [...document.querySelectorAll('[data-app-tooltip]')].find(
       (node) => node.textContent?.trim() === 'Benachrichtigungen',
-    )
-    assert.ok(popup, 'the bell tooltip should be portaled')
+    ) as HTMLElement
+    await t.waitFor(() => popup.hasAttribute('data-open'))
 
     restore()
   })

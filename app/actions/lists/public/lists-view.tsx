@@ -1,7 +1,9 @@
 import { type RemixNode, css, on, ref } from 'remix/component'
 import { animateEntrance, animateExit } from '@remix-run/ui/animation'
 import { button as buttonBehavior } from '@remix-run/ui/button'
+import * as tooltip from '@remix-run/ui/tooltip'
 import { theme } from '../../../ui/theme/theme.ts'
+import { Tooltip } from '../../../ui/theme/tooltip.tsx'
 import { entrance, exit } from '../../../utils/motion.ts'
 import { frames, routes } from '../../../routes.ts'
 import button, { buttonLink } from '../../../ui/theme/button.ts'
@@ -110,6 +112,20 @@ import {
 
 /** Mirrors the server-side item-label cap (`LIST_ITEM_LABEL_MAX_CHARS`). */
 const ITEM_LABEL_MAX_LENGTH = 2_000
+
+/**
+ * Keeps the hover-revealed row toolbar visible while one of its tooltips is
+ * open. The pointer can otherwise leave the row on the way to the popup and
+ * fade the cluster out from under its own tooltip.
+ */
+function keepRowActionsVisible() {
+  return tooltip.onTooltipOpenChange<HTMLElement>((event) => {
+    let row = event.currentTarget.closest<HTMLElement>('[data-item-id]')
+    if (!row) return
+    if (event.open) row.setAttribute('data-tooltip-open', '')
+    else row.removeAttribute('data-tooltip-open')
+  })
+}
 
 /** Download URL for the open list's current view (filters and ordering). */
 function pdfViewHref(
@@ -825,16 +841,19 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                         ? 'Auswahl als offen markiert.'
                         : 'Element gelöscht.'}
             </span>
-            <button
-              mix={[
-                button({ tone: 'secondary' }),
-                css({ fontSize: theme.fontSize.xs }),
-                on('click', undo),
-              ]}
-              title="Bleibt bis zur nächsten Änderung verfügbar (Strg/Cmd+Z außerhalb von Eingabefeldern)"
-            >
-              ↶ Rückgängig
-            </button>
+            <Tooltip label="Rückgängig (Strg/Cmd+Z) – verfügbar bis zur nächsten Änderung">
+              <button
+                aria-keyshortcuts="Control+Z Meta+Z"
+                mix={[
+                  button({ tone: 'secondary' }),
+                  css({ fontSize: theme.fontSize.xs }),
+                  tooltip.trigger(),
+                  on('click', undo),
+                ]}
+              >
+                ↶ Rückgängig
+              </button>
+            </Tooltip>
           </div>
         )}
 
@@ -1726,6 +1745,10 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                           opacity: '1 !important',
                           pointerEvents: 'auto !important',
                         },
+                        '&[data-tooltip-open] [data-item-actions]': {
+                          opacity: '1 !important',
+                          pointerEvents: 'auto !important',
+                        },
                         '&:focus-visible': {
                           outline: `2px solid ${theme.colors.focus.ring}`,
                           outlineOffset: '-2px',
@@ -1954,133 +1977,170 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                       </div>
                     )}
 
-                    {!rowEditing && (
-                      <button
-                        type="button"
+                    <tooltip.GroupContext>
+                      {!rowEditing && (
+                        <Tooltip label="Weitere Aktionen">
+                          <button
+                            type="button"
+                            draggable="false"
+                            data-item-menu-button={item.id}
+                            aria-label={`Weitere Aktionen für ${item.label}`}
+                            aria-expanded={menuOpen}
+                            mix={[
+                              itemMenuButtonStyle,
+                              tooltip.trigger(),
+                              keepRowActionsVisible(),
+                              on('click', () => toggleItemMenu(item.id)),
+                            ]}
+                          >
+                            ⋯
+                          </button>
+                        </Tooltip>
+                      )}
+                      <div
                         draggable="false"
-                        data-item-menu-button={item.id}
-                        aria-label={`Weitere Aktionen für ${item.label}`}
-                        aria-expanded={menuOpen}
-                        title="Weitere Aktionen"
-                        mix={[itemMenuButtonStyle, on('click', () => toggleItemMenu(item.id))]}
+                        data-item-actions
+                        mix={[
+                          rowEditing ? itemEditActionsStyle : itemActionsStyle,
+                          rowEditing && css({ opacity: 1, pointerEvents: 'auto' }),
+                        ].filter(Boolean)}
                       >
-                        ⋯
-                      </button>
-                    )}
-                    <div
-                      draggable="false"
-                      data-item-actions
-                      mix={[
-                        rowEditing ? itemEditActionsStyle : itemActionsStyle,
-                        rowEditing && css({ opacity: 1, pointerEvents: 'auto' }),
-                      ].filter(Boolean)}
-                    >
-                      {rowEditing ? (
-                        <>
-                          <button
-                            mix={[iconActionStyle, iconActionFirstStyle, on('click', saveEdit)]}
-                            title="Speichern"
-                            aria-label="Speichern"
-                          >
-                            <Glyph name="check" width={16} height={16} />
-                          </button>
-                          <button
-                            mix={[iconActionStyle, iconActionLastStyle, on('click', cancelEdit)]}
-                            title="Abbrechen"
-                            aria-label="Abbrechen"
-                          >
-                            <Glyph name="close" width={16} height={16} />
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            mix={[
-                              iconActionStyle,
-                              iconActionFirstStyle,
-                              on('click', () => {
-                                closeItemMenu()
-                                startEditing(realIndex)
-                              }),
-                            ]}
-                            title="Bearbeiten"
-                            aria-label="Bearbeiten"
-                          >
-                            <Glyph name="edit" width={16} height={16} />
-                          </button>
-                          <button
-                            data-item-move-button={item.id}
-                            mix={[
-                              iconActionStyle,
-                              on('click', (event) => {
-                                closeItemMenu()
-                                openItemMovePicker(item.id, event.currentTarget)
-                              }),
-                            ]}
-                            title="In Liste verschieben"
-                            aria-label="In Liste verschieben"
-                          >
-                            <Glyph name="arrowRight" width={16} height={16} />
-                          </button>
-                          <button
-                            mix={[
-                              iconActionStyle,
-                              iconActionDangerStyle,
-                              on('click', () => {
-                                // deleteItem closes the menu in a separate
-                                // commit before the exit animation starts.
-                                deleteItem(realIndex)
-                              }),
-                            ]}
-                            title="Löschen"
-                            aria-label="Löschen"
-                          >
-                            <Glyph name="trash" width={16} height={16} />
-                          </button>
-                          {rowMovable && (
-                            <>
+                        {rowEditing ? (
+                          <>
+                            <Tooltip label="Speichern">
                               <button
                                 mix={[
                                   iconActionStyle,
-                                  buttonBehavior({
-                                    disabled: index === 0,
-                                    focusableWhenDisabled: true,
-                                  }),
-                                  on('click', () => {
-                                    closeItemMenu()
-                                    moveUp(realIndex)
-                                    focusItemAction(item.id, 'Nach oben')
-                                  }),
+                                  iconActionFirstStyle,
+                                  tooltip.trigger(),
+                                  keepRowActionsVisible(),
+                                  on('click', saveEdit),
                                 ]}
-                                title="Nach oben"
-                                aria-label="Nach oben"
+                                aria-label="Speichern"
                               >
-                                ↑
+                                <Glyph name="check" width={16} height={16} />
                               </button>
+                            </Tooltip>
+                            <Tooltip label="Abbrechen">
                               <button
                                 mix={[
                                   iconActionStyle,
                                   iconActionLastStyle,
-                                  buttonBehavior({
-                                    disabled: index === vis.length - 1,
-                                    focusableWhenDisabled: true,
-                                  }),
+                                  tooltip.trigger(),
+                                  keepRowActionsVisible(),
+                                  on('click', cancelEdit),
+                                ]}
+                                aria-label="Abbrechen"
+                              >
+                                <Glyph name="close" width={16} height={16} />
+                              </button>
+                            </Tooltip>
+                          </>
+                        ) : (
+                          <>
+                            <Tooltip label="Bearbeiten">
+                              <button
+                                mix={[
+                                  iconActionStyle,
+                                  iconActionFirstStyle,
+                                  tooltip.trigger(),
+                                  keepRowActionsVisible(),
                                   on('click', () => {
                                     closeItemMenu()
-                                    moveDown(realIndex)
-                                    focusItemAction(item.id, 'Nach unten')
+                                    startEditing(realIndex)
                                   }),
                                 ]}
-                                title="Nach unten"
-                                aria-label="Nach unten"
+                                aria-label="Bearbeiten"
                               >
-                                ↓
+                                <Glyph name="edit" width={16} height={16} />
                               </button>
-                            </>
-                          )}
-                        </>
-                      )}
-                    </div>
+                            </Tooltip>
+                            <Tooltip label="In Liste verschieben">
+                              <button
+                                data-item-move-button={item.id}
+                                mix={[
+                                  iconActionStyle,
+                                  tooltip.trigger(),
+                                  keepRowActionsVisible(),
+                                  on('click', (event) => {
+                                    closeItemMenu()
+                                    openItemMovePicker(item.id, event.currentTarget)
+                                  }),
+                                ]}
+                                aria-label="In Liste verschieben"
+                              >
+                                <Glyph name="arrowRight" width={16} height={16} />
+                              </button>
+                            </Tooltip>
+                            <Tooltip label="Löschen">
+                              <button
+                                mix={[
+                                  iconActionStyle,
+                                  iconActionDangerStyle,
+                                  tooltip.trigger(),
+                                  keepRowActionsVisible(),
+                                  on('click', () => {
+                                    // deleteItem closes the menu in a separate
+                                    // commit before the exit animation starts.
+                                    deleteItem(realIndex)
+                                  }),
+                                ]}
+                                aria-label="Löschen"
+                              >
+                                <Glyph name="trash" width={16} height={16} />
+                              </button>
+                            </Tooltip>
+                            {rowMovable && (
+                              <>
+                                <Tooltip label="Nach oben">
+                                  <button
+                                    mix={[
+                                      iconActionStyle,
+                                      buttonBehavior({
+                                        disabled: index === 0,
+                                        focusableWhenDisabled: true,
+                                      }),
+                                      tooltip.trigger(),
+                                      keepRowActionsVisible(),
+                                      on('click', () => {
+                                        closeItemMenu()
+                                        moveUp(realIndex)
+                                        focusItemAction(item.id, 'Nach oben')
+                                      }),
+                                    ]}
+                                    aria-label="Nach oben"
+                                  >
+                                    ↑
+                                  </button>
+                                </Tooltip>
+                                <Tooltip label="Nach unten">
+                                  <button
+                                    mix={[
+                                      iconActionStyle,
+                                      iconActionLastStyle,
+                                      buttonBehavior({
+                                        disabled: index === vis.length - 1,
+                                        focusableWhenDisabled: true,
+                                      }),
+                                      tooltip.trigger(),
+                                      keepRowActionsVisible(),
+                                      on('click', () => {
+                                        closeItemMenu()
+                                        moveDown(realIndex)
+                                        focusItemAction(item.id, 'Nach unten')
+                                      }),
+                                    ]}
+                                    aria-label="Nach unten"
+                                  >
+                                    ↓
+                                  </button>
+                                </Tooltip>
+                              </>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </tooltip.GroupContext>
                     {menuOpen && (
                       <div
                         draggable="false"

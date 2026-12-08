@@ -18,15 +18,29 @@ interface TooltipProps {
  * the trigger remains the source of truth for screen readers.
  */
 export function Tooltip(handle: Handle<TooltipProps>) {
+  // Dense surfaces (the lists editor renders one of these per row action)
+  // should not carry a hidden portal until the control is actually used. The
+  // popup mounts on the first open and stays mounted so exit transitions and
+  // reopen-during-exit behave normally.
+  let mounted = false
+
   return () => (
-    <tooltip.Context>
+    <tooltip.Context
+      onOpenChange={(open) => {
+        if (!open || mounted) return
+        mounted = true
+        void handle.update()
+      }}
+    >
       {handle.props.children}
-      <Portal>
-        <div mix={[tooltip.popup({ placement: 'top', offset: 8 }), popupCss]} data-app-tooltip>
-          {handle.props.label}
-          <span mix={[tooltip.arrow(), arrowCss]} />
-        </div>
-      </Portal>
+      {mounted ? (
+        <Portal>
+          <div mix={[tooltip.popup({ placement: 'top', offset: 8 }), popupCss]} data-app-tooltip>
+            {handle.props.label}
+            <span mix={[tooltip.arrow(), arrowCss]} />
+          </div>
+        </Portal>
+      ) : null}
     </tooltip.Context>
   )
 }
@@ -44,6 +58,19 @@ const popupCss = css({
   fontWeight: theme.fontWeight.medium,
   lineHeight: theme.lineHeight.normal,
   textAlign: 'center',
+  opacity: 0,
+  transform: 'translateY(2px) scale(0.98)',
+  transformOrigin: 'bottom center',
+  transition: 'opacity 120ms ease, transform 120ms ease',
+  '&[data-state="open"]': {
+    opacity: 1,
+    transform: 'none',
+    '@starting-style': { opacity: 0, transform: 'translateY(2px) scale(0.98)' },
+  },
+  // Warm group swaps open the next tooltip without a delay, so a fade would
+  // make the pair read as two surfaces. Match the instant state change.
+  '&[data-instant]': { transition: 'none' },
+  '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
 })
 
 const arrowCss = css({

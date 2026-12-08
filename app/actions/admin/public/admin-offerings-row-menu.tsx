@@ -1,8 +1,10 @@
 import { clientEntry, css, ref, type Handle } from 'remix/component'
 import * as menu from '@remix-run/ui/menu'
 import { onMenuSelect } from '@remix-run/ui/menu'
+import * as tooltip from '@remix-run/ui/tooltip'
 
 import { table } from '../../../ui/mixins/admin-table.ts'
+import { Tooltip } from '../../../ui/theme/tooltip.tsx'
 import {
   confirmAndSubmitRowForm,
   navigateGridParam,
@@ -50,24 +52,26 @@ export const AdminOfferingsRowMenu = clientEntry(
 
       return (
         <menu.Context label={`Angebotsaktionen für ${rowLabel}`}>
-          <button
-            type="button"
-            data-offerings-row-menu-trigger={rowId}
-            aria-label={`Weitere Aktionen für ${rowLabel}`}
-            title="Weitere Aktionen"
-            mix={[
-              table.actionSeg,
-              table.actionSegLast,
-              menu.trigger(),
-              ref((el) => {
-                el.dataset.offeringsRowMenuReady = 'true'
-              }),
-            ]}
-          >
-            <span aria-hidden="true" mix={triggerGlyphCss}>
-              ⋮
-            </span>
-          </button>
+          <Tooltip label="Weitere Aktionen">
+            <button
+              type="button"
+              data-offerings-row-menu-trigger={rowId}
+              aria-label={`Weitere Aktionen für ${rowLabel}`}
+              mix={[
+                table.actionSeg,
+                table.actionSegLast,
+                menu.trigger(),
+                tooltip.trigger(),
+                ref((el) => {
+                  el.dataset.offeringsRowMenuReady = 'true'
+                }),
+              ]}
+            >
+              <span aria-hidden="true" mix={triggerGlyphCss}>
+                ⋮
+              </span>
+            </button>
+          </Tooltip>
           <MenuList
             mix={onMenuSelect((event) => {
               if (event.item.name === 'config') {

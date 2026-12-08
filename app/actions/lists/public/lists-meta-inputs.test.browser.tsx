@@ -43,7 +43,7 @@ async function actFlush(result: ReturnType<typeof render>) {
 
 function editButtonFor(container: HTMLElement, index: number): HTMLButtonElement {
   let btns = [...container.querySelectorAll('button')].filter(
-    (b) => b.getAttribute('title') === 'Bearbeiten',
+    (b) => b.getAttribute('aria-label') === 'Bearbeiten',
   )
   return btns[index] as HTMLButtonElement
 }
@@ -138,7 +138,7 @@ describe('lists metadata editor (date + tags + priority)', () => {
 
     // Click the row's save (check) action.
     let save = [...result.container.querySelectorAll('button')].find(
-      (b) => b.getAttribute('title') === 'Speichern',
+      (b) => b.getAttribute('aria-label') === 'Speichern',
     ) as HTMLButtonElement
     await result.act(() => save.click())
 
@@ -184,7 +184,7 @@ describe('lists metadata editor (date + tags + priority)', () => {
     await result.act(() => priority.dispatchEvent(new Event('change', { bubbles: true })))
 
     let save = [...result.container.querySelectorAll('button')].find(
-      (b) => b.getAttribute('title') === 'Speichern',
+      (b) => b.getAttribute('aria-label') === 'Speichern',
     ) as HTMLButtonElement
     await result.act(() => save.click())
 

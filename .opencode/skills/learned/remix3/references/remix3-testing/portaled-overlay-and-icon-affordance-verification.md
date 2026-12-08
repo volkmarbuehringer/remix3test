@@ -14,6 +14,7 @@
 ### 1. Open through focus, then assert paint order and viewport bounds
 
 ```ts
+await page.locator('#theme-toggle[data-theme-toggle-ready]').waitFor({ timeout: 15_000 })
 await page.locator('#theme-toggle').focus()
 await page
   .locator('[data-app-tooltip]', { hasText: 'Design umschalten' })
@@ -46,7 +47,8 @@ assert.equal(
 )
 ```
 
-- Wait for the popup to be **portaled** (attached/visible) before focusing; focusing during the hydration gap is a silent no-op.
+- Focus only after the client entry hydrates (see the readiness-marker trap below). The popup mounts
+  lazily on first open, so waiting for `[data-app-tooltip]` before the first focus/hover hangs.
 - The center may hit a child; accept `hit === popup || popup.contains(hit)`.
 - `elementFromPoint()` is the paint-order assertion. The computed z-index values make the failure actionable.
 
@@ -104,6 +106,15 @@ assert.deepEqual(unnamed, [])
 
 - If a responsive wrapper is `display: none` at the test viewport, `focus()` targets a non-rendered element; check `getClientRects().length`. Run the e2e at a viewport where it is visible, or set the wrapper’s inline `display` only in a browser test.
 - In browser tests, `focus({ focusVisible: true })` works for anchors in Chromium/Firefox; in e2e prefer real keyboard modality. A plain `anchor.focus()` may not match `:focus-visible` and will not open the tooltip.
+- The shared wrapper mounts its popup lazily on first open. In browser tests, focus/hover first, then
+  wait for `[data-app-tooltip]`; in e2e, wait for the client entry’s hydration marker
+  (e.g. `[data-theme-toggle-ready]`) before focusing.
+- The popup keeps `data-open` until its finite exit transition finishes. After Escape, wait for the
+  attribute to disappear (`t.waitFor(() => !popup.hasAttribute('data-open'))`); a zero-delay timer
+  assertion fails once the surface animates.
+- Warm group swaps set `[data-instant]` on the next popup. Open one trigger by focus, then dispatch
+  `pointerenter` on a sibling and assert the newly open popup’s text plus `data-instant`.
+  Focus-to-focus is not instant: `focusStart` bypasses the group’s warm check, while hover uses it.
 
 ## When to Use
 
