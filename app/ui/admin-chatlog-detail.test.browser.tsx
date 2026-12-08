@@ -31,7 +31,7 @@ const DETAIL_HTML = `
           data-chatlog-close="true"
           data-chatlog-return="${THREAD_ID}"
           aria-label="Konversation schließen"
-          title="Schließen"
+          data-state="closed"
         >×</a>
       </div>
       <div><span>1 Nachricht</span></div>

@@ -7,6 +7,8 @@ import { getCurrentUserSafely } from '../utils/context.ts'
 import { routes } from '../routes.ts'
 import { MOBILE_ITEMS, navSectionsForRole } from './nav.ts'
 import { NavToggle } from '../ui/layout/nav-toggle.browser.tsx'
+import { NavSessionActions } from './layout/nav-session-actions.browser.tsx'
+import { navCollapseCss } from './layout/nav-actions-styles.ts'
 import { NotificationBell } from './notification-bell.browser.tsx'
 import { ThemeToggle } from './theme-toggle.browser.tsx'
 
@@ -125,25 +127,12 @@ export function MainNav() {
                     inboxUrl={routes.notifications.index.href()}
                   />
                   {/* Settings and logout move into the drawer with the links. */}
-                  <div mix={navCollapseCss}>
-                    <a
-                      href={routes.settings.index.href()}
-                      {...(isCrossSection(routes.settings.index.href())
-                        ? { 'data-rmx-document': '' }
-                        : {})}
-                      mix={iconLinkCss}
-                      aria-label="Settings"
-                      title="Einstellungen"
-                    >
-                      <Glyph name="cog" width={18} height={18} />
-                    </a>
-                    <form method="POST" action={routes.auth.logout.href()} mix={logoutFormCss}>
-                      {csrfToken ? <input type="hidden" name="_csrf" value={csrfToken} /> : null}
-                      <button type="submit" mix={logoutBtnCss} aria-label="Logout" title="Abmelden">
-                        <Glyph name="close" width={18} height={18} />
-                      </button>
-                    </form>
-                  </div>
+                  <NavSessionActions
+                    csrfToken={csrfToken}
+                    logoutAction={routes.auth.logout.href()}
+                    settingsDocument={isCrossSection(routes.settings.index.href())}
+                    settingsHref={routes.settings.index.href()}
+                  />
                 </>
               ) : (
                 <>
@@ -310,24 +299,6 @@ const navLinksCss = css({
   },
 })
 
-// The section links and the settings/logout pair are separate groups so the
-// bell between them can stay visible when everything else collapses into the
-// drawer. Both wrappers reproduce the nav's own 0.25rem gap, so the desktop
-// header is unchanged.
-//
-// The hide rule lives on this single class instead of composing a separate
-// desktop-only class: each css() mixin gets its own CSS layer, and a
-// cross-class display override inside a media query wins or loses by layer
-// insertion order (a later base rule can keep the element visible).
-const navCollapseCss = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: '0.25rem',
-  '@media (max-width: 900px)': {
-    display: 'none',
-  },
-})
-
 const sectionGroupCss = css({
   display: 'flex',
   alignItems: 'center',
@@ -367,27 +338,6 @@ const navActiveCss = css({
   fontWeight: theme.fontWeight.semibold,
 })
 
-const logoutFormCss = css({
-  display: 'flex',
-  alignItems: 'center',
-  margin: 0,
-  padding: 0,
-})
-
-const logoutBtnCss = css({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  color: theme.colors.text.secondary,
-  padding: '0.375rem',
-  borderRadius: theme.radius.md,
-  transition: 'color 150ms ease, background-color 150ms ease',
-  '&:hover': { color: theme.colors.text.primary, background: theme.surface.lvl3 },
-})
-
 const navBtnCss = css({
   display: 'inline-flex',
   alignItems: 'center',
@@ -402,17 +352,6 @@ const navBtnCss = css({
   marginLeft: theme.space.sm,
   transition: 'background-color 200ms ease, transform 200ms ease',
   '&:hover': { background: indigo[700], transform: 'translateY(-1px)' },
-})
-
-const iconLinkCss = css({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  color: theme.colors.text.secondary,
-  padding: '0.375rem',
-  borderRadius: theme.radius.md,
-  transition: 'color 150ms ease, background-color 150ms ease',
-  '&:hover': { color: theme.colors.text.primary, background: theme.surface.lvl3 },
 })
 
 // The top-level nav switches to the drawer at 900px rather than at the

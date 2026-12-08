@@ -101,6 +101,29 @@ describe('NotificationBell', () => {
     restore()
   })
 
+  it('uses the vendor tooltip and keeps the German accessible name', async () => {
+    let restore = stubFetchCount(0)
+    installSseMock()
+    resetCreatedEventSources()
+
+    let result = renderBell()
+    cleanup = result.cleanup
+
+    await new Promise((r) => setTimeout(r, 20))
+
+    let link = result.container.querySelector(
+      'a[aria-label="Benachrichtigungen"]',
+    ) as HTMLElement | null
+    assert.ok(link)
+    assert.equal(link.hasAttribute('title'), false, 'native title would double the tooltip')
+    let popup = [...document.querySelectorAll('[data-app-tooltip]')].find(
+      (node) => node.textContent?.trim() === 'Benachrichtigungen',
+    )
+    assert.ok(popup, 'the bell tooltip should be portaled')
+
+    restore()
+  })
+
   it('shows no badge when the unread count is zero (no live events)', async () => {
     let restore = stubFetchCount(0)
     installSseMock()

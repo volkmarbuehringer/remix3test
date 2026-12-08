@@ -1,7 +1,9 @@
+import * as tooltip from '@remix-run/ui/tooltip'
 import { clientEntry, css, on, type Handle } from 'remix/component'
 
 import { theme } from './theme/theme.ts'
 import { Glyph } from './theme/glyph/glyph.tsx'
+import { Tooltip } from './theme/tooltip.tsx'
 import { prefersReducedMotion } from '../utils/motion.ts'
 
 /**
@@ -71,15 +73,16 @@ export const ThemeToggle = clientEntry(
   import.meta.url + '#ThemeToggle',
   function ThemeToggle(_handle: Handle) {
     return () => (
-      <button
-        id="theme-toggle"
-        aria-label="Design umschalten"
-        title="Design umschalten"
-        mix={[themeBtnCss, on('click', toggleTheme)]}
-        type="button"
-      >
-        <Glyph name="moon" width={16} height={16} />
-      </button>
+      <Tooltip label="Design umschalten">
+        <button
+          id="theme-toggle"
+          aria-label="Design umschalten"
+          mix={[themeBtnCss, tooltip.trigger(), on('click', toggleTheme)]}
+          type="button"
+        >
+          <Glyph name="moon" width={16} height={16} />
+        </button>
+      </Tooltip>
     )
   },
 )

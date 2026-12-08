@@ -110,10 +110,14 @@ describe('Admin Chatlog Fragments Controller', () => {
       html.includes('aria-label="Konversation schließen"'),
       'the dismiss control should be an accessible close button',
     )
-    assert.ok(html.includes('title="Schließen"'), 'the close control keeps its tooltip label')
     assert.match(
       html,
-      /<\/h3>\s*<a[^>]*data-chatlog-close/,
+      /<a[^>]*data-chatlog-close(?=[^>]*data-state="closed")[^>]*>/,
+      'the close control is a hydrated tooltip trigger',
+    )
+    assert.match(
+      html,
+      /<\/h3>\s*(?:<!--[\s\S]*?-->)?\s*<a[^>]*data-chatlog-close/,
       'the close control sits in the header title row, not above the panel',
     )
   })

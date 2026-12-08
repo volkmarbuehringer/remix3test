@@ -202,6 +202,29 @@ describe('ThemeToggle', () => {
     assert.equal(localStorage.getItem('theme'), null)
   })
 
+  it('shows the vendor tooltip on keyboard focus and keeps the German accessible name', async () => {
+    resetThemeState()
+    installViewTransition(undefined)
+    let btn = mountToggle()
+
+    assert.equal(btn.getAttribute('aria-label'), 'Design umschalten')
+    assert.equal(btn.hasAttribute('title'), false, 'native title would double the tooltip')
+
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    let popup = document.querySelector('[data-app-tooltip]') as HTMLElement | null
+    assert.ok(popup, 'the tooltip popup should be portaled')
+    assert.equal(popup.textContent?.trim(), 'Design umschalten')
+    assert.equal(popup.hasAttribute('data-open'), false)
+
+    btn.focus()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.equal(popup.hasAttribute('data-open'), true, 'keyboard focus opens the tooltip')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.equal(popup.hasAttribute('data-open'), false, 'Escape closes the tooltip')
+  })
+
   it('cycles dark → light → dark with repeated clicks', () => {
     resetThemeState()
     installViewTransition(undefined)

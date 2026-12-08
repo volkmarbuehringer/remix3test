@@ -89,7 +89,7 @@ const EXEMPT_UNSAFE_ROUTES: Record<string, Exemption> = {
   'auth.logout': {
     transport: 'native-form',
     reason:
-      'Plain `<form method="POST">` in app/ui/main-nav.tsx and app/ui/appointment-sidebar.tsx.',
+      'Plain `<form method="POST">` in app/ui/layout/nav-session-actions.browser.tsx and app/ui/appointment-sidebar.tsx.',
   },
   'notifications.markRead': {
     transport: 'native-form',

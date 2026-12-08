@@ -6,6 +6,7 @@ import type { ChatMessage } from '../../types/chatlog.ts'
 import { decodeHtml } from '../../utils/decode-html-entities.ts'
 import { routes } from '../../routes.ts'
 import { RestfulForm } from '../restful-form.tsx'
+import { ChatlogCloseLink } from './chatlog-close-link.browser.tsx'
 
 interface ChatlogDetailFragmentProps {
   conversationId: string
@@ -69,24 +70,6 @@ const headerMetaStyle = css({
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: theme.space.sm,
-})
-
-/** Header close control, matching the editor panels' icon close button. */
-const closeButtonStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '1.75rem',
-  height: '1.75rem',
-  flexShrink: 0,
-  borderRadius: theme.radius.sm,
-  color: theme.colors.text.muted,
-  textDecoration: 'none',
-  '&:hover': { background: theme.surface.lvl3, color: theme.colors.text.primary },
-  '&:focus-visible': {
-    outline: '2px solid ' + theme.colors.focus.ring,
-    outlineOffset: '1px',
-  },
 })
 
 const continueLinkStyle = css({
@@ -246,16 +229,10 @@ export function ChatlogDetailFragment(handle: Handle<ChatlogDetailFragmentProps>
         <div mix={headerStyle}>
           <div mix={headerTopStyle}>
             <h3 mix={titleStyle}>{displayTitle}</h3>
-            <a
-              href={closeHref ?? routes.admin.chatlog.index.href()}
-              data-chatlog-close="true"
-              data-chatlog-return={returnId ?? ''}
-              aria-label="Konversation schließen"
-              title="Schließen"
-              mix={closeButtonStyle}
-            >
-              <Glyph name="close" width={14} height={14} />
-            </a>
+            <ChatlogCloseLink
+              closeHref={closeHref ?? routes.admin.chatlog.index.href()}
+              returnId={returnId}
+            />
           </div>
           <div mix={headerMetaStyle}>
             <span mix={css({ fontSize: theme.fontSize.xxs, color: theme.colors.text.muted })}>
