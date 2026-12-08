@@ -319,7 +319,13 @@ describe('lists overflow menu', () => {
     let result = mount([{ id: 'a', label: 'Alpha', done: true }], false)
     await openMenu(result)
 
-    assert.equal(requireItem('Ansicht umkehren').hidden, true)
+    let reverse = requireItem('Ansicht umkehren')
+    assert.equal(reverse.hidden, true)
+    assert.equal(
+      getComputedStyle(reverse).display,
+      'none',
+      'the hidden attribute must also remove the item from layout',
+    )
     assert.equal(requireItem('Ansicht mischen').hidden, true)
     assert.equal(requireItem('Tastatur-Hilfe').hidden, true)
 

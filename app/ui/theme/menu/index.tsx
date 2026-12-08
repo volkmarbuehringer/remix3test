@@ -108,6 +108,12 @@ const menuItemCss: CSSMixinDescriptor = css({
   '&[aria-checked="true"], &[aria-selected="true"]': {
     '--rmx-menu-item-indicator-opacity': '1',
   },
+  // The menu primitive skips items whose `hidden` property is true, but the
+  // author `display: flex` above would otherwise beat the UA `[hidden]` rule
+  // and leave them visible.
+  '&[hidden]': {
+    display: 'none',
+  },
 })
 
 const menuItemSlotCss: CSSMixinDescriptor = css({
