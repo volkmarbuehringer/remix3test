@@ -54,12 +54,12 @@
     "@mastra/memory": "^1.42.0",
     "@mastra/observability": "^1.24.4",
     "@mastra/pg": "^1.39.0",
-    "@remix-run/ui": "https://github.com/remix-run/previews/releases/download/v0.0.20261205-main-5651744e/ui.tgz",
+    "@remix-run/ui": "https://github.com/remix-run/previews/releases/download/v0.0.20261208-main-5052d59d/ui.tgz",
     "date-holidays": "^4.0.1",
     "nodemailer": "^10.6.4",
     "pdfmake": "^0.3.16",
     "pg": "^8.23.1",
-    "remix": "https://github.com/remix-run/previews/releases/download/v0.0.20261205-main-5651744e/remix.tgz",
+    "remix": "https://github.com/remix-run/previews/releases/download/v0.0.20261208-main-5052d59d/remix.tgz",
     "zod": "^4.6.7"
   },
   "devDependencies": {
