@@ -159,5 +159,5 @@ e2e can wait for the guard after a frame swap.
   confirm host (`requestConfirm` / `requestConfirmDecision`).
 - `references/remix3-frame-cliententry/cliententry-lifecycle.md` — frame swaps,
   guard click-only behavior, and live-search races.
-- `references/remix3-frame-cliententry/frame-unsaved-draft.md` — why
+- `references/remix3-frame-cliententry/frame-server-view-switching.md` — why
   `beforeunload` is unreliable around frame navigation.

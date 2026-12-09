@@ -68,7 +68,7 @@ The Postgres driver's `withMigrationLock` serializes concurrent boots. The app p
 
 A migration that rewrites existing rows (a backfill, a normalization, or a repair after a bad write path) is a data migration. The runner wraps each file in a transaction, a failure aborts boot, and a migration that failed (or whose process died before journaling) is retried on the next boot — so the SQL must be idempotent and must not let one bad row stop the app from starting.
 
-**Prefer read-time tolerance first.** Guard the readers (`CASE WHEN jsonb_typeof(col) = 'array' ...`, `afterRead` nested unwrap) so a missed row degrades to empty instead of 500ing. Repair at leisure; the two are independent. See `../remix3-data-table/sql-array-and-json-values.md` for the JSONB case.
+**Prefer read-time tolerance first.** Guard the readers (`CASE WHEN jsonb_typeof(col) = 'array' ...`, `afterRead` nested unwrap) so a missed row degrades to empty instead of 500ing. Repair at leisure; the two are independent. See `../remix3-data-table/queries.md` for the JSONB case.
 
 **Shape** (`db/migrations/20261119120000_unwrap_double_encoded_json/up.sql`):
 

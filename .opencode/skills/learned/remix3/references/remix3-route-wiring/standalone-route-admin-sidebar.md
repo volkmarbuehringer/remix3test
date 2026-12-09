@@ -15,7 +15,7 @@ Additionally, SSE endpoints linked from admin pages need authentication, but `Ev
 
 ### 1. Register standalone routes outside the route tree
 
-Direct registration via `router.get()`/`router.post()` and `router.map()` composition of multiple named route-tree exports is covered by the vendor `remix` skill and guide chapter 02 ("Mapping controllers"). See also the CLI route-tree discovery note in `remix3-build-and-tooling` (`references/cli-devops.md`).
+Direct registration via `router.get()`/`router.post()` and `router.map()` composition of multiple named route-tree exports is covered by the vendor `remix` skill and guide chapter 02 ("Mapping controllers"). See also the CLI route-tree discovery note in `remix3-build-and-tooling` (`references/remix3-build-and-tooling/assets-and-cli.md`).
 
 ```tsx
 // app/routes.ts — export standalone routes separately
@@ -60,7 +60,7 @@ Auth state check behavior (`context.get(Auth)`):
 
 ### 4. Client IP extraction
 
-For client IP extraction, use the corrected two-tier trust model — see `security-gotchas` (`references/two-tier-ip-trust-model.md`). Do NOT enable `trustProxy: true` without a stripping reverse proxy; it allows client spoofing of forwarded headers.
+For client IP extraction, use the corrected two-tier trust model — see `security-gotchas` (`references/security-gotchas/two-tier-ip-trust-model.md`). Do NOT enable `trustProxy: true` without a stripping reverse proxy; it allows client spoofing of forwarded headers.
 
 ### 5. Rendering standalone pages
 

@@ -286,3 +286,38 @@ await page
 See `app/actions/appointments-new/appointments-new-frame-nav.test.e2e.ts`. The same reasoning applies to any "wait for URL, then click" sequence in a frame test.
 
 **Validated:** 2026-10-04 and re-checked 2026-11-25 against preview release `v0.0.20261125-main-24311e52` / source `24311e52`: `hydrateContainer` is at `src/runtime/frame.ts:1745`, its nested `visit(container.childNodes, parent)` hydration pass at `:1789` (frames and client entries are found in one pass since #12403), and `scheduleHydrationMarker(...)` at `:1785` (definition `:1861`). `app/actions/appointments-new/appointments-new-frame-nav.test.e2e.ts` passes in Chromium and Firefox.
+
+## Frame-shell page duplicates the top-level Layout's breadcrumb
+
+### Problem
+A route that renders its own frame shell (a custom layout with a sidebar + a `<Breadcrumbs>` in the content pane) **also** gets a breadcrumb from the top-level `Layout`. `app/ui/layout.tsx` renders breadcrumbs for every path *except* the hardcoded `/admin` and `/ai` prefixes:
+
+```tsx
+{currentPath.startsWith('/admin') || currentPath.startsWith('/ai') ? null : (
+  <Breadcrumbs items={getBreadcrumbs(currentPath)} />
+)}
+```
+
+So on a **full GET** of such a page (e.g. `/lists`) the breadcrumb is emitted twice: once by the outer document `Layout`, once inside the shell's content. They stack, so the page name appears as two near-identical headings. (Count `aria-label="Breadcrumb"` in the rendered HTML to confirm — it should be `1` for a normal page and `2` for a duplicated shell page.)
+
+The shells already hand-suppress `/admin` and `/ai` because those shells render their own breadcrumb; the list is not extensible, so any *new* frame-shell route silently duplicates.
+
+### Solution
+Keep the shell's breadcrumb (it must persist across frame navigations), and register the new route in the top-level `Layout`'s suppression list:
+
+```tsx
+{currentPath.startsWith('/admin') ||
+currentPath.startsWith('/ai') ||
+currentPath.startsWith('/lists') ? null : (
+  <Breadcrumbs items={getBreadcrumbs(currentPath)} />
+)}
+```
+
+Do **not** fix it by deleting the shell's breadcrumb: `Layout` is the document shell and is not re-rendered on frame (`X-Remix-Target`) navigations, so the shell's breadcrumb is the only one that survives in-page navigation. Suppress the top-level one instead.
+
+This is the mirror of `session-flash-frames.md` (this index): flash needs its own banner *in* the fragment because fragments bypass the top-level `Layout`; breadcrumb is rendered *by* the fragment, so the top-level `Layout` must be told not to also render it.
+
+### When to Use
+- A frame-shell page (custom sidebar/layout, e.g. `/lists`, a new admin-like section) shows the page name twice on first load.
+- Adding a new route that renders its own breadcrumb inside a frame shell — register it in `layout.tsx` pre-emptively.
+- `aria-label="Breadcrumb"` appears twice in a full-GET render of a shell page.

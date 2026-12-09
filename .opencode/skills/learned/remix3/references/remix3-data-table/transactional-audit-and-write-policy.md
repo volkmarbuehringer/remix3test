@@ -179,7 +179,7 @@ For every writer of the same state (admin toggle, admin edit, lock, unlock, canc
 
 ## Related
 
-- `references/remix3-data-table/write-returning.md` — `affectedRows` and write-result shapes.
+- `references/remix3-data-table/writes-and-rows.md` — `affectedRows` and write-result shapes.
 - `references/remix-controllers/route-contract-and-controllers.md` § "Idempotent row
   actions" — submit the desired state, skip the no-op write/audit/token bump.
 - `docs/adr/adr-006-one-write-policy-per-aggregate.md` — the repo-level decision.

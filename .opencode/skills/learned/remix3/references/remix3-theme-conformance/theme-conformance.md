@@ -1,0 +1,172 @@
+# Theme Conformance
+
+Consolidated from: `failure-modes.md`, `token-rules.md`, `metadata.md`, `glyph-add.md`, `cliententry-dom-styling.md`. Each section keeps the original app seams and traps; vendor API detail stays in the installed guides and package READMEs.
+
+## Theme System and Failure Modes
+
+**Source:** `remix3-theme-object-conformance`, `remix3-theme-css-variable-prefix`
+
+Covers one discipline with two failure modes: styling must go through the typed theme object, and the CSS variables it resolves to use the `--rmx-` prefix. Both skills described the same underlying rule from different angles; this is the merged reference.
+
+The app's theme system: `app/ui/theme/contract.ts` (typed token tree), `app/ui/theme/theme.ts` (the `theme` object), `app/theme.tsx` (light `Theme` + dark `DarkTheme` values). The contract maps token keys to `--rmx-*` CSS variable names.
+
+Styling drifts out of the theme in six ways, all of which skip the contract and break dark mode:
+
+1. **Raw `var(--rmx-...)` strings** in `css()` mixins or inline style strings. The variable name is typed as a plain string, so misspelled or removed tokens are never caught at build time.
+2. **Hardcoded hex/rgba values** (e.g. `#3b82f6`, `#dc3545`) instead of theme tokens. These ignore both light and dark presets and rot when the theme changes.
+3. **Bare variable names with fallbacks** — `var(--surface-lvl1, #f5f5f5)` never resolves because the theme defines `--rmx-surface-lvl1`, not `--surface-lvl1`. The light-mode fallback kicks in **in all themes**, producing invisible/low-contrast text in dark mode (`data-theme="dark"` on `<html>`).
+4. **Raw variables that don't exist in the theme at all** (e.g. `var(--rmx-color-success, #28a745)`). The theme never defines `--rmx-color-success`, so the fallback hex is always used — the "theme-aware" code is actually hardcoded.
+5. **A `*.background` fill token used as ink** (a text `color`, or a native control's `accent-color`). `success.background` / `warning.background` are pale tints in light mode and near-black in dark mode, so as ink they are invisible in **both** themes — an `accent-color` box filled with `success.background` vanishes into the light surface and reads as a dark blob on the dark one; `danger.background` reads acceptably as a border or icon fill but fails AA as normal-size text in dark mode (see below), so the bug is easy to inherit from danger styling. Both `tsc` and `check-theme-conformance` pass it.
+6. **A token defined in the theme values but missing from the contract tree resolves to `undefined`.** `app/theme.tsx`'s `lightSurface` / `darkSurface` define `dangerBg` / `dangerText` / `dangerBorder` (and the `success*` trio), but `themeVariableNames.surface` in `app/ui/theme/contract.ts` declares only `lvl0`–`lvl4`. `createTheme` emits only contract keys, so `--rmx-surface-danger-bg` is never written, `theme.surface.dangerText` is `undefined`, and every declaration that uses it is dropped — including the flash banners in `app/ui/layout.tsx`, `app/ui/verwaltung-layout.tsx`, `app/ui/sidebar-layout.tsx`; an earlier `app/ui/toast.ts` hit the same drop.
+
+## Theme Rules
+
+**Source:** `remix3-theme-object-conformance`, `remix3-theme-css-variable-prefix`
+
+- **Always** import the typed object and reference tokens by key:
+  ```ts
+  import { theme } from 'app/ui/theme/theme.ts'
+  // theme.surface.lvl1 === 'var(--rmx-surface-lvl1)'  (the leaf is already a var(...) reference)
+  // theme.colors.text.muted === 'var(--rmx-color-text-muted)'
+  // theme.colors.action.primary.background === 'var(--rmx-color-action-primary-background)'
+  ```
+- **Never** write `var(--rmx-...)` literals or bare token names. `theme.*` leaves are typed as **`var(--rmx-...)` strings** (`createThemeContract` wraps each variable name), so interpolating `${theme.colors.border.default}` is exactly equivalent to the old literal minus any fallback.
+- **Never** hardcode colors, borders, shadows, or spacing values that a token covers.
+- **Fill vs. ink:** use `theme.colors.<group>.background` only as a surface fill, paired with `.foreground` text. For accent text, glyphs, a border, or a native control's `accent-color`, use `.foreground` (or an already-saturated control token such as `focus.ring`).
+
+### `*.background` is a fill, not a text color
+
+The `success` / `warning` / `danger` groups pair a fill with the readable on-fill color — the actual light/dark hex values live in `app/theme.tsx` (`Theme`/`DarkTheme`). The pattern to remember: `success.background` is a pale tint in light mode and near-black in dark mode, so as ink it is invisible in **both** themes; `danger.background` reads acceptably as a **border or icon fill** (≈4.6:1 light, ≈3.1:1 dark — the 3:1 non-text threshold), but as **normal-size text** it fails WCAG AA in dark mode (measured ≈3.05:1 on `#363a3e`), so it is not a safe shortcut for a danger label.
+
+```ts
+// BAD — pale fill used as ink: measured rgb(240 253 244) on rgb(247 251 255) ≈ 1.02:1
+css({ color: theme.colors.success.background })
+
+// GOOD — accent text / glyph
+css({ color: theme.colors.success.foreground })
+// GOOD — fill plus matching ink
+css({ background: theme.colors.success.background, color: theme.colors.success.foreground })
+```
+
+`tsc` accepts any real token key and `check-theme-conformance` only scans for raw `var(--rmx-` literals, so role confusion passes every automated gate. After adding a status badge or accent glyph, grep for `color: theme.colors.[a-z]+.background` or measure `getComputedStyle(el).color` against its background — do not trust lint for this.
+
+`accent-color` is ink too, not a fill. The browser uses it to fill a checked checkbox/radio/switch and picks the checkmark colour separately, so a pale `*.background` tint washes out against the page. `success.background` is `#f0fdf4` light / `#052e16` dark, so the control nearly disappears in light mode and reads as a dark blob in dark mode — the same ≈1.02:1 light ratio recorded above.
+
+```ts
+// BAD — pale tint: the checked control disappears into the surface
+css({ accentColor: theme.colors.success.background })
+
+// GOOD — saturated ink; a colour-carrying control token (focus.ring) also works
+css({ accentColor: theme.colors.success.foreground })
+```
+
+### A cast around `theme.*` hides a wrong group
+
+Assigning `element.style.backgroundColor = undefined` is a silent no-op — the declaration is simply absent — so a wrong token group can ship as an *unstyled* element with every gate green. Real case: an earlier `app/ui/toast.ts` did `const surface = theme.surface as Record<string, string>` and read `surface.dangerBg` / `surface.successBg` / `surface.dangerText` / `surface.dangerBorder`. `theme.surface` only has `lvl0`–`lvl4`, so every tone key was `undefined` and toasts rendered with no background, ink or border; the cast suppressed the `tsc` error that would have pointed at the real groups (`theme.colors.action.danger` for error, `theme.colors.success` for success), and `check-theme-conformance` only scans raw `var(--rmx-` literals. Fix: resolve the tone triple through the typed object (`tone.background`/`tone.foreground`/`tone.border`) and never cast a theme group to `Record<string, string>`. The current `app/ui/toast-host.browser.tsx` does that through `css()`; guard the rendered result, not the source: `app/ui/toast.test.browser.tsx` sets the tone variables and asserts the computed error/success backgrounds and inks differ.
+
+### When a token does not exist
+
+If the required semantic color has no token, **add it to the theme** — do not hardcode a fallback:
+
+1. Add the group/key to the contract tree in `app/ui/theme/contract.ts`.
+2. Add matching values to both `Theme` and `DarkTheme` in `app/theme.tsx`.
+3. Then reference `theme.colors.<group>.<key>`.
+
+## Enforcement and Key Tokens
+
+**Source:** `remix3-theme-object-conformance`, `remix3-theme-css-variable-prefix`
+
+### Enforcement
+
+`scripts/check-theme-conformance.ts` (wired into the `lint` npm script) fails when `var(--rmx-` appears in `app/` outside `app/ui/theme/` and `app/theme.tsx`. Run `npm run lint` after styling changes.
+
+The scanner is necessary but not sufficient: it cannot see a wrong token group, a missing contract key that resolves to `undefined`, or a fill used as ink. Those are the failure modes above; verify them by measurement (see `contrast-and-light-dark.md`) rather than by lint.
+
+### Reference: Key Tokens
+
+Every token key and its `--rmx-*` CSS variable name is defined in `app/ui/theme/contract.ts` (the typed tree) with the light/dark values in `app/theme.tsx`. Don't memorize the table — read `theme.*` from the contract. The naming rule is mechanical: `theme.colors.<group>.<key>` → `var(--rmx-color-<group>-<key>)`, `theme.surface.<n>` → `var(--rmx-surface-<n>)`, and the space/radius/fontSize/shadow groups → `var(--rmx-space-<k>)`, `var(--rmx-radius-<k>)`, `var(--rmx-font-size-<k>)`, `var(--rmx-shadow-<k>)`.
+
+## Remix 3 Theme: Adding a New Glyph / Icon
+
+**Source:** `remix3-theme-glyph-add`  
+**Extracted:** 2026-09-06  
+**Context:** Extending the theme icon set (e.g. to turn a text link into an icon button) by adding a new `Glyph name="..."`.
+
+### Problem
+
+The theme's icon set is a closed, typed contract. There is no free-form icon until you add one; `<Glyph name="download" />` fails typecheck (`name` not assignable to `GlyphName`) and renders nothing. The set spans two files that must stay in sync:
+
+- `app/ui/theme/glyph-contract.ts` — the `glyphNames` array (drives the `GlyphName` union and the auto-derived symbol id).
+- `app/ui/theme/presets/rmx-01/glyphs.tsx` — the `glyphValues` object (the actual `<symbol>` SVG per name).
+
+`GlyphValues = Readonly<Record<GlyphName, GlyphSymbol>>`, so every entry in `glyphNames` MUST have a matching symbol in `glyphValues`. Edit only one side and tsc fails (missing `glyphValues` key, or excess object property). Each name's id is auto-derived as `rmx-glyph-<name>` (`DEFAULT_GLYPH_ID_PREFIX = 'rmx-glyph'`); `Glyph name="x"` renders `<use xlinkHref="#rmx-glyph-x">`. `app/ui/theme/presets/rmx-01/index.ts` wires it via `createGlyphSheet(glyphValues)`, and `rmx-01` is currently the only preset.
+
+### Solution
+
+Add the icon to BOTH files; you must change the contract and the preset together.
+
+`app/ui/theme/glyph-contract.ts` — add the name in alphabetical position:
+
+```ts
+export const glyphNames = [
+  ...
+  'copy',
+  'download',
+  'edit',
+  ...
+]
+```
+
+`app/ui/theme/presets/rmx-01/glyphs.tsx` — add a matching `symbol(...)` to `glyphValues`. Symbols use the shared `viewBox="0 0 16 16"`, `fill="none"`, `stroke="currentColor"`, `strokeWidth="1.5"`, round linecaps/joins:
+
+```ts
+download: symbol(
+  createElement('path', { d: 'M8 3v6.25', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5' }),
+  createElement('path', { d: 'm4.5 6.5 3.5 3.25L11.5 6.5', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5' }),
+  createElement('path', { d: 'M3 11.5h10', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5' }),
+),
+```
+
+Then use it: `<Glyph name="download" width={14} height={14} />`.
+
+### Notes
+
+- Only one preset exists today (`rmx-01`); if that changes, the new symbol must be added to every preset's `glyphValues`.
+- Adding the name to the contract changes `GlyphName` globally, so the symbol must exist before typecheck passes.
+
+## In clientEntry / Browser DOM Code
+
+**Source:** `remix3-theme-object-conformance`, `remix3-theme-css-variable-prefix`
+
+Stream files and other non-component DOM code build style strings by hand. Import `theme` and interpolate the token names — it is a plain frozen object of strings, safe to import client-side:
+
+```ts
+// GOOD
+icon.style.color = theme.colors.action.primary.background
+card.style.cssText = `border:1px solid ${theme.colors.border.default};background:${theme.surface.lvl1}`
+```
+
+This keeps type-checking (the key must exist on the contract) while still resolving per-theme.
+
+#### Do not re-wrap the token (`var(${theme.…})`)
+
+Because `theme.*` leaves already include `var(...)`, wrapping them again produces
+`var(var(--rmx-…))`. The parser drops the **whole** declaration — assigning to
+`element.style.x` rejects it outright — and the element silently falls back to
+the cascade: no background, no border, inherited text colour. Two reasons it
+survives review: the source contains no `var(--rmx-` literal, so
+`check-theme-conformance` stays green, and the code *looks* like correct token
+usage.
+
+Recorded 2026-09-10: the uploads pending-file chips shipped like this —
+`chipStyle` (`background`, `border`), `chipSizeStyle.color` and the chip remove
+button's `color` in `app/actions/admin/public/admin-uploads-dropzone.tsx` were
+all dead declarations, so the chips rendered as bare text with no pill chrome.
+Now asserted against the resolved tokens in
+`app/actions/admin/uploads/uploads-dropzone.test.e2e.ts`.
+
+## When to Use
+
+- Task asks for an icon missing from the set (e.g. convert a text link to an icon button).
+- Any `TS2339`/`TS2741`/excess-property type error on a `Glyph name=...` or `glyphValues`.
+- Confirming which files define the icon set before adding one.

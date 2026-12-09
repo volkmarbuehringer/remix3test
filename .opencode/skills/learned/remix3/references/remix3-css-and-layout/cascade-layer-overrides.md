@@ -61,7 +61,7 @@ borderRight: isLast ? undefined : `1px solid ${theme.colors.border.default} !imp
 
 ## Verifying (styles are not in `document.styleSheets`)
 
-The generated rules live in an adopted stylesheet plus a sheet whose `cssRules` access throws, so `document.styleSheets` iteration shows nothing and is misleading (see `remix3-css-and-layout` → `references/hover-reveal.md`). The adopted sheet now has one `@layer rmx { … }` block whose child rules are the class rules in registration order:
+The generated rules live in an adopted stylesheet plus a sheet whose `cssRules` access throws, so `document.styleSheets` iteration shows nothing and is misleading (see `remix3-css-and-layout` → `references/remix3-css-and-layout/responsive-layout.md`). The adopted sheet now has one `@layer rmx { … }` block whose child rules are the class rules in registration order:
 
 ```js
 // page.evaluate()
@@ -88,5 +88,5 @@ Then confirm with `getComputedStyle` — a declaration that lost the cascade con
 
 ## Related
 
-- `remix3-css-and-layout` → `references/hover-reveal.md` — the same runtime silently dropping nested selectors wholesale.
+- `remix3-css-and-layout` → `references/remix3-css-and-layout/responsive-layout.md` — the same runtime silently dropping nested selectors wholesale.
 - `remix3-theme-conformance` — token usage rules that apply to whichever fix you pick.

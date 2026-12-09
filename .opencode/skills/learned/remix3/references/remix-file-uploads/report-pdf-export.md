@@ -56,7 +56,7 @@ return pdfAttachmentResponse(buffer, `monatsauswertung-${year}-${String(month).p
 <a href={pdfUrl(state)} data-rmx-document>PDF exportieren</a>
 ```
 
-Frame/download semantics are already documented — do not restate them: `remix3-frame-cliententry` → `references/frame-navigation.md` §"data-rmx-document: Binary Downloads & Cross-Section Links".
+Frame/download semantics are already documented — do not restate them: `remix3-frame-cliententry` → `references/remix3-frame-cliententry/frame-navigation.md` §"data-rmx-document: Binary Downloads & Cross-Section Links".
 
 ### 5. ⚠️ Do NOT bare-redirect a framed export
 
@@ -155,7 +155,7 @@ through `GET /admin/output` (`app/actions/admin/output/controller.tsx`), which
   (`[data-row-id] a`, `[data-list-id] a`) ambiguous in Playwright strict mode;
   scope existing e2e locators to the row's navigation href when the export link
   lands (see `app/actions/lists/lists-client-edit.test.e2e.ts`).
-- Browser/client behaviors are a separate skill: `remix3-testing` (`references/test-harness-gotchas.md`, `references/testing-hygiene.md`).
+- Browser/client behaviors are a separate skill: `remix3-testing` (`references/remix3-testing/test-harness-gotchas.md`, `references/remix3-testing/testing-methodology.md`).
 
 ## When to Use
 
@@ -178,5 +178,5 @@ through `GET /admin/output` (`app/actions/admin/output/controller.tsx`), which
 - `app/actions/lists/lists-pdf-export.test.e2e.ts` — framed download e2e
 - `app/actions/admin/output/controller.tsx`, `app/data/admin-users.ts`, `app/utils/admin-users-pdf.ts` — sibling-route export for the admin users grid (shared parse/loader, marker reuses `renderUsersIndex`)
 - `app/actions/admin/admin-users-pdf.test.e2e.ts` — framed admin-grid download e2e
-- `remix3-frame-cliententry` → `references/frame-navigation.md` — §data-rmx-document, §Guard the controller against frame requests
+- `remix3-frame-cliententry` → `references/remix3-frame-cliententry/frame-navigation.md` — §data-rmx-document, §Guard the controller against frame requests
 - `remix-file-uploads` §5 (download endpoint) and §6 (ZIP attachments)

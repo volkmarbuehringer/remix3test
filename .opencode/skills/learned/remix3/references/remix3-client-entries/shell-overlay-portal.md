@@ -142,5 +142,5 @@ Do **not** use for:
 
 - `remix3 § Data` → `references/remix-forms/delete-confirmation.md` — the same event bridge and fake-document gotcha for `requestConfirm`
 - `remix3 § UI` → `references/remix3-client-entries/native-dialog-drawer.md` — top-layer alternative
-- `remix3 § UI` → `references/remix3-client-entries/persistent-live-region.md` — shell-owned persistent live region
+- `remix3 § UI` → `references/remix3-frame-cliententry/cliententry-dom-and-styling.md` — shell-owned persistent live region
 - `remix3 § UI` → `references/remix3-rendering-ui/first-party-ui-blocks.md` — why the app keeps its own toast renderer

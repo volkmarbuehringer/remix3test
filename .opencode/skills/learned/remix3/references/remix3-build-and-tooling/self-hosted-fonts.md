@@ -101,6 +101,6 @@ Google-Fonts CDN embedding has been ruled unlawful in Germany.
 
 ## Related Skills
 
-- `references/assets-config-inspection.md` — the `remix.json` asset-server alternative (`files.extensions`)
-- `security-gotchas` / `remix-controllers` (`references/headers.md`) — CSP construction and nonce handling
+- `references/remix3-build-and-tooling/assets-and-cli.md` — the `remix.json` asset-server alternative (`files.extensions`)
+- `security-gotchas` / `remix-controllers` (`references/remix-controllers/controllers-and-context.md`) — CSP construction and nonce handling
 - `remix3-theme-conformance` — the theme's own `fontFamily.sans` token

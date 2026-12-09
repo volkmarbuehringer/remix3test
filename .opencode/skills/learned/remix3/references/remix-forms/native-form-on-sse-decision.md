@@ -24,7 +24,7 @@ server-rendered form to submit; and even if there were, three things block it:
 ### 1. Server-render the resolved gate as a form
 
 `GET /chat` already resolves the durable pending gate (see `mastra-agent` →
-`references/pending-gate-restore.md`). When `gateType === 'tool_decision'`, render a
+`mastra-deltas/references/mastra-agent/gate-lifecycle.md`). When `gateType === 'tool_decision'`, render a
 form instead of leaving the card to the stream:
 
 ```tsx
@@ -89,7 +89,7 @@ renders the new form and a settled run renders no form.
 
 - The streamed card is the same form (`app/ui/agent-chat/cards.ts` builds it with DOM
   APIs); include `_csrf` from `<meta name="csrf-token">` (see `security-gotchas` →
-  `references/security-middleware.md`).
+  `references/security-gotchas/security-middleware.md`).
 - Intercept `submit` (not click) on the chat area, `preventDefault()`, read the
   submitter's `value`, and reuse the existing SSE fetch:
 

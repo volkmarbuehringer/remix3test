@@ -70,4 +70,4 @@ Not convertible without a refactor (imperative `.disabled` outside a component r
 
 - `node_modules/@remix-run/ui/src/button/README.md`, `src/button.ts`
 - `app/ui/admin-users-page.tsx`, `app/actions/admin/public/admin-delete-past-button.tsx`, `app/actions/lists/public/lists-view.tsx`, `app/actions/client/public/grid-refresh-button.tsx`, `app/ui/appointtype-panel.browser.tsx`
-- `remix3-css-and-layout/floating-row-actions.md` (blocked row actions), `remix3-rendering-ui/first-party-ui-blocks.md` (wrapper ownership)
+- `remix3-css-and-layout/responsive-layout.md` (blocked row actions), `remix3-rendering-ui/first-party-ui-blocks.md` (wrapper ownership)

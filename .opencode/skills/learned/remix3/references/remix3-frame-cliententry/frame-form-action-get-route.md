@@ -102,7 +102,7 @@ The contract is the same for every frame-targeted write; the shape can vary:
 
 `app/route-contract.test.ts` now enforces this contract statically: every unsafe
 route leaf needs a same-path GET twin or an entry in its transport-classified
-exemption table (see `references/remix3-testing/architecture-fitness-tests.md`).
+exemption table (see `references/remix3-testing/testing-methodology.md`).
 Run it before hand-auditing a new collection. The 2026-11-29 pass found
 `verwaltung.offerings` missing four twins — `PUT`/`DELETE /:id` and
 `POST /config` + `POST /week` — because the grid's row and panel forms all carry

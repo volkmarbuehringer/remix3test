@@ -26,7 +26,7 @@ The guide covers the runtime and mixin APIs completely, but this app has its own
 **Custom event mixin — `createMixin` + `handle.element` (guide §"When to create a custom event mixin")**
 
 - Build the interaction from low-level events in setup scope, then dispatch one semantic typed event (`LongPressEvent extends Event` with `{ bubbles: true }`) that consumers attach with `on(...)`. `handle.addEventListener("insert"|"remove", ...)` is the **mixin handle's** own lifecycle events (not a DOM `addEventListener`): `insert` supplies `event.node`, `remove` is the cancel hook. The mixin returns `<handle.element mix={[...]} />`. Augment `HTMLElementEventMap` in a `declare global` block so the consumer's `on(longPressType, ...)` is typed, and namespace the name (`app:longpress`) to avoid collisions (§"When to create a custom event mixin").
-- App seam: `app/actions/lists/public/lists-drag-mixin.ts` uses `createMixin<HTMLElement, [ListsDragContext]>(..., { ssr: false })` and returns `handle.element` for its delegated drag behavior; `app/ui/theme/upstream-button.ts` uses the same API for its host-type attribute default. No custom DOM *mixin* events are dispatched outside tests, which dispatch native `submit`/`input` (e.g. `app/assets/streams/streams.test.browser.tsx:91`); follow those two sites and the guide rather than inventing a new mixin event layer (`remix3 § UI > Client Entries` → `references/remix3-client-entries/browser-only-behavior-mixin.md`). App-level imperative bridges are a separate mechanism: document `CustomEvent`s (`app:confirm-request` in `app/ui/confirm-delete.browser.tsx`, `app:toast-request` in `app/ui/toast.ts`) consumed by a shell host; see `references/remix3-client-entries/shell-overlay-portal.md`.
+- App seam: `app/actions/lists/public/lists-drag-mixin.ts` uses `createMixin<HTMLElement, [ListsDragContext]>(..., { ssr: false })` and returns `handle.element` for its delegated drag behavior; `app/ui/theme/upstream-button.ts` uses the same API for its host-type attribute default. No custom DOM *mixin* events are dispatched outside tests, which dispatch native `submit`/`input` (e.g. `app/assets/streams/streams.test.browser.tsx:91`); follow those two sites and the guide rather than inventing a new mixin event layer (`remix3 § UI > Client Entries` → `references/remix3-client-entries/interactivity-runtime.md`). App-level imperative bridges are a separate mechanism: document `CustomEvent`s (`app:confirm-request` in `app/ui/confirm-delete.browser.tsx`, `app:toast-request` in `app/ui/toast.ts`) consumed by a shell host; see `references/remix3-client-entries/shell-overlay-portal.md`.
 
 **Listener lifetime — `handle.signal` and the `ref` signal (guide §"Events with on", §"DOM references, global events, and cleanup")**
 
@@ -39,7 +39,7 @@ The guide covers the runtime and mixin APIs completely, but this app has its own
 
 **Cancellation granularity (guide §"State, updates, and post-render tasks", §"Async work and cancellation")**
 
-- `handle.update()` schedules work and its promise resolves to an `AbortSignal`, but the runtime **cannot** abort it between `await handle.update()` and the next synchronous statement — `input.focus()` needs no check. Capture the signal only when more async work follows: pass it to `fetch(href, { signal })` and re-check `signal.aborted` after each later `await` before touching state (§"State, updates, and post-render tasks"). The second argument of an `on(type, (event, signal))` handler (§"Async work and cancellation") is the signal for work where the latest event should replace earlier work; it aborts on re-run **or** element removal. The `queueTask` and `handle.signal` aborts are already covered by `references/queuetask-over-raf.md` and `remix3-frame-cliententry` and are not restated here.
+- `handle.update()` schedules work and its promise resolves to an `AbortSignal`, but the runtime **cannot** abort it between `await handle.update()` and the next synchronous statement — `input.focus()` needs no check. Capture the signal only when more async work follows: pass it to `fetch(href, { signal })` and re-check `signal.aborted` after each later `await` before touching state (§"State, updates, and post-render tasks"). The second argument of an `on(type, (event, signal))` handler (§"Async work and cancellation") is the signal for work where the latest event should replace earlier work; it aborts on re-run **or** element removal. The `queueTask` and `handle.signal` aborts are already covered by `references/remix3-frame-cliententry/cliententry-lifecycle.md` and `remix3-frame-cliententry` and are not restated here.
 - App seam: `app/ui/pending-submit.browser.tsx` uses the `on('rmx:navigation', async (event, signal) => …)` second-arg signal to tie its pending state to its own submission (#12306; the event was `rmx:submission` at #12183); everything else cancels async work with `handle.signal` on native listeners (e.g. `app/assets/streams/public/agent-events-stream.tsx:229,236-243`), a local `AbortController` (`app/actions/lists/public/list-name-edit.tsx:47-49`), or the signal returned by `handle.frame.reload()` (`app/actions/client/public/grid-refresh-button.tsx:45-50`). When you attach with native `addEventListener` — because the target is outside the render tree or you are inside a `queueTask` — you do not get the per-handler signal; pass your own controller or `handle.signal`, as those sites do.
 - App seam (second pass): the appointment grid binds `pointermove`/`pointerup`/`pointercancel` on `window` for the duration of a drag/resize (`app/ui/appointment-grid.browser.tsx` `bindWindowEvents`). They now live on one `AbortController` per gesture, aborted by `unbindWindowEvents` and by `handle.signal`; disposal also clears the gesture state and releases the shared `interactionState.active` flag (otherwise an SSE invalidate reload that disposed the entry mid-drag suppressed every later reload). The `endDrag`/`endResize` continuations re-check `handle.signal.aborted` after `await Promise.allSettled(saves)` before updating state or reloading. Regression: `appointment-grid-gestures.test.browser.tsx` §"unbinds window gesture listeners when the entry is disposed mid-drag".
 - App seam (second pass): `createAgentEventsStreamController` now takes the entry's lifetime `signal` (`AgentEventsControllerOptions.signal`, passed from `agent-events-stream.tsx`) and aborts the in-flight SSE stream on disposal, matching `support-agent-controller`/`customer-chat-controller`. Regression: `agent-events-controller.test.ts` §"cancels an in-flight stream when the entry lifetime signal aborts".
@@ -90,3 +90,141 @@ The guide covers the runtime and mixin APIs completely, but this app has its own
 - `node_modules/remix/src/component/README.md` — `remix/component` API overview and mixin list.
 - `node_modules/.pnpm/@remix-run+component@*/node_modules/@remix-run/component/src/runtime/{component,reconcile,vdom}.ts` — `update()` resolver and post-commit task drain at source `9681e820`.
 - App seams: `app/assets/entry.tsx`, `app/assets/error-card.browser.tsx`, `app/ui/appointment-sidebar.tsx`, `app/actions/lists/public/lists-sidebar-keyboard.tsx`, `app/actions/lists/public/lists-search.tsx`, `app/actions/lists/public/lists-client.tsx`, `app/actions/lists/public/lists-view-transition.ts`, `app/ui/dirty-form-guard.browser.tsx`, `app/ui/appointments-new-resource-search.browser.tsx`, `app/ui/appointments-new-step2.browser.tsx`, `app/ui/message-expand.browser.tsx`, `app/ui/admin-chatlog-detail.browser.tsx`, `app/assets/streams/public/{agent-events,support-agent,customer-chat}-stream.tsx`.
+
+## Browser-only behavior mixin: per-element `ref()` wiring → delegated `createMixin(type, { ssr: false })`
+
+**Source:** lists drag-and-drop extraction (session 2026-10-16, commit `868aa6c`). Re-checked 2026-11-23 at remix 3.3.0 / `@remix-run/component` 1.3.0: `createMixin(type, { ssr: false })` still skips server setup and render, and the vendor `on()` lifecycle below is unchanged.
+
+`app/actions/lists/public/lists-view.tsx` wired drag-and-drop with two kinds of `ref()` mixins: per-row listeners (dragstart/dragover/drop/dragend on every `[role="listitem"]`, each re-created on every render) and a container `ref` mixing drag handlers with unrelated hover/focus wiring. The behavior contributes no server HTML, which is exactly the browser-only-mixin shape.
+
+### The pattern (`app/actions/lists/public/lists-drag-mixin.ts`)
+
+- `createMixin(setup, { ssr: false })` skips server setup **and** render; the
+  host keeps its own props, so SSR output is byte-identical. The per-row `ref()`
+  wiring it replaces was already browser-only (`ref`/`on` are upstream
+  `{ ssr: false }` mixins), so no server HTML changed. The app's own `css()`
+  mixins (e.g. `app/ui/theme/upstream-button.ts`) do contribute server HTML and
+  must **not** get `{ ssr: false }`.
+- **Lifecycle wiring follows the vendor `on()` mixin** (`on-mixin.ts`): capture
+  `let signal = handle.signal` during setup (valid there — setup runs inside the
+  mixin slot's active scope), bind listeners on the `insert` event
+  (`event.node`), and rebind when a *different* node is inserted (a replaced
+  host takes its old listeners with it). Listener teardown is owned by the
+  scope signal plus the `remove` event.
+- **Stateful setup + per-render args:** the setup returns a runner that receives
+  the factory args on every render. Create the controller/behavior once
+  (`controller ??= createListsDrag(ctx)`) on the first runner call; later calls
+  are no-ops for setup but must still return `handle.element` (preserve props).
+  Document the contract: the client passes the **same stable context object**
+  every render (built once in the component body, outside the render function).
+- **Generics must be explicit:** TS fails to infer factory args from a variadic
+  tuple inside the setup's returned runner — annotate
+  `createMixin<HTMLElement, [ListsDragContext]>(...)` (omit trailing generics
+  that equal their defaults, or oxlint `no-unnecessary-type-arguments` fires).
+  Export `type ListsDragMixinDescriptor = ReturnType<typeof drag>` for the view
+  model instead of restating the descriptor shape.
+
+### Delegation changed the handler contract — `currentTarget` is the container
+
+With per-element listeners, `e.currentTarget` was the row; handlers used it for
+`draggedEl` and the drop-indicator midpoint rect. Under delegation,
+`e.currentTarget` is the host container, so row-scoped handlers must **take the
+row explicitly**: `handleDragStart(e, index, row)` /
+`handleDragOver(e, index, row)`. Rows resolve via
+`e.target.closest('[role="listitem"]')` and `row.dataset.index` (same
+attributes the old per-row wiring read).
+
+Phase semantics to preserve when converting container listeners:
+
+- Edge auto-scroll stayed **capture-phase** on the container so it fires even
+  while the pointer is over a row (rows' dragover handlers stop the bubble
+  phase).
+- The one delegated bubble-phase `dragover` branches: row under the pointer →
+  row handler, else container handler. `handleDragOver`'s internal
+  `stopPropagation()` no longer has anything to stop at the container, which is
+  the same observable behavior as "row handler runs, container handler doesn't".
+- Container `drop` fired after row `drop` before (second call was a no-op —
+  drag state is nulled); one delegated listener keeps the once-effective path.
+- Listeners registered on `document`/`window` inside the controller (sidebar
+  drag wiring) are untouched — they already use the component `handle.signal`
+  passed through the context.
+
+### Test harness drives the production wiring
+
+`wireListsDragHost(host, controller, signal)` is exported from the controller
+module (`lists-drag.ts`) and used by both the mixin and
+`lists-drag.test.browser.ts`. The browser test binds it to its fixture
+container and dispatches native `DragEvent`s — rows need `role="listitem"` +
+`data-index` in the fixture, and the intra-list reorder test dispatches
+dragover/drop on the container itself (no `[role="listitem"]` under the
+pointer → container branch). Tests that previously called handler methods
+directly must not also attach their own row listeners — that would double-fire
+through delegation.
+
+Render-only tests (e.g. `lists-render-complexity.test.browser.tsx` builds JSX
+without mounting) satisfy a descriptor field with the real factory:
+`drag({} as ListsDragContext)` — the context is never invoked.
+
+## Firefox: only one import map is honored
+
+### Problem
+
+Firefox allows **one** `<script type="importmap">` per document; any additional import maps are ignored (console warning: "Multiple import maps are not allowed."). Chromium merges multiple import maps.
+
+The component runtime renders the initial document's combined map via the `<ImportMap>` component, but for **deferred client entries** discovered in a frame response it appends a **second** `data-rmx-import-map` script (`appendImportMapScript`: `@remix-run/component/src/runtime/frame.ts:3039` calls it, defined at `:3124`; #12314 folded `import-map-manager.ts` into `frame.ts`; re-pinned at source `9681e820`). The second map holds the deltas for those client entries' dependencies (e.g. `lists-keyboard`, `button`, `drop-zone`, `sidebar-sync`).
+
+In Firefox the second map is ignored, so the affected client entries cannot resolve their bare-specifier imports. Symptoms:
+
+- `[createFrame] Failed to load module for <hash>` (client entry module fails at execution — the fetch succeeds, so `requestfailed` stays empty)
+- Client interactions driven by those entries stop working
+- A textarea hydrated from server state renders empty (the client re-render wipes children content when the entry's state never hydrated)
+
+Fresh-browser Chromium tests pass, so a "stale browser" diagnosis is wrong for Firefox — this is deterministic.
+
+### Solution
+
+Wire `run()` to the multiple-import-maps polyfill (the integration documented in `node_modules/remix/src/component/README.md` under "Trusted Content and Module Loading" — retitled/moved by #12142, formerly "Client Entry Loading" — and `node_modules/remix/src/multiple-import-maps-polyfill/README.md`):
+
+```tsx
+// app/assets/entry.tsx
+import {
+  detectMultipleImportMapSupport,
+  importModule,
+  preloadShim,
+} from 'remix/multiple-import-maps-polyfill'
+
+app = run({
+  async loadModule(moduleUrl, exportName) {
+    let mod = await importModule(moduleUrl) // polyfill-aware import()
+    // ...return mod[exportName]
+  },
+  async processClientEntryPreloads(preloads) {
+    if (await detectMultipleImportMapSupport()) return preloads
+    preloadShim(preloads)
+    return []
+  },
+})
+```
+
+Browsers with native multiple-map support (Chromium) keep native `import()`; Firefox loads late client entries through the polyfill using every import map in the document.
+
+#### CSP requirements
+
+The polyfill's module graphs are evaluated from `blob:` URLs, but they inherit the request nonce from the native module graph that loaded the polyfill (vendor `multiple-import-maps-polyfill` README). The app therefore needs **no `blob:`** in `script-src`: keep the entry script and every `<link rel="modulepreload">` nonced. `app/ui/document.tsx` does this; `render()` inherits the nonce for generated import maps, module preloads, and CSS mixin styles. The polyfill imports `es-module-lexer/minimal/js`, a pure asm.js build, so `'unsafe-eval'`/`'wasm-unsafe-eval'` are not needed either.
+
+Guards: `app/middleware/security-headers.test.ts` asserts `script-src` has no `blob:`/`'unsafe-eval'`/`'wasm-unsafe-eval'`, and that every authored modulepreload plus the generated import map carries the header nonce; `app/middleware/security-headers.test.e2e.ts` fails on any enforced `securitypolicyviolation` while the admin matrix hydrates in Chromium and Firefox (Firefox exercises the polyfill).
+
+### How to verify
+
+Reproduce in **Firefox**, not Chromium (Chromium merges the maps and masks the bug):
+
+1. Load a page with deferred client entries (e.g. `/lists?load=<id>`)
+2. Check the console for `Multiple import maps are not allowed.` and `[createFrame] Failed to load module`
+3. Confirm two `data-rmx-import-map` scripts exist; the second holds the client-entry deltas
+4. After the fix, the entry script imports `remix/multiple-import-maps-polyfill`, no `securitypolicyviolation` is reported, and client interactions work
+
+### When to Use
+
+- A page works in Chromium but client entries fail in Firefox with `Multiple import maps are not allowed.`
+- `[createFrame] Failed to load module` errors with no `requestfailed` network failure
+- After the import-map upgrade, Firefox-only regressions in client-entry-driven UI

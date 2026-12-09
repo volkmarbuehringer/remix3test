@@ -4,7 +4,7 @@
 
 **Extracted:** 2026-06-23 … 2026-11-09
 **Revalidated:** 2026-11-25 against preview release `v0.0.20261125-main-24311e52` / source `24311e52` (added the unref'd `AbortSignal.timeout()` worker-exit gotcha); previously 2026-11-13 at `v0.20261113.33720-main-5af14d52` / source `5af14d52` (`@remix-run/test` 1.1.0 adds `t.waitFor()` and property/accessor mocking; `mockImplementationOnce(impl, onCall?)` still indexes by absolute call number).
-**Context:** Cross-cutting failures in this app's `remix test` browser/e2e suites. For Remix-specific wiring see `state-isolation-and-e2e-serve.md` and `cliententry-browser-tests.md`.
+**Context:** Cross-cutting failures in this app's `remix test` browser/e2e suites. For Remix-specific wiring see `test-suite-isolation.md` and `browser-test-authoring.md`.
 
 ## `networkidle` never settles on SSE pages
 

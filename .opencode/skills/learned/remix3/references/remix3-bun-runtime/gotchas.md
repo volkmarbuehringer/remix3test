@@ -24,7 +24,7 @@ const server = Bun.serve({
 })
 ```
 
-`server.requestIP()` is the TCP socket address, so `X-Client-Ip` stays unspoofable (see `security-gotchas` → `references/two-tier-ip-trust-model.md`). Bun auto-loads `.env` — no `--env-file` flag.
+`server.requestIP()` is the TCP socket address, so `X-Client-Ip` stays unspoofable (see `security-gotchas` → `references/security-gotchas/two-tier-ip-trust-model.md`). Bun auto-loads `.env` — no `--env-file` flag.
 
 ## `FastResponse` must be materialized at the Bun boundary
 

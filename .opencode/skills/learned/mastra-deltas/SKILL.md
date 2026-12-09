@@ -1,13 +1,13 @@
 ---
 name: mastra-deltas
-description: "Use when building or debugging Mastra in this Remix app — inline agent model config, single-POST SSE streaming/pipeStream and pipe-stream write races, askUserTool/requireToolApproval suspension (restoring a pending gate after reload, durable run ownership, awaiting the durable write before the SSE body closes), tool-result and message-content handling, PostgresStore-backed observability, storage API vs raw SQL, a shared ReadableStream consumed before you stored it, parsing agent.generate() JSON output safely, memory-thread materialization before streaming, tool design and approval gating (requireApproval + generate(), suspension detection, sequential approval chaining, parameter self-lookup, RequestContext actor, offset pagination), Workflow SSE resume/abort races with server-side state, strict step schema types in .parallel()/.then(), reader-cancel reconnect recovery, plain-object failed-run result.error, and a Mastra agent navigating Remix 3 Frames, prefilling forms from conversation context, or submitting forms via JSON."
+description: "Use when building or debugging Mastra in this Remix app — inline agent model config, single-POST SSE streaming/pipeStream and pipe-stream write races, askUserTool/requireToolApproval suspension (restoring a pending gate after reload, durable run ownership, awaiting the durable write before the SSE body closes), tool-result and message-content handling, PostgresStore-backed observability, storage API vs raw SQL, a shared ReadableStream consumed before you stored it, parsing agent.generate() JSON output safely, memory-thread materialization before streaming, tool design and approval gating (requireApproval + generate(), suspension detection, sequential approval chaining, parameter self-lookup, RequestContext actor, offset pagination), Workflow SSE resume/abort races with server-side state, strict step schema types in .parallel()/.then(), reader-cancel reconnect recovery, and plain-object failed-run result.error. Agent-driven Remix frame navigation and form prefill now live in the remix3 skill (§ Agent Routing)."
 user-invocable: false
 origin: consolidated
 ---
 
-# Mastra Deltas: Agent, Tools, Workflow & Remix Routing
+# Mastra Deltas: Agent, Tools & Workflow
 
-Consolidated from 4 former learned skills (`mastra-agent`, `mastra-tools`, `mastra-workflow`, `remix3-agent-routing`) on 2026-10-17. Reference files are namespaced under `references/<former-skill>/`. Everything vendor-supplied (guides, package READMEs, the vendor `remix` / `mastra` skills) stays authoritative — sections below are deltas only.
+Consolidated from 4 former learned skills (`mastra-agent`, `mastra-tools`, `mastra-workflow`, `remix3-agent-routing`) on 2026-10-17. The agent-routing references moved to `remix3/references/agent-routing/` on 2026-12-09 because they describe the Remix frame/form seam, not a Mastra API. The remaining reference files are namespaced under `references/<former-skill>/`. Everything vendor-supplied (guides, package READMEs, the vendor `remix` / `mastra` skills) stays authoritative — sections below are deltas only.
 
 ## Load Only The Sections You Need
 
@@ -16,7 +16,7 @@ Consolidated from 4 former learned skills (`mastra-agent`, `mastra-tools`, `mast
 | Building/debugging Mastra agents — model config, SSE pipeStream + write races, suspension/HITL durable-run ownership, tool results, observability store, thread materialization | § Agent | `references/mastra-agent/` |
 | Designing/hard-gating agent tools — requireApproval + generate(), suspension detection, approval chaining, RequestContext actor, pagination | § Tools | `references/mastra-tools/` |
 | Debugging Mastra Workflow — SSE resume/abort race, step schema types, reconnect recovery, failed-run result.error | § Workflow | `references/mastra-workflow/` |
-| Mastra agent navigating Remix Frames — agent → SSE navigate → frame → form → JSON pipeline, prefill from conversation context | § Agent Routing | `references/remix3-agent-routing/` |
+| Mastra agent navigating Remix Frames — agent → SSE navigate → frame → form → JSON pipeline, prefill from conversation context | `remix3` § Agent Routing | `remix3/references/agent-routing/` |
 
 ## Agent
 
@@ -32,19 +32,19 @@ This skill is the **index** for Mastra agent deltas. For the framework API, use 
 | --- | --- |
 | Constructing an `Agent` without eager model resolution; registering lazily with `mastra.addAgent()`; `createDurableAgent()` crashing app startup | `references/mastra-agent/model-config.md` |
 | Streaming `agent.stream()` over SSE in one POST; `pipeStream`; SSE event types; client/server event-contract drift; consolidating hand-rolled client readers onto a shared `readEventStream` and preserving post-loop cleanup on early stop; `askUserTool` question/resume; `requireToolApproval` snapshot loss | `references/mastra-agent/sse-streaming.md` |
-| Extracting tool output from `agent.generate()` when the shape is chunk vs flat, or when `toolName` is the property key | `references/mastra-agent/tool-results.md` |
-| Normalizing the polymorphic `content` (string / v2 parts / `.text` / array) to plain text | `references/mastra-agent/message-content.md` |
+| Extracting tool output from `agent.generate()` when the shape is chunk vs flat, or when `toolName` is the property key | `references/mastra-agent/message-handling.md` |
+| Normalizing the polymorphic `content` (string / v2 parts / `.text` / array) to plain text | `references/mastra-agent/message-handling.md` |
 | Adding observability to a PostgresStore-backed Mastra without DuckDB or LibSQL | `references/mastra-agent/observability-postgres-store.md` |
 | Redacting PII, sampling spans, or sizing high-volume trace storage | `references/mastra-agent/observability-postgres-store.md` |
 | Deleting a library-managed storage row, or tempted to `DELETE FROM mastra_*` directly | `references/mastra-agent/storage-api-vs-raw-sql.md` |
-| A suspended `ask_user`/approval card is missing after reload and the user must retype | `references/mastra-agent/pending-gate-restore.md` |
-| Approve/decline/answer returns 403 after restart/scale or on a re-suspended run | `references/mastra-agent/durable-run-ownership.md` |
-| A library internally consumes a `ReadableStream` getter before you store it, and the stored stream yields ~2 bytes/empty | `references/mastra-agent/drain-and-rebuild-stream-race.md` |
-| A `pipeStream` suspension/terminal hook fire-and-forgets a durable write, so the body closes and a follow-up read/reconnect sees stale state | `references/mastra-agent/sse-pipestream-write-race.md` |
+| A suspended `ask_user`/approval card is missing after reload and the user must retype | `references/mastra-agent/gate-lifecycle.md` |
+| Approve/decline/answer returns 403 after restart/scale or on a re-suspended run | `references/mastra-agent/gate-lifecycle.md` |
+| A library internally consumes a `ReadableStream` getter before you store it, and the stored stream yields ~2 bytes/empty | `references/mastra-agent/sse-streaming.md` |
+| A `pipeStream` suspension/terminal hook fire-and-forgets a durable write, so the body closes and a follow-up read/reconnect sees stale state | `references/mastra-agent/sse-streaming.md` |
 | A new conversation's first turn fails with `No thread found with id <id>`; a memory-reading input processor (`ToolSearchProcessor` with `storage: 'context'`) recalls a thread Mastra has not lazily created yet | `references/mastra-agent/materialize-thread-before-stream.md` |
-| Parsing `agent.generate()` JSON for intent/classification — numeric `targetQuery`, markdown-wrapped/noisy output, or a required safe fallback | `references/mastra-agent/llm-classification-json-parsing.md` |
-| Adding `runEvals` gates over the app agents; a gate target, tool name, or runner script that will not work | `references/mastra-agent/evals-gates.md` |
-| Using `Classifier`/`ClassifierProcessor` with a custom provider; typed intent vs free-text extraction; a guardrail turn that returns an empty reply | `references/mastra-agent/evaluation-model-classifier.md` |
+| Parsing `agent.generate()` JSON for intent/classification — numeric `targetQuery`, markdown-wrapped/noisy output, or a required safe fallback | `references/mastra-agent/classifiers-and-evals.md` |
+| Adding `runEvals` gates over the app agents; a gate target, tool name, or runner script that will not work | `references/mastra-agent/classifiers-and-evals.md` |
+| Using `Classifier`/`ClassifierProcessor` with a custom provider; typed intent vs free-text extraction; a guardrail turn that returns an empty reply | `references/mastra-agent/classifiers-and-evals.md` |
 
 ### Core Rules
 
@@ -66,15 +66,15 @@ This skill is the **index** for Mastra agent deltas. For the framework API, use 
 - **Consolidating a multi-agent registry: separate personas from headless helpers.** Inventory each agent by surface, tool set, mutation capability, and consumers. A headless JSON classifier is a utility, not a persona. Never merge conversational agents that differ in trust domain (read-only admin vs. customer mutation) or input processors (PII/cost guards).
 - **A `Classifier` returns choice/score/boolean, or a `RefusalAnswer`** — it cannot extract free text, so pair it with a structured-output agent rather than replacing one. Since Mastra 1.79 a refusal leaves `choice`/`score`/`probability` undefined; handle the missing value and fail open (or map to the app's safe default) on a refusal. The app's `blocksMutation` accepts `string | undefined` so the gate needs no `type` check. Prefer `classifier.decide()` and a `doDecide` adapter (`evaluate`/`doEvaluate` are deprecated, but the interface still requires the legacy alias). A `ClassifierProcessor` abort is a `tripwire` chunk, not `error`; map it to a visible event **and** `complete`. Set an explicit agent-level `maxProcessorRetries` when configuring `errorProcessors` (default backstop 3 = up to 4 model calls/turn).
 
-**Drain-and-rebuild a raced stream (`references/mastra-agent/drain-and-rebuild-stream-race.md`)**
+**Drain-and-rebuild a raced stream (`references/mastra-agent/sse-streaming.md`)**
 
 - When a library's `fullStream` getter wraps a shared base stream and its internal broadcast races your `setStream`, the loser gets an empty (~2-byte) stream. Drain the stream into an array synchronously (before the library's microtask) and rebuild a fresh `ReadableStream`; or use `tee()` where supported. Trades streaming latency for deterministic delivery.
 
-**Await the durable write before the SSE body closes (`references/mastra-agent/sse-pipestream-write-race.md`)**
+**Await the durable write before the SSE body closes (`references/mastra-agent/sse-streaming.md`)**
 
 - `pipeStream`'s settle path calls `closeOnce()`, which can end the response before a fire-and-forget hook write commits; a read right after the stream, or a reconnect, then sees the pre-write state (`running` instead of `suspended`) — timing-dependent and easy to misread as a data bug. Return the write promise from the suspension/terminal hook and have the stream-settle path **await it before closing**; the test must fully consume the response body (`await parseSSEResponse(response)`) before reading the durable row.
 
-**Parse LLM classification JSON (`references/mastra-agent/llm-classification-json-parsing.md`)**
+**Parse LLM classification JSON (`references/mastra-agent/classifiers-and-evals.md`)**
 
 - Tolerantly extract the first `{` … last `}` (strip markdown/prose), coerce ID-like fields from `string | number` with `String(raw).trim()` instead of asserting `typeof === 'string'`, bound the call with `abortSignal: AbortSignal.timeout(ms)` (treat `TimeoutError` as control flow, not a fault), and return a discriminated `{ unclear }` fallback so garbage can never execute an action.
 
@@ -82,8 +82,8 @@ This skill is the **index** for Mastra agent deltas. For the framework API, use 
 
 - `mastra-deltas § Tools` — approval gating, suspension detection, tool design patterns
 - `mastra-deltas § Workflow` — Workflow resume/abort race and step type compatibility
-- `mastra-deltas § Agent Routing` — agent-driven frame navigation and form prefill using the `navigate` event
-- `remix3 § Server > Request-Handling Security` (`references/security-gotchas/security-middleware.md`) — CSRF bypass for SSE endpoints
+- `remix3 § Agent Routing` (`remix3/references/agent-routing/`) — agent-driven frame navigation and form prefill using the `navigate` event
+- `remix3 § Server > Request-Handling Security` (`remix3/references/security-gotchas/security-middleware.md`) — CSRF bypass for SSE endpoints
 - `dev-gotchas § Rate Limiter` — rate limiter configuration for multi-step agent flows
 
 ---
@@ -116,8 +116,8 @@ This skill is the **index** for tool-design deltas. For the base approval API (`
 
 - `mastra-deltas § Agent` — SSE streaming, askUserTool/requireApproval transport, tool result extraction
 - `mastra-deltas § Workflow` — Mastra Workflow resume/abort race and step type compatibility
-- `remix3 § Server > Request-Handling Security` (`references/security-gotchas/security-middleware.md`) — CSRF protection for approval form endpoints
-- `remix3 § UI > Frames` (`references/remix3-frame-cliententry/session-flash-frames.md`) — `session.flash()` for one-time approval UI routing decisions
+- `remix3 § Server > Request-Handling Security` (`remix3/references/security-gotchas/security-middleware.md`) — CSRF protection for approval form endpoints
+- `remix3 § UI > Frames` (`remix3/references/remix3-frame-cliententry/session-flash-frames.md`) — `session.flash()` for one-time approval UI routing decisions
 
 ---
 
@@ -133,9 +133,9 @@ This skill is the **index** for Mastra Workflow deltas. For the streaming transp
 
 | Task involves... | Start with |
 | --- | --- |
-| Client aborts the SSE stream then resumes a suspended workflow; server-side Map/cache cleanup races the resume | `references/mastra-workflow/resume-abort-race.md` |
-| TS errors about `inputSchema` compatibility in `.parallel()` or output/input mismatch across `.then()` chains | `references/mastra-workflow/step-schema-types.md` |
-| Reconnect/re-attach after a reader cancel (run stays `running`, snapshot `suspended`), or `[object Object]` from a failed run's `result.error` | `references/mastra-workflow/reconnect-and-error-mapping.md` |
+| Client aborts the SSE stream then resumes a suspended workflow; server-side Map/cache cleanup races the resume | `references/mastra-workflow/workflow-gotchas.md` |
+| TS errors about `inputSchema` compatibility in `.parallel()` or output/input mismatch across `.then()` chains | `references/mastra-workflow/workflow-gotchas.md` |
+| Reconnect/re-attach after a reader cancel (run stays `running`, snapshot `suspended`), or `[object Object]` from a failed run's `result.error` | `references/mastra-workflow/workflow-gotchas.md` |
 
 ### Core Rules
 
@@ -148,36 +148,13 @@ This skill is the **index** for Mastra Workflow deltas. For the streaming transp
 
 - `mastra-deltas § Agent` — SSE streaming transport shared with workflow streaming
 - `mastra-deltas § Tools` — confirmation-gate tools (`requireApproval`, `ask_user`) that suspend agents and workflows
+- `remix3 § Agent Routing` (`remix3/references/agent-routing/`) — the agent `navigate` → SSE → frame → form → JSON pipeline that consumes this transport
 
 ---
 
-## Agent Routing
+## Related
 
-_(formerly `remix3-agent-routing` — references live under `references/remix3-agent-routing/`)_
-
-**Consolidated from:** `remix3-agent-driven-frame-navigation`, `remix3-agent-form-prefill`, `agent-aware-form-controller`
-
-This skill is the **index** for the agent-routing pipeline. For the SSE transport that carries `navigate`/`question`/`suspension` events, see `mastra-deltas § Agent`. For the frame/clientEntry mechanics, see `remix3 § UI > Frames`.
-
-### Load Only The References You Need
-
-| Task involves... | Start with |
-| --- | --- |
-| An agent `navigate` tool; translating a `tool-result` into a `navigate` SSE event; client frame reload + `history.pushState`; prefilling a form via the `X-Agent-Prefill` header | `references/remix3-agent-routing/navigate-and-prefill.md` |
-| An `X-Agent-Thread` JSON branch in a form controller; client frame-form intercept; multi-form chaining; CSRF/rate-limit/path-validation for agent endpoints | `references/remix3-agent-routing/agent-form-controllers.md` |
-| Which support-agent panel POST forms may defer to the runtime's `data-rmx-target` interception and which must stay on the client replay | `references/remix3-agent-routing/support-panel-form-targets.md` |
-
-### Core Rules
-
-- The agent's `navigate` tool returns `{ type: 'route', path }`; the SSE forwarder maps it to a `navigate` event carrying `href`, `target`, `history`, and optional `prefill`.
-- Validate the path on **both** sides (tool `execute` and client before `frame.src = href`) — prompt injection must not reach arbitrary URLs.
-- Prefill travels client store → `X-Agent-Prefill` base64 header → `readAgentPrefill()`; delete the store entry only after `response.ok`, and use `TextEncoder`/`Buffer.from` for UTF-8 safety.
-- Form controllers gain an agent branch when the `X-Agent-Thread` header is present, returning JSON instead of HTML; the client intercepts the submit and posts the JSON to the agent's answer endpoint.
-- Do **not** reload the frame after the JSON response (it races the agent's next navigate); let the agent navigate.
-
-### Related Skills
-
-- `mastra-deltas § Agent` — the SSE transport that carries `navigate` and `question` events
-- `remix3 § Data > Validation Errors` — validation errors re-render inline and preserve user edits over prefill values
-- `remix3 § Server > Request-Handling Security` (`references/security-gotchas/security-middleware.md`) — CSRF configuration for agent endpoints
-- `dev-gotchas § Rate Limiter` — rate limiter settings for multi-step agent flows
+- vendor `mastra` skill (`.opencode/skills/mastra/SKILL.md`) — framework API and references
+- vendor `remix` skill (`.opencode/skills/remix/SKILL.md`) — routes, frames, client entries, and the server boundary
+- `remix3` — this app's Remix/server/data/UI deltas, including the agent-routing segment
+- `dev-gotchas` — TypeScript/testability patterns and rate-limiter traps referenced above

@@ -70,7 +70,7 @@
 - Focus target differs by layout: when the menu opens, focus the first floating action on desktop and the first inline button on touch/narrow. The desktop inline menu can remain in the DOM for state but must be `display: none`, so focusing its hidden button is a no-op.
 - Focus restoration: `focusItemTrigger(id)` inside `handle.queueTask` prefers `[data-item-menu-button]` only when `window.matchMedia('(hover: none)').matches` **and** it is rendered (`offsetParent !== null`), falls back to `[data-item-id]`, then the add field. Do not use `offsetParent` as a touch proxy: the kebab is also visible on desktop (and in the 800×400 component browser test viewport), and focusing it there drops the row's arrow-key flow. Use `CSS.escape` in interpolated attribute selectors. Use the helper for Escape, move actions, and delete.
 - Outside dismissal is a delegated document `pointerdown`; Escape lives in the same document `keydown`; both attach with `handle.signal`. Skip closing when the pointer target is inside `[data-item-menu]`, `[data-item-actions]`, or `[data-item-menu-button]`.
-- `queueTask` only drains on an update. A client entry that mutates DOM attributes imperatively (the server sidebar menu) must call `void handle.update()` after queueing, or the task waits forever; entries with no render can use a timer instead (`references/remix3-client-entries/queuetask-over-raf.md`).
+- `queueTask` only drains on an update. A client entry that mutates DOM attributes imperatively (the server sidebar menu) must call `void handle.update()` after queueing, or the task waits forever; entries with no render can use a timer instead (`references/remix3-frame-cliententry/cliententry-lifecycle.md`).
 - Server-rendered sidebar rows reuse the inline menu: one always-visible 44px `[data-list-menu-button]` **after** the link (a separate tab stop; keep the link's roving tabindex) and a `[data-list-menu]` second line on a `flex-wrap` row, so the scrolling `<nav>` cannot clip it. Keep closed menus `display: none`, toggle a `data-list-menu-open` attribute in the entry, and mirror it in `aria-expanded` so closed actions leave the tab order. Entry: `app/actions/lists/public/lists-row-actions.tsx`; e2e: `app/actions/lists/lists-sidebar-menu.test.e2e.ts`.
 - Sidebar wiring: one delegated `pointerdown` (outside), `keydown` (Escape), and a **capture-phase** `click` (action close) per wiring pass; abort the previous pass on `reloadComplete`. The capture phase is required when another entry (rename) calls `stopPropagation()` in its own document-capture handler.
 - Set `draggable="false"` on the trigger, menu, and menu buttons, and guard the row `dragstart` with `target.closest('button, input, textarea, [contenteditable]')`.
@@ -109,11 +109,11 @@
 
 ## Related
 
-- `references/remix3-client-entries/queuetask-over-raf.md` — why post-close focus is a task, and when a task needs a following update.
-- `references/remix3-client-entries/roving-tabindex-keyboard-lists.md` — the row keyboard model these controls sit on.
+- `references/remix3-frame-cliententry/cliententry-lifecycle.md` — why post-close focus is a task, and when a task needs a following update.
+- `references/remix3-client-entries/keyboard-navigation.md` — the row keyboard model these controls sit on.
 - `references/remix3-frame-cliententry/cliententry-lifecycle.md` — mixin inference constraint and the serialized-prop boundary.
 - `references/remix3-jsx-attribute-conventions/jsx-attributes.md` — boolean ARIA/`data-*` serialization.
-- `references/remix3-css-and-layout/hover-reveal.md` — the trigger-gated hover/focus reveal shared by the desktop cluster and its touch fallback.
-- `references/remix3-testing/cliententry-browser-tests.md` — deferred-response and document-scoped entry tests.
+- `references/remix3-css-and-layout/responsive-layout.md` — the trigger-gated hover/focus reveal shared by the desktop cluster and its touch fallback.
+- `references/remix3-testing/browser-test-authoring.md` — deferred-response and document-scoped entry tests.
 - `remix3 § Server > Security —``/api/*` skips CSRF, so session endpoints stay on the authenticated page route.
 - `remix3 § Server` → `references/remix-file-uploads/report-pdf-export.md` — the `/lists` header view export reuses `buildVisibleItems` server-side so the PDF matches the visible rows.

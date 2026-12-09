@@ -259,7 +259,7 @@ unconditionally; `/admin/lists` has inline panels + `DirtyFormGuard` and is the
 known latent instance. No dedicated regression yet — a future guard should type
 into the filter with a dirty panel open and assert the edits survive (or the
 confirm fires). Related: the panel forms themselves must stay `novalidate` so the
-server's inline errors own validation (see `frame-failures-and-rendering.md`).
+server's inline errors own validation (see `frame-navigation.md`).
 
 ### `reloadStart` — synchronous pre-reload hook
 
@@ -419,7 +419,7 @@ A `document.addEventListener` inside a `ref()` on a stable root can *appear* nev
 - During hydration the reconciler adopts a matching SSR element and binds the mixin runtime with `reclaimed = false` (`committed._mix?.bind(committed, context, reclaimed, bindParent)` at `@remix-run/component/src/runtime/vdom.ts:1483`, with `reclaimed` computed at `:1356-1367`; `MixinRuntime.bind` at `runtime/mixins/mixin.ts:644-653` dispatches `insert` at `:652`), so `insert` is dispatched on the client and `ref()` fires at hydration.
 - The `reclaimed` variant, which dispatches `reclaimed` instead of `insert`, is selected when the mixin driver reclaims a persisted node (`vdom.ts:1356-1367` calls `driver.reclaim(...)`; `MixinDriver.reclaim` at `runtime/mixins/mixin.ts:369-380`) — not for plain hydration.
 
-What actually breaks is **timing**. Client entries hydrate lazily (deferred import map, notably slow in Firefox — see `remix3-client-entries` (`references/firefox-single-import-map.md`)), so no listener exists until the entry's factory body and first render have run. A `setTimeout(0)` scheduled earlier in the page lifecycle, or a synthetic event dispatched as soon as the SSR-rendered markup appears, fires before that. The same applies to a *manual* check: dispatching events immediately after load proves nothing.
+What actually breaks is **timing**. Client entries hydrate lazily (deferred import map, notably slow in Firefox — see `remix3-client-entries` (`references/remix3-client-entries/interactivity-runtime.md`)), so no listener exists until the entry's factory body and first render have run. A `setTimeout(0)` scheduled earlier in the page lifecycle, or a synthetic event dispatched as soon as the SSR-rendered markup appears, fires before that. The same applies to a *manual* check: dispatching events immediately after load proves nothing.
 
 ### Solution
 
@@ -520,3 +520,64 @@ This applies whenever a hide-after-hydration change touches an element that carr
 5. `css()` mixins may live on elements passed as `clientEntry` props (`children`, `fallback`, …) since #12125; keep `on()`/`ref()`/custom mixins off those props and render those elements inside the entry's own render function. Grep the entry's props for `mix=` before shipping.
 
 Use for any new `clientEntry` in a Remix 3 app, `ReferenceError: document is not defined` logged during a `.browser.tsx` request, `AssetServerCompilationError: IMPORT_NOT_ALLOWED` on a client-entry import, TS parse errors on `ref={...}`/`on(...)` used as standalone attributes, or a hydration-time error card reporting that only `css()` mixins can be serialized in client-entry props.
+
+## Prefer `handle.queueTask()` over `requestAnimationFrame` for post-update DOM ops
+
+**Source:** `remix3-queuetask-over-raf`, captured 2026-08-04. A frame clientEntry (`app/ui/appointment-grid.browser.tsx`) used `requestAnimationFrame` to focus an input after `handle.update()`; `queueTask` is the vendor-blessed, abortable replacement.
+
+### Rule
+
+When a DOM operation must run **after the DOM reflects a `handle.update()`** — focusing a freshly
+revealed input, `scrollIntoView`, scrolling an ancestor, or `getBoundingClientRect` measurement —
+use `handle.queueTask(() => { ... })` **not** `requestAnimationFrame`.
+
+```typescript
+// ❌ Don't: rAF timing is a guess; it is NOT aborted on re-render and can steal focus
+handle.update()
+requestAnimationFrame(() => draftInput?.focus())
+
+// ✅ Do: queueTask runs after the DOM changed from this update and is aborted on the next render
+handle.update()
+handle.queueTask(() => {
+  draftInput?.focus()
+})
+```
+
+### Why `queueTask`, not `requestAnimationFrame`
+
+- `queueTask` is documented by the vendor as running "a task during the commit after the next
+  update", for when "DOM measurement or another update must happen as part of that flush" (see
+  Authority below). `rAF` is a paint-timing primitive that says nothing about whether the Frame's
+  DOM mutation has flushed.
+- `queueTask` is **abortable on re-render**: rapid `draft → cancel` in `appointment-grid` previously
+  let the `rAF` callback fire and steal focus onto a now-removed input. With `queueTask` the task is
+  cancelled when the component re-renders.
+
+### `ref` callback stays valid for self-focus-on-mount
+
+If the element focuses *itself* the moment it mounts, a `ref` callback is the cleaner idiom and needs
+no `queueTask`:
+
+```typescript
+<input mix={[ ref((el) => { if (el) { el.focus(); el.select() } }) ]} />
+```
+
+This is NOT the same as the rAF anti-pattern and should not be "fixed" into `queueTask`.
+
+### Where `queueTask` does NOT apply (avoid scope creep)
+
+`queueTask` attaches to a Frame **render**. It cannot be used where there is no `handle.update()`:
+
+- **Imperative DOM insertion** — `document.createElement('input')` + `cell.appendChild(input)` then
+  `input.focus()` (e.g. `client-grid-inline-edit`, `list-name-edit`). The element is inserted
+  synchronously; focus right after `appendChild` is correct. `queueTask` has no render to attach to.
+- **Imperative class toggles** — `drawer.classList.toggle(...)` then `closeBtn.focus()`
+  (`nav-toggle`). No Frame render; synchronous focus is correct.
+
+### Authority
+
+Guide 05 §"State, updates, and post-render tasks" and the `Handle` type own the `queueTask` contract. The app rule is the phase guard: `handle.update()` is valid from an event handler or `handle.queueTask()`, never from setup or render.
+
+### App sites
+
+`app/ui/appointment-grid.browser.tsx` uses `queueTask` for `startDraft`/`startEdit` focus. The `renameInputs.get(appt.id)` lookup inside `startEdit` stays valid because ref callbacks run during commit, before `queueTask`.

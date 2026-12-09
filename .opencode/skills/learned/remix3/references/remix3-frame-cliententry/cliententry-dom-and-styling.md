@@ -40,7 +40,7 @@ The CSS targets the known DOM structure: Edit is the direct `<a>` → `& > a`; D
 
 A link that navigates (`href` + `data-rmx-target`) must not wrap a `<button>`: `<a><button>…</button></a>` is invalid HTML and drops the link role for assistive tech. Style the **anchor** itself as a button.
 
-The shared theme helper `app/ui/theme/button.ts` exports `buttonLink()` for this. `button()` is bound to `HTMLButtonElement` (the recursive `MixinDescriptor` relation is order-sensitive — see `typescript-gotchas` (`references/ts7-order-sensitive-type-relations.md`)), so applying it directly to an `<a>` is a `TS2322`; `buttonLink()` rebinds the host element type to `HTMLAnchorElement`. The upstream contract supports non-button hosts — it applies `type="button"` only to native `<button>` hosts and otherwise adds styling only.
+The shared theme helper `app/ui/theme/button.ts` exports `buttonLink()` for this. `button()` is bound to `HTMLButtonElement` (the recursive `MixinDescriptor` relation is order-sensitive — see `typescript-gotchas` (`dev-gotchas/references/typescript-gotchas/type-system.md`)), so applying it directly to an `<a>` is a `TS2322`; `buttonLink()` rebinds the host element type to `HTMLAnchorElement`. The upstream contract supports non-button hosts — it applies `type="button"` only to native `<button>` hosts and otherwise adds styling only.
 
 ```tsx
 import { buttonLink } from '../ui/theme/button.ts'
@@ -78,7 +78,7 @@ Only the **first** button gets the left radius and only the **last** gets the ri
 
 "Per-button" is necessary but not always sufficient. Every `css()` class shares one `@layer rmx` block (`9681e820`), so inside `rmx` specificity decides first, then insertion order; when a button also carries the vendor `button()` mixin, the mixin's `border` shorthand can still win on whichever button matches the stronger selector. The visible symptom is one segment (usually the **active, primary-tone** one, whose own border is `0`) keeping a full border while its siblings are flattened.
 
-The period/status switchers were fixed by marking the two contested declarations `!important` in the per-button class (`app/ui/mixins/segmented.ts`). Full mechanism, alternatives (re-render the markup with app styles, declare a later layer) and the CDP recipe: `remix3-css-and-layout` → `references/cascade-layer-overrides.md`.
+The period/status switchers were fixed by marking the two contested declarations `!important` in the per-button class (`app/ui/mixins/segmented.ts`). Full mechanism, alternatives (re-render the markup with app styles, declare a later layer) and the CDP recipe: `remix3-css-and-layout` → `references/remix3-css-and-layout/cascade-layer-overrides.md`.
 
 ## Inline-Edit Server-Rendered Table Cells
 
@@ -292,3 +292,167 @@ return redirect(routes.chat.index.href() + '?threadId=' + id + '#chat-end')
 How it works: the browser parses the URL hash, finds the element with the matching `id`, walks up the DOM tree to the first ancestor with `overflow: auto` or `overflow: scroll`, and scrolls that ancestor to make the target visible (at the bottom if it's the last child). The container needs `overflow-y: auto` (or `scroll`).
 
 Use when a chat/message page needs scroll-to-bottom after form submission, inline `<script>` tags don't work (frame navigation/content injection), you want scroll-to-bottom without a `clientEntry`, or fragment scrolling works at page level but fails inside scrollable divs.
+
+## Programmatic value assignment bypasses the maxLength attribute
+
+### Problem
+The HTML `maxLength` attribute only guards user typing/pasting. Assigning `element.value = x` in JS bypasses the cap, so a programmatic value can exceed the limit and be rejected server-side (400) with a confusing error — the counter shows "6000 / 5000" with no way to shorten it.
+
+### Solution
+Clamp on assignment, sourcing the limit from the same constant the server validates against:
+
+```ts
+textarea.value = command.slice(0, MAX_MESSAGE_LENGTH)
+```
+
+- Keep one shared `MAX_MESSAGE_LENGTH` in an allowlisted util read by both the server validator and every composer, so the client cap can never drift from what the server accepts.
+- After clamping, re-run any char-counter update and set the caret to the clamped length (`setSelectionRange(value.length, value.length)`).
+
+### When to Use
+- Prefilling a field from a clickable example/chip/suggestion
+- Autofill, URL-param prefill, or restoring a draft into a `maxLength`-bounded field
+- A character counter shows a value above the max the user never typed
+
+## Remix 3 No-JS Fallbacks That Survive Client Patching
+
+**Updated:** 2026-11-02 (removed the retired settings-panel recipe; this is now a generic fallback).
+
+A server-rendered element is hidden with the `hidden` attribute to avoid a first-paint flash and needs a CSS rule that re-reveals it when scripting is disabled.
+
+### Problem
+
+Progressive-enhancement CSS that must apply **only when JS is off** cannot use the
+two obvious mechanisms, because the client runtime mutates the DOM after hydration:
+
+1. **`<noscript><style>` goes live.** After the first client-side patch (tab click,
+   frame navigation) the runtime re-parses the noscript body into real elements.
+   Observed in Chromium on the extraction build: the noscript `childElementCount` goes
+   `0 → 1` and the reveal rule applies with scripting **enabled**, forcing every
+   server-hidden panel back to `display:flex` (first click works, later clicks show everything).
+2. **A JS-set `<html>` flag is wiped.** An inline head script that sets e.g.
+   `document.documentElement.setAttribute('data-js','true')` works on first load,
+   but the runtime reconciles the document element against the fresh server HTML on
+   navigation and drops the attribute, so the override stops matching.
+
+### Solution
+
+Scope the reveal rule to the CSS `scripting` media feature — evaluated by the
+browser against the real scripting setting, immune to DOM patching:
+
+```tsx
+const NOJS_REVEAL_CSS =
+  '@media (scripting: none) { [data-tabpanel][hidden] { display: flex !important; } }'
+// rendered once in the page:
+<style>{NOJS_REVEAL_CSS}</style>
+```
+
+Keep the server-side hide (`hidden={inactive || undefined}`) so there is no
+first-paint flash; `!important` beats the panel descriptor's author-origin
+`&[hidden]{display:none}`.
+
+> **Current app state (2026-11-02):** `app/` has no `@media (scripting: none)` reveal,
+> no `PANEL_REVEAL_CSS`, and no server-hidden tab panels — the settings tabs are
+> server-rendered. Treat the snippet above as a generic recipe, not an app seam, and
+> re-verify the noscript re-parse behaviour on the pinned build before relying on it.
+
+### Verification
+
+- JS enabled: click each tab and assert `getComputedStyle(panel).display === 'none'`
+  for every non-active panel — this catches the noscript regression.
+- Playwright `browser.newContext({ javaScriptEnabled: false })`: assert every panel
+  computes `display:flex`.
+
+### When to Use
+
+- A server-rendered element is hidden to prevent FOUC and must reappear without JS.
+- You are about to write `<noscript>` or a `<html data-*>` flag for a CSS fallback
+  on a page that hydrates client entries.
+
+## Persistent Live Regions for Swapped Status Messages
+
+### Problem
+
+A `role="status"` live region created *together with its content* by a frame swap is a brand-new live region; screen readers do not announce its initial content. Adding `aria-live` to the swapped banner therefore does not fix success messages. `role="alert"` is announced on insertion, so errors can use it; using `alert` for success is too intrusive and double-announces with a persistent region.
+
+### Solution
+
+1. **Persistent region in the document shell**, outside every frame: `[data-flash-status]` with `role="status" aria-live="polite" aria-atomic="true"` (`app/ui/document.tsx`). `GridStatusAnnouncer` does the same for the grid footer from `app/ui/layout.tsx`.
+2. **A client entry mirrors text into it.** The initial scan after hydration catches a server-rendered message (PRG document load); a filtered `MutationObserver` catches frame swaps and text changes. Skip error messages — they own `role="alert"`.
+3. **The visual success banner has no live role**; the persistent region is the announcement. Errors use `role="alert"` on the banner.
+4. **Scope the observer to the swap container** (`[data-page-scroller]` here), not `document.body`: chat tokens and typing otherwise run the filter on every mutation. The initial scan covers chrome outside the scroller.
+5. **Dedupe per element + text** (`WeakMap<Element, string>`): a repeated message in a new node should announce; a reused node with unchanged text should not.
+6. **No-JS:** the region is never filled; success is visible but not announced (page load is the only cue). Errors still use `role="alert"`.
+
+SSR is safe: the entry's setup runs in `handle.queueTask`, a no-op during SSR; the region div renders statically.
+
+### Testing
+
+- **Browser test (direct render)** with a fixture swap container: initial server-rendered message, swap insertion, text change, error skip, and an unrelated mutation inside the container. See `app/ui/flash-announcer.test.browser.tsx`.
+- **One e2e for hydration + the real swap**: direct render bypasses `clientEntry` marker resolution, so it cannot prove the entry hydrates. Drive a real in-frame PRG and assert the region text; see `app/actions/settings/settings-flash-announcement.test.e2e.ts` (page-size form → `[data-flash-status]`).
+- **Server test** pins the markers (`data-flash-*`) and `role="alert"`; see `app/ui/layout.test.ts`.
+
+### App Applications
+
+- `app/ui/flash-announcer.browser.tsx` + `app/ui/document.tsx` — PRG flash. Canonical flash ownership/vocabulary details: `references/remix3-frame-cliententry/session-flash-frames.md` §1c.
+- `app/ui/grid-status-announcer.browser.tsx` + `app/ui/layout.tsx` — grid footer summary.
+
+### When to Use
+
+- A success/status message is visible after a frame swap but a screen reader does not announce it.
+- Adding a live-region announcer `clientEntry` (persistent status, toast, save result) in a frame/partial-swap app.
+- A new announcer's browser test passes but the real page never announces: add the hydration e2e and scope the observer.
+
+## Preserving Client-Owned Attributes Across Reloads
+
+### What This Covers
+
+An attribute client code owns on an element the frame runtime reconciles — most commonly
+a root theme like `data-theme` on `<html>` — reverts to the server-rendered value on every
+frame/document reload. Read this when:
+
+- A client-owned attribute flips back after a frame navigation or `handle.update()`
+- The app theme follows `prefers-color-scheme` but jumps to light after any reload
+- Adding an attribute to `<html>`/`<body>` (or any reconciled element) that client code mutates post-SSR
+
+### Problem
+
+Frame DOM replacement reconciles the live element against the incoming server HTML
+attribute-by-attribute (`diffElementAttributes` in `node_modules/.pnpm/@remix-run+component@*/node_modules/@remix-run/component/src/runtime/diff-dom.ts`).
+`open` (details/dialog), `checked`, `value`, `selected`, and `popover` are exempt
+(`shouldPreserveLiveAttribute`). Any other client-set attribute the incoming HTML does not
+carry is **removed**; one it carries with a different value is **overwritten**.
+
+In this app the theme is client-owned: the `app/ui/document.tsx` head bootstrap and
+`ThemeToggle` set/remove `data-theme` on `document.documentElement`. With no explicit
+choice (OS `prefers-color-scheme`) no cookie is written, so the server renders `<html>`
+**without** `data-theme` — and the next document/frame reconciliation removes the
+client-set attribute, flipping the app back to light until a full page load re-runs the script.
+
+### Solution
+
+Mark the client-owned attribute names on the server-rendered element with
+`data-rmx-preserve-attrs` (space-separated). The list is read from the incoming HTML on
+each reconcile: listed attributes keep their live value **or absence**; all others reconcile
+normally. Works on `<html>` and `<body>`.
+
+```tsx
+// app/ui/document.tsx
+<html lang="de" data-rmx-preserve-attrs="data-theme" data-theme={isDark ? 'dark' : undefined} ...>
+```
+
+Removing a name (or clearing the attribute) on the incoming HTML immediately returns that
+attribute to normal reconciliation.
+
+### When to Use
+
+- A theme / `open` / custom attribute is owned by client code on a reconciled element (root theme is canonical).
+- Adding any attribute to `<html>`/`<body>` that client code mutates post-SSR.
+
+### Verification
+
+Server test: fetch a full document and assert `<html ... data-rmx-preserve-attrs="data-theme">`
+(`app/router.test.ts` "Document shell — client-owned theme attribute").
+
+### Vendor Reference
+
+`node_modules/remix/src/component/README.md` (`data-rmx-preserve-attrs`) — since #11895/#11809; still documented on the current `remix` 3.4.0 pin

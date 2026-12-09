@@ -9,7 +9,7 @@ Streaming `agent.stream()` output over SSE in one POST request. Read this when r
 - `askUserTool` suspension vs `requireApproval`
 - The `requireToolApproval` snapshot loss on resume
 
-For tool-result extraction, see `tool-results.md`. For model construction, see `model-config.md`.
+For tool-result extraction, see `message-handling.md`. For model construction, see `model-config.md`.
 
 ## Problem
 
@@ -204,7 +204,7 @@ if (!stopped && !pendingQuestion) {
 | `tool-error`   | `{ toolCallId, toolName, error }`                         | Show error                                              |
 | `complete`     | `{}`                                                      | Stream ended, re-enable form                            |
 | `agent-error`  | `{ error }`                                               | Show error                                              |
-| `tripwire`     | `{ reason, processorId }`                                 | Show the reason and emit `complete` (see `references/evaluation-model-classifier.md`) |
+| `tripwire`     | `{ reason, processorId }`                                 | Show the reason and emit `complete` (see `references/mastra-agent/classifiers-and-evals.md`) |
 | `stream-error` | `{ error }`                                               | Show error                                              |
 
 ### Keep the client's handlers and `filterAndForward` in sync
@@ -240,7 +240,7 @@ Rules:
 
 Note: the shared filter gates suspension on an `onSuspension` hook — without one,
 `tool-call-approval` is forwarded but the read loop does not stop. See
-`references/durable-run-ownership.md` for the durable-gate side.
+`references/mastra-agent/gate-lifecycle.md` for the durable-gate side.
 
 ## askUserTool Integration
 
@@ -412,3 +412,151 @@ Suspect this issue when approval works on the first tool call but is silently by
 | Auth checks     | Separate check on each endpoint | Single check in action         |
 | Orphan cleanup  | TTL timers, memory pressure     | Request abort + body `cancel()` stop the producer |
 | Proxy timeout   | SSE open indefinitely           | Same — open for agent duration |
+
+## ReadableStream Race Resolution via Drain-and-Rebuild
+
+### Problem
+
+When a library exposes a `fullStream` getter (or similar) that creates a new `ReadableStream` via `source.pipeThrough(new TransformStream())` each time it's accessed, the underlying `source` stream can only be consumed once. If the library's internal logic also reads from the same getter (e.g., a broadcast or subscriber mechanism), a race condition occurs:
+
+```
+Library internal:  startBroadcast() → output.fullStream → locks baseStream  [async .then()]
+Your code:         setStream(runId, { fullStream: output.fullStream })       [synchronous]
+```
+
+The winner locks `baseStream`; the loser gets an empty/broken stream. When your code loses, the stored stream produces negligible data (~2 bytes of SSE), and the client receives no events.
+
+### Solution
+
+Drain the stream into an in-memory array **immediately** (synchronously after the async call returns, before the library's microtask runs), then create a fresh `ReadableStream` from the buffer:
+
+```typescript
+async function drainAndRebuild(stream: unknown): Promise<ReadableStream<unknown>> {
+  let parts: unknown[] = []
+  let reader = (stream as ReadableStream<unknown>).getReader()
+  try {
+    while (true) {
+      let { done, value } = await reader.read()
+      if (done) break
+      parts.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  return new ReadableStream({
+    start(controller) {
+      for (let part of parts) {
+        controller.enqueue(part)
+      }
+      controller.close()
+    },
+  })
+}
+```
+
+Usage:
+
+```typescript
+// Before (race-prone):
+setStream(output.runId, {
+  fullStream: output.fullStream, // library may have already consumed this
+})
+
+// After (race-free):
+let buffered = await drainAndRebuild(output.fullStream)
+setStream(output.runId, {
+  fullStream: buffered,
+})
+```
+
+#### How it works
+
+1. `getReader()` locks and starts reading the stream
+2. `await reader.read()` pulls all chunks into an array
+3. `finally { reader.releaseLock() }` ensures cleanup even on error
+4. A new `ReadableStream` is created that enqueues the buffered parts in order, then closes
+
+The buffer holds all stream events in memory until the downstream consumer drains it. For typical agent/LLM responses (<100KB), this is negligible. For long streams (e.g., streaming audio), consider alternative approaches.
+
+### Trade-offs
+
+| Aspect | Before (direct fullStream) | After (drainAndRebuild) |
+|--------|---------------------------|-------------------------|
+| Streaming latency | Real-time (events piped as they arrive) | Batched (all events delivered at once after buffer completes) |
+| Memory | Minimal (pass-through) | O(stream size) until downstream reads |
+| Race safety | Fragile (depends on microtask timing) | Deterministic (buffer wins every time) |
+
+### When to Use
+
+- A third-party library exposes a `ReadableStream` getter that wraps a shared `baseStream`
+- You store the stream for later consumption, and the library internally consumes the same getter
+- The stored stream intermittently produces empty/no data (~2 bytes)
+- The library's internal consumer runs asynchronously (Promise.then, microtask) while your code is synchronous
+- You can tolerate a small delay (buffer time) in exchange for deterministic stream delivery
+
+### Variants
+
+#### Error handling during drain
+If individual stream errors should be preserved rather than crashing the buffer:
+
+```typescript
+async function drainAndRebuild(stream: unknown): Promise<ReadableStream<unknown>> {
+  let parts: unknown[] = []
+  let reader = (stream as ReadableStream<unknown>).getReader()
+  try {
+    while (true) {
+      let { done, value } = await reader.read()
+      if (done) break
+      parts.push(value)
+    }
+  } catch (err) {
+    // Preserve the error by creating a stream that errors
+    return new ReadableStream({
+      start(controller) {
+        controller.error(err)
+      },
+    })
+  } finally {
+    reader.releaseLock()
+  }
+  return new ReadableStream({
+    start(controller) {
+      for (let part of parts) controller.enqueue(part)
+      controller.close()
+    },
+  })
+}
+```
+
+#### Tee alternative
+If your runtime supports it, `stream.tee()` creates two independent branches without buffering:
+
+```typescript
+let [branch1, branch2] = output.fullStream.tee()
+// Use branch1 for the library, branch2 for your code
+```
+
+`tee()` avoids the buffer latency trade-off but pushes memory cost to the branch that is consumed later. Not all `ReadableStream` implementations support `tee()` (notably some `node:stream/web` polyfills).
+
+## SSE stream closes the body before an async durable write lands
+
+### Problem
+`pipeStream` calls `closeOnce()` (closing the SSE `ReadableStream` controller) as part of settling a suspension. If a suspension/terminal hook fires a durable write in a **fire-and-forget** `.catch()` promise, the stream body ends and the HTTP response resolves **before** the write commits. Code that reads the durable row right after the stream completes then sees the pre-write state (e.g., a gate still `running` instead of `suspended`), and a reconnect racing the write can surface a stale gate. This is timing-dependent: it passes in isolation and fails under load, so it's easy to misread as a data/logic bug.
+
+### Solution
+Make the hook **awaitable** and have the stream-settle path **await it before closing the body**. `pipeStream`'s loop must `await` the hook (so the forwarding function becomes async), and the hook must **return** the write promise — never fire-and-forget it — so the stream settles only after the write lands.
+
+```ts
+// hook returns the DB write promise (not a fire-and-forget .catch chain)
+onSuspension: (info) =>
+  markGateSuspended(user.id, { /* ... */ }).catch((e) => log('write error: ' + String(e))),
+```
+
+- **Server side:** return the write promise from the hook; `pipeStream` awaits it *before* `closeOnce()`.
+- **Test side:** the test must **fully consume the response body** (e.g., `await parseSSEResponse(response)`) so the stream's `start` callback (including the awaited write) runs to completion before the test reads the durable row.
+
+### When to Use
+- A streaming agent endpoint writes durable state (a per-admin gate, a run-owner pointer) from a suspend/terminal hook that runs during stream settle/close.
+- A test reads DB state right after `await fetch(...)` and sees a stale value (`running` instead of `suspended`) even though the logic is correct.
+- A test passes in isolation but intermittently fails in a full parallel run.
+- A reconnect endpoint reads a row that a just-finished stream was expected to update.

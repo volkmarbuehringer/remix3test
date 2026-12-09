@@ -7,21 +7,21 @@ origin: consolidated
 
 # Agent Ops: Guidance UI, Checkpoint Handoff & OpenSpec Pre-Sync
 
-Consolidated from 3 former learned skills (`agent-guidance`, `session-checkpoint-handoff`, `openspec-presync-delta-reconciliation`) on 2026-10-17. Reference files are namespaced under `references/<former-skill>/`. Everything vendor-supplied (guides, package READMEs, the vendor `remix` / `mastra` skills) stays authoritative — sections below are deltas only.
+Consolidated from 3 former learned skills (`agent-guidance`, `session-checkpoint-handoff`, `openspec-presync-delta-reconciliation`) on 2026-10-17. Their reference files were merged into one digest, `references/notes.md`, on 2026-12-09. Everything vendor-supplied (guides, package READMEs, the vendor `remix` / `mastra` skills) stays authoritative — sections below are deltas only.
 
 ## Load Only The Sections You Need
 
 | You need... | Section | References |
 | --- | --- | --- |
-| Writing agent instructions or ask_user/confirm UI — inline action buttons, output-format templates | § Guidance UI | `references/agent-guidance/` |
-| Winding down a session / high context / unrelated request — exit steps + follow-up prompt template (in this section) | § Checkpoint Handoff | `references/session-checkpoint-handoff/` |
-| A parallel session is running, or an unrelated request just arrived | § Checkpoint Handoff | `references/session-checkpoint-handoff/parallel-session-disjoint-artifacts.md` |
-| Deciding whether to checkpoint now; next-session opener; anti-patterns | § Checkpoint Handoff | `references/session-checkpoint-handoff/context-budget-and-boundary.md` |
-| Syncing OpenSpec delta specs to main specs — reconcile against the implementation first | § OpenSpec Pre-Sync | `references/openspec-presync-delta-reconciliation/drift-causes-and-example.md` |
+| Writing agent instructions or ask_user/confirm UI — inline action buttons, output-format templates | § Guidance UI | `references/notes.md` |
+| Winding down a session / high context / unrelated request — exit steps + follow-up prompt template (in this section) | § Checkpoint Handoff | `references/notes.md` |
+| A parallel session is running, or an unrelated request just arrived | § Checkpoint Handoff | `references/notes.md` |
+| Deciding whether to checkpoint now; next-session opener; anti-patterns | § Checkpoint Handoff | `references/notes.md` |
+| Syncing OpenSpec delta specs to main specs — reconcile against the implementation first | § OpenSpec Pre-Sync | `references/notes.md` |
 
 ## Guidance UI
 
-_(formerly `agent-guidance` — references live under `references/agent-guidance/`)_
+_(formerly `agent-guidance` — detail in `references/notes.md`)_
 
 **Consolidated from:** `agent-ask-user-action-buttons`, `agent-instruction-output-formatting`
 
@@ -33,8 +33,8 @@ Covers two aspects of guiding agent-user interaction:
 
 | Task involves... | Start with |
 | --- | --- |
-| Rendering `ask_user`/confirm options or clicking a choice in an agent chat UI | `references/agent-guidance/action-buttons.md` |
-| Writing/reviewing agent instructions that relay tool data, or debugging an agent that invents generic summaries | `references/agent-guidance/output-formatting.md` |
+| Rendering `ask_user`/confirm options or clicking a choice in an agent chat UI | `references/notes.md` |
+| Writing/reviewing agent instructions that relay tool data, or debugging an agent that invents generic summaries | `references/notes.md` |
 
 ### Core Rules
 
@@ -68,7 +68,7 @@ Covers two aspects of guiding agent-user interaction:
 
 ## Checkpoint Handoff
 
-_(formerly `session-checkpoint-handoff` — references live under `references/session-checkpoint-handoff/`)_
+_(formerly `session-checkpoint-handoff` — detail in `references/notes.md`)_
 
 **Extracted:** 2026-10-05
 
@@ -77,8 +77,8 @@ A session boundary is only useful when it is **verified** and **self-describing*
 ### Hard rules
 
 1. **Never start new work at high context.** Only finish what is already in flight; defer the rest into the follow-up prompt.
-2. **Never pollute the running session with unrelated work.** An unrelated request starts a fresh session, even when it looks quick — see `references/session-checkpoint-handoff/parallel-session-disjoint-artifacts.md`.
-3. **Keep parallel sessions' artifacts disjoint.** Explicit pathspecs, scoped tooling, per-session branches/worktrees — detail in `references/session-checkpoint-handoff/parallel-session-disjoint-artifacts.md`.
+2. **Never pollute the running session with unrelated work.** An unrelated request starts a fresh session, even when it looks quick — see `references/notes.md`.
+3. **Keep parallel sessions' artifacts disjoint.** Explicit pathspecs, scoped tooling, per-session branches/worktrees — detail in `references/notes.md`.
 4. **End only at a preliminary finish point.** Typecheck + tests green (`npm run typecheck`, `npm test`), then commit.
 5. **Carry only what cannot be re-derived** — normally exactly one hard bug, as a failing (or skipped/xfail) test plus a note with symptom, minimal repro, and what was ruled out. Never memory alone.
 6. **Do not bail with an arbitrary open task.** That recreates the non-green, non-self-describing boundary this protocol exists to prevent.
@@ -108,21 +108,21 @@ Definition of done: typecheck + tests green + <task-specific>
 Context: read commit <sha> — the diff is the handoff. The previous session is retained and searchable if a detail is missing.
 ```
 
-For the context-budget heuristic (whether to checkpoint now), the next-session opener, and the anti-pattern list, see `references/session-checkpoint-handoff/context-budget-and-boundary.md`.
+For the context-budget heuristic (whether to checkpoint now), the next-session opener, and the anti-pattern list, see `references/notes.md`.
 
 ### When to Use
 
 - Context is high and the user wants to wind down or start fresh.
 - The user asks for a "follow-up prompt", a "safe exit", or "what's left".
 - A task is complete enough to review/learn/commit and a new session is next.
-- An unrelated request arrives while this session is focused — start a fresh session rather than appending it (see `references/session-checkpoint-handoff/parallel-session-disjoint-artifacts.md`).
+- An unrelated request arrives while this session is focused — start a fresh session rather than appending it (see `references/notes.md`).
 - Never mid-work: finish the runnable unit or explicitly mark the boundary first.
 
 ---
 
 ## OpenSpec Pre-Sync
 
-_(formerly `openspec-presync-delta-reconciliation` — references live under `references/openspec-presync-delta-reconciliation/`)_
+_(formerly `openspec-presync-delta-reconciliation` — detail in `references/notes.md`)_
 
 **Extracted:** 2026-06-05
 
@@ -135,7 +135,7 @@ Before syncing, reconcile the delta against the implementation:
 3. **Update the delta spec** to match reality: remove/rename changed requirements and scenarios, add newly discovered ones, correct field/column/label names.
 4. **Sync the reconciled delta spec** to main specs.
 
-For drift causes and a worked before/after example, see `references/openspec-presync-delta-reconciliation/drift-causes-and-example.md`.
+For drift causes and a worked before/after example, see `references/notes.md`.
 
 ### When to Use
 
