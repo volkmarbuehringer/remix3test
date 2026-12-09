@@ -11,7 +11,7 @@
 
 ## 1. Own the base display and the hide in one class
 
-`css()` emits one `@layer rmx.<class>` sub-layer per class; sub-layer registration order decides, not specificity or the media query (mechanism: `cascade-layer-overrides.md`). A shared hide composes unpredictably with a base style that sets `display`:
+`css()` emits every class into one shared `@layer rmx` block; inside it specificity decides first and insertion order only breaks ties (mechanism: `cascade-layer-overrides.md`). Two single-class `display` rules are still order-sensitive, so a shared hide composes unpredictably with a base style that sets `display`:
 
 ```tsx
 // The nav hides because navLinksCss registered before desktopOnlyCss…

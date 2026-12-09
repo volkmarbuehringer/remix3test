@@ -65,8 +65,9 @@ const linkBase = {
 const linkCss = css(linkBase)
 
 /**
- * Never combine with linkCss: both declare borderBottomColor, and the class
- * sub-layers (rmx.*) are order-dependent. One class per state is deterministic.
+ * Never combine with linkCss: both declare borderBottomColor in the shared
+ * `rmx` layer, where a later-equal-specificity or boosted rule would win.
+ * One class per state is deterministic.
  */
 const activeLinkCss = css({
   ...linkBase,

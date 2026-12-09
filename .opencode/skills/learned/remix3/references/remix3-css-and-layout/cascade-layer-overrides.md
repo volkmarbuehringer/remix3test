@@ -1,19 +1,19 @@
-# remix3 CSS: overrides that lose inside the `rmx` cascade layer
+# remix3 CSS: overrides inside the `rmx` cascade layer
 
 **Source:** `remix3-css-override-cascade-layer`
 
 **Extracted:** 2026-09-10
-**Revalidated:** 2026-11-27 against source `42167fd8` (`@remix-run/component` 1.3.0). The mechanism is unchanged: `src/style/stylesheet.ts:132` inserts `@layer ${REMIX_UI_STYLE_LAYER}.${className} { … }` per style, and SSR `src/server/stream.ts:1971-1979` (`wrapStyleForLayer`, used by `renderStyleTag` at `:1981`) wraps each collected rule the same way, in `styleCache` insertion (= render) order. Guide 04 §"Styling with css and dynamic style values" now states the same rule (source `9e4da4d3`, #12352) and adds the parent→child consequence below.
-**Context:** Joined segmented button groups (period/status switchers on `/verwaltung/appointments`, `/verwaltung/offerings`, `/appointments/new`) rendered with a doubled divider and the vendor button's border colour instead of the theme token. Every segment was wrapped in `css({ '& button': { borderRight: … } })`; the radii and padding from that same block applied, the `border-*` declarations did not.
+**Revalidated:** 2026-12-09 against source `9681e820` (`@remix-run/component` 1.4.0). Every `css()` class now shares **one** `@layer rmx` block: client `src/style/stylesheet.ts:35` defines `REMIX_UI_STYLE_LAYER = 'rmx'`, `:156-165` inserts a single `@layer rmx {}` grouping rule into the adopted sheet, `:176` inserts each class's rules inside it, and SSR `src/server/stream.ts:2072-2084` wraps each collected rule in `@layer rmx { … }`. Pins up to `f2e79b36` instead emitted one `@layer rmx.<class>` sublayer per style; that sublayer contest is why the app carries `!important` boosts, and the boosts remain valid under the shared layer. **Guide 04 §"Styling with css and dynamic style values" has not changed since #12352 and still describes the per-style sublayer model (`node_modules/remix/guides/04-rendering-ui.md:468-469,651-652`); it is stale at `9681e820` — trust the installed source.**
+**Context:** Joined segmented button groups (period/status switchers on `/verwaltung/appointments`, `/verwaltung/offerings`, `/appointments/new`) rendered with a doubled divider and the vendor button's border colour instead of the theme token. Every segment was wrapped in `css({ '& button': { borderRight: … } })`; the radii and padding from that same block applied, the `border-*` declarations did not (on the old sublayer pin).
 
 ## Mechanism
 
-`remix/component` puts **every** `css(...)` rule into a cascade layer, one sub-layer per generated class:
+`remix/component` puts **every** `css(...)` rule into a single cascade layer, `rmx`:
 
 ```css
-@layer rmx.rmxc-13464qnk3l09y {
+@layer rmx {
   .rmxc-13464qnk3l09y { … }
-  & button { border-right: 1px solid var(--rmx-color-border-default); }
+  .rmxc-13464qnk3l09y button { border-right: 1px solid var(--rmx-color-border-default); }
 }
 ```
 
@@ -23,25 +23,21 @@ The vendor README documents the top-level contract (`node_modules/remix/src/comp
 @layer rmx-reset, rmx;
 ```
 
-Guide 04 (§"Styling with css and dynamic style values", source `f2e79b36` / #12352) now states the same rule for app authors: each `css(...)` style gets its own layer, a parent's style is usually inserted before its children's, and a nested selector in the parent (`"&:hover .title"`) cannot override a property the child's own style sets — put the state selector in the child's style. This is the guide-level confirmation of the mechanism below; the app's `lists-view.tsx` row hover predates it and uses `!important` (so does `admin-table.ts` `floatingRowReveal`).
+Inside that one layer the normal CSS cascade applies: **important declarations beat normal ones; among declarations of the same importance, specificity decides, then source order.** A later-registered class still wins ties (its rules are appended to the shared block), but it no longer beats a *more specific* earlier rule the way a later sublayer did on pins ≤ `f2e79b36`. Consequences:
 
-Inside a layer, **sub-layer order decides, and specificity is irrelevant** — and which sub-layer is declared last depends on the order classes happen to be registered while rendering, so the same override can win on one element and lose on its sibling (the *active* primary-tone segment is the usual casualty). Consequences:
+- A rule nested under a wrapper (`& button`, `& > *`, `& tbody td`) is an ordinary `rmx` rule now. It can win on specificity (`.wrapper button` is 0,1,1 against one class at 0,1,0), and loses only to a more specific or later equal-specificity declaration.
+- Properties the competing mixin never sets apply normally either way.
+- Unlayered **normal** stylesheet rules beat every `rmx` rule; the reverse holds for **important** declarations (unlayered behaves as the last layer, so `rmx` important beats unlayered important). A later app layer (`@layer rmx-reset, rmx, app`) wins normal declarations but loses important ones to `rmx`. Keep that asymmetry in mind before moving a fix into a global layer.
 
-- A rule nested under a wrapper (`& button`, `& > *`) lives in the *wrapper's* sub-layer. Whether that beats the button mixin's own sub-layer is a coin flip per render.
-- Properties the competing mixin never sets (padding, `border-radius`, `opacity`) apply normally — which is what makes this so confusing: part of the block visibly works.
-- Unlayered stylesheet rules beat every `rmx.*` sub-layer, so a global stylesheet is the nuclear option.
+### Parent → child rules
 
-### Parent → child rules are the same contest, not a stronger selector
+A nested selector in a parent's style (`&:hover .title`, `& tbody td`, `& > button`) is compiled into the parent's class rule inside the shared `rmx` layer. Whether it beats the child's own class now depends on the usual cascade — specificity first, then insertion order — not on which sublayer was registered first. The old guarantee ("a parent can only style properties the child's own style leaves unset") is gone: a parent's more specific nested rule can now win contested properties.
 
-A nested selector in a parent's style (`&:hover .title`, `& tbody td`, `& > button`) is declared inside the **parent's** sub-layer. The parent usually renders first, so its layer is inserted before the child's own style, and the child's later sub-layer wins any property both set. A parent can therefore only style a child for properties the child's own style leaves unset — a descendant selector gives no specificity advantage across sub-layers. (Within one sub-layer, specificity still applies normally.)
-
-Concrete case found in the 2026-11-19 §04 re-audit: the shared stacked-card layouts (`app/ui/mixins/admin-table.ts` `mobileCards`, copied as `listsCardsStyle` in `app/ui/admin-lists-page.tsx`) are applied to the wrapper and restyle `& tbody td`. Every cell also composes `table.td`, whose later sub-layer kept `padding: 8px 12px`, `border-bottom: 1px solid`, `overflow: hidden`, `text-overflow: ellipsis`, and `white-space: nowrap`; the card layout's `4px 0` padding / no divider / wrapping never applied. `table.row`'s zebra background likewise beat the card background on even rows. The layout still *looked* half-right because `display: flex`/`justify-content` are properties `table.td` never sets — the usual trap.
-
-A probe (Playwright, 390px, `/admin/clients`) measured it and the fix; the regression guard is `test/responsive.ts` `assertMobileCards()` plus the card assertions in `app/actions/admin/lists/lists-ux.test.e2e.ts`.
+Concrete case found in the 2026-11-19 §04 re-audit (on the old sublayer pin): the shared stacked-card layouts (`app/ui/mixins/admin-table.ts` `mobileCards`, copied as `listsCardsStyle` in `app/ui/admin-lists-page.tsx`) are applied to the wrapper and restyle `& tbody td`. Every cell also composes `table.td`, whose later sublayer kept `padding: 8px 12px`, `border-bottom: 1px solid`, `overflow: hidden`, `text-overflow: ellipsis`, and `white-space: nowrap`; the card layout's `4px 0` padding / no divider / wrapping never applied. `table.row`'s zebra background likewise beat the card background on even rows. The fix — `!important` + `min-width: 0` on the card's nested rules — remains correct and deterministic under the shared layer, so keep it.
 
 Two follow-on details:
 
-- `!important` in the **parent** rule works even though the parent's layer is earlier: for important declarations the layer order is reversed, so the earlier layer wins. Same-sub-layer variants (e.g. card base `background` + `& tbody tr:hover`) keep normal specificity among the important declarations.
+- `!important` is still the deterministic escape and still wins over the competing normal declarations. Removing the boosts is optional cleanup with no runtime win; keep them while the layout guards (`test/responsive.ts` `assertMobileCards()`, the `/admin/lists` phone e2e) depend on them.
 - Removing the cell's `overflow: hidden` changes its automatic minimum size: the grid item now contributes its min-content width, so one long unbreakable value widened the card track past the viewport (38px overflow at 390px). Add `min-width: 0` to the cell rule when the card layout switches it to `overflow: visible`.
 
 ## Fix patterns
@@ -57,15 +53,25 @@ Two follow-on details:
 borderLeft: isFirst ? undefined : '0 !important',
 borderRight: isLast ? undefined : `1px solid ${theme.colors.border.default} !important`,
 ```
-`!important` beats the mixin's non-important `border` shorthand deterministically; the layer order does not matter. The same escape hatch is mandatory for contested properties in a **parent's** nested rule (`app/actions/lists/public/lists-view.tsx`, `app/ui/mixins/admin-table.ts` `floatingRowReveal`/`mobileCards`, `app/ui/admin-lists-page.tsx` `listsCardsStyle`, `app/ui/mixins/verwaltung-grid.ts` `verwaltungGridDensity`). Do not use it for properties the child leaves unset — it is noise and hides which rule is load-bearing.
+`!important` beats the mixin's non-important `border` shorthand deterministically, whatever the selector specificity or insertion order. The same escape hatch is still appropriate for contested properties in a **parent's** nested rule (`app/actions/lists/public/lists-view.tsx`, `app/ui/mixins/admin-table.ts` `floatingRowReveal`/`mobileCards`, `app/ui/admin-lists-page.tsx` `listsCardsStyle`, `app/ui/mixins/verwaltung-grid.ts` `verwaltungGridDensity`). Do not use it for properties the child leaves unset — it is noise and hides which rule is load-bearing.
 
 2. **Re-render the markup with app classes** instead of restyling the vendor component — the pattern the app chose for breadcrumbs (`app/ui/breadcrumbs.tsx` explains why: the vendor component hardcodes `light-dark(...)` values that ignore `data-theme`, and its layers make overrides unreliable).
 
-3. **Use a later/global layer** only for genuinely global needs: declare a layer after `rmx` (e.g. `@layer rmx-reset, rmx, app;`) and put raw CSS there. Keep `var(--rmx-…)` out of source (theme-conformance lint) — interpolate `theme.*` tokens instead.
+3. **Use a later/global layer** only for genuinely global needs: declare a layer after `rmx` (e.g. `@layer rmx-reset, rmx, app;`) and put raw CSS there. Remember the important-declaration reversal above. Keep `var(--rmx-…)` out of source (theme-conformance lint) — interpolate `theme.*` tokens instead.
 
 ## Verifying (styles are not in `document.styleSheets`)
 
-The generated rules live in an adopted stylesheet plus a sheet whose `cssRules` access throws, so `document.styleSheets` iteration shows nothing and is misleading (see `remix3-css-and-layout` → `references/hover-reveal.md`). Use CDP:
+The generated rules live in an adopted stylesheet plus a sheet whose `cssRules` access throws, so `document.styleSheets` iteration shows nothing and is misleading (see `remix3-css-and-layout` → `references/hover-reveal.md`). The adopted sheet now has one `@layer rmx { … }` block whose child rules are the class rules in registration order:
+
+```js
+// page.evaluate()
+let block = document.adoptedStyleSheets
+  .flatMap((sheet) => [...sheet.cssRules])
+  .find((rule) => rule instanceof CSSLayerBlockRule && rule.name === 'rmx')
+let classRules = block ? [...block.cssRules] : []
+```
+
+Use CDP for matched styles:
 
 ```js
 const cdp = await context.newCDPSession(page)
@@ -73,31 +79,12 @@ await cdp.send('DOM.enable'); await cdp.send('CSS.enable')
 const { root } = await cdp.send('DOM.getDocument', { depth: -1 })
 const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.wrapper button' })
 const matched = await cdp.send('CSS.getMatchedStylesForNode', { nodeId })
-// rule.selectorList.text is the *nested* text ('& button'); rule.layerName is null
-```
-Then confirm with `getComputedStyle` — a declaration that lost the layer contest is simply absent from the computed value, and longhands expanded from a `var()` shorthand report `<empty>` in `cssProperties` even when the declaration is valid.
-
-For a parent→child contest the CDP step is optional: the sub-layer indices alone predict the winner. SSR-style `<style data-rmx-style>` tags are removed after adoption, so read the adopted sheet and record each sub-layer's first-seen index (render order, so a wrapper's layer normally precedes its children's):
-
-```js
-// page.evaluate()
-let layerIndex = new Map()
-let i = 0
-for (let sheet of document.adoptedStyleSheets) {
-  for (let rule of sheet.cssRules) {
-    let m = /^@layer (rmx\.[^\s{]+)/.exec(rule.cssText)
-    if (m && !layerIndex.has(m[1])) layerIndex.set(m[1], i++)
-  }
-}
-let layersOf = (el) =>
-  el.className
-    .split(/\s+/)
-    .map((c) => [c, layerIndex.get(`rmx.${c}`) ?? -1])
-// wrapper's mobileCards class vs the cell's table.td class: later index wins
-// normal declarations, earlier index wins `!important` ones
+// rule.selectorList.text is the *nested* text ('& button')
 ```
 
-Pair the indices with `getComputedStyle(target)` to see which declarations actually lost (the 2026-11-19 card probe read `padding: 8px 12px` where the card rule asked for `4px 0`). Check the contested properties individually — a rule whose uncontested properties all apply can still be losing the ones that matter.
+Then confirm with `getComputedStyle` — a declaration that lost the cascade contest is simply absent from the computed value, and longhands expanded from a `var()` shorthand report `<empty>` in `cssProperties` even when the declaration is valid. Check the contested properties individually: a rule whose uncontested properties all apply can still be losing the ones that matter.
+
+> Historical: on pins ≤ `f2e79b36` each class was its own `rmx.<class>` sublayer, so the sublayer's first-seen index (render order) alone predicted the winner and a later sublayer beat any specificity. Those index probes are obsolete; do not carry them into new tests.
 
 ## Related
 

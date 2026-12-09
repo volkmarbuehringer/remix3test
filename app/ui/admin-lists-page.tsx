@@ -151,8 +151,8 @@ const ownerLinkStyle = css({
  *  fixed-column total. The shared `table` mixin floors at 840px for a narrower
  *  colgroup, so this page needs its own floor. Keep this in sync with the
  *  widest colgroup (currently seven columns). `!important` because the two
- *  rules land in sibling `@layer rmx.*` sub-layers (see admin-table.ts
- *  `twoColumnGrid`). The mobile override drops the floor so `mobileCards` can
+ *  rules share the single `rmx` layer, where specificity decides first and
+ *  insertion order only breaks ties (see admin-table.ts `twoColumnGrid`). The mobile override drops the floor so `mobileCards` can
  *  turn rows into viewport-width cards instead of leaving the action column
  *  behind a horizontal scrollbar. */
 const listsTableFullStyle = css({
@@ -357,10 +357,11 @@ const listsGridWrapStyle = css({
  * actions behind a horizontal scrollbar on tablets and small laptops. The
  * rules below are the shared card layout at the wider breakpoint; keep them in
  * sync with `table.mobileCards` in mixins/admin-table.ts, including the
- * `!important` boosts: this descriptor is applied to the wrapper, so its
- * `@layer rmx.*` sub-layer precedes each cell's own `table.td`/`table.row`
- * sub-layer and a later sub-layer wins regardless of specificity (guide 04
- * §"Styling with css and dynamic style values").
+ * `!important` boosts: all `css()` classes share one `rmx` layer, so this
+ * descriptor's nested `& tbody td`/`& tbody tr` selectors compete with each
+ * cell's own `table.td`/`table.row` rule on specificity and source order, and
+ * the boost keeps the card layout deterministic (guide 04 still describes the
+ * older per-style sub-layer model and is stale).
  */
 const listsCardsStyle = css({
   '@media (max-width: 1199px), (hover: none)': {
@@ -377,7 +378,7 @@ const listsCardsStyle = css({
       borderRadius: theme.radius.md,
       background: `${theme.surface.lvl1} !important`,
     },
-    // Same sub-layer, higher specificity: hover feedback survives the boosted
+    // Same layer, higher specificity: hover feedback survives the boosted
     // card background.
     '& tbody tr:hover': { background: `${theme.surface.lvl3} !important` },
     '& tbody td': {

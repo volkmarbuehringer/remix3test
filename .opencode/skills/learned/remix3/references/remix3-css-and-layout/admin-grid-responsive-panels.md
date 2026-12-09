@@ -56,12 +56,13 @@ twoColumnGrid: css({
 
 The `!important` and the media query are both load-bearing:
 
-- Without `!important` the rule loses to `table` `min-width` at random — both live in
-  sibling `@layer rmx.*` sub-layers where declaration order, not specificity, decides
+- Without `!important` the rule can lose to `table` `min-width`: every `css()` class
+  shares the `rmx` layer, where specificity decides before source order and the
+  vendor cell/table rule may be more specific or land later
   (see `references/cascade-layer-overrides.md`).
 - Without `@media (min-width: 1101px)` it fights `mobileCards`, which sets
   `min-width: 0 !important` below 768px; two `!important` declarations then resolve by
-  layer order and the mobile card layout can lose.
+  specificity, then source order, and the mobile card layout can lose.
 
 Apply the class to the grid section only when a panel shares the row:
 `mix={[table.minWidth0, hasFormPanel ? table.twoColumnGrid : undefined]}`.

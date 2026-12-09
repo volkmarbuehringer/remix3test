@@ -159,11 +159,12 @@ export async function assertMobilePage(
 /**
  * Asserts that a table has switched to the shared stacked-card mobile layout.
  *
- * The cell assertions are the cascade-layer guard: the card rules live on the
- * wrapper's `@layer rmx.*` sub-layer, which is inserted before the cells' own
- * `table.td`/`table.row` sub-layer, so a contested declaration without
- * `!important` silently loses (guide 04 §"Styling with css and dynamic style
- * values"). A probe measured 8px/12px padding, a 1px cell divider,
+ * The cell assertions are the cascade-layer guard: all `css()` classes share
+ * one `rmx` layer, so the wrapper's nested `& tbody td`/`& tbody tr` rules
+ * compete with the cells' own `table.td`/`table.row` rules on specificity and
+ * source order; a contested declaration without `!important` can silently
+ * lose (guide 04 still describes the older per-style sub-layer model and is
+ * stale). A probe measured 8px/12px padding, a 1px cell divider,
  * `white-space: nowrap`, and zebra card backgrounds before the boost.
  */
 export async function assertMobileCards(page: Page, tableSelector: string): Promise<void> {

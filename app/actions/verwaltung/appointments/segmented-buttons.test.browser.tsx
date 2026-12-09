@@ -23,8 +23,8 @@ import { theme } from '../../../ui/theme/theme.ts'
 // This is a browser test (no server, no DB): it renders the same
 // buttonLink + segmentedButton mix usage the page uses, plus the light/dark
 // theme variables, and asserts the computed styles. What it cannot cover: the
-// `!important` that makes the outcome hold for *any* sub-layer registration
-// order. Which `rmx.<class>` sub-layer wins depends on render order, so a green
+// `!important` that makes the outcome hold for *any* selector-specificity or
+// insertion order. All `css()` classes share one `rmx` layer, so a green
 // run is "not regressed in this render", not proof the important is unnecessary.
 // ---------------------------------------------------------------------------
 

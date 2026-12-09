@@ -204,9 +204,10 @@ describe('admin lists: UX', () => {
 
     assert.equal(layout.headerDisplay, 'none', 'phones should hide the table header')
     assert.equal(layout.unlabelledCells, 0, 'every card cell needs a data-label')
-    // Card-cell cascade guard: the wrapper's `@layer rmx.*` rules lose to the
-    // cells' later `table.td` sub-layer unless contested declarations are
-    // `!important` (guide 04 §"Styling with css and dynamic style values").
+    // Card-cell cascade guard: the wrapper's nested `@layer rmx` rules compete
+    // with the cells' own `table.td` rule on specificity and source order, so
+    // contested declarations stay `!important` (guide 04 still describes the
+    // older per-style sub-layer model and is stale).
     assert.equal(layout.firstCell.display, 'flex', 'card cells must become label/value rows')
     assert.equal(
       layout.firstCell.justifyContent,

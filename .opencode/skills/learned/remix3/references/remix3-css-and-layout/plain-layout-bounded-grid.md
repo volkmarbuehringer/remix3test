@@ -51,7 +51,7 @@ export const verwaltungGridWrap = css({ flex: '1 1 auto', minHeight: 0, overflow
 
 `1 1 auto` is the safety property: the same classes are also applied when there is **no** bounded shell (a frame fragment loaded into an agent panel), where a content-sized ancestor + `flex-basis: 0` + `min-height: 0` collapses the grid to zero height (see `content-sized-flex-panel.md`). Auto basis keeps it content-sized there and filling only when bounded.
 
-Density goes on the table wrapper, desktop-scoped, with `!important` because it competes with the shared cell mixins in sibling `@layer rmx.*` sub-layers (see `cascade-layer-overrides.md`):
+Density goes on the table wrapper, desktop-scoped, with `!important` because it competes with the shared cell mixins' own class rules inside the `rmx` layer; the nested `& thead th`/`& tbody td` selectors are more specific than a single class, but `!important` keeps the density override deterministic across vendor rule changes (see `cascade-layer-overrides.md`):
 
 ```ts
 export const verwaltungGridDensity = css({

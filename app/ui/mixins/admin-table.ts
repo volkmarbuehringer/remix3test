@@ -389,8 +389,8 @@ export const table = {
    * Below the breakpoint the same markup renders in flow, so narrow/touch
    * viewports keep the visible column and hide the kebab. The `!important`
    * overrides exist because these rules are composed with `table.th` /
-   * `table.actionCell` / the page col width and land in sibling `@layer rmx.*`
-   * sub-layers where declaration order, not specificity, decides the winner
+   * `table.actionCell` / the page col width in the single shared `rmx` layer,
+   * where specificity decides first and insertion order only breaks ties
    * (same caveat as `mobileCards`).
    */
   floatingActionsCol: css({
@@ -587,11 +587,13 @@ export const table = {
    * instead of scrolling off the right edge of the 840px grid.
    *
    * Every declaration below that contests a property the cell/row mixins also
-   * set is `!important` on purpose: these rules live on the wrapper's
-   * `@layer rmx.*` sub-layer, which is inserted before the descendant's own
-   * style, and a later sub-layer wins regardless of specificity (guide 04
-   * §"Styling with css and dynamic style values"; the same cascade caveat as
-   * segmented.ts). Without the boost `table.td`'s padding/border/ellipsis and
+   * set is `!important` on purpose: all `css()` classes share one `rmx` layer,
+   * so the nested `& tbody td`/`& tbody tr` selectors compete on specificity
+   * and source order, and the boost keeps the card layout deterministic
+   * (guide 04 §"Styling with css and dynamic style values" still describes the
+   * older per-style sub-layer model and is stale; the same cascade caveat as
+   * segmented.ts). The pre-`9681e820` sub-layer model is why the boost was
+   * originally added: without it `table.td`'s padding/border/ellipsis and
    * `table.row`'s zebra background won — a probe measured 8px/12px padding,
    * a 1px cell divider, `white-space: nowrap`, and alternating card
    * backgrounds. `tableLayout` is `auto` because `table.table` pins `fixed`.
@@ -612,7 +614,7 @@ export const table = {
         background: `${theme.surface.lvl1} !important`,
       },
       // Keep the row's hover feedback even though the card background above is
-      // boosted: same sub-layer, higher specificity.
+      // boosted: same layer, higher specificity.
       '& tbody tr:hover': { background: `${surface.lvl3} !important` },
       '& tbody td': {
         display: 'flex',
@@ -652,10 +654,11 @@ export const table = {
   }),
   /**
    * Lowers the grid's fixed min-width while the edit/create panel shares the
-   * row. `!important` because this rule and `table`'s min-width land in sibling
-   * `@layer rmx.*` sub-layers where declaration order, not specificity, decides
-   * the winner (same cascade caveat as `mobileCards`). Scoped to >=1101px so it
-   * cannot fight the mobile card layout's `min-width: 0 !important`.
+   * row. `!important` because this rule and `table`'s min-width share the
+   * single `rmx` layer, where specificity decides first and insertion order
+   * only breaks ties (same cascade caveat as `mobileCards`). Scoped to
+   * >=1101px so it cannot fight the mobile card layout's
+   * `min-width: 0 !important`.
    */
   twoColumnGrid: css({
     '@media (min-width: 1101px)': {

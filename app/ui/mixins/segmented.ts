@@ -6,16 +6,15 @@ import { theme } from '../theme/theme.ts'
  * status switchers on the admin appointment and offering pages).
  *
  * They must be applied to the `<button>` itself and listed **after** the vendor
- * `button()` mixin in the `mix` array. Remix UI emits every `css()` rule in its
- * own `@layer rmx.<class>` sub-layer, and inside the `rmx` layer the sub-layer
- * declared last wins *regardless of specificity*. Which one that is depends on
- * the order the classes happen to be registered during rendering — so a plain
- * override wins for some segments and loses for others (the active, primary-tone
- * segment is the usual casualty). The `border-*` declarations below are therefore
- * marked `!important`, which beats the mixin's non-important `border` shorthand
- * deterministically. This is the escape hatch the app already uses for vendor
- * styles that cannot be out-specified (see `main-nav.tsx`,
- * `appointment-grid-styles.ts`).
+ * `button()` mixin in the `mix` array. Remix UI puts every `css()` class in one
+ * shared `@layer rmx` block (since the `9681e820` pin; older pins used a
+ * `rmx.<class>` sub-layer per style), so inside the layer the normal cascade
+ * applies: specificity first, then insertion order. The vendor button mixin's
+ * `border` shorthand can still win on the segment whose selector it matches more
+ * strongly, so the `border-*` declarations below stay `!important` — that beats
+ * the mixin's non-important shorthand deterministically. This is the escape
+ * hatch the app already uses for vendor styles that cannot be out-specified
+ * (see `main-nav.tsx`, `appointment-grid-styles.ts`).
  *
  * Non-contested properties (padding, radii, opacity) are inherited by the same
  * layer rules and need no boost; they live here so a segment's shape is
