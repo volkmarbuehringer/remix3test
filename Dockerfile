@@ -3,7 +3,7 @@ ENV CI=true
 WORKDIR /app
 # pin pnpm to package.json's packageManager version; Node 26 images do not
 # bundle corepack.
-RUN npm install -g pnpm@12.26.0
+RUN npm install -g pnpm@12.28.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 # pnpm-workspace.yaml references patches/; the frozen install fails without it.
 COPY patches ./patches
