@@ -16,10 +16,11 @@ export { dataGridFill as verwaltungGridFill, dataGridWrap as verwaltungGridWrap 
  * Tighter row/header padding so 15 rows fit. Desktop only: below 769px the
  * grids switch to the stacked-card layout and keep their own spacing.
  *
- * `!important` is deliberate — this rule and the shared cell mixins now share
- * the single `rmx` layer (specificity, then source order, decides before the
- * boost), and the boost keeps the density override deterministic across vendor
- * rule changes (the same cascade caveat as `table.mobileCards`).
+ * `!important` is deliberate — the nested `& thead th`/`& tbody td` rules
+ * out-specify the single-class cell mixins in the shared `rmx` layer, and the
+ * boost is the deterministic guard against future vendor rule changes (the
+ * same escape hatch as `table.mobileCards`). See learned
+ * `remix3-css-and-layout/cascade-layer-overrides.md`.
  */
 export const verwaltungGridDensity = css({
   '@media (min-width: 769px)': {

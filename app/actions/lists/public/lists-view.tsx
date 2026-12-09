@@ -1750,24 +1750,24 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                         // any descendant focused by keyboard.
                         '&:has([data-item-menu-button]:hover, [data-item-actions]:hover) [data-item-actions]':
                           {
-                            opacity: '1 !important',
-                            pointerEvents: 'auto !important',
+                            opacity: '1',
+                            pointerEvents: 'auto',
                           },
                         '&:focus-visible [data-item-actions]': {
-                          opacity: '1 !important',
-                          pointerEvents: 'auto !important',
+                          opacity: '1',
+                          pointerEvents: 'auto',
                         },
                         '&:has(:focus-visible) [data-item-actions]': {
-                          opacity: '1 !important',
-                          pointerEvents: 'auto !important',
+                          opacity: '1',
+                          pointerEvents: 'auto',
                         },
                         '&[data-item-actions-open] [data-item-actions]': {
-                          opacity: '1 !important',
-                          pointerEvents: 'auto !important',
+                          opacity: '1',
+                          pointerEvents: 'auto',
                         },
                         '&[data-tooltip-open] [data-item-actions]': {
-                          opacity: '1 !important',
-                          pointerEvents: 'auto !important',
+                          opacity: '1',
+                          pointerEvents: 'auto',
                         },
                         '&:focus-visible': {
                           outline: `2px solid ${theme.colors.focus.ring}`,

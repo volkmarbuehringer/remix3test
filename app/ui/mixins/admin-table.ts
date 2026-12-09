@@ -482,16 +482,16 @@ export const table = {
     // from the underlying row content. Keep it open while the pointer moves
     // from the kebab into the action group via the second selector.
     '&:has([data-row-actions-trigger]:hover, [data-row-actions]:hover) [data-row-actions]': {
-      opacity: '1 !important',
-      pointerEvents: 'auto !important',
+      opacity: '1',
+      pointerEvents: 'auto',
     },
     '&:has(:focus-visible) [data-row-actions]': {
-      opacity: '1 !important',
-      pointerEvents: 'auto !important',
+      opacity: '1',
+      pointerEvents: 'auto',
     },
     '&[data-row-actions-open] [data-row-actions]': {
-      opacity: '1 !important',
-      pointerEvents: 'auto !important',
+      opacity: '1',
+      pointerEvents: 'auto',
     },
     '&:has(:focus-visible)': {
       outline: '2px solid ' + theme.colors.focus.ring,
@@ -586,21 +586,17 @@ export const table = {
    * each cell prefixed by its `data-label` — so the row actions stay on screen
    * instead of scrolling off the right edge of the 840px grid.
    *
-   * Every declaration below that contests a property the cell/row mixins also
-   * set is `!important` on purpose: all `css()` classes share one `rmx` layer,
-   * so the nested `& tbody td`/`& tbody tr` selectors compete on specificity
-   * and source order, and the boost keeps the card layout deterministic
-   * (guide 04 §"Styling with css and dynamic style values" still describes the
-   * older per-style sub-layer model and is stale; the same cascade caveat as
-   * segmented.ts). The pre-`9681e820` sub-layer model is why the boost was
-   * originally added: without it `table.td`'s padding/border/ellipsis and
-   * `table.row`'s zebra background won — a probe measured 8px/12px padding,
-   * a 1px cell divider, `white-space: nowrap`, and alternating card
-   * backgrounds. `tableLayout` is `auto` because `table.table` pins `fixed`.
+   * The card layout's cell rules out-specify the single-class cell mixins in
+   * the shared `rmx` layer, so they need no boost. The remaining `!important`s
+   * are load-bearing: row background beats `table.row`'s more specific
+   * `&:nth-child(even)` zebra, and `min-width: 0` beats the page's important
+   * floors (and keeps the unclipped cell's automatic minimum size from
+   * widening the grid track). See learned
+   * `remix3-css-and-layout/cascade-layer-overrides.md`.
    */
   mobileCards: css({
     '@media (max-width: 768px)': {
-      '& table': { display: 'block', tableLayout: 'auto !important', minWidth: '0 !important' },
+      '& table': { display: 'block', tableLayout: 'auto', minWidth: '0 !important' },
       '& thead': { display: 'none' },
       '& tbody': { display: 'block' },
       '& tbody tr': {
@@ -625,11 +621,11 @@ export const table = {
         // min-content width (the card rules no longer clip), so one long
         // unbreakable value widened the grid track past the viewport.
         minWidth: 0,
-        padding: `${theme.space.xs} 0 !important`,
-        borderBottom: 'none !important',
-        overflow: 'visible !important',
-        textOverflow: 'clip !important',
-        whiteSpace: 'normal !important',
+        padding: `${theme.space.xs} 0`,
+        borderBottom: 'none',
+        overflow: 'visible',
+        textOverflow: 'clip',
+        whiteSpace: 'normal',
         '&::before': {
           content: 'attr(data-label)',
           flexShrink: 0,

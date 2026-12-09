@@ -6,19 +6,14 @@ import { theme } from '../theme/theme.ts'
  * status switchers on the admin appointment and offering pages).
  *
  * They must be applied to the `<button>` itself and listed **after** the vendor
- * `button()` mixin in the `mix` array. Remix UI puts every `css()` class in one
- * shared `@layer rmx` block (since the `9681e820` pin; older pins used a
- * `rmx.<class>` sub-layer per style), so inside the layer the normal cascade
- * applies: specificity first, then insertion order. The vendor button mixin's
- * `border` shorthand can still win on the segment whose selector it matches more
- * strongly, so the `border-*` declarations below stay `!important` — that beats
- * the mixin's non-important shorthand deterministically. This is the escape
- * hatch the app already uses for vendor styles that cannot be out-specified
- * (see `main-nav.tsx`, `appointment-grid-styles.ts`).
+ * `button()` mixin in the `mix` array. The `border-*` declarations stay
+ * `!important`: the mixin's non-important `border` shorthand can otherwise win
+ * on whichever segment its selector matches most strongly. Cascade mechanics,
+ * the current shared-`rmx`-layer model, and alternatives live in the learned
+ * `remix3-css-and-layout/cascade-layer-overrides.md`.
  *
- * Non-contested properties (padding, radii, opacity) are inherited by the same
- * layer rules and need no boost; they live here so a segment's shape is
- * described in one place.
+ * Non-contested properties (padding, radii, opacity) need no boost; they live
+ * here so a segment's shape is described in one place.
  */
 export function segmentedButton(options: {
   isFirst: boolean

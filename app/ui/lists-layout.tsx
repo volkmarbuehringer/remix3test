@@ -897,12 +897,12 @@ const entryRowStyle = css({
   // row hover made the overlay appear underneath the cursor and steal clicks
   // intended for the list link. Keyboard focus still reveals it for discovery.
   '&:has([data-list-menu-button]:hover, [data-list-menu]:hover) [data-list-menu]': {
-    opacity: '1 !important',
-    pointerEvents: 'auto !important',
+    opacity: '1',
+    pointerEvents: 'auto',
   },
   '&:has(:focus-visible) [data-list-menu]': {
-    opacity: '1 !important',
-    pointerEvents: 'auto !important',
+    opacity: '1',
+    pointerEvents: 'auto',
   },
   [sidebarOverlayMedia]: {
     // The overlay covers this edge of the row; hide the count instead of

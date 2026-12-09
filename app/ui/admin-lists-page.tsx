@@ -356,16 +356,14 @@ const listsGridWrapStyle = css({
  * below the table's 880px floor until roughly 1200px, which left the row
  * actions behind a horizontal scrollbar on tablets and small laptops. The
  * rules below are the shared card layout at the wider breakpoint; keep them in
- * sync with `table.mobileCards` in mixins/admin-table.ts, including the
- * `!important` boosts: all `css()` classes share one `rmx` layer, so this
- * descriptor's nested `& tbody td`/`& tbody tr` selectors compete with each
- * cell's own `table.td`/`table.row` rule on specificity and source order, and
- * the boost keeps the card layout deterministic (guide 04 still describes the
- * older per-style sub-layer model and is stale).
+ * sync with `table.mobileCards` in mixins/admin-table.ts. The cell rules need
+ * no boost (nested selectors out-specify the cell mixins in the shared `rmx`
+ * layer); the row background and `min-width: 0` boosts are load-bearing. See
+ * learned `remix3-css-and-layout/cascade-layer-overrides.md`.
  */
 const listsCardsStyle = css({
   '@media (max-width: 1199px), (hover: none)': {
-    '& table': { display: 'block', tableLayout: 'auto !important', minWidth: '0 !important' },
+    '& table': { display: 'block', tableLayout: 'auto', minWidth: '0 !important' },
     '& thead': { display: 'none' },
     '& tbody': { display: 'block' },
     '& tbody tr': {
@@ -390,11 +388,11 @@ const listsCardsStyle = css({
       // min-content width (the card rules no longer clip), so one long
       // unbreakable value widened the grid track past the viewport.
       minWidth: 0,
-      padding: `${theme.space.xs} 0 !important`,
-      borderBottom: 'none !important',
-      overflow: 'visible !important',
-      textOverflow: 'clip !important',
-      whiteSpace: 'normal !important',
+      padding: `${theme.space.xs} 0`,
+      borderBottom: 'none',
+      overflow: 'visible',
+      textOverflow: 'clip',
+      whiteSpace: 'normal',
       '&::before': {
         content: 'attr(data-label)',
         flexShrink: 0,

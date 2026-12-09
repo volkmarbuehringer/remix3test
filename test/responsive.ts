@@ -159,13 +159,12 @@ export async function assertMobilePage(
 /**
  * Asserts that a table has switched to the shared stacked-card mobile layout.
  *
- * The cell assertions are the cascade-layer guard: all `css()` classes share
- * one `rmx` layer, so the wrapper's nested `& tbody td`/`& tbody tr` rules
- * compete with the cells' own `table.td`/`table.row` rules on specificity and
- * source order; a contested declaration without `!important` can silently
- * lose (guide 04 still describes the older per-style sub-layer model and is
- * stale). A probe measured 8px/12px padding, a 1px cell divider,
- * `white-space: nowrap`, and zebra card backgrounds before the boost.
+ * The cell assertions are the cascade-layer guard: the wrapper's nested
+ * `& tbody td`/`& tbody tr` rules must out-specify the cells' own
+ * `table.td`/`table.row` rules without boosts (the cell boosts were retired
+ * after #12522). A regression resurfaces as 8px/12px padding, a 1px cell
+ * divider, `white-space: nowrap`, or zebra card backgrounds. See learned
+ * `remix3-css-and-layout/cascade-layer-overrides.md`.
  */
 export async function assertMobileCards(page: Page, tableSelector: string): Promise<void> {
   let styles = await page.locator(tableSelector).evaluate((table) => {
