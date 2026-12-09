@@ -45,4 +45,20 @@ describe('Document shell — head resources', () => {
     assert.ok(/<style\b[^>]*data-rmx-style/.test(head), 'generated css() rules belong in <head>')
     assert.ok(!/<style\b/.test(body), 'generated css() rules must not leak into <body>')
   })
+
+  it('wraps SSR css() rules in the shared @layer rmx block', async () => {
+    let response = await router.fetch(`${BASE}${routes.auth.login.index.href()}`)
+    let html = await response.text()
+
+    let styleTags = [...html.matchAll(/<style\b[^>]*data-rmx-style[^>]*>([\s\S]*?)<\/style>/g)]
+    assert.ok(styleTags.length > 0, 'the page must emit at least one generated style tag')
+    for (let match of styleTags) {
+      let css = match[1] ?? ''
+      assert.match(css.trim(), /^@layer rmx \{/, 'every SSR style tag wraps in @layer rmx')
+    }
+    assert.ok(
+      !/@layer rmx\./.test(html),
+      'SSR must not emit per-class @layer rmx.<class> sublayers',
+    )
+  })
 })
