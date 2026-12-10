@@ -44,4 +44,59 @@ describe('fetch-router abandoned responses', () => {
     ])
     assert.equal(reason, failure, 'the abandoned downstream body is cancelled with the error')
   })
+
+  it('cancels a downstream body when a replacement response arrives after an abort', async () => {
+    let downstreamResponseCreated = Promise.withResolvers<void>()
+    let middlewareReached = Promise.withResolvers<void>()
+    let releaseMiddleware = Promise.withResolvers<void>()
+    let cancelled = Promise.withResolvers<unknown>()
+    let abortReason = new Error('request aborted before the middleware returned')
+    let request = new AbortController()
+    let router = createRouter({
+      middleware: [
+        async (_context, next) => {
+          await next()
+          middlewareReached.resolve()
+          await releaseMiddleware.promise
+          return new Response('replacement')
+        },
+      ],
+    })
+
+    router.get('/', () => {
+      downstreamResponseCreated.resolve()
+      return new Response(
+        new ReadableStream({
+          cancel(reason) {
+            cancelled.resolve(reason)
+          },
+        }),
+      )
+    })
+
+    let fetchPromise = router.fetch('https://remix.run/', { signal: request.signal })
+    await downstreamResponseCreated.promise
+    await middlewareReached.promise
+
+    request.abort(abortReason)
+    releaseMiddleware.resolve()
+
+    let rejection: unknown
+    try {
+      await fetchPromise
+    } catch (error) {
+      rejection = error
+    }
+    assert.equal(rejection, abortReason, 'the router rejects with the request abort reason')
+
+    let reason = await Promise.race([
+      cancelled.promise,
+      delay(250).then(() => 'timed out waiting for cancel'),
+    ])
+    assert.equal(
+      reason,
+      abortReason,
+      'the abandoned downstream body is cancelled with the request abort reason',
+    )
+  })
 })

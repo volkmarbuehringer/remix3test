@@ -310,6 +310,112 @@ describe('frame reload behavior', () => {
     assert.equal(harness.src(), srcBefore, 'a disposed frame must not mutate its src')
   })
 
+  it('leaves a pending nested lazy frame alone when an ancestor reload is already aborted', async () => {
+    // Ported from the vendor `frame-reload-model` pre-aborted case (#12530). A
+    // reload whose signal aborts while its response is rendering must not
+    // start (or re-start) a nested lazy frame with that already-aborted signal:
+    // the fallback stays, no request goes out, and no reloadStart is announced.
+    let container = document.createElement('div')
+    document.body.append(container)
+
+    let frames: Handle['frames'] | undefined
+    let ancestorCalls = 0
+    let lazyRequests: string[] = []
+    let lazyReloadStarts = 0
+    let abortTriggered = false
+    let secondAncestorResponse = Promise.withResolvers<string>()
+    let lazyResponse = Promise.withResolvers<string>()
+
+    function AbortDuringRender(handle: Handle<{ active: boolean }>) {
+      return () => {
+        if (handle.props.active && !abortTriggered) {
+          abortTriggered = true
+          // Public frame handle: this starts a newer reload and aborts the
+          // ancestor response currently being rendered.
+          let ancestor = handle.frames.get('ancestor')
+          if (ancestor) void ancestor.reload().catch(() => {})
+        }
+        return <span data-abort-sentinel="" />
+      }
+    }
+
+    function AncestorContent(handle: Handle<{ active: boolean }>) {
+      return () => (
+        <div>
+          <AbortDuringRender active={handle.props.active} />
+          <Frame
+            name="lazy"
+            src="/lazy"
+            loading="lazy"
+            fallback={<span id="lazy-fallback">Lazy waiting</span>}
+          />
+        </div>
+      )
+    }
+
+    function Harness(handle: Handle) {
+      frames = handle.frames
+      return () => (
+        <Frame
+          name="ancestor"
+          src="/ancestor"
+          fallback={<p id="ancestor-fallback">Ancestor waiting</p>}
+        />
+      )
+    }
+
+    let root = createRoot(container, {
+      frameInit: {
+        src: '/',
+        resolveFrame(src) {
+          switch (src) {
+            case '/ancestor':
+              ancestorCalls++
+              if (ancestorCalls === 1) return <AncestorContent active={false} />
+              if (ancestorCalls === 2) return <AncestorContent active />
+              return secondAncestorResponse.promise
+            case '/lazy':
+              lazyRequests.push(src)
+              return lazyResponse.promise
+            default:
+              throw new Error(`Unexpected frame src: ${src}`)
+          }
+        },
+      },
+    })
+    dispose = () => root.dispose()
+
+    root.render(<Harness />)
+    root.flush()
+
+    await waitFor(() => lazyRequests.length === 1, 'the nested lazy frame to start its request')
+    let lazyFrame = frames!.get('lazy')
+    assert.ok(lazyFrame, 'the nested lazy frame is addressable')
+    lazyFrame.addEventListener('reloadStart', (event) => {
+      if (event.src === '/lazy') lazyReloadStarts++
+    })
+    let fallback = container.querySelector('#lazy-fallback')
+    assert.ok(fallback, 'the lazy fallback renders while its request is pending')
+
+    let ancestor = frames!.get('ancestor')
+    assert.ok(ancestor, 'the ancestor frame is addressable')
+    let ancestorReload = await ancestor.reload()
+
+    assert.equal(abortTriggered, true, 'the reload was aborted while its response rendered')
+    assert.equal(ancestorReload.aborted, true, 'the superseded ancestor reload finishes aborted')
+    assert.equal(lazyRequests.length, 1, 'the pre-aborted ancestor must not request the lazy src')
+    assert.equal(
+      lazyReloadStarts,
+      0,
+      'the pre-aborted ancestor must not announce a reload for the lazy src',
+    )
+    assert.equal(
+      container.querySelector('#lazy-fallback'),
+      fallback,
+      'the lazy frame stays in its pending fallback instead of flipping out of it',
+    )
+  })
+
   it('pairs child reload events when a top-frame reload takes over', async () => {
     // Ported from the vendor frame test at d4a24d56. The reload-pair state
     // machine landed in #12200, so this also passes on the previous 0cab1903
