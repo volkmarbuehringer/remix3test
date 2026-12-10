@@ -43,7 +43,7 @@ form instead of leaving the card to the stream:
 
 One `<form>` serves both decisions via per-button `formaction`. Remix/component
 passes it through (`EXEC_URL_ATTR` at
-`node_modules/.pnpm/@remix-run+component@*/…/runtime/vdom.ts:3328`, consumed by
+`node_modules/.pnpm/@remix-run+component@*/…/runtime/vdom.ts:3331`, consumed by
 `sanitizeUrlAttribute` at `:3833-3839`; #12435 folded `core/props.ts` into `vdom.ts`,
 renaming the former `EXECUTABLE_URL_ATTRIBUTES`); the CSRF
 token comes from `getCsrfToken(getContext())`, same as `app/ui/restful-form.tsx`.

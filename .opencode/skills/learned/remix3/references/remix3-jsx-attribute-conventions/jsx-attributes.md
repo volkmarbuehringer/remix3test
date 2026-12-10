@@ -7,7 +7,7 @@
 
 ## SVG attributes: prefer kebab-case
 
-App code should write native kebab-case (`stroke-width`, `stop-color`). The runtime also normalizes React-style camelCase SVG props, so `strokeWidth` is **not** silently broken at this pin: `normalizeAttributeName()` kebab-cases props matching the compact `SVG_KEBAB_PROP` regex (`@remix-run/component` `src/runtime/vdom.ts:3858`, normalization at `:3862-3867`; #12433 replaced the former canonical allowlist with this fallback), while canonical camelCase SVG attributes (`viewBox`, `clipPathUnits`, `stdDeviation`) pass through verbatim. Prefer the native spelling anyway — it is the actual attribute, independent of the regex, and reads the same as the emitted markup.
+App code should write native kebab-case (`stroke-width`, `stop-color`). The runtime also normalizes React-style camelCase SVG props, so `strokeWidth` is **not** silently broken at this pin: `normalizeAttributeName()` kebab-cases props matching the compact `SVG_KEBAB_PROP` regex (`@remix-run/component` `src/runtime/vdom.ts:3861`, normalization at `:3865-3870`; #12433 replaced the former canonical allowlist with this fallback), while canonical camelCase SVG attributes (`viewBox`, `clipPathUnits`, `stdDeviation`) pass through verbatim. Prefer the native spelling anyway — it is the actual attribute, independent of the regex, and reads the same as the emitted markup.
 
 ```tsx
 // Works, but not the app convention — use the native spelling below.
@@ -23,13 +23,13 @@ App code should write native kebab-case (`stroke-width`, `stop-color`). The runt
 
 Verified at `d0a8767a` with `renderToString()`: `<svg stroke-width="2" viewBox="0 0 10 10" stop-color="red" xlink:title="Star"><use href="#icon"></use></svg>`.
 
-**`<use>` / xlink:** `xlinkHref` and `xlink:href` normalize to SVG2 `href` (`vdom.ts:3861`), so pass `href` directly in app code. The other camelCase xlink props (`xlinkTitle`, `xlinkShow`, `xlinkRole`, `xlinkArcrole`, `xlinkActuate`, `xlinkType`) become `xlink:*` and are set in the XLink namespace in the browser (`PREFIXED_SVG_PROP` at `:3855`, mapping at `:3862-3863`); for scripts, write `href` rather than hand-rolling the namespaced legacy attribute. The app's glyph (`app/ui/theme/glyph/glyph.tsx`) passes `href` directly, and `app/ui/password-toggle.script.ts` writes only `href`.
+**`<use>` / xlink:** `xlinkHref` and `xlink:href` normalize to SVG2 `href` (`vdom.ts:3864`), so pass `href` directly in app code. The other camelCase xlink props (`xlinkTitle`, `xlinkShow`, `xlinkRole`, `xlinkArcrole`, `xlinkActuate`, `xlinkType`) become `xlink:*` and are set in the XLink namespace in the browser (`PREFIXED_SVG_PROP` at `:3858`, mapping at `:3865-3866`); for scripts, write `href` rather than hand-rolling the namespaced legacy attribute. The app's glyph (`app/ui/theme/glyph/glyph.tsx`) passes `href` directly, and `app/ui/password-toggle.script.ts` writes only `href`.
 
 Common renames: `strokeWidth`→`stroke-width`, `strokeLinecap`→`stroke-linecap`, `strokeLinejoin`→`stroke-linejoin`, `strokeMiterlimit`→`stroke-miterlimit`, `fillOpacity`→`fill-opacity`, `strokeOpacity`→`stroke-opacity`, `strokeDasharray`→`stroke-dasharray`, `stopColor`→`stop-color`, `stopOpacity`→`stop-opacity`, `clipRule`→`clip-rule`, `fillRule`→`fill-rule`.
 
 ## Attribute renames are invisible to typecheck and render tests
 
-`remix/component`'s JSX runtime types props as `ElementProps = Record<string, any>` (`@remix-run/component` `src/runtime/vnode.ts:20` at source `d0a8767a`; #12435 moved `core/vnode.ts` up to `runtime/vnode.ts`), so every attribute is accepted on any intrinsic element. Consequences:
+`remix/component`'s JSX runtime types props as `ElementProps = Record<string, any>` (`@remix-run/component` `src/runtime/vnode.ts:20` at source `122b1e84`; #12435 moved `core/vnode.ts` up to `runtime/vnode.ts`), so every attribute is accepted on any intrinsic element. Consequences:
 
 - Typos, removed attributes, and renames compile cleanly.
 - Server-render assertions pass because they check what the component **emits**, not what the runtime **reads**.
@@ -51,7 +51,7 @@ When a runtime contract changes, verify at the runtime layer:
 3. **Add a focused render test** asserting the new attribute name is emitted.
 4. **Exercise the real flow in a browser** — the only layer that proves the runtime reads it.
 
-Current reads (source `d0a8767a`): `data-rmx-target` is typed on `FormHTMLProps` (`src/runtime/dom.ts:2309`, also on anchors/buttons at `:1792`), navigation reads `data-rmx-document` at `src/runtime/run.ts:1102`/`:1121` (link/form) and `data-rmx-target`/`-src`/`-reset-scroll`/`-reset-focus`/`-history` at `:1149-1156` (`dist/runtime/run.js:847-886`), and `data-rmx-preserve-dom` is in `src/runtime/diff-dom.ts:41`.
+Current reads (source `122b1e84`): `data-rmx-target` is typed on `FormHTMLProps` (`src/runtime/dom.ts:2309`, also on anchors/buttons at `:1792`), navigation reads `data-rmx-document` at `src/runtime/run.ts:1102`/`:1121` (link/form) and `data-rmx-target`/`-src`/`-reset-scroll`/`-reset-focus`/`-history` at `:1149-1156` (`dist/runtime/run.js:847-886`), and `data-rmx-preserve-dom` is in `src/runtime/diff-dom.ts:41`.
 
 ## Boolean `aria-*` / `data-*` values
 

@@ -3,7 +3,7 @@
 **Source:** `remix-upstream-dependency-analysis`
 
 **Extracted:** 2026-07-10
-**Re-validated:** 2026-12-09 against preview release `v0.0.20261209-main-9681e820` / source `9681e820`; the retained-tarball and `github:…#preview/main&path:` flows below are historical.
+**Re-validated:** 2026-12-10 against preview release `v0.0.20261210-main-122b1e84` / source `122b1e84`; the retained-tarball and `github:…#preview/main&path:` flows below are historical.
 **Context:** A project pins a dependency to a preview build — `remix-run/previews` release asset tarballs since #12174, retained `t/<sha>/<pkg>.tgz` tarballs since #12126, or the old `github:owner/repo#branch&path:subdir` layout — and upstream commits land. Need to determine whether updating the dependency would break the project.
 
 ## Problem
@@ -107,23 +107,15 @@ Key focus areas when reviewing diffs:
 
 ## Current pin and history
 
-Current install: `remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3 at preview release `v0.0.20261210-main-d0a8767a` (source `d0a8767a`). The two `package.json` specs are the release asset URLs; the lock has 277 release tarball refs at that tag.
+Current install: `remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3 at preview release `v0.0.20261210-main-122b1e84` (source `122b1e84`). The two `package.json` specs are the release asset URLs; the lock has 277 release tarball refs at that tag.
 
-Current pin: `9681e820` → `d0a8767a` (12 commits).
+Current pin: `d0a8767a` → `122b1e84` (2 commits).
 
-Current range summary: 12 commits.
+Current range summary: 2 commits.
 
-- **#12518** adds the `ContextKey` type export from `@remix-run/fetch-router`, so libraries that export keys created with `createContextKey()` can emit portable declarations (type-only patch).
-- **#12526** reduces the `@remix-run/component` client bundle after #12522 by reworking `vdom`, `vnode`, the built-in mixins, `css-mixin`, and `stylesheet`; no public API change.
-- **#12532/#12537/#12540** share one unreleased `component` patch changeset and optimize `createMixin()` hosts: prototype-backed runtimes with lazy handle properties, monomorphic lifecycle events, a lightweight dispatcher, batched commit-phase callbacks, coalesced `handle.update()` calls, and direct `setAttribute`/`removeAttribute` for `data-*`/`aria-*`/`role`/`tabindex`/`id` string attributes. Reclaimed hosts refresh ancestor context when moved under a new provider, setup failures clean up slot state and abort signals, pre-aborted listener signals no longer flip lifecycle flags, and queued updates are skipped once removal starts.
-- **#12529** adds the pure-TS formal-verification model checker (`scripts/utils/model-checker.ts`), initial `data-table`/`fetch-router`/`session` models, and the repo `.agents/skills/formal-verification` skill; repo-only, no installed package source.
-- **#12530** hardens `<Frame>` reload: `frame.reload()` on a disposed frame returns an aborted signal without mutating `src`, dispatching reload events, or calling `resolveFrame()`; synchronous `reload()`/`dispose()` from abort/reload/commit listeners can no longer let an older reload overwrite a newer one, leave inherited state behind, dispatch `reloadComplete` after disposal, or resolve with an already-aborted signal; switching `src` during an inherited ancestor reload settles the superseded reload, and pre-aborted ancestor reloads no longer eagerly flip lazy frames out of pending.
-- **#12531** cancels an abandoned downstream `Response.body` when `fetch-router` middleware throws after `next()` or returns a replacement `Response` after a request abort; a thrown `Response` stays intact for outer error boundaries on non-aborted requests.
-- **#12533** fixes session deletion: `session.destroy()` after `session.regenerateId(false)` now marks the original ID in `deleteId` so server-side storage removes it, and cookie storage no longer warns when saving a destroyed session; `createFsSessionStorage()` deletes now share the per-file mutation queue and Windows file-in-use retries with saves/replacements.
-- **#12534** serializes concurrent sibling nested `transaction()` calls on one scope so savepoints are created/rolled back/released in LIFO order; nested callbacks receive a scoped handle invalidated on exit, re-entrant ancestor-handle calls delegate to the active nested scope, and closed handles reject late operations. The Postgres/MySQL drivers remove transaction tokens before awaiting `COMMIT`/`ROLLBACK` so concurrent queries cannot pipeline onto a closing pooled client.
-- **#12536** fixes `run()`/`navigate()` navigation interception: completed navigations keep a non-aborted signal on the `rmx:navigation` `finished` promise when `navigatesuccess` starts a follow-up navigation; server redirects to `#hash` destinations are no longer bypassed by same-document hash handling and preserve fragment scrolling/`resetScroll: 'manual'`; prevented/download navigations return before aborting `FrameCommit` animations or intercepting; legacy `data-rmx-history="replace"` replay and failed `event.intercept()` no longer leak unhandled `committed` rejections.
-- **#12539** fixes `node-fetch-server` lifecycle: closed/destroyed HTTP/2 response streams are detected alongside HTTP/1; unconsumed response bodies are cancelled for `HEAD`, `writeHead()`/`write()`/`end()` failures, already-closed responses, and dropped `onError()` responses; per-request abort-error checks no longer drop healthy connections or stall `serve().stop()`; direct body reads settle with `AbortError` when Node dumps or closes an unread request; late socket errors are absorbed; and `serve()` `pendingRequests`/`stop()` now settle correctly.
-- Installed-tree diff: `component` (`src/runtime/{frame,navigation,run,vdom,vnode,mixins/{mixin,on-mixin,ref-mixin}},src/style/{css-mixin,stylesheet}.ts`), `fetch-router` (`src/index.ts`, `src/lib/middleware.ts`), `session` (`src/lib/session.ts`, `src/lib/session-storage/{cookie,fs}.ts`), `data-table` (`src/lib/database.ts`), `data-table-postgres`/`data-table-mysql` (`src/lib/driver.ts`), and `node-fetch-server` (`src/lib/{node-request,request-abort,request-listener,serve}.ts`), plus their `dist`/tests/READMEs. Every other package's `src`/`dist` is byte-identical (package.json files only repoint dependency URLs); all versions are unchanged and every changeset in the range is an unreleased patch. All 15 guides are byte-identical.
+- **#12456** creates `<foreignObject>` in the SVG namespace in the browser — previously it was created in the HTML namespace, so everything inside it stayed unrendered — and hydrates server-rendered `<foreignObject>` markup by adopting the existing element instead of reporting a tag mismatch. Only the element's children switch back to the HTML namespace, matching SSR.
+- **#12548** bounds the browser `css()` rule cache (up to 2,000 recently used rules under 4 KB each), shares generated rules across `renderToString()`/`renderToStream()` calls within a module instance, skips repeat serialization for deeply frozen style objects, keeps emitting every `<style>` tag a render needs, still reflects unfrozen/shallowly frozen style objects mutated in place, and fixes missing browser updates when a nested rule inside a shallowly frozen style object is mutated in place.
+- Installed-tree diff: only `@remix-run/component` (`src/runtime/vdom.ts`, `src/style/css-mixin.ts`, plus the matching `dist`/tests/READMEs). Every other package's `src`/`dist` is byte-identical (package.json files only repoint dependency URLs); all versions are unchanged and both changesets in the range are unreleased patches. All 15 guides are byte-identical.
 
 App state: prefetch/resolve hooks delegate to the vendor defaults (`app/assets/frame-response.browser.tsx`, `app/assets/frame-prefetch.browser.ts`); the scoped admin-lists grid ⇄ editor swap uses the commit hook; no production code passes a `clientEntry()` as a prop/child, uses `handle.context` from serialized props, or builds `css()` at-rules through descriptors; `SuperHeaders` call sites assign typed headers and replace `setCookie` arrays rather than using the removed traps; `server.ts` starts through `serve()`; browser tests use `t.waitFor()` and property/accessor mocks.
 
@@ -232,7 +224,7 @@ The upstream range usually ships its own regression test, but the app suite does
 not run vendor tests, so a later bump can silently regress interaction the app
 depends on. When the range fixes such behavior, port the **observable** case
 into a minimal app-level browser guard (e.g. `#12461` frame-reload focus and
-`#12462` dialog guard focus at `d0a8767a`):
+`#12462` dialog guard focus at `122b1e84`):
 
 - Read the upstream test at the new ref
   (`gh api repos/remix-run/remix/contents/<path>?ref=<sha>`), keep its trigger
@@ -266,8 +258,8 @@ declare `@remix-run/component`(-hmr) directly; they arrive transitively and
 dedupe to one copy:
 
 ```jsonc
-"remix": "https://github.com/remix-run/previews/releases/download/v0.0.20261210-main-d0a8767a/remix.tgz",
-"@remix-run/ui": "https://github.com/remix-run/previews/releases/download/v0.0.20261210-main-d0a8767a/ui.tgz"
+"remix": "https://github.com/remix-run/previews/releases/download/v0.0.20261210-main-122b1e84/remix.tgz",
+"@remix-run/ui": "https://github.com/remix-run/previews/releases/download/v0.0.20261210-main-122b1e84/ui.tgz"
 ```
 
 Both must come from the same release. Do not hand-pin one and leave the other
