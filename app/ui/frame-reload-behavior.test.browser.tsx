@@ -93,6 +93,9 @@ type ReloadReentryHarness = {
   reload: () => Promise<AbortSignal>
   resolveFirstReload: (content: string) => void
   resolveSecondReload: (content: string) => void
+  resolveCalls: () => number
+  src: () => string
+  dispose: () => void
 }
 
 async function mountReloadReentry(): Promise<ReloadReentryHarness> {
@@ -163,6 +166,12 @@ async function mountReloadReentry(): Promise<ReloadReentryHarness> {
     reload: () => hydratedFrameHandle.reload(),
     resolveFirstReload,
     resolveSecondReload,
+    resolveCalls: () => callCount,
+    src: () => hydratedFrameHandle.src,
+    dispose: () => {
+      dispose?.()
+      dispose = null
+    },
   }
 }
 
@@ -281,6 +290,24 @@ describe('frame reload behavior', () => {
     harness.resolveSecondReload('<section><p id="reload-value">Fresh</p></section>')
     await secondReloadPromise
     assert.equal(document.querySelector('#reload-value')?.textContent, 'Fresh')
+  })
+
+  it('returns an aborted signal without side effects when reloading a disposed frame', async () => {
+    let harness = await mountReloadReentry()
+    let srcBefore = harness.src()
+    let resolveCallsBefore = harness.resolveCalls()
+
+    harness.dispose()
+    let signal = await harness.reload()
+
+    assert.equal(signal.aborted, true, 'a disposed frame must finish reload aborted')
+    assert.deepEqual(harness.events, [], 'a disposed frame must not dispatch reload events')
+    assert.equal(
+      harness.resolveCalls(),
+      resolveCallsBefore,
+      'a disposed frame must not call resolveFrame()',
+    )
+    assert.equal(harness.src(), srcBefore, 'a disposed frame must not mutate its src')
   })
 
   it('pairs child reload events when a top-frame reload takes over', async () => {

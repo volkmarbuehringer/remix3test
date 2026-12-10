@@ -82,6 +82,29 @@ describe('frameRedirects middleware', () => {
     )
   })
 
+  it('carries a #hash destination through the follow and the client header', async () => {
+    let destination = new URL('/admin/nutzer?editing=5#panel', BASE)
+    let fragmentResponse = fragment('<div id="panel">panel</div>')
+
+    let received: Request | undefined
+    let response = await frameRedirects()(
+      createContext({ 'X-Remix-Frame': 'true', 'X-Remix-Target': 'admin-content' }, (request) => {
+        received = request
+        return fragmentResponse
+      }),
+      async () => redirectTo(destination.pathname + destination.search + destination.hash),
+    )
+
+    assert.equal(response, fragmentResponse, 'the hash destination still follows in-frame')
+    assert.ok(received, 'the destination is re-fetched')
+    assert.equal(received!.url, destination.href, 'the follow keeps the hash destination')
+    assert.equal(
+      response.headers.get('X-Remix-Redirect-To'),
+      destination.href,
+      'the client is told the hash destination so frame.src keeps it',
+    )
+  })
+
   it('inherits the enclosing CSP nonce on the in-frame follow', async () => {
     let received: Request | undefined
     let response = await frameRedirects()(

@@ -180,7 +180,7 @@ For the frame's `handleFrameFormSubmit` GET handler, apply the same pattern afte
 
 ### Why the input keeps its value
 
-`frame.ts` installs frame HTML with `diffNodes` from `@remix-run/component` `src/runtime/diff-dom.ts`, whose `shouldPreserveLiveAttribute`/`shouldPreserveInputValue` keep a text input's live `.value` over the server's `value` attribute. Client-side re-renders go through `src/runtime/vdom.ts` + `src/runtime/vnode.ts` (re-checked at source `9681e820`: #12429/#12435 folded `reconcile.ts`/`core/props.ts` into `vdom.ts`; keyed children use `patchKeyedChildren` with an in-order fast path plus single-pass matching, then a host node of the same `kind`/`type` is reused; `patchHostProps` skips unchanged props and only sets the `defaultValue` *property* when it changes). **Net effect:** after a frame navigation that re-renders an uncontrolled `<input defaultValue={...}>` with a different value, the input keeps its old text. Verified empirically (`sameNode === true`, stale `value` attribute).
+`frame.ts` installs frame HTML with `diffNodes` from `@remix-run/component` `src/runtime/diff-dom.ts`, whose `shouldPreserveLiveAttribute`/`shouldPreserveInputValue` keep a text input's live `.value` over the server's `value` attribute. Client-side re-renders go through `src/runtime/vdom.ts` + `src/runtime/vnode.ts` (re-checked at source `d0a8767a`: #12429/#12435 folded `reconcile.ts`/`core/props.ts` into `vdom.ts`; keyed children use `patchKeyedChildren` with an in-order fast path plus single-pass matching, then a host node of the same `kind`/`type` is reused; `patchHostProps` skips unchanged props and only sets the `defaultValue` *property* when it changes). **Net effect:** after a frame navigation that re-renders an uncontrolled `<input defaultValue={...}>` with a different value, the input keeps its old text. Verified empirically (`sameNode === true`, stale `value` attribute).
 
 **Simplest reliable fix — full-page navigation for clear/reset.** Instead of a client-side restore, make "clear"/"reset" a plain `<a href>` with **no `data-rmx-target`** (as `/admin/clients` already does). The browser does a full document load, so every input mounts fresh with the server's new `defaultValue`:
 
@@ -285,7 +285,7 @@ await page
 
 See `app/actions/appointments-new/appointments-new-frame-nav.test.e2e.ts`. The same reasoning applies to any "wait for URL, then click" sequence in a frame test.
 
-**Validated:** 2026-10-04 and re-checked 2026-11-25 against preview release `v0.0.20261125-main-24311e52` / source `24311e52`: `hydrateContainer` is at `src/runtime/frame.ts:1745`, its nested `visit(container.childNodes, parent)` hydration pass at `:1789` (frames and client entries are found in one pass since #12403), and `scheduleHydrationMarker(...)` at `:1785` (definition `:1861`). `app/actions/appointments-new/appointments-new-frame-nav.test.e2e.ts` passes in Chromium and Firefox.
+**Validated:** 2026-10-04 and re-checked 2026-12-10 against preview release `v0.0.20261210-main-d0a8767a` / source `d0a8767a`: `hydrateContainer` is at `src/runtime/frame.ts:1789`, its nested `visit(container.childNodes, parent)` hydration pass at `:1798` (frames and client entries are found in one pass since #12403), and `scheduleHydrationMarker(...)` at `:1834` (definition `:1910`). `app/actions/appointments-new/appointments-new-frame-nav.test.e2e.ts` passes in Chromium and Firefox.
 
 ## Frame-shell page duplicates the top-level Layout's breadcrumb
 

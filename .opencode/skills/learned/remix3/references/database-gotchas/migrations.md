@@ -14,7 +14,7 @@ newapp runs SQL-file migrations from `db/migrations/` through the `remix/data-ta
 - The runner holds a Postgres advisory lock for the whole run (`withMigrationLock`), so parallel test workers and concurrent cold boots serialize instead of racing `pg_extension_name_index`; no retry wrapper is needed.
 - Applied migrations are immutable: the runner checksums `up.sql` and fails the next boot on drift or a missing journal entry (below).
 - `test/setup.ts` creates a fresh test database, drops `public` through a throwaway pool, then calls `initializeAppDatabase()`; every run therefore exercises the same migrations as production.
-- Migrations inherit the pool `statement_timeout: 30000`; `db.exec(sql, [])` cannot run multi-statement DDL (parameterized extended protocol rejects it), while the runner's `executeScript` uses the simple-query path (`database.ts:426`).
+- Migrations inherit the pool `statement_timeout: 30000`; `db.exec(sql, [])` cannot run multi-statement DDL (parameterized extended protocol rejects it), while the runner's `executeScript` uses the simple-query path (`database.ts:475`).
 
 The retired `db/schema.sql` bootstrap (2026-08 – 2026-10) and the dedicated-`pg.Client` migration path are **not** needed here; do not reintroduce either as a recovery or bootstrap path.
 
@@ -121,7 +121,7 @@ try {
 }
 ```
 
-`tx` is a full `Database` bound to the transaction token (`database.ts:915-923`), so `tx.executeScript` runs on the transaction's connection via the simple-query path — multi-statement files and `DO $$` blocks work. `tx.exec` is the extended protocol; use it for single parameterized statements.
+`tx` is a full `Database` bound to the transaction token (`database.ts:979-1005`), so `tx.executeScript` runs on the transaction's connection via the simple-query path — multi-statement files and `DO $$` blocks work. `tx.exec` is the extended protocol; use it for single parameterized statements.
 
 Roll back rather than commit: the scan touches **every** matching row, including rows another test worker owns, and committing leaks fixtures. The private sentinel keeps real assertion failures visible (only `Rollback` is swallowed). `app/db-migrations.test.ts` is the reference test.
 
@@ -147,7 +147,7 @@ Config-backed construction makes the driver own the pool internally (`this.#clie
 
 ## Gotchas (verified against vendor source)
 
-- **`db.exec(sql, [])` cannot run multi-statement DDL.** It routes through the parameterized extended protocol, which rejects multi-statement scripts. Use `db.executeScript(sql)` (`database.ts:426`) — the simple-query path migrations use.
+- **`db.exec(sql, [])` cannot run multi-statement DDL.** It routes through the parameterized extended protocol, which rejects multi-statement scripts. Use `db.executeScript(sql)` (`database.ts:475`) — the simple-query path migrations use.
 - **A dry run and a rollback can disagree about an orphan** — down runs skip orphaned journal rows, forward runs abort on them. Prefer fixing the file or adopting a new journal over toggling between the two.
 
 ## When to Use

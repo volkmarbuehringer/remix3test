@@ -1,6 +1,6 @@
 # Frame prefetching with a one-shot response cache
 
-**Extracted:** 2026-10-23 · **Updated:** 2026-12-08 · **Pin checked:** 2026-12-05 at remix 3.4.0 (preview release `v0.0.20261209-main-9681e820` / source `9681e820`; `@remix-run/component` 1.4.0 is byte-identical to 1.3.0)
+**Extracted:** 2026-10-23 · **Updated:** 2026-12-08 · **Pin checked:** 2026-12-05 at remix 3.4.0 (preview release `v0.0.20261210-main-d0a8767a` / source `d0a8767a`; `@remix-run/component` 1.4.0 is byte-identical to 1.3.0)
 **Vendor:** `@remix-run/component/src/runtime/prefetch.ts` (`defaultPrefetch`, `createDefaultPrefetch`, `startPrefetching`, `startViewportPrefetching`, `getIntentAnchor`), `run.ts` (`prefetch` option), installed guide `node_modules/remix/guides/05-interactivity.md` §"Prefetch links before navigation".
 
 ## Why the default prefetcher is not enough here

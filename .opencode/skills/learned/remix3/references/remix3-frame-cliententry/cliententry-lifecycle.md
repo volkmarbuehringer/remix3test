@@ -17,9 +17,9 @@ For the frame/forms contract, see `frame-navigation.md`. For CSS/DOM patterns, s
 
 **Context:** A frame with many `clientEntry` components, or one component that calls `handle.update()` repeatedly from an event handler.
 
-The runtime's cascade guard is **per component**, not per frame: `trackCascadingUpdate()` counts each component's updates within one event-loop turn (`vdom.ts:554-579`; total warning at `:566`, per-component throw check at `:571`). It logs a warning when the **total** reaches 50 and throws `handle.update() infinite loop detected in <name> after N cascading updates` only when **one component** exceeds 50 (both thresholds are the single `CASCADING_UPDATE_LIMIT` constant at `vdom.ts:516`). Many distinct entries that hydrate once each are not this bug. Avoiding per-row `clientEntry`s is still reasonable for no-JS, payload, and delegation reasons — not because 50 hydrations crash the frame.
+The runtime's cascade guard is **per component**, not per frame: `trackCascadingUpdate()` counts each component's updates within one event-loop turn (`vdom.ts:683-711`; total warning at `:695`, per-component throw check at `:700`). It logs a warning when the **total** reaches 50 and throws `handle.update() infinite loop detected in <name> after N cascading updates` only when **one component** exceeds 50 (both thresholds are the single `CASCADING_UPDATE_LIMIT` constant at `vdom.ts:645`). Many distinct entries that hydrate once each are not this bug. Avoiding per-row `clientEntry`s is still reasonable for no-JS, payload, and delegation reasons — not because 50 hydrations crash the frame.
 
-> **Phase guard:** `handle.update()` during setup warns and skips; during render it throws `Cannot call handle.update() while <name> is running its <phase> function` (`vdom.ts:101-133`; setup warning at `:104-110`, render/before-first-commit throw at `:111-117`). Call it from an event handler or `handle.queueTask()`; event handlers themselves are supported. Avoid a render per `dragover`/scroll/resize for performance, not because the runtime rejects it.
+> **Phase guard:** `handle.update()` during setup warns and skips; during render it throws `Cannot call handle.update() while <name> is running its <phase> function` (`vdom.ts:178-205`; setup warning at `:183-186`, render/before-first-commit throw at `:189-196`). Call it from an event handler or `handle.queueTask()`; event handlers themselves are supported. Avoid a render per `dragover`/scroll/resize for performance, not because the runtime rejects it.
 
 **Server-rendered forms / delegation** remain the right shape for row actions (no-JS, smaller payload, one client entry). Server-rendered forms inside a Frame need `<CsrfTokenInput />`, `<input type="hidden" name="_method" value="DELETE" />` for method override, hidden inputs for offset/sort/order/filter state, `data-rmx-target="<frame-name>"` for frame-aware submission without full page navigation, and a redirect to the grid fragment URL (e.g., `/client/grid`) not the full page URL (`/client`).
 
@@ -263,7 +263,7 @@ server's inline errors own validation (see `frame-navigation.md`).
 
 ### `reloadStart` — synchronous pre-reload hook
 
-`reloadComplete` is the *post*-render hook; `reloadStart` is its synchronous counterpart, dispatched at the **top of a direct reload before any content is fetched or rendered** (`.../src/runtime/frame.ts` at preview release `v0.0.20261209-main-9681e820`: `startLoad` at `:788` dispatches the direct event through `notifyReloadStart` at `:837` (definition `:763`); inherited reloads start with `startInheritedReload` at `:866`, dispatch at `:899`, and complete through `completeInheritedReload` at `:914`). Use it for work that must still see the outgoing frame state:
+`reloadComplete` is the *post*-render hook; `reloadStart` is its synchronous counterpart, dispatched at the **top of a direct reload before any content is fetched or rendered** (`.../src/runtime/frame.ts` at preview release `v0.0.20261210-main-d0a8767a`: `startLoad` at `:788` dispatches the direct event through `notifyReloadStart` at `:837` (definition `:763`); inherited reloads start with `startInheritedReload` at `:866`, dispatch at `:899`, and complete through `completeInheritedReload` at `:914`). Use it for work that must still see the outgoing frame state:
 
 - **Flush pending edits before the frame swaps content.** `beforeunload` never fires for a frame navigation, so an edit still inside a debounce window would be lost; a `reloadStart` listener can still attribute it to the outgoing resource from the preserved factory state.
 - **Show real loading feedback for the swap.** Set a `loading` flag in the closure and clear it in the `reloadComplete` handler. A superseded reload finishes aborted without `reloadComplete` (#12183), so a simple boolean self-heals when the newest `reloadStart` sets it again and the active reload completes; use `event.finished` when you need per-request completion.
@@ -365,11 +365,11 @@ prop lets the server render the real layout.
 3. **A preserved client entry receives new props on frame navigation** — this is
    what makes prop-carried data safe. On reconcile, `renderClientEntryBoundary`
    builds `jsx(node.type, node.props, node.key)` and calls
-   `clientEntries.render(...)` (`runtime/vdom.ts:1632-1662`, element at `:1656`),
+   `clientEntries.render(...)` (`runtime/vdom.ts:2516-2545`, element at `:2541`),
    which forwards to the existing boundary owner's `root.render(element)`
    (`runtime/frame-runtime.ts:230`, inside `clientEntries.render` at `:222-238`;
    since #12429 the client-entry boundary runtime is an optional subsystem on
-   the frame runtime, at source `9681e820`). The factory closure
+   the frame runtime, at source `d0a8767a`). The factory closure
    survives; the render re-runs with the new props. Do not add a
    `reloadComplete` DOM re-read for data that now travels in props.
 4. **Hydration-only values stay out of the first client render.** A server/client
@@ -415,9 +415,9 @@ render), `app/actions/appointment/appointment-grid-week-nav.test.e2e.ts`
 
 A `document.addEventListener` inside a `ref()` on a stable root can *appear* never to register, but the cause is not SSR-vs-hydration insertion. Verified against the pinned vendor tree:
 
-- `ref()` is driven by the mixin `insert` event (`@remix-run/component/src/runtime/mixins/ref-mixin.ts:17`).
-- During hydration the reconciler adopts a matching SSR element and binds the mixin runtime with `reclaimed = false` (`committed._mix?.bind(committed, context, reclaimed, bindParent)` at `@remix-run/component/src/runtime/vdom.ts:1483`, with `reclaimed` computed at `:1356-1367`; `MixinRuntime.bind` at `runtime/mixins/mixin.ts:644-653` dispatches `insert` at `:652`), so `insert` is dispatched on the client and `ref()` fires at hydration.
-- The `reclaimed` variant, which dispatches `reclaimed` instead of `insert`, is selected when the mixin driver reclaims a persisted node (`vdom.ts:1356-1367` calls `driver.reclaim(...)`; `MixinDriver.reclaim` at `runtime/mixins/mixin.ts:369-380`) — not for plain hydration.
+- `ref()` is driven by the mixin `insert` event (`@remix-run/component/src/runtime/mixins/ref-mixin.ts:14-17`).
+- During hydration the reconciler adopts a matching SSR element and binds the mixin runtime with `reclaimed = false` (`committed._mix?.bind(committed, context, reclaimed, bindParent)` at `@remix-run/component/src/runtime/vdom.ts:2332`, with `reclaimed` computed at `:2105-2111`; `MixinRuntime.bind` at `runtime/mixins/mixin.ts:1061-1085` queues the bind and `flushCommitOp` dispatches `insert` at `:1123-1132`), so `insert` is dispatched on the client and `ref()` fires at hydration.
+- The `reclaimed` variant, which dispatches `reclaimed` instead of `insert`, is selected when the mixin driver reclaims a persisted node (`vdom.ts:2105-2111` calls `driver.reclaim(...)`; `MixinDriver.reclaim` at `runtime/mixins/mixin.ts:673-692`) — not for plain hydration.
 
 What actually breaks is **timing**. Client entries hydrate lazily (deferred import map, notably slow in Firefox — see `remix3-client-entries` (`references/remix3-client-entries/interactivity-runtime.md`)), so no listener exists until the entry's factory body and first render have run. A `setTimeout(0)` scheduled earlier in the page lifecycle, or a synthetic event dispatched as soon as the SSR-rendered markup appears, fires before that. The same applies to a *manual* check: dispatching events immediately after load proves nothing.
 
