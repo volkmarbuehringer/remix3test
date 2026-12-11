@@ -82,6 +82,71 @@ describe('admin sidebar: frame prefetch', () => {
     assert.equal(requests, 1, 'the click must reuse the warmed response, not fetch a second SSR')
   })
 
+  it('warms a changed destination after the hover intent completed', async (t) => {
+    // #12552 regression guard: the intent bookkeeping used to be a boolean, so
+    // once the hover warm completed, a link whose href/data-rmx-target changed
+    // before pointerdown was skipped as "already prefetched". The real runtime
+    // must compare the current request and warm the updated destination.
+    let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
+    assert.ok(auth?.cookie, 'admin session must be created')
+
+    let server = await createTestServer((request) => router.fetch(request))
+    let page = await t.serve(server)
+    await page
+      .context()
+      .addCookies([{ name: 'session', value: auth!.cookie.slice(8), url: server.baseUrl }])
+
+    await page.goto(routes.admin.index.href())
+    let link = page
+      .locator('#sidebar-shell-nav')
+      .getByRole('link', { name: 'Benutzer', exact: true })
+    await link.waitFor({ timeout: 15_000 })
+
+    let initialTarget = new URL(routes.admin.users.index.href(), server.baseUrl).href
+    let initialWarm = page.waitForRequest(
+      (request) =>
+        request.method() === 'GET' &&
+        request.url() === initialTarget &&
+        request.headers()['x-remix-prefetch'] === 'true',
+      { timeout: 15_000 },
+    )
+    await link.hover()
+    await initialWarm
+
+    // A unique query keeps this request distinct from the first warm. Mutating
+    // the attribute and dispatching pointerdown in one page task proves the
+    // listener reads the destination at trigger time rather than reusing the
+    // completed hover intent.
+    let changedPath = routes.admin.users.index.href() + '?prefetch-changed-destination=1'
+    let changedTarget = new URL(changedPath, server.baseUrl).href
+    let changedRequests = 0
+    page.on('request', (request) => {
+      if (request.method() === 'GET' && request.url() === changedTarget) changedRequests++
+    })
+    let changedWarm = page.waitForRequest(
+      (request) =>
+        request.method() === 'GET' &&
+        request.url() === changedTarget &&
+        request.headers()['x-remix-prefetch'] === 'true',
+      { timeout: 5_000 },
+    )
+
+    await link.evaluate((element, href) => {
+      element.setAttribute('href', href)
+      element.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          button: 0,
+          isPrimary: true,
+          pointerType: 'mouse',
+        }),
+      )
+    }, changedTarget)
+
+    await changedWarm
+    assert.equal(changedRequests, 1, 'the changed destination must be prefetched exactly once')
+  })
+
   it('joins an in-flight hover warm instead of fetching twice', async (t) => {
     let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
     assert.ok(auth?.cookie, 'admin session must be created')

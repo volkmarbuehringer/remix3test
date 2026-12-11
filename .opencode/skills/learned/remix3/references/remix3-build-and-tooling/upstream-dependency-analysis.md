@@ -3,7 +3,7 @@
 **Source:** `remix-upstream-dependency-analysis`
 
 **Extracted:** 2026-07-10
-**Re-validated:** 2026-12-11 against preview release `v0.0.20261211-main-a25228e9` / source `a25228e9`; the retained-tarball and `github:…#preview/main&path:` flows below are historical.
+**Re-validated:** 2026-12-11 against preview release `v0.0.20261211-main-81d4bfb4` / source `81d4bfb4`; the retained-tarball and `github:…#preview/main&path:` flows below are historical.
 **Context:** A project pins a dependency to a preview build — `remix-run/previews` release asset tarballs since #12174, retained `t/<sha>/<pkg>.tgz` tarballs since #12126, or the old `github:owner/repo#branch&path:subdir` layout — and upstream commits land. Need to determine whether updating the dependency would break the project.
 
 ## Problem
@@ -107,18 +107,16 @@ Key focus areas when reviewing diffs:
 
 ## Current pin and history
 
-Current install: `remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3 at preview release `v0.0.20261211-main-a25228e9` (source `a25228e9`). The two `package.json` specs are the release asset URLs; the lock has 277 release tarball refs at that tag.
+Current install: `remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3 at preview release `v0.0.20261211-main-81d4bfb4` (source `81d4bfb4`). The two `package.json` specs are the release asset URLs; the lock has 277 release tarball refs at that tag.
 
-Current pin: `122b1e84` → `a25228e9` (3 commits).
+Current pin: `a25228e9` → `81d4bfb4` (1 commit).
 
-Current range summary: 3 commits.
+Current range summary: 1 commit.
 
-- **#11985** makes `openLazyFile()` read a zero-length slice (`file.slice(0, 0)`, `file.slice(n, n)`, a reversed slice, or any slice of an empty file) as empty content through `.text()`/`.bytes()`/`.arrayBuffer()`/`.stream()` instead of throwing `ERR_OUT_OF_RANGE`; `streamFile()` now closes an empty range before opening a file stream.
-- **#11973** treats the leading path segments shared with `createFileMatcher()`'s `rootDir` literally, so `allowFiles`/`denyFiles`/`watchIgnore` patterns keep matching when the project path contains glob syntax (`app (copy)`, `[brackets]`, `{braces}`, quotes, Windows drive/UNC roots); only the remaining pattern is interpreted as a glob.
-- **#12551** adds opt-in `preferStablePlacement` to the `@remix-run/ui` `anchor()` mixin: the resolved placement is kept across updates while it still fits and flips again only when it overflows, resetting on the next `anchor()` call. The UI combobox opts in with its `bottom-start` placement.
-- Installed-tree diff: only `@remix-run/fs` (`src/lib/fs.ts`), `@remix-run/assets` (`src/lib/file-matcher.ts`), and `@remix-run/ui` (`src/anchor.ts`, `src/combobox.tsx`) plus the matching `dist`/tests/READMEs/changesets. Every other package's `src`/`dist` is byte-identical (package.json files only repoint dependency URLs); installed versions are unchanged (`remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3) and every changeset in the range is unreleased. All 15 guides are byte-identical.
+- **#12552** fixes three prefetch/frame-lifecycle edge cases in `@remix-run/component`: intent-prefetched links now track their current destination (`href`, `data-rmx-src`, and `data-rmx-target`) instead of a one-shot boolean, so a destination mutation before press warms the updated URL; viewport-prefetch links targeting a named `<Frame>` re-observe when that frame registers or unregisters, and an in-flight named-frame caller is aborted when its target unmounts; and nested `defaultPrefetch()` traversals record visited frames as entries rather than a string set, so a frame already completed in one traversal is not rejoined to an unrelated later fetch for the same source/target.
+- Installed-tree diff: only `@remix-run/component` (`src/runtime/frame-runtime.ts`, `src/runtime/prefetch.ts`, `src/runtime/run.ts`, a patch changeset, and the matching `dist`/tests/READMEs). Every other package's `src`/`dist` is byte-identical (package.json files only repoint dependency URLs); installed versions are unchanged (`remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3). All 15 guides are byte-identical.
 
-App state: prefetch/resolve hooks delegate to the vendor defaults (`app/assets/frame-response.browser.tsx`, `app/assets/frame-prefetch.browser.ts`); the scoped admin-lists grid ⇄ editor swap uses the commit hook; no production code passes a `clientEntry()` as a prop/child, uses `handle.context` from serialized props, or builds `css()` at-rules through descriptors; `SuperHeaders` call sites assign typed headers and replace `setCookie` arrays rather than using the removed traps; `server.ts` starts through `serve()`; browser tests use `t.waitFor()` and property/accessor mocks. At `a25228e9`, the only `openLazyFile()` call site streams whole files through `createFileResponse()` (`app/actions/ui/controller.tsx`), so no zero-length slice is read; `remix.json`'s `rootDir` resolves to `/home/lucky/remix3test` (no glob characters), so the matcher change is behavior-preserving for its `allowFiles`/`denyFiles` globs; and the app imports neither `@remix-run/ui/anchor` nor `/combobox`.
+App state: prefetch/resolve hooks delegate to the vendor defaults (`app/assets/frame-response.browser.tsx`, `app/assets/frame-prefetch.browser.ts`). `run({ prefetch })` in `app/assets/entry.tsx` calls the app's `prefetchFrame()`, which delegates to `defaultPrefetch(src, options, { fetch, processFrame })`; the #12552 listener and named-frame lifecycle fixes therefore reach the app without production wiring. The app's `fetch` override deliberately deletes `init.signal` and checks `callerSignal.aborted` before caching, so a target-unmount caller abort prevents a stale warm from being claimed while keeping the shared response body readable for a navigation that is already consuming it (#12277 guard). The scoped admin-lists grid ⇄ editor swap uses the commit hook; no production code passes a `clientEntry()` as a prop/child, uses `handle.context` from serialized props, or builds `css()` at-rules through descriptors; `SuperHeaders` call sites assign typed headers and replace `setCookie` arrays rather than using the removed traps; `server.ts` starts through `serve()`; browser tests use `t.waitFor()` and property/accessor mocks.
 
 Per-bump records (build/source pairs, PR ranges, runtime deltas, app-clearance notes, verification) live in [`docs/remix-pin-history.md`](../../../../../../docs/remix-pin-history.md). The chapter-to-skill registry is [`docs/guide-skill-coverage.md`](../../../../../../docs/guide-skill-coverage.md). Operational pnpm recipes are in [`docs/pnpm-remix-preview-installs.md`](../../../../../../docs/pnpm-remix-preview-installs.md) (current release-asset flow); old `github:…#path:` recipes are in [`docs/history/pnpm-git-hosted-installs.md`](../../../../../../docs/history/pnpm-git-hosted-installs.md).
 
@@ -229,7 +227,7 @@ The upstream range usually ships its own regression test, but the app suite does
 not run vendor tests, so a later bump can silently regress interaction the app
 depends on. When the range fixes such behavior, port the **observable** case
 into a minimal app-level browser guard (e.g. `#12461` frame-reload focus and
-`#12462` dialog guard focus at `a25228e9`):
+`#12462` dialog guard focus at `81d4bfb4`):
 
 - Read the upstream test at the new ref
   (`gh api repos/remix-run/remix/contents/<path>?ref=<sha>`), keep its trigger
@@ -263,8 +261,8 @@ declare `@remix-run/component`(-hmr) directly; they arrive transitively and
 dedupe to one copy:
 
 ```jsonc
-"remix": "https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-a25228e9/remix.tgz",
-"@remix-run/ui": "https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-a25228e9/ui.tgz"
+"remix": "https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/remix.tgz",
+"@remix-run/ui": "https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/ui.tgz"
 ```
 
 Both must come from the same release. Do not hand-pin one and leave the other

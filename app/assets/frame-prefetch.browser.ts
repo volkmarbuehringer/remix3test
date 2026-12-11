@@ -106,12 +106,17 @@ export function prefetchFrame(src: string, options?: PrefetchFrameOptions): void
       // Do not forward the shared request signal: the navigation claims the stored
       // response *before* the runtime removes the anchor that started this warm, so a
       // cancel would error the cached body while the frame is still reading it (remix
-      // #12277 per-caller signal regression; see the learned prefetch reference). The
-      // caller's own signal still gates caching below.
+      // #12277 per-caller signal regression; see the learned prefetch reference).
+      // Since #12552 the runtime also aborts this caller when its named target frame
+      // unmounts; that must stop the late response from entering the cache, not tear
+      // down a shared body a navigation may already be reading. The caller signal
+      // therefore gates caching below.
       delete requestInit.signal
 
       let response = await fetch(preparedUrl, requestInit)
 
+      // #12552 target-frame unmount/cancellation and the app's own invalidation
+      // both surface as callerSignal.aborted; never store either stale warm.
       if (
         generation === startedIn &&
         !callerSignal?.aborted &&
