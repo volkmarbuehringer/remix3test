@@ -5,7 +5,7 @@
 
 ## Vendor fact (version-pinned)
 
-`@remix-run/data-schema` at preview release `v0.0.20261210-main-122b1e84` / source `122b1e84` (the current install):
+`@remix-run/data-schema` at preview release `v0.0.20261211-main-a25228e9` / source `a25228e9` (the current install):
 
 - `src/lib/schema.ts:667` — `export function defaulted<input, output>(...)`
 - `src/lib/schema.ts:671-685` — when the input is `undefined`, `defaulted` resolves the
