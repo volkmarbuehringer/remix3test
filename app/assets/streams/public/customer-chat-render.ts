@@ -27,15 +27,6 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
   let reasoningBlock: HTMLDetailsElement | null = null
   let reasoningBody: HTMLDivElement | null = null
 
-  function esc(s: string): string {
-    return s
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
-  }
-
   function getChatArea(): HTMLElement | null {
     return document.getElementById('chat-messages')
   }
@@ -113,7 +104,15 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
       `display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0.75rem;` +
       `cursor:pointer;user-select:none;font-size:0.875rem;font-weight:500;` +
       `background:${theme.surface.lvl1};`
-    header.innerHTML = `<span class="chat-tool-icon">&#9881;</span><span>${esc(toolName)}</span><span class="chat-tool-caret">&#9662;</span>`
+    let headerIcon = document.createElement('span')
+    headerIcon.className = 'chat-tool-icon'
+    headerIcon.textContent = '\u2699'
+    let headerName = document.createElement('span')
+    headerName.textContent = toolName
+    let headerCaret = document.createElement('span')
+    headerCaret.className = 'chat-tool-caret'
+    headerCaret.textContent = '\u25be'
+    header.append(headerIcon, headerName, headerCaret)
     header.onclick = () => {
       let body = card.querySelector('.tl-card-body') as HTMLElement | null
       let toggle = header.querySelector('span:last-child') as HTMLElement | null
@@ -206,7 +205,10 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
       if (result && typeof result === 'object') {
         let r = result as Record<string, unknown>
         if (r.slots && Array.isArray(r.slots)) {
-          div.innerHTML = `<div class="chat-slots-hint">Verfügbare Termine werden unten angezeigt.</div>`
+          let hint = document.createElement('div')
+          hint.className = 'chat-slots-hint'
+          hint.textContent = 'Verfügbare Termine werden unten angezeigt.'
+          div.appendChild(hint)
           appendSlotPicker(r)
         } else {
           div.textContent =
@@ -232,18 +234,28 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
     let slots = result.slots as Array<Record<string, unknown>> | undefined
     if (!slots || slots.length === 0) return
 
-    let resourceName = esc(String(result.resource_name ?? ''))
-
     let pages: (typeof slots)[] = []
     for (let i = 0; i < slots.length; i += SLOTS_PER_PAGE) {
       pages.push(slots.slice(i, i + SLOTS_PER_PAGE))
     }
 
-    let html = `<div class="chat-slot-title">Termin buchen — ${resourceName}</div>`
+    let picker = document.createElement('div')
+    picker.id = 'chat-slot-picker'
+    picker.style.cssText =
+      `padding:1rem;border:2px solid ${theme.colors.border.default};border-radius:12px;` +
+      `background:${theme.surface.lvl0};align-self:stretch;width:100%;margin-top:0.5rem;`
+
+    let title = document.createElement('div')
+    title.className = 'chat-slot-title'
+    title.textContent = `Termin buchen — ${String(result.resource_name ?? '')}`
+    picker.appendChild(title)
 
     for (let pi = 0; pi < pages.length; pi++) {
+      let page = document.createElement('div')
+      page.id = `slot-page-${pi}`
+      page.hidden = pi !== 0
+
       let pageSlots = pages[pi]!
-      html += `<div id="slot-page-${pi}"${pi === 0 ? '' : ' hidden'}>`
       let groups = new Map<string, typeof slots>()
       for (let s of pageSlots) {
         let day = String(s.date_display ?? '')
@@ -251,43 +263,71 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
         groups.get(day)!.push(s)
       }
       for (let [day, daySlots] of groups) {
-        html += `<div class="chat-slot-day">${esc(day)}</div>`
+        let dayEl = document.createElement('div')
+        dayEl.className = 'chat-slot-day'
+        dayEl.textContent = day
+        page.appendChild(dayEl)
+
         for (let s of daySlots) {
           let startMin = Number(s.start_min ?? 0)
           let endMin = Number(s.end_min ?? 60)
           let label = `${formatMin(startMin)}–${formatMin(endMin)}`
-          let data = JSON.stringify({
+          let button = document.createElement('button')
+          button.type = 'button'
+          button.className = 'slot-btn chat-slot-btn'
+          button.dataset.slot = JSON.stringify({
             resourceId: result.resource_id,
             dateEpochMs: s.date_epoch_ms,
             startMin,
             label,
             resourceName: result.resource_name,
           })
-          html += `<button type="button" class="slot-btn chat-slot-btn" data-slot='${esc(data)}'>${esc(label)}</button>`
+          button.textContent = label
+          page.appendChild(button)
         }
       }
-      html += `</div>`
+      picker.appendChild(page)
     }
 
     if (pages.length > 1) {
-      html += `<div id="slot-pagination" class="chat-slot-pagination">`
-      html += `<button type="button" class="page-prev-btn chat-page-btn" disabled>← Zurück</button>`
-      html += `<span id="slot-page-indicator">Seite 1 von ${pages.length}</span>`
-      html += `<button type="button" class="page-next-btn chat-page-btn">Weiter →</button>`
-      html += `</div>`
+      let pagination = document.createElement('div')
+      pagination.id = 'slot-pagination'
+      pagination.className = 'chat-slot-pagination'
+
+      let prevBtn = document.createElement('button')
+      prevBtn.type = 'button'
+      prevBtn.className = 'page-prev-btn chat-page-btn'
+      prevBtn.disabled = true
+      prevBtn.textContent = '← Zurück'
+
+      let indicator = document.createElement('span')
+      indicator.id = 'slot-page-indicator'
+      indicator.textContent = `Seite 1 von ${pages.length}`
+
+      let nextBtn = document.createElement('button')
+      nextBtn.type = 'button'
+      nextBtn.className = 'page-next-btn chat-page-btn'
+      nextBtn.textContent = 'Weiter →'
+
+      pagination.append(prevBtn, indicator, nextBtn)
+      picker.appendChild(pagination)
     }
 
-    html += `<div class="chat-slot-actions">`
-    html += `<button type="button" class="slot-other-resource-btn chat-slot-other">Andere Ressource</button>`
-    html += `<button type="button" class="slot-close-btn chat-slot-close">Schließen</button>`
-    html += `</div>`
+    let actions = document.createElement('div')
+    actions.className = 'chat-slot-actions'
 
-    let picker = document.createElement('div')
-    picker.id = 'chat-slot-picker'
-    picker.style.cssText =
-      `padding:1rem;border:2px solid ${theme.colors.border.default};border-radius:12px;` +
-      `background:${theme.surface.lvl0};align-self:stretch;width:100%;margin-top:0.5rem;`
-    picker.innerHTML = html
+    let otherResourceBtn = document.createElement('button')
+    otherResourceBtn.type = 'button'
+    otherResourceBtn.className = 'slot-other-resource-btn chat-slot-other'
+    otherResourceBtn.textContent = 'Andere Ressource'
+
+    let closeBtn = document.createElement('button')
+    closeBtn.type = 'button'
+    closeBtn.className = 'slot-close-btn chat-slot-close'
+    closeBtn.textContent = 'Schließen'
+
+    actions.append(otherResourceBtn, closeBtn)
+    picker.appendChild(actions)
     container.appendChild(picker)
     scrollToBottom()
 
@@ -361,7 +401,11 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
       `display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0.75rem;` +
       `cursor:pointer;user-select:none;font-size:0.875rem;font-weight:500;` +
       `background:${theme.surface.lvl1};`
-    summary.innerHTML = `<span>[...]</span><span>Überlege...</span>`
+    let reasoningIcon = document.createElement('span')
+    reasoningIcon.textContent = '[...]'
+    let reasoningLabel = document.createElement('span')
+    reasoningLabel.textContent = 'Überlege...'
+    summary.append(reasoningIcon, reasoningLabel)
 
     let body = document.createElement('div')
     body.style.cssText =
@@ -420,9 +464,15 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
           `display:flex;align-items:center;gap:0.75rem;align-self:flex-start;` +
           `padding:0.5rem 0.75rem;border-radius:${theme.radius.md};` +
           `background:${theme.surface.lvl1};font-size:0.875rem;color:${theme.colors.text.secondary};`
-        el.innerHTML =
-          `<span aria-live="polite">Agent antwortet…</span>` +
-          `<button type="button" id="chat-cancel" class="chat-cancel">Abbrechen</button>`
+        let status = document.createElement('span')
+        status.setAttribute('aria-live', 'polite')
+        status.textContent = 'Agent antwortet…'
+        let cancel = document.createElement('button')
+        cancel.type = 'button'
+        cancel.id = 'chat-cancel'
+        cancel.className = 'chat-cancel'
+        cancel.textContent = 'Abbrechen'
+        el.append(status, cancel)
         container.appendChild(el)
       }
       el.style.display = 'flex'

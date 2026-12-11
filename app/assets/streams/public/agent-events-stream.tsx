@@ -46,7 +46,7 @@ export const AgentEventsStream = clientEntry(
 
     function clearStatusBar() {
       let body = getStatusBody()
-      if (body) body.innerHTML = ''
+      if (body) body.replaceChildren()
     }
 
     function updateCharCount() {

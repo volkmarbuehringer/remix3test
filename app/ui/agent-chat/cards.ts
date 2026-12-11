@@ -222,7 +222,7 @@ function workflowConfirmGate(options: WorkflowConfirmGateOptions): HTMLElement {
   container.style.borderLeft = '4px solid ' + theme.colors.action.primary.background
   container.style.borderRadius = '6px'
   container.style.background = theme.surface.lvl1
-  container.innerHTML = ''
+  container.replaceChildren()
 
   let header = document.createElement('div')
   header.style.display = 'flex'

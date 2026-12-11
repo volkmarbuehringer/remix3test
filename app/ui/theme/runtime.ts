@@ -1,4 +1,4 @@
-import { createElement, unsafeHTML, type Handle } from 'remix/component'
+import { createElement, type Handle } from 'remix/component'
 
 import { REMIX_UI_RESET_LAYER, REMIX_UI_STYLE_LAYER } from './layers.ts'
 import {
@@ -20,12 +20,15 @@ export function createTheme(values: ThemeValues, options: CreateThemeOptions = {
 
   function Theme(handle: Handle<ThemeStyleProps>) {
     return () =>
-      createElement('style', {
-        nonce: handle.props.nonce,
-        'data-rmx-theme': '',
-        'data-rmx-theme-selector': selector,
-        innerHTML: unsafeHTML(escapeStyleText(cssText)),
-      })
+      createElement(
+        'style',
+        {
+          nonce: handle.props.nonce,
+          'data-rmx-theme': '',
+          'data-rmx-theme-selector': selector,
+        },
+        cssText,
+      )
   }
 
   return Object.assign(Theme, {
@@ -108,10 +111,6 @@ function serializeThemeResetCss(selector: string): string {
     `${selector} :where(h1, h2, h3, h4, h5, h6, p, ul, ol, dl, figure, blockquote) {\n  margin: 0;\n}`,
     `${selector} :where(img, svg) {\n  display: block;\n}`,
   ].join('\n\n')
-}
-
-function escapeStyleText(cssText: string): string {
-  return cssText.replace(/<\/style/gi, '<\\/style')
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

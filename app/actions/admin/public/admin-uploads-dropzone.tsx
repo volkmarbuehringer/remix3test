@@ -159,7 +159,8 @@ export const UploadDropzone = clientEntry(
 
       function renderPending() {
         let files = selectedFiles()
-        list!.innerHTML = ''
+        // Build the chip list from DOM nodes below; clear without an HTML sink.
+        list!.replaceChildren()
         if (files.length === 0) {
           list!.setAttribute('hidden', '')
         } else {

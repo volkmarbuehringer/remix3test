@@ -13,7 +13,7 @@ import { prefersReducedMotion } from '../utils/motion.ts'
  */
 export async function fadeOutBody(body: HTMLElement = document.body): Promise<void> {
   if (prefersReducedMotion()) {
-    body.innerHTML = ''
+    body.replaceChildren()
     return
   }
 
@@ -31,5 +31,5 @@ export async function fadeOutBody(body: HTMLElement = document.body): Promise<vo
     // A canceled fade must not block the caller's fallback UI; clear the body
     // so the fatal card can mount either way.
   }
-  body.innerHTML = ''
+  body.replaceChildren()
 }
