@@ -19,14 +19,15 @@ unmodified tree, rewrites the two tarball specs, runs `pnpm install`, verifies
 the lock has one release tag, runs a frozen-install check, repoints the vendor
 skill links, refreshes the current-pin strings in `AGENTS.md` and the learned
 skills (historical `Since preview build …` lines are left alone), refreshes the
-mechanical `Current pin` line in `upstream-dependency-analysis.md` (the
-`Current range summary:` below it stays editorial), then
+mechanical `Current pin` line and the `Current range summary:` commit count in
+`upstream-dependency-analysis.md` (the summary prose stays editorial), then
 typecheck/lint/format/tests, writes the pin-history entry + newest-first table
 row (editorial bullets are TODOs), and prints the residual editorial list. A
 failed step prints its last output lines before the resume command. Use `--dry-run`, `--no-tests`,
 `--no-docs`, `--allow-dirty`, or `--verify` (re-run the analysis-doc gate plus
-checks/tests on the current pin without network or install; it allows a dirty
-tree so it can resume a half-applied update). It still migrates the old
+checks/tests on the current pin without network or install, and finish the
+pin-history write from the persisted abort context; it allows a dirty tree so
+it can resume a half-applied update). It still migrates the old
 `github:` and `t/<sha>/` specs on the first run.
 
 ## Current release-asset flow (2026-11-04+)
@@ -63,11 +64,12 @@ checks with the pin already applied; the script then prints the failing step,
 its last 20 output lines (install steps keep inherited stdio, so they show the
 step name only), the modified files, a resume command, and the pin-history
 scaffold (`tests not run (update aborted)`); a successful run writes the entry
-instead. A stale `Current install`/`Current pin` line fails the analysis-doc
-gate immediately rather than in the server suite. Fix the source and run `npm run update:remix -- --verify` to re-run the
-gate plus typecheck/lint/format/tests on the current pin and print the
-verification line; re-running the plain command would print `Already up to
-date; nothing to do.` and skip the checks.
+instead, and a resumed `--verify` writes it from the persisted abort context
+after its checks pass. A stale `Current install`/`Current pin` line fails the
+analysis-doc gate immediately rather than in the server suite. Fix the source and run `npm run update:remix -- --verify` to re-run the
+gate plus typecheck/lint/format/tests on the current pin, print the
+verification line, and finish the history write; re-running the plain command
+would print `Already up to date; nothing to do.` and skip the checks.
 
 **Retention matters.** Since #12311 main preview releases are retained for 30
 days (the latest publication is kept indefinitely), so a lockfile that points

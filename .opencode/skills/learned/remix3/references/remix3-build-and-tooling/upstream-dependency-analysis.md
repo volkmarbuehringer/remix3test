@@ -85,7 +85,7 @@ Old/new flips the result → the bump introduced the change; identical on both �
 
 **Close the docs/regression loop after the bump lands.** A green install does not finish the bump:
 
-- If `update:remix -- --verify` aborts at `analysis doc check` with `"Current range summary" says N commits; "Current pin" says M`, edit only the hand-authored `Current range summary: N commits. …` prose to match the mechanically refreshed `Current pin` endpoint, then rerun `npm run update:remix -- --verify` — no reinstall is needed.
+- `refreshPinDocs()` now refreshes the mechanical `Current range summary: N commits.` count alongside the `Current pin` endpoint; the prose bullets below it stay editorial. If `update:remix -- --verify` still aborts at `analysis doc check`, fix the line shape or the `Current install`/`Current pin` fields named in the error, then rerun `npm run update:remix -- --verify` — no reinstall is needed.
 - Re-grep version-pinned line anchors in learned deltas for every touched package. Line numbers drift even when behavior and exports do not:
   ```bash
   grep -RIn --exclude-dir=node_modules \
@@ -168,7 +168,8 @@ The script installs and refreshes docs **before** it runs the checks, so a
 consumer-breaking bump stops it at `== Checks ==` with the pin already applied.
 It prints the modified files, the failing step with its last 20 output lines, a
 resume command, and the pin-history scaffold; `--verify` re-runs the analysis
-gate plus typecheck/lint/format/tests without network or install.
+gate plus typecheck/lint/format/tests without network or install, then writes
+the missing pin-history entry from the persisted abort context.
 
 - Expect the stop at `typecheck`. `package.json`, `pnpm-lock.yaml`, the skill
   symlinks, the current-pin strings, and the analysis `Current pin` line are
@@ -178,12 +179,15 @@ gate plus typecheck/lint/format/tests without network or install.
   is unified it prints `Already up to date; nothing to do.` and returns **before**
   the checks, so it cannot rerun them.
 - Fix the source, then run `npm run update:remix -- --verify` (or the individual
-  checks). A successful update writes the history entry/table row; a preflight
-  failure happens before install, prints the step/tail without a scaffold, and
-  leaves the tree untouched, so the plain command can be re-run after fixing.
+  checks). A successful update writes the history entry/table row; a resumed
+  `--verify` writes the same entry from the persisted abort context once its
+  checks pass. A preflight failure happens before install, prints the step/tail
+  without a scaffold, and leaves the tree untouched, so the plain command can be
+  re-run after fixing.
 - Re-audit the learned anchors by hand: the docs refresh rewrites current-pin
-  strings and the mechanical `Current pin` line only, so `Revalidated: <date>`,
-  `Current range summary`, and every `file.ts:NNN` anchor stay stale. List
+  strings, the mechanical `Current pin` line, and the `Current range summary`
+  commit count only, so `Revalidated: <date>`, the summary prose, and every
+  `file.ts:NNN` anchor stay stale. List
   candidates with
   `grep -rnE '(frame|navigation|component|diff-dom|frame-runtime|form-navigation)\.ts:[0-9]' .opencode/skills/learned`,
   resolve the installed tree with

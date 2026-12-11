@@ -58,4 +58,21 @@ describe('openLazyFile streaming', () => {
       assert.ok(leaked <= 4, `canceled streams leaked file descriptors (${leaked} still open)`)
     },
   )
+
+  it('reads empty slices as empty content', async () => {
+    // remix #11985 (source `a25228e9`): empty lazy-file slices used to throw
+    // ERR_OUT_OF_RANGE instead of matching Blob.slice().
+    let dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-lazy-file-empty-'))
+    tempDirs.push(dir)
+    let nonEmpty = path.join(dir, 'fragment.html')
+    let empty = path.join(dir, 'empty.html')
+    fs.writeFileSync(nonEmpty, 'hello world')
+    fs.writeFileSync(empty, '')
+
+    let file = openLazyFile(nonEmpty)
+    assert.equal(await file.slice(0, 0).text(), '')
+    assert.equal(await file.slice(3, 3).text(), '')
+    assert.equal(await file.slice(8, 2).text(), '')
+    assert.equal(await openLazyFile(empty).slice().text(), '')
+  })
 })

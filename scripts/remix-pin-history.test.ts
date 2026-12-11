@@ -4,9 +4,11 @@ import * as assert from 'remix/assert'
 import {
   buildPinHistoryRow,
   formatPinHistoryEntry,
+  formatPinResumeContext,
   hasPinHistoryEntry,
   insertPinHistoryEntry,
   insertPinHistoryRow,
+  parsePinResumeContext,
   type PinHistoryEntry,
 } from './remix-pin-history.ts'
 
@@ -84,5 +86,66 @@ describe('pin history writer', () => {
       '| 2026-11-21 | `v0.0.20261120-main-275f353c` | `275f353c` | #12350 WebKit history-quota recovery; #12373 data-schema output keys |',
       '| 2026-11-20 | old | old | old |',
     ])
+  })
+})
+
+describe('pin resume context', () => {
+  it('round-trips the aborted-update context', () => {
+    let context = {
+      oldTag: args.oldTag,
+      oldSource: args.oldSource,
+      targetTag: args.targetTag,
+      targetSource: args.targetSource,
+      subjects: args.subjects,
+    }
+
+    assert.deepEqual(parsePinResumeContext(formatPinResumeContext(context)), context)
+  })
+
+  it('rejects malformed or incomplete context', () => {
+    assert.equal(parsePinResumeContext('not json'), undefined)
+    assert.equal(parsePinResumeContext('{}'), undefined)
+    assert.equal(
+      parsePinResumeContext(
+        JSON.stringify({
+          oldTag: args.oldTag,
+          oldSource: 'not-a-sha',
+          targetTag: args.targetTag,
+          targetSource: args.targetSource,
+        }),
+      ),
+      undefined,
+    )
+    assert.equal(
+      parsePinResumeContext(
+        JSON.stringify({
+          oldTag: args.oldTag,
+          oldSource: args.oldSource,
+          targetTag: args.targetTag,
+          targetSource: args.targetSource,
+          subjects: [1, 2],
+        }),
+      ),
+      undefined,
+    )
+  })
+
+  it('accepts a missing subject list', () => {
+    let parsed = parsePinResumeContext(
+      JSON.stringify({
+        oldTag: args.oldTag,
+        oldSource: args.oldSource,
+        targetTag: args.targetTag,
+        targetSource: args.targetSource,
+      }),
+    )
+
+    assert.deepEqual(parsed, {
+      oldTag: args.oldTag,
+      oldSource: args.oldSource,
+      targetTag: args.targetTag,
+      targetSource: args.targetSource,
+      subjects: undefined,
+    })
   })
 })

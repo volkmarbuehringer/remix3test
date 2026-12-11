@@ -1,3 +1,8 @@
+import * as fs from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+
+import { createAssetServer } from 'remix/assets'
 import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 
@@ -56,5 +61,33 @@ describe('asset server conditional requests', () => {
       contentLength,
       'HEAD should advertise the same asset length as GET',
     )
+  })
+
+  it('serves files from a root directory whose name contains glob syntax', async () => {
+    // remix #11973 (source `a25228e9`): leading rootDir segments are literal,
+    // so parentheses in a checkout path no longer become a glob group.
+    let base = fs.mkdtempSync(path.join(os.tmpdir(), 'asset-root-'))
+    let root = path.join(base, 'app (copy)')
+    fs.mkdirSync(path.join(root, 'public'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'public', 'hello.txt'), 'hello')
+
+    let server = createAssetServer({
+      rootDir: root,
+      basePath: '/assets',
+      mounts: { public: 'public' },
+      allowFiles: ['public/**'],
+      files: { extensions: ['.txt'] },
+      watch: false,
+    })
+
+    try {
+      let response = await server.fetch(new Request('https://remix.run/assets/public/hello.txt'))
+      assert.ok(response, 'asset server should answer a configured file')
+      assert.equal(response.status, 200)
+      assert.equal(await response.text(), 'hello')
+    } finally {
+      await server.close()
+      fs.rmSync(base, { recursive: true, force: true })
+    }
   })
 })

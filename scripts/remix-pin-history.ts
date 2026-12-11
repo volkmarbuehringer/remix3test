@@ -59,6 +59,61 @@ export function hasPinHistoryEntry(doc: string, targetTag: string): boolean {
   return doc.includes(`→ \`${targetTag}\`/source`)
 }
 
+/**
+ * The aborted-update context persisted in `tmp/` so a later `--verify` can
+ * finish the pin-history write without re-resolving the release or the commit
+ * range (and therefore without a network call).
+ */
+export type PinResumeContext = Pick<
+  PinHistoryEntry,
+  'oldTag' | 'oldSource' | 'targetTag' | 'targetSource' | 'subjects'
+>
+
+function isSource(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{8,40}$/i.test(value)
+}
+
+function isSubjectList(value: unknown): value is string[] | undefined {
+  return (
+    value === undefined || (Array.isArray(value) && value.every((item) => typeof item === 'string'))
+  )
+}
+
+export function parsePinResumeContext(json: string): PinResumeContext | undefined {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json)
+  } catch {
+    return undefined
+  }
+  if (typeof parsed !== 'object' || parsed === null) return undefined
+
+  let value = parsed as Record<string, unknown>
+  if (
+    typeof value.oldTag !== 'string' ||
+    value.oldTag.length === 0 ||
+    !isSource(value.oldSource) ||
+    typeof value.targetTag !== 'string' ||
+    value.targetTag.length === 0 ||
+    !isSource(value.targetSource) ||
+    !isSubjectList(value.subjects)
+  ) {
+    return undefined
+  }
+
+  return {
+    oldTag: value.oldTag,
+    oldSource: value.oldSource,
+    targetTag: value.targetTag,
+    targetSource: value.targetSource,
+    subjects: value.subjects,
+  }
+}
+
+export function formatPinResumeContext(context: PinResumeContext): string {
+  return JSON.stringify(context, null, 2) + '\n'
+}
+
 export function insertPinHistoryEntry(doc: string, entry: string): string {
   let marker = doc.indexOf(MARKER)
   let next = entry.trim()

@@ -16,10 +16,13 @@ import { createTail, formatStepFailure, StepFailure } from './update-remix-failu
 import {
   buildPinHistoryRow,
   formatPinHistoryEntry,
+  formatPinResumeContext,
   hasPinHistoryEntry,
   insertPinHistoryEntry,
   insertPinHistoryRow,
+  parsePinResumeContext,
   PIN_HISTORY_FILE,
+  type PinResumeContext,
 } from './remix-pin-history.ts'
 
 // ---------------------------------------------------------------------------
@@ -39,7 +42,8 @@ import {
 // analysis-doc gate -> typecheck/lint/format (+ `test:parallel` unless
 // --no-tests) -> write the pin-history entry and table row. A failed step
 // carries its command, exit status, last output lines, and hint into the
-// resume summary.
+// resume summary; `--verify` reads that persisted context and writes the
+// missing pin-history entry after its checks pass.
 //
 // This script still recognizes the older `github:…#preview/main&path:` and
 // retained `t/<source-sha>/` specs so the last old-layout pins migrate in
@@ -62,6 +66,7 @@ const PREVIEW_REPOSITORY = 'remix-run/previews'
 const PREVIEW_API = `https://api.github.com/repos/${PREVIEW_REPOSITORY}`
 const LOCK_PATH = path.join(ROOT, 'pnpm-lock.yaml')
 const PACKAGE_PATH = path.join(ROOT, 'package.json')
+const RESUME_PATH = path.join(ROOT, 'tmp', 'remix-pin-update.json')
 const DEFAULT_STORE = path.join(ROOT, '.pnpm-store')
 // pnpm 12 removed the dedicated --fetch-retries/--fetch-retry-*-timeout CLI
 // flags (the installer rejects them as unknown arguments). The universal
@@ -199,8 +204,9 @@ Options:
   --no-docs           Skip refreshing current-pin strings and the pin-history entry
   --allow-dirty       Allow an uncommitted working tree
   --verify            Re-run the analysis-doc gate and typecheck/lint/format/tests
-                      on the current pin and print the verification line (no
-                      network, no install; dirty tree allowed)
+                      on the current pin, print the verification line, and finish
+                      a missing pin-history entry from the aborted-update context
+                      (no network, no install; dirty tree allowed)
   --store-dir <dir>   pnpm store (default: ./.pnpm-store when it exists)
   -h, --help          Show this help
 
@@ -444,6 +450,80 @@ function printPinHistoryScaffold(args: ScaffoldArgs): void {
   printEditorialTodos()
 }
 
+function writeResumeContext(context: AbortContext): void {
+  try {
+    fs.mkdirSync(path.dirname(RESUME_PATH), { recursive: true })
+    fs.writeFileSync(
+      RESUME_PATH,
+      formatPinResumeContext({
+        oldTag: context.oldTag,
+        oldSource: context.oldSource,
+        targetTag: context.targetTag,
+        targetSource: context.targetSource,
+        subjects: context.subjects,
+      }),
+    )
+  } catch {
+    // Best-effort: --verify still runs its checks without a resume file.
+  }
+}
+
+function readResumeContext(): PinResumeContext | undefined {
+  try {
+    return parsePinResumeContext(fs.readFileSync(RESUME_PATH, 'utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+function clearResumeContext(): void {
+  try {
+    fs.rmSync(RESUME_PATH, { force: true })
+  } catch {
+    // Best-effort cleanup.
+  }
+}
+
+function writeVerifiedPinHistory(pin: Pin, tests: string): void {
+  if (pin.kind !== 'release' || !pin.tag) return
+
+  let resume = readResumeContext()
+  if (!resume || resume.targetTag !== pin.tag) {
+    console.log('No matching aborted-update context; pin-history entry not written.')
+    return
+  }
+
+  let historyPath = path.join(ROOT, PIN_HISTORY_FILE)
+  let doc = fs.readFileSync(historyPath, 'utf8')
+  if (hasPinHistoryEntry(doc, pin.tag)) {
+    console.log(`Pin-history entry for ${pin.tag} already exists; left it unchanged.`)
+    clearResumeContext()
+    return
+  }
+
+  let args = {
+    date: new Date().toLocaleDateString('sv-SE'),
+    oldTag: resume.oldTag,
+    oldSource: resume.oldSource,
+    targetTag: resume.targetTag,
+    targetSource: resume.targetSource,
+    subjects: resume.subjects,
+    refs: readLockState().releaseRefs,
+    versions: installedVersions(),
+    tests,
+  }
+  let updated = insertPinHistoryRow(
+    insertPinHistoryEntry(doc, formatPinHistoryEntry(args)),
+    buildPinHistoryRow(args),
+  )
+  fs.writeFileSync(historyPath, updated)
+  run('npx', ['oxfmt', PIN_HISTORY_FILE, '--write'], true)
+  clearResumeContext()
+  console.log(
+    `\nWrote the missing pin-history entry + table row to ${PIN_HISTORY_FILE} (fill the TODO bullets).`,
+  )
+}
+
 function assertAnalysisDocCurrent(): void {
   let issues = checkAnalysisDoc(ROOT)
   if (issues.length === 0) return
@@ -484,9 +564,12 @@ async function verifyCurrentPin(pin: Pin, options: Options): Promise<void> {
   }
 
   console.log(`\nVerification at ${tag}${source}: ${summary}.`)
+
+  if (!options.noDocs) writeVerifiedPinHistory(pin, summary)
 }
 
 function printAbortedUpdate(context: AbortContext, failure: unknown): void {
+  writeResumeContext(context)
   console.log('\n== Update aborted ==')
   console.log(`The working tree was already modified for ${context.targetTag}.`)
   printStepFailure(failure)
@@ -1199,6 +1282,8 @@ async function main(): Promise<void> {
     }
     printEditorialTodos()
   }
+
+  clearResumeContext()
 
   console.log('\n== Done ==')
   console.log(`Release: ${targetTag}`)

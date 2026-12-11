@@ -161,6 +161,20 @@ describe('refreshPinDocs', () => {
     assert.deepEqual(refreshPinDocs(root, change).updated, [])
   })
 
+  it('refreshes the range-summary commit count but keeps its prose', () => {
+    let learned = '.opencode/skills/learned/example.md'
+    let root = fixture({
+      [learned]: 'Current range summary: 2 commits. Editorial bullets stay.\n',
+    })
+
+    assert.deepEqual(refreshPinDocs(root, change).updated, [learned])
+    assert.equal(
+      fs.readFileSync(path.join(root, learned), 'utf8'),
+      'Current range summary: 4 commits. Editorial bullets stay.\n',
+    )
+    assert.deepEqual(refreshPinDocs(root, change).updated, [])
+  })
+
   it('is idempotent once the pin strings are at the target', () => {
     let root = fixture({
       '.opencode/skills/learned/example.md':

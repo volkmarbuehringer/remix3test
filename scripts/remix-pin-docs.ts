@@ -90,9 +90,11 @@ export function formatGuideDelta(delta: GuideDelta): string {
 // when a behavior landed; bumping the pin must not rewrite that history. The
 // same applies to "Revalidated: … against preview release `…`" headers: they
 // record when a skill was last checked, so a later bump is not a revalidation.
-// "Current range summary:" is hand-authored prose and is left alone; the
-// separate "Current pin:" line below it is the mechanical endpoint. Clearance
+// "Current range summary:" mixes a mechanical commit count with hand-authored
+// prose: only the count is refreshed, the prose stays editorial. The separate
+// "Current pin:" line below it is the mechanical endpoint. Clearance
 // paragraphs name historical ranges, so the bump must not rewrite them either.
+const RANGE_SUMMARY_LINE = /^Current range summary: (\d+) commits?\./
 const HISTORICAL_LINE = /\b(?:Since|Re-?validated|Validated|Current range)\b|\bolder\s+than\b/i
 const CLEARANCE_LINE = /\b(?:Current|Previous)-range(?: app)? clearance\b/i
 const PIN_LINE = /Current pin: `([0-9a-f]{8})` → `([0-9a-f]{8})` \((\d+) commits?\)/
@@ -177,13 +179,26 @@ export function refreshPinDocs(
       if (docAnchorSet.has(file) && !line.startsWith(DOC_ANCHOR_MARKER)) continue
 
       // The analysis reference keeps its mechanical endpoint on a line of its
-      // own, so the editorial summary below it is never rewritten.
+      // own; only the summary's commit count below it is mechanical too.
       let pin = PIN_LINE.exec(line)
       if (pin && /^[0-9a-f]{8}$/i.test(oldSource) && /^[0-9a-f]{8}$/i.test(newSource)) {
         let count = change.commits ?? Number(pin[3])
         let next =
           `Current pin: \`${oldSource}\` → \`${newSource}\` ` +
           `(${count} commit${count === 1 ? '' : 's'}).`
+        if (next !== line) {
+          lines[index] = next
+          changed = true
+        }
+        continue
+      }
+
+      let summary = RANGE_SUMMARY_LINE.exec(line)
+      if (summary && change.commits !== undefined) {
+        let count = change.commits
+        let next =
+          `Current range summary: ${count} commit${count === 1 ? '' : 's'}.` +
+          line.slice(summary[0].length)
         if (next !== line) {
           lines[index] = next
           changed = true
