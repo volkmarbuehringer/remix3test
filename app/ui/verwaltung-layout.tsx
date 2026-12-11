@@ -15,6 +15,11 @@ const FRAME_TARGETS = new Set([
   // full <Layout> shell, and its own form/link navigations would target the outer
   // admin-content frame, tearing down the host agent page.
   frames.agentEventsPanel,
+  // The support agent's routeNavigate tool always targets this panel and its
+  // system prompt points at /verwaltung/* views, so omitting it returned a full
+  // document (`<html>`) into the panel and broke frame reconciliation
+  // (guide 06 §"Use a frame for route-owned UI").
+  frames.supportAgentPanel,
 ])
 
 interface VerwaltungRenderOptions {

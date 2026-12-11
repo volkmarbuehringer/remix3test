@@ -38,6 +38,10 @@ const frameTargets: Array<{ name: string; url: string }> = [
   { name: frames.notificationsContent, url: routes.notifications.index.href() },
   { name: frames.agentEventsPanel, url: routes.admin.agentEvents.panel.href() },
   { name: frames.supportAgentPanel, url: routes.admin.supportAgent.panel.href() },
+  // The support agent's routeNavigate tool targets this panel while its prompt
+  // recommends /verwaltung/* views; the Verwaltung renderer must answer a
+  // fragment for it (guide 06 §"Use a frame for route-owned UI").
+  { name: frames.supportAgentPanel, url: routes.verwaltung.offerings.index.href() },
   { name: 'user-detail-1', url: routes.admin.fragments.userDetail.href({ userId: '1' }) },
 ]
 
@@ -57,8 +61,10 @@ const flashFragmentTargets: Array<{ name: string; url: string }> = [
   { name: frames.appointmentContent, url: routes.appointment.index.href() },
   // The admin shell's content-only branch (a page embedded in an agent panel).
   { name: frames.supportAgentPanel, url: routes.admin.users.index.href() },
-  // A Verwaltung page accepts all three content-frame targets.
+  // Verwaltung pages accept every content-frame target; the support-agent panel
+  // is reachable from the agent's routeNavigate tool (see the frame-targets list).
   { name: frames.agentEventsPanel, url: routes.verwaltung.offerings.index.href() },
+  { name: frames.supportAgentPanel, url: routes.verwaltung.offerings.index.href() },
 ]
 
 /** A fresh admin cookie whose session already carries a one-shot flash. */

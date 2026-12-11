@@ -37,8 +37,8 @@ export const frames = {
   listsContent: 'lists-content',
   appointmentContent: 'appointment-content',
   appointTypes: 'appoint-types',
-  workflowAgentPanel: 'workflow-agent-panel',
   agentEventsPanel: 'agent-events-panel',
+  supportAgentPanel: 'support-agent-panel',
 } as const
 ```
 
@@ -67,10 +67,27 @@ Register the panel names as content-only (NOT as full-shell accepted targets):
 createSidebarLayout<AdminNavItem>({
   frameTarget: frames.adminContent,
   acceptFrameTargets: [frames.listsContent],
-  contentOnlyTargets: [frames.agentEventsPanel, frames.workflowAgentPanel],
+  contentOnlyTargets: [frames.agentEventsPanel, frames.supportAgentPanel],
   // ...
 })
 ```
+
+#### Every layout that can host a panel needs the target in its own set
+
+The admin sidebar layout's `contentOnlyTargets` is not global. The Verwaltung
+renderer (`renderVerwaltungPage`, `app/ui/verwaltung-layout.tsx`) has its own
+`FRAME_TARGETS` set and must list every content-only panel that can navigate to
+`/verwaltung/*` — `adminContent`, `listsContent`, `agentEventsPanel`, **and
+`supportAgentPanel`**. The support agent's `routeNavigate` tool always targets
+`support-agent-panel`, and its system prompt recommends `/verwaltung/appointments`,
+`/verwaltung/resources`, and `/verwaltung/offerings`. Before the 2026-12-11 §06
+re-audit, `supportAgentPanel` was missing there, so those routes returned a full
+`<html>` document (`126 KB` for offerings) into the panel — the exact unregistered-
+target failure mode above, one layer down. Adding the target made them fragments
+(`77 KB`/`55 KB`) and lets `frameRedirects()` follow a same-section PRG inside the
+panel. `app/frame-targets.test.ts` pins a Verwaltung page for this target in both
+the document-shell and flash-fragment lists; the support-agent controller test pins
+the SSE event's `support-agent-panel` target.
 
 #### Name no frame on a standalone page
 
