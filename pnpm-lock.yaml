@@ -226,8 +226,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@fission-ai/openspec':
-        specifier: ^2.3.0
-        version: 2.3.0(@types/node@26.6.12)
+        specifier: ^2.4.0
+        version: 2.4.0(@types/node@26.6.12)
       '@oxlint/plugins':
         specifier: ^1.97.0
         version: 1.97.0
@@ -865,8 +865,8 @@ packages:
   '@expo/sudo-prompt@9.3.2':
     resolution: {integrity: sha512-HHQigo3rQWKMDzYDLkubN5WQOYXJJE2eNqIQC2axC2iO3mHdwnIR7FgZVvHWtBwAdzBgAP0ECp8KqS8TiMKvgw==}
 
-  '@fission-ai/openspec@2.3.0':
-    resolution: {integrity: sha512-WhV/S7DBDKW0ukNjfIXV8nNpmUCK6u/1xGvpudWBgztnBNbwMsBCjuwL56InmIwhXQI9iEC8IWo9wrfrcLs6VQ==}
+  '@fission-ai/openspec@2.4.0':
+    resolution: {integrity: sha512-FJTFweSS7fTSRQkK3wPkQk7j+QbBqHi4RX30uGQMJpJVtffaPyM/sIdTXOKwyiNAYFZVV6lOeqqWO8fQVT7eRQ==}
     engines: {node: '>=22.20.0'}
     hasBin: true
 
@@ -3645,9 +3645,6 @@ packages:
     resolution: {integrity: sha512-kVCxPF3vQM/N0B1PmoqVUqgHP+EeVjmZSQn+1oCRPxd2P21P2F19lIgbR3HBosbB1PUhOAoctJnfEn2GbN2eZA==}
     engines: {node: '>=18'}
 
-  get-tsconfig@4.14.3:
-    resolution: {integrity: sha512-++QEw4DIY7WGoukz+/+A/8dGYPT9l9yIadnmSgZ8Rjr3YVSVDipQSO9CdnJo9ePqFqUUqh+wk9uIaoiAwsiPkA==}
-
   get-tsconfig@4.14.6:
     resolution: {integrity: sha512-rAoS+bjL3OtXp9TsB5FQZc3qPh01/82Ymqn1/VQUvtp5f+rKIfxyKLm9ZcT5/lj5j1VAndqJUzMdxjjXe7GC+A==}
 
@@ -5687,7 +5684,7 @@ snapshots:
 
   '@expo/sudo-prompt@9.3.2': {}
 
-  '@fission-ai/openspec@2.3.0(@types/node@26.6.12)':
+  '@fission-ai/openspec@2.4.0(@types/node@26.6.12)':
     dependencies:
       '@inquirer/core': 12.1.1(@types/node@26.6.12)
       '@inquirer/prompts': 8.8.1(@types/node@26.6.12)
@@ -6816,7 +6813,7 @@ snapshots:
       '@remix-run/mime': https://github.com/remix-run/previews/releases/download/v0.0.20261212-main-d7c59639/mime.tgz
       chokidar: 5.0.0
       es-module-lexer: 2.3.2
-      get-tsconfig: 4.14.3
+      get-tsconfig: 4.14.7
       lightningcss: 1.33.0
       magic-string: 0.30.21
       oxc-minify: 0.121.0(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
@@ -6999,7 +6996,7 @@ snapshots:
 
   '@remix-run/node-tsx@https://github.com/remix-run/previews/releases/download/v0.0.20261212-main-d7c59639/node-tsx.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)':
     dependencies:
-      get-tsconfig: 4.14.3
+      get-tsconfig: 4.14.7
       oxc-transform: 0.121.0(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
     transitivePeerDependencies:
       - '@emnapi/core'
@@ -7066,7 +7063,7 @@ snapshots:
       '@remix-run/terminal': https://github.com/remix-run/previews/releases/download/v0.0.20261212-main-d7c59639/terminal.tgz
       es-module-lexer: 2.3.2
       esbuild: 0.27.7
-      get-tsconfig: 4.14.3
+      get-tsconfig: 4.14.7
       istanbul-lib-coverage: 3.2.2
       istanbul-lib-report: 3.0.1
       istanbul-reports: 3.2.0
@@ -8151,10 +8148,6 @@ snapshots:
     dependencies:
       '@sec-ant/readable-stream': 0.4.1
       is-stream: 4.0.1
-
-  get-tsconfig@4.14.3:
-    dependencies:
-      resolve-pkg-maps: 1.0.0
 
   get-tsconfig@4.14.6:
     dependencies:

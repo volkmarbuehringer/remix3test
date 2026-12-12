@@ -40,3 +40,4 @@ minimumReleaseAgeExclude:
   - ecc-universal@2.0.0
   - nodemailer@9.0.3
   - '@types/bun@1.4.4'
+  - '@fission-ai/openspec@2.4.0'
