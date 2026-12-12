@@ -59,12 +59,13 @@ describe('Admin webhook requests', () => {
   }
 
   async function insertRow(marker: string): Promise<string> {
-    return insertWebhookRequest(db, {
+    let { id } = await insertWebhookRequest(db, {
       payload: JSON.stringify({ test: marker }),
       headers: '{}',
       sourceIp: TEST_SOURCE_IP,
       now: Date.now(),
     })
+    return id
   }
 
   async function readFlash(kind: 'success' | 'error'): Promise<string | undefined> {

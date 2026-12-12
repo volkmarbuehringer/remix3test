@@ -306,6 +306,18 @@ describe('app database migrations', () => {
           [Date.now(), deliveryId],
         )
 
+        // The index is partial: rows without a delivery id (legacy senders,
+        // admin composer) must not collide with each other. Run this before the
+        // intentional conflict below, which aborts the Postgres transaction.
+        await tx.exec(
+          `INSERT INTO webhook_requests (payload, headers, source_ip, created_at)
+           VALUES ('{}'::jsonb, '{}'::jsonb, 'test-migration', $1),
+                  ('{}'::jsonb, '{}'::jsonb, 'test-migration', $1)`,
+          [Date.now()],
+        )
+
+        // Last statement: the unique violation aborts the transaction, which is
+        // fine because we roll the whole thing back immediately after.
         await assert.rejects(
           () =>
             tx.exec(
@@ -317,15 +329,6 @@ describe('app database migrations', () => {
           'a repeated delivery id must violate the unique index',
         )
 
-        // The index is partial: rows without a delivery id (legacy senders,
-        // admin composer) must not collide with each other.
-        await tx.exec(
-          `INSERT INTO webhook_requests (payload, headers, source_ip, created_at)
-           VALUES ('{}'::jsonb, '{}'::jsonb, 'test-migration', $1),
-                  ('{}'::jsonb, '{}'::jsonb, 'test-migration', $1)`,
-          [Date.now()],
-        )
-
         throw new Rollback()
       })
     } catch (error) {
@@ -334,9 +337,9 @@ describe('app database migrations', () => {
   })
 
   it('creates usable indexes for every whitelisted admin grid sort', async () => {
+    // users.email is excluded: its UNIQUE constraint already provides a btree.
     let indexes = [
       'users_name_idx',
-      'users_email_idx',
       'users_role_idx',
       'users_created_at_idx',
       'users_disabled_at_idx',

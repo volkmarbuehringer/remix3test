@@ -133,7 +133,7 @@ async function seedUploadNewRow(): Promise<{ rowSelector: string }> {
 async function seedWebhookRow(): Promise<{ rowSelector: string }> {
   let sourceIp = `test-row-actions-webhook-${uniqueSuffix()}`
   webhookSources.push(sourceIp)
-  let id = await insertWebhookRequest(db, {
+  let { id } = await insertWebhookRequest(db, {
     payload: JSON.stringify({ marker: sourceIp }),
     headers: '{}',
     sourceIp,

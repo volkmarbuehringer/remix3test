@@ -53,10 +53,10 @@ export default createController(routes.admin.webhookRequests.create, {
               admin_email: authIdentity.email,
               action_type: 'create',
               target_type: 'webhook_requests',
-              target_id: created,
+              target_id: created.id,
             })
           }
-          return created
+          return created.id
         })
       } catch (error) {
         if (process.env.NODE_ENV !== 'test') {

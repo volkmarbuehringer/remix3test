@@ -183,15 +183,36 @@ export async function updateWebhookRequestHermesStatus(
 
 export async function insertWebhookRequest(
   db: Database,
-  data: { payload: string; headers: string; sourceIp: string; now: number },
-): Promise<string> {
+  data: {
+    payload: string
+    headers: string
+    sourceIp: string
+    now: number
+    deliveryId?: string | undefined
+  },
+): Promise<{ id: string; duplicate: boolean }> {
+  let deliveryId = data.deliveryId ?? null
+  // ON CONFLICT against the partial unique index makes a retry idempotent: the
+  // insert is skipped and we resolve to the original row instead of storing and
+  // re-broadcasting a replay. NULL delivery ids (legacy senders, admin composer)
+  // never conflict, so they always insert.
   let row = await queryRow(
     db,
-    sql`INSERT INTO webhook_requests (payload, headers, source_ip, created_at)
-     VALUES (${data.payload}, ${data.headers}, ${data.sourceIp}, ${data.now})
+    sql`INSERT INTO webhook_requests (payload, headers, source_ip, created_at, delivery_id)
+     VALUES (${data.payload}, ${data.headers}, ${data.sourceIp}, ${data.now}, ${deliveryId})
+     ON CONFLICT (delivery_id) WHERE delivery_id IS NOT NULL DO NOTHING
      RETURNING id`,
     z.object({ id: z.string() }),
   )
-  if (!row) throw new Error('insertWebhookRequest: INSERT … RETURNING produced no row')
-  return row.id
+  if (row) return { id: row.id, duplicate: false }
+
+  if (deliveryId != null) {
+    let existing = await queryRow(
+      db,
+      sql`SELECT id FROM webhook_requests WHERE delivery_id = ${deliveryId}`,
+      z.object({ id: z.string() }),
+    )
+    if (existing) return { id: existing.id, duplicate: true }
+  }
+  throw new Error('insertWebhookRequest: INSERT … RETURNING produced no row')
 }

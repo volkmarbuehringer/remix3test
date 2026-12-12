@@ -189,7 +189,7 @@ describe('Webhook controller', () => {
   // HMAC signature + delivery-id idempotency (opt-in via WEBHOOK_SIGNING_SECRET)
   // ---------------------------------------------------------------------------
   describe('with WEBHOOK_SIGNING_SECRET set', () => {
-    const SECRET = 'test-webhook-signing-secret'
+    let SECRET = 'test-webhook-signing-secret'
     let previousSecret: string | undefined
 
     before(() => {

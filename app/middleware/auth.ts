@@ -12,7 +12,7 @@ import { routes } from '../routes.ts'
 
 import { users } from '../data/schema.ts'
 import type { User } from '../data/schema.ts'
-import { verifyPassword } from '../utils/password-hash.ts'
+import { verifyPassword, spendPasswordCheckTime } from '../utils/password-hash.ts'
 import { upgradePasswordHash } from '../utils/password-upgrade.ts'
 import { parseId } from '../utils/ids.ts'
 import { getSafeReturnTo } from '../utils/redirect.ts'
@@ -73,7 +73,15 @@ export const passwordProvider = createCredentialsAuthProvider({
     }
     let user = await db.findOne(users, { where: { email } })
 
-    if (!user || !(await verifyPassword(password, user.password_hash))) {
+    if (!user) {
+      // Spend one verification's worth of PBKDF2 so response time does not
+      // reveal whether the account exists (parity with the API login path,
+      // which already calls spendPasswordCheckTime for unknown emails).
+      await spendPasswordCheckTime(password)
+      return null
+    }
+
+    if (!(await verifyPassword(password, user.password_hash))) {
       return null
     }
 

@@ -260,7 +260,7 @@ describe('App-Webhook controller', () => {
   // HMAC signature + delivery-id idempotency (opt-in via WEBHOOK_SIGNING_SECRET)
   // ---------------------------------------------------------------------------
   describe('with WEBHOOK_SIGNING_SECRET set', () => {
-    const SECRET = 'test-app-webhook-signing-secret'
+    let SECRET = 'test-app-webhook-signing-secret'
     let previousSecret: string | undefined
 
     before(() => {
@@ -293,12 +293,16 @@ describe('App-Webhook controller', () => {
     it('accepts a signed request and forwards to Hermes once', async () => {
       let body = JSON.stringify({ event: 'signed-app' })
       let deliveryId = `test-app-signed-${Date.now()}`
-      let before = hermesHits
+      let hitsBefore = hermesHits
       let response = await post(body, signedWebhookHeaders(body, SECRET, { deliveryId }))
       assert.equal(response.status, 200)
       let json = await response.json()
       cleanupIds.push(json.id)
-      assert.equal(hermesHits, before + 1, 'a fresh delivery must forward to Hermes exactly once')
+      assert.equal(
+        hermesHits,
+        hitsBefore + 1,
+        'a fresh delivery must forward to Hermes exactly once',
+      )
     })
 
     it('does not re-forward a replayed delivery to Hermes', async () => {

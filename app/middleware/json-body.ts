@@ -3,6 +3,13 @@ import { ContentType } from 'remix/headers/content-type'
 
 const JsonBody = createContextKey<unknown>()
 
+/**
+ * The exact raw text of a parsed JSON body. HMAC webhook signatures must be
+ * verified over the received bytes, not a re-serialization of the parsed value
+ * (key order/whitespace would differ), so jsonBody() captures the text it read.
+ */
+export const RawBody = createContextKey<string>()
+
 async function readBodyWithLimit(request: Request, maxSize: number): Promise<string | null> {
   let reader = request.body?.getReader()
   if (!reader) return null
@@ -28,11 +35,14 @@ async function readBodyWithLimit(request: Request, maxSize: number): Promise<str
   return new TextDecoder().decode(merged)
 }
 
-export function jsonBody(options?: { maxSize?: number }): Middleware<{
-  key: typeof JsonBody
-  value: unknown
-  property: 'jsonBody'
-}> {
+export function jsonBody(options?: {
+  maxSize?: number
+}): Middleware<
+  [
+    { key: typeof JsonBody; value: unknown; property: 'jsonBody' },
+    { key: typeof RawBody; value: string; property: 'rawBody' },
+  ]
+> {
   return async (context, next) => {
     let contentType = context.request.headers.get('Content-Type')
 
@@ -53,6 +63,7 @@ export function jsonBody(options?: { maxSize?: number }): Middleware<{
           try {
             let body = JSON.parse(text)
             context.set(JsonBody, body, { property: 'jsonBody' })
+            context.set(RawBody, text, { property: 'rawBody' })
           } catch {
             return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
           }
@@ -65,8 +76,12 @@ export function jsonBody(options?: { maxSize?: number }): Middleware<{
       }
 
       try {
-        let body = await context.request.json()
+        // Read as text (not request.json()) so the exact received bytes are kept
+        // for HMAC webhook signature verification; parsing is identical.
+        let text = await context.request.text()
+        let body = JSON.parse(text)
         context.set(JsonBody, body, { property: 'jsonBody' })
+        context.set(RawBody, text, { property: 'rawBody' })
       } catch {
         return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
       }

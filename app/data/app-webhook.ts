@@ -1,19 +1,28 @@
-import { sql, type Database } from 'remix/data-table'
-import { z } from 'zod/v4'
+import type { Database } from 'remix/data-table'
 
-import { queryRow } from './rows.ts'
+import { insertWebhookRequest } from './webhook-requests.ts'
 
+/**
+ * Store an app-webhook delivery. Both ingestion endpoints write the same
+ * `webhook_requests` table, so this delegates to the single insert writer
+ * (ADR-006 one write policy) rather than duplicating the INSERT and its
+ * delivery-id idempotency handling.
+ */
 export async function insertAppWebhookRequest(
   db: Database,
-  data: { serialized: string; headers: string; sourceIp: string; now: number },
-): Promise<string> {
-  let row = await queryRow(
-    db,
-    sql`INSERT INTO webhook_requests (payload, headers, source_ip, created_at)
-     VALUES (${data.serialized}, ${data.headers}, ${data.sourceIp}, ${data.now})
-     RETURNING id`,
-    z.object({ id: z.string() }),
-  )
-  if (!row) throw new Error('insertAppWebhookRequest: INSERT … RETURNING produced no row')
-  return row.id
+  data: {
+    serialized: string
+    headers: string
+    sourceIp: string
+    now: number
+    deliveryId?: string | undefined
+  },
+): Promise<{ id: string; duplicate: boolean }> {
+  return insertWebhookRequest(db, {
+    payload: data.serialized,
+    headers: data.headers,
+    sourceIp: data.sourceIp,
+    now: data.now,
+    deliveryId: data.deliveryId,
+  })
 }
