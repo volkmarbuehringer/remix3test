@@ -7,8 +7,10 @@ import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 
 import { table } from './mixins/admin-table.ts'
 import { GridPagination } from './grid-pagination.tsx'
+import { GridEmptyState } from './grid/grid-empty-state.tsx'
+import { GridTable } from './grid/grid-table.tsx'
+import { SortHeader } from './grid/sort-header.tsx'
 import {
-  sortArrow,
   buildSortUrl,
   buildPaginationUrl,
   buildCreateUrl,
@@ -160,13 +162,6 @@ const delBtnStyle = css({
     minWidth: '44px',
     minHeight: '44px',
   },
-})
-
-const emptyStateStyle = css({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: theme.space.md,
 })
 
 export function AppointmentsNewPage(handle: Handle<AppointmentsNewPageProps>) {
@@ -326,188 +321,162 @@ export function AppointmentsNewPage(handle: Handle<AppointmentsNewPageProps>) {
 
         <div mix={[table.wrap, table.mobileCards]} data-appointments-table="true">
           {rows.length === 0 ? (
-            <div mix={table.empty}>
-              {filter ? (
-                'Keine Termine gefunden für diese Suche.'
-              ) : (
-                <div mix={emptyStateStyle}>
-                  <span>Keine Termine vorhanden.</span>
-                  <a
-                    href={buildCreateUrl(
+            <GridEmptyState
+              message={
+                filter ? 'Keine Termine gefunden für diese Suche.' : 'Keine Termine vorhanden.'
+              }
+            >
+              {filter ? null : (
+                <a
+                  href={buildCreateUrl(
+                    BASE,
+                    offset,
+                    sortColumn,
+                    sortDirection,
+                    filter,
+                    period,
+                    status,
+                  )}
+                  data-rmx-target={frames.appointmentsNewContent}
+                  mix={[table.linkPlain, buttonLink({ tone: 'primary' }), mobileTouchTargetStyle]}
+                >
+                  <Glyph name="add" width={14} height={14} /> Ersten Termin anlegen
+                </a>
+              )}
+            </GridEmptyState>
+          ) : (
+            <GridTable
+              caption="Terminliste"
+              columns={[{}, {}, {}, {}, { mix: css({ width: '45px' }) }]}
+              head={
+                <>
+                  <SortHeader
+                    field="a.title"
+                    label="Titel"
+                    title="Titel"
+                    mix={compactTh}
+                    href={buildSortUrl(
                       BASE,
-                      offset,
+                      'a.title',
                       sortColumn,
                       sortDirection,
+                      offset,
                       filter,
                       period,
                       status,
                     )}
-                    data-rmx-target={frames.appointmentsNewContent}
-                    mix={[table.linkPlain, buttonLink({ tone: 'primary' }), mobileTouchTargetStyle]}
-                  >
-                    <Glyph name="add" width={14} height={14} /> Ersten Termin anlegen
-                  </a>
-                </div>
-              )}
-            </div>
-          ) : (
-            <table mix={table.table}>
-              <colgroup>
-                <col />
-                <col />
-                <col />
-                <col />
-                <col mix={css({ width: '45px' })} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th mix={[table.thSortable, compactTh]} title="Titel">
-                    <a
-                      href={buildSortUrl(
-                        BASE,
-                        'a.title',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        period,
-                        status,
-                      )}
-                      data-rmx-target={frames.appointmentsNewContent}
-                      mix={table.sortLink}
-                    >
-                      Titel
-                      <span
-                        mix={'a.title' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                      >
-                        {sortArrow('a.title', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
-                  <th mix={[table.thSortable, compactTh]} title="Ressource">
-                    <a
-                      href={buildSortUrl(
-                        BASE,
-                        'r.description',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        period,
-                        status,
-                      )}
-                      data-rmx-target={frames.appointmentsNewContent}
-                      mix={table.sortLink}
-                    >
-                      Ressource
-                      <span
-                        mix={
-                          'r.description' === sortColumn ? table.sortArrowActive : table.sortArrow
-                        }
-                      >
-                        {sortArrow('r.description', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
-                  <th mix={[table.thSortable, compactTh]} title="Datum">
-                    <a
-                      href={buildSortUrl(
-                        BASE,
-                        'a.date',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        period,
-                        status,
-                      )}
-                      data-rmx-target={frames.appointmentsNewContent}
-                      mix={table.sortLink}
-                    >
-                      Datum
-                      <span mix={'a.date' === sortColumn ? table.sortArrowActive : table.sortArrow}>
-                        {sortArrow('a.date', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
-                  <th mix={[table.thSortable, compactTh]} title="Zeit">
-                    <a
-                      href={buildSortUrl(
-                        BASE,
-                        'a.during',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        period,
-                        status,
-                      )}
-                      data-rmx-target={frames.appointmentsNewContent}
-                      mix={table.sortLink}
-                    >
-                      Zeit
-                      <span
-                        mix={'a.during' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                      >
-                        {sortArrow('a.during', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
+                    activeField={sortColumn}
+                    direction={sortDirection}
+                    frameTarget={frames.appointmentsNewContent}
+                  />
+                  <SortHeader
+                    field="r.description"
+                    label="Ressource"
+                    title="Ressource"
+                    mix={compactTh}
+                    href={buildSortUrl(
+                      BASE,
+                      'r.description',
+                      sortColumn,
+                      sortDirection,
+                      offset,
+                      filter,
+                      period,
+                      status,
+                    )}
+                    activeField={sortColumn}
+                    direction={sortDirection}
+                    frameTarget={frames.appointmentsNewContent}
+                  />
+                  <SortHeader
+                    field="a.date"
+                    label="Datum"
+                    title="Datum"
+                    mix={compactTh}
+                    href={buildSortUrl(
+                      BASE,
+                      'a.date',
+                      sortColumn,
+                      sortDirection,
+                      offset,
+                      filter,
+                      period,
+                      status,
+                    )}
+                    activeField={sortColumn}
+                    direction={sortDirection}
+                    frameTarget={frames.appointmentsNewContent}
+                  />
+                  <SortHeader
+                    field="a.during"
+                    label="Zeit"
+                    title="Zeit"
+                    mix={compactTh}
+                    href={buildSortUrl(
+                      BASE,
+                      'a.during',
+                      sortColumn,
+                      sortDirection,
+                      offset,
+                      filter,
+                      period,
+                      status,
+                    )}
+                    activeField={sortColumn}
+                    direction={sortDirection}
+                    frameTarget={frames.appointmentsNewContent}
+                  />
                   <th mix={[table.th, compactTh, css({ textAlign: 'right' })]}>Löschen</th>
+                </>
+              }
+            >
+              {rows.map((row) => (
+                <tr key={row.id} mix={table.row} data-row-id={row.id}>
+                  <td mix={[table.td, compactTd]} title={row.title} data-label="Titel">
+                    {row.title}
+                  </td>
+                  <td
+                    mix={[table.td, compactTd]}
+                    title={row.resource_name ?? row.resource_description ?? ''}
+                    data-label="Ressource"
+                  >
+                    {row.resource_name ?? row.resource_description ?? '\u2014'}
+                  </td>
+                  <td
+                    mix={[table.td, compactTd]}
+                    title={formatDateDE(Number(row.date))}
+                    data-label="Datum"
+                  >
+                    {formatDateDE(Number(row.date))}
+                  </td>
+                  <td mix={[table.td, compactTd]} title={row.during} data-label="Zeit">
+                    {formatDuring(row.during)}
+                  </td>
+                  <td mix={[table.td, compactTd, css({ textAlign: 'right' })]} data-label="Löschen">
+                    {row.blocked ? (
+                      <span
+                        mix={lockedIconStyle}
+                        title="Nicht löschbar — weniger als 24 Stunden bis zum Beginn"
+                        role="img"
+                        aria-label="Nicht löschbar — weniger als 24 Stunden bis zum Beginn"
+                      >
+                        {'\u2014'}
+                      </span>
+                    ) : (
+                      <a
+                        href={`${BASE}?deleting=${row.id}&offset=${offset}&sort=${sortColumn}&order=${sortDirection}${filter ? '&filter=' + encodeURIComponent(filter) : ''}${period ? '&period=' + encodeURIComponent(period) : ''}${status ? '&status=' + encodeURIComponent(status) : ''}`}
+                        data-rmx-target={frames.appointmentsNewContent}
+                        mix={delBtnStyle}
+                        title="Löschen"
+                        aria-label="Termin löschen"
+                      >
+                        <Glyph name="close" width={14} height={14} />
+                      </a>
+                    )}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id} mix={table.row} data-row-id={row.id}>
-                    <td mix={[table.td, compactTd]} title={row.title} data-label="Titel">
-                      {row.title}
-                    </td>
-                    <td
-                      mix={[table.td, compactTd]}
-                      title={row.resource_name ?? row.resource_description ?? ''}
-                      data-label="Ressource"
-                    >
-                      {row.resource_name ?? row.resource_description ?? '\u2014'}
-                    </td>
-                    <td
-                      mix={[table.td, compactTd]}
-                      title={formatDateDE(Number(row.date))}
-                      data-label="Datum"
-                    >
-                      {formatDateDE(Number(row.date))}
-                    </td>
-                    <td mix={[table.td, compactTd]} title={row.during} data-label="Zeit">
-                      {formatDuring(row.during)}
-                    </td>
-                    <td
-                      mix={[table.td, compactTd, css({ textAlign: 'right' })]}
-                      data-label="Löschen"
-                    >
-                      {row.blocked ? (
-                        <span
-                          mix={lockedIconStyle}
-                          title="Nicht löschbar — weniger als 24 Stunden bis zum Beginn"
-                          role="img"
-                          aria-label="Nicht löschbar — weniger als 24 Stunden bis zum Beginn"
-                        >
-                          {'\u2014'}
-                        </span>
-                      ) : (
-                        <a
-                          href={`${BASE}?deleting=${row.id}&offset=${offset}&sort=${sortColumn}&order=${sortDirection}${filter ? '&filter=' + encodeURIComponent(filter) : ''}${period ? '&period=' + encodeURIComponent(period) : ''}${status ? '&status=' + encodeURIComponent(status) : ''}`}
-                          data-rmx-target={frames.appointmentsNewContent}
-                          mix={delBtnStyle}
-                          title="Löschen"
-                          aria-label="Termin löschen"
-                        >
-                          <Glyph name="close" width={14} height={14} />
-                        </a>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              ))}
+            </GridTable>
           )}
         </div>
 
