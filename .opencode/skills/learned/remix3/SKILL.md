@@ -50,6 +50,7 @@ Routes, controllers, middleware, uploads, and request-handling security. Canonic
 | CSP-blocked inline script/style or `style="…"` attribute; CSP policy shape, reporting/Trusted Types, or the route-matrix test; `returnTo` open redirect; filesystem path traversal/symlink escape | `references/security-gotchas/security-checks.md` |
 | Fixing an IDOR by scoping reads, when a write path SETs the owner column or the row id comes from client input | `references/security-gotchas/security-checks.md` |
 | Adding a Bearer-token JSON API alongside session-authenticated routes — reuse the backend logic | `references/security-gotchas/security-middleware.md` |
+| Adding or changing webhook ingestion (`/webhook`, `/app-webhook`): HMAC signing, replay window, delivery-id idempotency, unsigned 401s | `references/security-gotchas/webhook-ingestion.md` |
 
 ### Core Rules
 
