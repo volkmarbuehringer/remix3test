@@ -132,7 +132,7 @@ describe('admin grids: mobile layout', () => {
     seed?: () => Promise<void>
   }
 
-  const STACKED_GRIDS: StackedGridCase[] = [
+  let STACKED_GRIDS: StackedGridCase[] = [
     {
       label: 'lists',
       path: routes.admin.lists.index.href(),
