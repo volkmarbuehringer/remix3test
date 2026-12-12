@@ -151,6 +151,35 @@ describe('Auth Login controller', () => {
     )
   })
 
+  it('POST /login with non-existent email spends a password-check worth of time', async () => {
+    // Timing-oracle guard: the unknown-email path must not return faster than
+    // a real PBKDF2 verification (~60 ms at 600k iterations), or response time
+    // reveals whether an account exists. The API login path already does this
+    // (spendPasswordCheckTime); the browser path must match. 25 ms is a safe
+    // floor: the short-circuit bug returns in single-digit milliseconds, and a
+    // slow CI machine only makes a real hash take longer.
+    let { cookie, csrfToken } = await createCsrfSession(`${BASE}${routes.auth.login.index.href()}`)
+
+    let start = performance.now()
+    let response = await router.fetch(`${BASE}${routes.auth.login.index.href()}`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: new URLSearchParams({
+        email: `timing-oracle-${Date.now()}@test.com`,
+        password: 'somepassword',
+        _csrf: csrfToken,
+      }),
+      redirect: 'manual',
+    })
+    let elapsed = performance.now() - start
+
+    assert.equal(response.status, 401)
+    assert.ok(
+      elapsed >= 25,
+      `unknown-email login short-circuited the password hash (took ${elapsed.toFixed(1)} ms)`,
+    )
+  })
+
   // -----------------------------------------------------------------------
   // POST /login — empty/validation edge cases
   // -----------------------------------------------------------------------

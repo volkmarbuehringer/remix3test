@@ -24,14 +24,56 @@ describe('webhook-requests', () => {
   })
 
   it('insertWebhookRequest inserts a row without throwing', async () => {
-    await insertWebhookRequest(db, {
+    let inserted = await insertWebhookRequest(db, {
       payload: JSON.stringify({ key: 'val' }),
       headers: JSON.stringify({ 'content-type': 'application/json' }),
       sourceIp: 'test-source',
       now: Date.now(),
     })
+    assert.equal(inserted.duplicate, false)
     let result = await pool.query("SELECT id FROM webhook_requests WHERE source_ip = 'test-source'")
     assert.equal(result.rows.length, 1)
+    assert.equal(result.rows[0].id, inserted.id)
+  })
+
+  it('insertWebhookRequest resolves a repeated delivery id to the original row', async () => {
+    let deliveryId = `test-dedupe-${Date.now()}`
+    let data = {
+      payload: JSON.stringify({ key: 'val' }),
+      headers: '{}',
+      sourceIp: 'test-source',
+      now: Date.now(),
+      deliveryId,
+    }
+    let first = await insertWebhookRequest(db, data)
+    assert.equal(first.duplicate, false)
+
+    let second = await insertWebhookRequest(db, {
+      ...data,
+      payload: JSON.stringify({ key: 'retry' }),
+    })
+    assert.equal(second.duplicate, true)
+    assert.equal(second.id, first.id)
+
+    let result = await pool.query(
+      'SELECT COUNT(*)::int AS n FROM webhook_requests WHERE delivery_id = $1',
+      [deliveryId],
+    )
+    assert.equal(result.rows[0].n, 1)
+  })
+
+  it('insertWebhookRequest allows multiple rows without a delivery id', async () => {
+    let data = {
+      payload: '{}',
+      headers: '{}',
+      sourceIp: 'test-source',
+      now: Date.now(),
+    }
+    let first = await insertWebhookRequest(db, data)
+    let second = await insertWebhookRequest(db, data)
+    assert.notEqual(first.id, second.id)
+    assert.equal(first.duplicate, false)
+    assert.equal(second.duplicate, false)
   })
 
   it('getWebhookRequest returns row for existing id', async () => {

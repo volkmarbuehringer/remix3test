@@ -1,8 +1,32 @@
+import { createHmac, randomUUID } from 'node:crypto'
 import { createSession } from 'remix/session'
 import { SetCookie } from 'remix/headers'
 import { serializeSessionCookie, sessionStorage } from '../app/middleware/session.ts'
 import { db } from '../app/db.ts'
 import { router } from '../app/test-router.ts'
+
+/**
+ * Build the webhook ingestion signature headers independently of the app's
+ * signing helper: HMAC-SHA256 over `${timestamp}.${rawBody}`, millisecond
+ * timestamp (Date.now()), and a unique delivery id. Tests use this so a bug in
+ * the app's own signer cannot mask itself by signing and verifying with the
+ * same code.
+ */
+export function signedWebhookHeaders(
+  rawBody: string,
+  secret: string,
+  overrides?: { timestamp?: string; deliveryId?: string; signature?: string },
+): Record<string, string> {
+  let timestamp = overrides?.timestamp ?? String(Date.now())
+  let signature =
+    overrides?.signature ??
+    `sha256=${createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex')}`
+  return {
+    'X-Webhook-Timestamp': timestamp,
+    'X-Webhook-Signature': signature,
+    'X-Webhook-Delivery-Id': overrides?.deliveryId ?? `test-delivery-${randomUUID()}`,
+  }
+}
 
 /**
  * Generate a CSRF token matching the format used by remix/csrf-middleware.

@@ -17,14 +17,31 @@ describe('app-webhook', () => {
   })
 
   it('insertAppWebhookRequest inserts a row and returns its id', async () => {
-    let id = await insertAppWebhookRequest(db, {
+    let inserted = await insertAppWebhookRequest(db, {
       serialized: JSON.stringify({ event: 'test' }),
       headers: JSON.stringify({ 'content-type': 'application/json' }),
       sourceIp: 'test-app-webhook',
       now: Date.now(),
     })
-    assert.ok(typeof id === 'string')
-    assert.ok(id.length > 0)
+    assert.ok(typeof inserted.id === 'string')
+    assert.ok(inserted.id.length > 0)
+    assert.equal(inserted.duplicate, false)
+  })
+
+  it('insertAppWebhookRequest resolves a repeated delivery id to the original row', async () => {
+    let deliveryId = `test-app-dedupe-${Date.now()}`
+    let data = {
+      serialized: JSON.stringify({ event: 'test' }),
+      headers: '{}',
+      sourceIp: 'test-app-webhook',
+      now: Date.now(),
+      deliveryId,
+    }
+    let first = await insertAppWebhookRequest(db, data)
+    let second = await insertAppWebhookRequest(db, data)
+    assert.equal(first.duplicate, false)
+    assert.equal(second.duplicate, true)
+    assert.equal(second.id, first.id)
   })
 
   it('updateHermesStatus updates the status for an existing row', async () => {

@@ -8,6 +8,7 @@ import * as assert from 'remix/assert'
 
 import { db, initializeAppDatabase, migrationsJournalTable } from './db.ts'
 import { hashToken } from './utils/api-token.ts'
+import { isUniqueViolation } from './utils/db-errors.ts'
 
 const MIGRATIONS_DIR = path.join(import.meta.dirname, '../db/migrations')
 
@@ -279,6 +280,100 @@ describe('app database migrations', () => {
         assert.equal(rerun.verification_token, hashToken(rawVerify))
         assert.equal(rerun.password_reset_token, hashToken(rawReset))
 
+        throw new Rollback()
+      })
+    } catch (error) {
+      if (!(error instanceof Rollback)) throw error
+    }
+  })
+
+  // -------------------------------------------------------------------------
+  // WP3 (2026-12-12 architecture re-review): webhook delivery-id idempotency
+  // and the whitelisted-sort indexes. Index existence alone is not proof the
+  // planner can use them, so the sort test also EXPLAINs the grid queries with
+  // seq scans disabled inside a rolled-back transaction.
+  // -------------------------------------------------------------------------
+
+  it('enforces unique webhook delivery ids while allowing NULL duplicates', async () => {
+    let deliveryId = `test-migration-delivery-${Date.now()}`
+    class Rollback extends Error {}
+
+    try {
+      await db.transaction(async (tx) => {
+        await tx.exec(
+          `INSERT INTO webhook_requests (payload, headers, source_ip, created_at, delivery_id)
+           VALUES ('{}'::jsonb, '{}'::jsonb, 'test-migration', $1, $2)`,
+          [Date.now(), deliveryId],
+        )
+
+        await assert.rejects(
+          () =>
+            tx.exec(
+              `INSERT INTO webhook_requests (payload, headers, source_ip, created_at, delivery_id)
+               VALUES ('{}'::jsonb, '{}'::jsonb, 'test-migration', $1, $2)`,
+              [Date.now(), deliveryId],
+            ),
+          (error: unknown) => isUniqueViolation(error),
+          'a repeated delivery id must violate the unique index',
+        )
+
+        // The index is partial: rows without a delivery id (legacy senders,
+        // admin composer) must not collide with each other.
+        await tx.exec(
+          `INSERT INTO webhook_requests (payload, headers, source_ip, created_at)
+           VALUES ('{}'::jsonb, '{}'::jsonb, 'test-migration', $1),
+                  ('{}'::jsonb, '{}'::jsonb, 'test-migration', $1)`,
+          [Date.now()],
+        )
+
+        throw new Rollback()
+      })
+    } catch (error) {
+      if (!(error instanceof Rollback)) throw error
+    }
+  })
+
+  it('creates usable indexes for every whitelisted admin grid sort', async () => {
+    let indexes = [
+      'users_name_idx',
+      'users_email_idx',
+      'users_role_idx',
+      'users_created_at_idx',
+      'users_disabled_at_idx',
+      'uploads_filename_idx',
+      'uploads_mime_type_idx',
+      'uploads_size_idx',
+      'webhook_requests_hermes_status_idx',
+    ]
+    for (let name of indexes) {
+      let result = (await db.exec(`SELECT to_regclass($1) AS oid`, [name])) as {
+        rows: Array<{ oid: string | null }>
+      }
+      assert.ok(result.rows[0]?.oid != null, `index ${name} must exist`)
+    }
+
+    class Rollback extends Error {}
+    try {
+      await db.transaction(async (tx) => {
+        // Force the planner off seq scans so the EXPLAIN proves the new index
+        // is usable for the grid's ORDER BY, not merely present.
+        await tx.exec('SET LOCAL enable_seqscan = off')
+        let plans: Array<[string, string]> = [
+          ['SELECT id FROM users ORDER BY name LIMIT 15', 'users_name_idx'],
+          ['SELECT id FROM users ORDER BY created_at DESC LIMIT 15', 'users_created_at_idx'],
+          ['SELECT id FROM uploads ORDER BY size DESC LIMIT 15', 'uploads_size_idx'],
+          [
+            'SELECT id FROM webhook_requests ORDER BY hermes_status LIMIT 15',
+            'webhook_requests_hermes_status_idx',
+          ],
+        ]
+        for (let [query, indexName] of plans) {
+          let explain = (await tx.exec(`EXPLAIN ${query}`)) as {
+            rows: Array<{ 'QUERY PLAN': string }>
+          }
+          let plan = explain.rows.map((row) => row['QUERY PLAN']).join('\n')
+          assert.ok(plan.includes(indexName), `plan for "${query}" must use ${indexName}:\n${plan}`)
+        }
         throw new Rollback()
       })
     } catch (error) {

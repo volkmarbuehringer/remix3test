@@ -8,6 +8,7 @@ import { initializeAppDatabase, db } from '../../db.ts'
 import { pool } from '../../../test/pool.ts'
 import { generateApiToken, hashToken, computeTokenExpiry } from '../../utils/api-token.ts'
 import { users } from '../../data/schema.ts'
+import { signedWebhookHeaders } from '../../../test/utils.ts'
 
 const BASE = 'https://remix.run'
 let authToken: string
@@ -15,6 +16,7 @@ let cleanupIds: string[] = []
 
 describe('App-Webhook controller', () => {
   let hermesServer: ReturnType<typeof createServer>
+  let hermesHits = 0
 
   before(async () => {
     await initializeAppDatabase()
@@ -34,6 +36,7 @@ describe('App-Webhook controller', () => {
 
     await new Promise<void>((resolve) => {
       hermesServer = createServer((_req, res) => {
+        hermesHits++
         res.writeHead(202, { 'Content-Type': 'application/json' })
         res.end(JSON.stringify({ status: 'accepted', delivery_id: 'test-delivery-1' }))
       })
@@ -251,5 +254,79 @@ describe('App-Webhook controller', () => {
     )
     assert.equal(rows[0]?.hermes_status, 'aborted', 'a disconnect must not be recorded as error')
     if (rows[0]?.id) cleanupIds.push(rows[0].id)
+  })
+
+  // ---------------------------------------------------------------------------
+  // HMAC signature + delivery-id idempotency (opt-in via WEBHOOK_SIGNING_SECRET)
+  // ---------------------------------------------------------------------------
+  describe('with WEBHOOK_SIGNING_SECRET set', () => {
+    const SECRET = 'test-app-webhook-signing-secret'
+    let previousSecret: string | undefined
+
+    before(() => {
+      previousSecret = process.env.WEBHOOK_SIGNING_SECRET
+      process.env.WEBHOOK_SIGNING_SECRET = SECRET
+    })
+
+    after(() => {
+      if (previousSecret === undefined) delete process.env.WEBHOOK_SIGNING_SECRET
+      else process.env.WEBHOOK_SIGNING_SECRET = previousSecret
+    })
+
+    function post(body: string, headers: Record<string, string> = {}) {
+      return router.fetch(`${BASE}${system.appWebhook.href()}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+          ...headers,
+        },
+        body,
+      })
+    }
+
+    it('rejects an unsigned request even with a valid bearer token', async () => {
+      let response = await post(JSON.stringify({ event: 'unsigned' }))
+      assert.equal(response.status, 401)
+    })
+
+    it('accepts a signed request and forwards to Hermes once', async () => {
+      let body = JSON.stringify({ event: 'signed-app' })
+      let deliveryId = `test-app-signed-${Date.now()}`
+      let before = hermesHits
+      let response = await post(body, signedWebhookHeaders(body, SECRET, { deliveryId }))
+      assert.equal(response.status, 200)
+      let json = await response.json()
+      cleanupIds.push(json.id)
+      assert.equal(hermesHits, before + 1, 'a fresh delivery must forward to Hermes exactly once')
+    })
+
+    it('does not re-forward a replayed delivery to Hermes', async () => {
+      let body = JSON.stringify({ event: 'replay-app' })
+      let deliveryId = `test-app-replay-${Date.now()}`
+      let headers = signedWebhookHeaders(body, SECRET, { deliveryId })
+
+      let first = await post(body, headers)
+      assert.equal(first.status, 200)
+      let firstJson = await first.json()
+      cleanupIds.push(firstJson.id)
+      let hitsAfterFirst = hermesHits
+
+      // A retry may re-sign a different body under the same delivery id; the
+      // stored original payload must win and Hermes must not be called again.
+      let retryBody = JSON.stringify({ event: 'replay-app', extra: 'retry' })
+      let retryHeaders = signedWebhookHeaders(retryBody, SECRET, { deliveryId })
+      let second = await post(retryBody, retryHeaders)
+      assert.equal(second.status, 200)
+      let secondJson = await second.json()
+      assert.equal(secondJson.id, firstJson.id)
+      assert.equal(secondJson.duplicate, true)
+      assert.deepEqual(
+        secondJson.payload,
+        { event: 'replay-app' },
+        'a replay must return the stored original payload',
+      )
+      assert.equal(hermesHits, hitsAfterFirst, 'a replay must not re-forward to Hermes')
+    })
   })
 })
