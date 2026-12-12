@@ -6,10 +6,12 @@ import { routes } from '../routes.ts'
 import { getSelfFrameTarget } from '../utils/frame-target.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 import { table } from './mixins/admin-table.ts'
-import { sortArrow, sortRule } from './mixins/admin-urls.ts'
 import type { Report1Row, Report1UserOption } from '../data/report1.ts'
 import { Report1FilterAutoSubmit } from './report1-filter-autosubmit.browser.tsx'
 import { GridPagination } from './grid-pagination.tsx'
+import { GridEmptyState } from './grid/grid-empty-state.tsx'
+import { GridTable } from './grid/grid-table.tsx'
+import { SortHeader } from './grid/sort-header.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
 
 const REPORT_COLUMNS: [field: string, label: string, hint?: string][] = [
@@ -149,6 +151,11 @@ function fmtHours(min: number | null): string {
   })
 }
 
+/**
+ * Page-owned filter bar: the period/user selects and the "Filtern" submit
+ * semantics differ from GridFilterBar's text-search "Suchen" contract (pinned
+ * by report1-index.test.ts), so only the table/header primitives are shared.
+ */
 function Report1FilterBar(state: Report1ViewState, users: Report1UserOption[]): RemixNode {
   return (
     <form
@@ -221,17 +228,27 @@ function Report1FilterBar(state: Report1ViewState, users: Report1UserOption[]): 
 function Report1Table(state: Report1ViewState, rows: Report1Row[]): RemixNode {
   return (
     <div mix={[table.wrap, table.mobileCards]}>
-      <table mix={table.table}>
-        <thead>
-          <tr>
-            {REPORT_COLUMNS.map(([field, label, hint]) => (
-              <th
-                key={field}
-                scope="col"
-                aria-sort={sortRule(field, state.sortColumn, state.sortDirection)}
-                mix={table.thSortable}
-              >
-                <a
+      {rows.length === 0 ? (
+        <GridEmptyState message="Keine Termine in diesem Zeitraum." />
+      ) : (
+        <GridTable
+          caption="Monatsauswertung"
+          columns={REPORT_COLUMNS.map(() => ({}))}
+          head={
+            <>
+              {REPORT_COLUMNS.map(([field, label, hint]) => (
+                <SortHeader
+                  key={field}
+                  field={field}
+                  label={
+                    hint ? (
+                      <abbr title={hint} mix={table.sortAbbr}>
+                        {label}
+                      </abbr>
+                    ) : (
+                      label
+                    )
+                  }
                   href={buildUrl({
                     sort: field,
                     order:
@@ -247,65 +264,46 @@ function Report1Table(state: Report1ViewState, rows: Report1Row[]): RemixNode {
                       state.selectedUserId !== undefined ? String(state.selectedUserId) : undefined,
                     filter: state.filter || undefined,
                   })}
-                  mix={table.sortLink}
+                  activeField={state.sortColumn}
+                  direction={state.sortDirection}
+                />
+              ))}
+            </>
+          }
+        >
+          {rows.map((row) => (
+            <tr key={row.user_id} mix={table.row}>
+              <td mix={table.td} data-label="Name">
+                <a
+                  href={buildUserAppointmentsUrl(row.user_email)}
+                  mix={userLink}
+                  title={`Termine von ${row.user_name} anzeigen`}
                 >
-                  {hint ? (
-                    <abbr title={hint} mix={table.sortAbbr}>
-                      {label}
-                    </abbr>
-                  ) : (
-                    label
-                  )}
-                  <span mix={field === state.sortColumn ? table.sortArrowActive : table.sortArrow}>
-                    {sortArrow(field, state.sortColumn, state.sortDirection)}
+                  <span mix={table.cellStack}>
+                    <span mix={table.cellTitle}>{row.user_name}</span>
+                    <span mix={table.cellMeta}>{row.user_email}</span>
                   </span>
                 </a>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
-            <tr>
-              <td colspan={6} mix={table.empty}>
-                Keine Termine in diesem Zeitraum.
+              </td>
+              <td mix={table.td} data-label="Anzahl">
+                {row.appointment_count}
+              </td>
+              <td mix={table.td} data-label="Erster Termin">
+                {fmtDate(row.min_date)}
+              </td>
+              <td mix={table.td} data-label="Letzter Termin">
+                {fmtDate(row.max_date)}
+              </td>
+              <td mix={table.td} data-label="Std. gesamt">
+                {fmtHours(row.total_min)}
+              </td>
+              <td mix={table.td} data-label="Ø Std./Termin">
+                {fmtHours(row.avg_min)}
               </td>
             </tr>
-          ) : (
-            rows.map((row) => (
-              <tr key={row.user_id} mix={table.row}>
-                <td mix={table.td} data-label="Name">
-                  <a
-                    href={buildUserAppointmentsUrl(row.user_email)}
-                    mix={userLink}
-                    title={`Termine von ${row.user_name} anzeigen`}
-                  >
-                    <span mix={table.cellStack}>
-                      <span mix={table.cellTitle}>{row.user_name}</span>
-                      <span mix={table.cellMeta}>{row.user_email}</span>
-                    </span>
-                  </a>
-                </td>
-                <td mix={table.td} data-label="Anzahl">
-                  {row.appointment_count}
-                </td>
-                <td mix={table.td} data-label="Erster Termin">
-                  {fmtDate(row.min_date)}
-                </td>
-                <td mix={table.td} data-label="Letzter Termin">
-                  {fmtDate(row.max_date)}
-                </td>
-                <td mix={table.td} data-label="Std. gesamt">
-                  {fmtHours(row.total_min)}
-                </td>
-                <td mix={table.td} data-label="Ø Std./Termin">
-                  {fmtHours(row.avg_min)}
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+          ))}
+        </GridTable>
+      )}
     </div>
   )
 }
