@@ -369,7 +369,7 @@ export function readAnalysisExpectation(root: string): AnalysisExpectation {
   return { tag, source, versions, releaseRefs }
 }
 
-export function analyzeAnalysisDoc(doc: string): AnalysisClaim {
+function analyzeAnalysisDoc(doc: string): AnalysisClaim {
   let claim: AnalysisClaim = {
     tag: undefined,
     source: undefined,

@@ -3,7 +3,7 @@ import type { Handle, MixValue, RemixNode } from 'remix/component'
 import { table } from '../mixins/admin-table.ts'
 import { sortArrow, sortRule } from '../mixins/admin-urls.ts'
 
-export interface SortHeaderProps {
+interface SortHeaderProps {
   /** Sortable column key used by `aria-sort` and the arrow state. */
   field: string
   label: RemixNode

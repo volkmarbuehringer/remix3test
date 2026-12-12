@@ -83,7 +83,7 @@ export function PageSizeControl(handle: Handle<PageSizeControlProps>) {
   }
 }
 
-export interface PageSizeSelectProps {
+interface PageSizeSelectProps {
   /** Unique DOM id for the control (one control per page). */
   id: string
   /** Effective page size currently used to render the grid. */
@@ -116,7 +116,7 @@ export function PageSizeSelect(handle: Handle<PageSizeSelectProps>) {
   }
 }
 
-export interface PageSizeCustomInputProps {
+interface PageSizeCustomInputProps {
   /** Unique DOM id for the control (one control per page). */
   id: string
 }

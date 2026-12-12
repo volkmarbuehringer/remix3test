@@ -18,7 +18,7 @@ interface RowMenuTarget {
   row: HTMLElement
 }
 
-export interface RowContextMenuOptions {
+interface RowContextMenuOptions {
   /** Accessible label for `menu.Context`. */
   label: string
   /** Selector for the table whose rows open the menu (event delegation target). */

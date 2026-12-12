@@ -3,7 +3,7 @@ import { css } from 'remix/component'
 
 import { theme } from '../theme/theme.ts'
 
-export interface GridEmptyStateProps {
+interface GridEmptyStateProps {
   message: RemixNode
   /** Recovery/create links below the message. */
   children?: RemixNode

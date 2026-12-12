@@ -1,6 +1,6 @@
 import { clientEntry, type Handle } from 'remix/component'
 
-export interface PageSizeCustomKeysProps {
+interface PageSizeCustomKeysProps {
   /** Preset sizes in ascending order (the same list the select offers). */
   presets: readonly number[]
   min: number

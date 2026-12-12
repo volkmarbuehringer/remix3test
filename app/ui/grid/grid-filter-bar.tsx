@@ -3,7 +3,7 @@ import type { Handle, RemixNode } from 'remix/component'
 import { table } from '../mixins/admin-table.ts'
 import { Glyph } from '../theme/glyph/glyph.tsx'
 
-export interface GridFilterBarProps {
+interface GridFilterBarProps {
   action: string
   /** Accessible name for the `<form role="search">`. */
   ariaLabel: string

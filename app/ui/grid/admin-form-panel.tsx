@@ -10,7 +10,7 @@ import { RestfulForm } from '../restful-form.tsx'
 import { Glyph } from '../theme/glyph/glyph.tsx'
 import type { GridState } from '../../utils/grid-state.ts'
 
-export interface AdminFormPanelProps {
+interface AdminFormPanelProps {
   method: 'PUT' | 'POST'
   action: string
   frameTarget?: string | undefined

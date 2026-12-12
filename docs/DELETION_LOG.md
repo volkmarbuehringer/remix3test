@@ -1,5 +1,114 @@
 # Code Deletion Log
 
+## [2026-12-12] Post-drift export hygiene & schema timestamp consolidation
+
+Post-drift audit since the 2026-11-07 pass (`01f3f62`), starting from a clean
+working tree at `5747957`. Detection: `knip` 6.55.0 (maintained `knip.json`:
+normal scan plus `--include-entry-exports`), `depcheck` 1.4.7,
+`npm run typecheck:unused`, `npx oxlint -D no-unused-vars`, and `jscpd` 4.3.0
+(`--min-tokens 70`: 431 exact clones / 6,514 duplicated lines / 3.87% across
+1,031 files). `ts-prune` remains unusable on this repo's TypeScript 7
+native-preview API. The normal knip scan, both unused-locals TypeScript targets,
+and oxlint are clean, so nothing is orphaned at file or symbol level; the drift
+is internal-only export keywords and one repeated schema lifecycle block.
+
+### Unused Exports Unexported (2 symbols)
+
+- `app/data/predicate-construction.test.ts` — `findHandBuiltPredicates`; the
+  fitness test is its only caller.
+- `scripts/remix-pin-docs.ts` — `analyzeAnalysisDoc`; called only by
+  `analyzePinDocs` in the same module.
+
+### Unused Type Exports Privatized (19 symbols; export keyword only, symbol stays live)
+
+- `app/actions/csp-reports/controller.tsx` — `CspReportFields`
+- `app/assets/frame-response.browser.tsx` — `FrameOutcome`
+- `app/assets/streams/public/support-tool-result-view.ts` — `SupportToolResultView`
+- `app/ui/agent-chat/approval-copy.ts` — `ToolApprovalCopy`
+- `app/ui/agent-chat/{approval-form,question-form,support-approval-form,support-question-form}.tsx`
+  — the four `*FormProps` interfaces
+- `app/ui/grid-pagination.tsx` — `GridPaginationProps`
+- `app/ui/grid/{admin-form-panel,grid-empty-state,grid-filter-bar,grid-table,sort-header}.tsx`
+  — the five `*Props` interfaces
+- `app/ui/lazy-frame.browser.tsx` — `LazyFrameProps`
+- `app/ui/page-size-control.tsx` — `PageSizeSelectProps`, `PageSizeCustomInputProps`
+- `app/ui/page-size-custom-keys.browser.tsx` — `PageSizeCustomKeysProps`
+- `app/ui/row-context-menu.tsx` — `RowContextMenuOptions`
+
+Every symbol is referenced only inside its defining module (whole-repo
+word-reference scan; exported component/factory signatures keep the types
+live), matching the precedent of the 2026-10-24 and 2026-10-08 passes. The
+maintained knip scan cannot flag them because they are reachable from an
+exported signature or an entry module.
+
+### Duplicate Code Consolidated
+
+- `app/data/schema.ts` — new module-private `stampTimestamps(next, operation)`
+  replaces the byte-identical `created_at`/`updated_at` `beforeWrite` block in
+  six tables: `lists`, `appointments`, `appointtypes`, `resources`,
+  `appointofferings`, and `offeringConfigs`. Behavior is unchanged: create
+  defaults both columns to one `now`, update refreshes only `updated_at`.
+  `users` (two independent `Date.now()` create stamps), `messages`/`apiTokens`
+  (`created_at` only), and `clients` (`registered` only) keep their
+  table-specific lifecycle code.
+
+### Kept Deliberately (verified, not removed)
+
+- `test/dom.ts` `nextDomMutation()` — zero importers, but the learned
+  `remix3-testing/test-harness-gotchas` reference and `docs/remix-pin-history.md`
+  document it as the retained order-sensitive wait helper (`waitForDom` was
+  retired once `t.waitFor()` landed). Removing it would invalidate those docs.
+- The remaining 15 `knip --include-entry-exports` hits are the documented
+  dynamic/runner entries: five demo defaults, `counter.demo.tsx#Counter`
+  (`clientEntry` by name), `playwright.config.ts` default, five oxlint-plugin
+  defaults (`.oxlintrc.json` `jsPlugins`), and `test/setup.ts`
+  `globalSetup`/`globalTeardown` (`remix.json` `test.setup`).
+- Unused-looking `data-*` markers were sample-audited and left: several are
+  vendor-owned (`data-popover`, `data-close-animation` from `@remix-run/ui`); the
+  rest are stable per-page test/debug hooks whose removal is churn, not cleanup.
+- Test-only `__set*` seams and the durable-chat fallback
+  (`CUSTOMER_CHAT_DURABLE=0`) remain as previously adjudicated.
+
+### Remaining (manual review — measured, deferred)
+
+- `app/data/lists.ts` merge/copy/move transaction scaffolding remains a 34–36
+  line exact-clone family (row locking, not-found/conflict mapping) across
+  `mergeListIntoList`, `copyItemsBetweenLists`, and `moveItemBetweenLists`; the
+  If-Match/error-reason behavior boundary makes this a dedicated refactor.
+- `app/ui/admin-resources-page.tsx` create/edit panels (66 lines, 420 tokens):
+  `ResourceFields` is already shared; only the panel shell and action row repeat.
+- The previously logged families — `admin-offerings-{create,edit}-page`,
+  `client/{create,edit}-page`, auth password fields, question-form ↔
+  support-question-form, lock/unlock workflows, and the admin grid headers — are
+  unchanged and still below the repo's behavior-safe merge bar.
+
+### Impact
+
+- Files deleted: 0; dependencies removed: 0
+- Exported symbols privatized: 21 (2 value/test helpers + 19 types)
+- Duplicate schema blocks removed: 6 (one shared helper added)
+- Code diff: +48 / −75 over 21 code files, excluding this log
+- Runtime behavior changed: none (timestamp logic is byte-equivalent)
+
+### Verification
+
+- `npm run typecheck` — clean (both `tsconfig.json` and `tsconfig.bun.json`)
+- `npm run typecheck:unused` — clean
+- `npm run knip` — clean; `knip --include-entry-exports` reports only the 15
+  documented dynamic/runner entries above (expected non-zero for that audit mode)
+- `depcheck` — only the known `@fission-ai/openspec` CLI-binary false positive
+  (kept; already in `knip.json` `ignoreDependencies`)
+- `npm run lint` — oxlint `--max-warnings=0` + theme conformance OK
+- `oxfmt --check` — clean on all 21 touched files
+- Targeted: 27 tests pass across `schema.test.ts`, `schema-alignment.test.ts`,
+  `predicate-construction.test.ts`, and `remix-pin-docs.test.ts`
+- Full server suite: 226 files / 392 suites / 2,509 tests — 2,507 pass /
+  1 skipped / 1 todo / 0 fail (~224 s)
+- Full browser suite: 84 files / 136 suites / 1,326 tests — all pass, 0 fail
+  (~97 s)
+- Full E2E suite: 64 files / 68 suites / 328 tests — all pass, 0 fail
+  (Chromium + Firefox, ~965 s)
+
 ## [2026-11-07] Entry-export cleanup & mobile-viewport consolidation
 
 Post-drift audit at `01f3f62`, starting from a clean working tree. Detection:

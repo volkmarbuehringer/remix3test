@@ -11,7 +11,7 @@
  * stream entry only turns the returned view into elements.
  */
 
-export type SupportToolResultView =
+type SupportToolResultView =
   | { kind: 'skip' }
   | { kind: 'pdf'; filename: string; data: string }
   | { kind: 'table'; columns: string[]; rows: Array<Record<string, unknown>> }

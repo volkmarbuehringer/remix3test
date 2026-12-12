@@ -56,7 +56,7 @@ type FrameFetchResult =
  * Kept separate from the side effects so the 4xx/5xx/401 policy is directly testable:
  * `window.location.assign` cannot be stubbed in a real browser test.
  */
-export type FrameOutcome =
+type FrameOutcome =
   /** Render the response body inside the frame. */
   | { kind: 'render' }
   /** Do nothing; a real navigation must not happen (prefetch) or already bailed. */

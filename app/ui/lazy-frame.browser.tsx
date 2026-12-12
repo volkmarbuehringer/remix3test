@@ -8,7 +8,7 @@ import {
   type RemixNode,
 } from 'remix/component'
 
-export type LazyFrameProps = {
+type LazyFrameProps = {
   src: string
   /** Named frame target, forwarded once the Frame mounts. */
   name?: string

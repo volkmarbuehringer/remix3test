@@ -39,7 +39,7 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 /** One-based line numbers of hand-built predicate literals in `source`. */
-export function findHandBuiltPredicates(source: string): number[] {
+function findHandBuiltPredicates(source: string): number[] {
   let lines: number[] = []
   for (let match of source.matchAll(HAND_BUILT_PREDICATE)) {
     lines.push(source.slice(0, match.index).split('\n').length)

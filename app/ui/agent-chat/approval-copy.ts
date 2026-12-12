@@ -5,7 +5,7 @@
  * Extracted from the customer chat stream's `showApproval` when approve/decline
  * became a real native form (vendor guide 09). Change the wording here only.
  */
-export interface ToolApprovalCopy {
+interface ToolApprovalCopy {
   title: string
   description: string
 }

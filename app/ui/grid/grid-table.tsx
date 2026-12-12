@@ -9,7 +9,7 @@ interface GridColumn {
   hiddenWhenPanel?: boolean | undefined
 }
 
-export interface GridTableProps {
+interface GridTableProps {
   /** Screen-reader caption; rendered visually hidden. */
   caption: string
   columns: GridColumn[]

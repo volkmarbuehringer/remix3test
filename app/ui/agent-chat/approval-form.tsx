@@ -6,7 +6,7 @@ import { theme } from '../theme/theme.ts'
 import { tryGetCsrfToken } from '../csrf-token-input.tsx'
 import { describeToolApproval } from './approval-copy.ts'
 
-export interface ChatApprovalFormProps {
+interface ChatApprovalFormProps {
   runId: string
   toolCallId?: string | null | undefined
   threadId?: string | null | undefined

@@ -19,6 +19,27 @@ function bigintNullable(): ColumnBuilder<number | null> {
   return c.bigint().nullable() as unknown as ColumnBuilder<number | null>
 }
 
+/**
+ * Stamp the `created_at`/`updated_at` pair shared by the timestamped tables:
+ * create defaults both to one `now`, update refreshes `updated_at`. Tables with
+ * extra normalization keep that above the call; keep this rule in one place so
+ * their create/update semantics cannot drift apart.
+ */
+function stampTimestamps(
+  next: { created_at?: number | undefined; updated_at?: number | undefined },
+  operation: 'create' | 'update',
+): void {
+  if (operation === 'create') {
+    let now = Date.now()
+    if (next.created_at === undefined) next.created_at = now
+    if (next.updated_at === undefined) next.updated_at = now
+  }
+
+  if (operation === 'update') {
+    next.updated_at = Date.now()
+  }
+}
+
 function validateAppointmentTimes(
   start_min: unknown,
   end_min: unknown,
@@ -270,15 +291,7 @@ export const lists = table({
       next.description = next.description.trim()
     }
 
-    if (operation === 'create') {
-      let now = Date.now()
-      if (next.created_at === undefined) next.created_at = now
-      if (next.updated_at === undefined) next.updated_at = now
-    }
-
-    if (operation === 'update') {
-      next.updated_at = Date.now()
-    }
+    stampTimestamps(next, operation)
 
     return { value: next }
   },
@@ -357,15 +370,7 @@ export const appointments = table({
     delete next.start_min
     delete next.end_min
 
-    if (operation === 'create') {
-      let now = Date.now()
-      if (next.created_at === undefined) next.created_at = now
-      if (next.updated_at === undefined) next.updated_at = now
-    }
-
-    if (operation === 'update') {
-      next.updated_at = Date.now()
-    }
+    stampTimestamps(next, operation)
 
     return { value: next }
   },
@@ -390,15 +395,7 @@ export const appointtypes = table({
   beforeWrite({ operation, value }) {
     let next = { ...value }
 
-    if (operation === 'create') {
-      let now = Date.now()
-      if (next.created_at === undefined) next.created_at = now
-      if (next.updated_at === undefined) next.updated_at = now
-    }
-
-    if (operation === 'update') {
-      next.updated_at = Date.now()
-    }
+    stampTimestamps(next, operation)
 
     return { value: next }
   },
@@ -430,15 +427,7 @@ export const resources = table({
       next.description = next.description.trim()
     }
 
-    if (operation === 'create') {
-      let now = Date.now()
-      if (next.created_at === undefined) next.created_at = now
-      if (next.updated_at === undefined) next.updated_at = now
-    }
-
-    if (operation === 'update') {
-      next.updated_at = Date.now()
-    }
+    stampTimestamps(next, operation)
 
     return { value: next }
   },
@@ -480,15 +469,7 @@ export const appointofferings = table({
   beforeWrite({ operation, value }) {
     let next = { ...value }
 
-    if (operation === 'create') {
-      let now = Date.now()
-      if (next.created_at === undefined) next.created_at = now
-      if (next.updated_at === undefined) next.updated_at = now
-    }
-
-    if (operation === 'update') {
-      next.updated_at = Date.now()
-    }
+    stampTimestamps(next, operation)
 
     return { value: next }
   },
@@ -513,15 +494,7 @@ export const offeringConfigs = table({
   beforeWrite({ operation, value }) {
     let next = { ...value }
 
-    if (operation === 'create') {
-      let now = Date.now()
-      if (next.created_at === undefined) next.created_at = now
-      if (next.updated_at === undefined) next.updated_at = now
-    }
-
-    if (operation === 'update') {
-      next.updated_at = Date.now()
-    }
+    stampTimestamps(next, operation)
 
     return { value: next }
   },

@@ -5,7 +5,7 @@ import { routes } from '../../routes.ts'
 import { theme } from '../theme/theme.ts'
 import { tryGetCsrfToken } from '../csrf-token-input.tsx'
 
-export interface SupportApprovalFormProps {
+interface SupportApprovalFormProps {
   runId: string
   toolCallId?: string | null | undefined
   threadId?: string | null | undefined

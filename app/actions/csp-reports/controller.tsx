@@ -49,7 +49,7 @@ export function resetCspReportState(): void {
   })
 }
 
-export interface CspReportFields {
+interface CspReportFields {
   disposition?: string | undefined
   directive?: string | undefined
   blocked?: string | undefined

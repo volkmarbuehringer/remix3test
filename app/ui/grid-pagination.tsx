@@ -50,7 +50,7 @@ interface GridPaginationPageWindowProps {
  * node tree.
  */
 
-export interface GridPaginationProps {
+interface GridPaginationProps {
   /** Left-hand summary. */
   info?: RemixNode
   /** Mirror `info` into the shell live region (`data-pagination-info`). */
