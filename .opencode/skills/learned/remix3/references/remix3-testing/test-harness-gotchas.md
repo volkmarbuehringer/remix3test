@@ -2,7 +2,7 @@
 
 **Source:** consolidated from `remix3-playwright-sse-networkidle-hang`, `chromium-window-location-reload-unforgeable`, `select-change-events`, `static-element-waitfor-content-not-existence`, `mock-http-external-service-dynamic-port`, `playwright-capture-swallowed-exception-stack`, `remix-test-coverage-flag-forwarding`, `home-nav-hydration-e2e-flake`
 
-**Extracted:** 2026-06-23 … 2026-11-09
+**Extracted:** 2026-06-23 … 2026-12-12
 **Revalidated:** 2026-11-25 against preview release `v0.0.20261125-main-24311e52` / source `24311e52` (added the unref'd `AbortSignal.timeout()` worker-exit gotcha); previously 2026-11-13 at `v0.20261113.33720-main-5af14d52` / source `5af14d52` (`@remix-run/test` 1.1.0 adds `t.waitFor()` and property/accessor mocking; `mockImplementationOnce(impl, onCall?)` still indexes by absolute call number).
 **Context:** Cross-cutting failures in this app's `remix test` browser/e2e suites. For Remix-specific wiring see `test-suite-isolation.md` and `browser-test-authoring.md`.
 
@@ -171,6 +171,15 @@ elapsed duration. This repo's app-side surfaces:
   `data-page-size-keys-ready` (`page-size-*.browser.tsx`). Wait for the marker, then
   interact once; do not retry a click on a fixed interval. After a frame reload that
   replaces the marker's element, wait for it again.
+  - **Reuse the existing marker, and place it on an element that exists in every state.**
+    Before adding a `data-*-ready`, grep the app surface for one that already fires there
+    (`data-lists-ready` is on the lists card root, so it is present for empty and new
+    lists too). A marker on a conditional container — the item list only renders once
+    `items.length > 0` — never appears for the empty state and hangs the wait. In a
+    typing helper, wait for the marker with `state: 'attached'`, then type, then assert
+    the settled value with a 5 s bound; a value that still fails to settle is a real
+    regression, not a hydration flake (`typeInto` in `lists-client-edit` /
+    `lists-client-nav` e2e).
 - **Server writes:** wait for the mutation response (`page.waitForResponse` matching the
   method/path, or `postData().includes(marker)`) and then read the database once. Polling
   a DB row with `waitForTimeout` hides which request actually committed it.
