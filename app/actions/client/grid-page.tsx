@@ -11,14 +11,15 @@ import { RestfulForm } from '../../ui/restful-form.tsx'
 import { GridStateHiddenInputs } from '../../ui/grid-state-hidden.tsx'
 import { table } from '../../ui/mixins/admin-table.ts'
 import {
-  sortArrow,
-  sortRule,
   buildSortUrl,
   buildPaginationUrl,
   buildCreateUrl,
   buildEditUrl,
   buildFilterParams,
 } from '../../ui/mixins/admin-urls.ts'
+import { GridEmptyState } from '../../ui/grid/grid-empty-state.tsx'
+import { GridTable } from '../../ui/grid/grid-table.tsx'
+import { SortHeader } from '../../ui/grid/sort-header.tsx'
 import { GridStateScript } from '../../ui/grid-state-script.tsx'
 import { gridPagination } from '../../ui/grid-pagination.tsx'
 import { dataGridFill, dataGridWrap } from '../../ui/mixins/data-grid.ts'
@@ -227,34 +228,50 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
         {/* Table */}
         {rows.length === 0 ? (
           <div mix={table.wrap}>
-            <div mix={table.empty}>
-              {filter ? 'Keine Kunden für diese Suche gefunden.' : 'Keine Kunden vorhanden.'}
-            </div>
+            <GridEmptyState
+              message={
+                filter ? 'Keine Kunden für diese Suche gefunden.' : 'Keine Kunden vorhanden.'
+              }
+            />
           </div>
         ) : (
           <div
             mix={[table.wrap, table.mobileCards, dataGridWrap]}
             data-grid-scroll="true"
             data-clients-table-wrap="true"
+            data-clients-table="true"
           >
-            <table mix={table.table} data-clients-table="true">
-              <colgroup>
-                <col mix={css({ width: '60px' })} />
-                <col />
-                <col />
-                <col mix={css({ width: '90px' })} />
-                <col mix={css({ width: '100px' })} />
-                <col mix={css({ width: '110px' })} />
-                <col mix={[css({ width: '120px' }), table.floatingActionsCol]} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th mix={table.thSortable} aria-sort={sortRule('id', sortCol, sortOrder)}>
-                    <a
+            <GridTable
+              caption="Kundenliste"
+              columns={[
+                { mix: css({ width: '60px' }) },
+                {},
+                {},
+                { mix: css({ width: '90px' }) },
+                { mix: css({ width: '100px' }) },
+                { mix: css({ width: '110px' }) },
+                { mix: [css({ width: '120px' }), table.floatingActionsCol] },
+              ]}
+              head={
+                <>
+                  {(
+                    [
+                      ['id', 'ID'],
+                      ['name', 'Name'],
+                      ['email', 'E-Mail'],
+                      ['role', 'Rolle'],
+                      ['status', 'Status'],
+                      ['registered', 'Registriert'],
+                    ] as const
+                  ).map(([field, label]) => (
+                    <SortHeader
+                      key={field}
+                      field={field}
+                      label={label}
                       href={preservePanel(
                         buildSortUrl(
                           ADMIN_BASE,
-                          'id',
+                          field,
                           sortCol,
                           sortOrder,
                           offset,
@@ -263,273 +280,153 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                           statusFilter,
                         ),
                       )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      ID
-                      <span mix={'id' === sortCol ? table.sortArrowActive : table.sortArrow}>
-                        {sortArrow('id', sortCol, sortOrder)}
-                      </span>
-                    </a>
-                  </th>
-                  <th mix={table.thSortable} aria-sort={sortRule('name', sortCol, sortOrder)}>
-                    <a
-                      href={preservePanel(
-                        buildSortUrl(
-                          ADMIN_BASE,
-                          'name',
-                          sortCol,
-                          sortOrder,
-                          offset,
-                          filter,
-                          undefined,
-                          statusFilter,
-                        ),
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      Name
-                      <span mix={'name' === sortCol ? table.sortArrowActive : table.sortArrow}>
-                        {sortArrow('name', sortCol, sortOrder)}
-                      </span>
-                    </a>
-                  </th>
-                  <th mix={table.thSortable} aria-sort={sortRule('email', sortCol, sortOrder)}>
-                    <a
-                      href={preservePanel(
-                        buildSortUrl(
-                          ADMIN_BASE,
-                          'email',
-                          sortCol,
-                          sortOrder,
-                          offset,
-                          filter,
-                          undefined,
-                          statusFilter,
-                        ),
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      E-Mail
-                      <span mix={'email' === sortCol ? table.sortArrowActive : table.sortArrow}>
-                        {sortArrow('email', sortCol, sortOrder)}
-                      </span>
-                    </a>
-                  </th>
-                  <th mix={table.thSortable} aria-sort={sortRule('role', sortCol, sortOrder)}>
-                    <a
-                      href={preservePanel(
-                        buildSortUrl(
-                          ADMIN_BASE,
-                          'role',
-                          sortCol,
-                          sortOrder,
-                          offset,
-                          filter,
-                          undefined,
-                          statusFilter,
-                        ),
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      Rolle
-                      <span mix={'role' === sortCol ? table.sortArrowActive : table.sortArrow}>
-                        {sortArrow('role', sortCol, sortOrder)}
-                      </span>
-                    </a>
-                  </th>
-                  <th mix={table.thSortable} aria-sort={sortRule('status', sortCol, sortOrder)}>
-                    <a
-                      href={preservePanel(
-                        buildSortUrl(
-                          ADMIN_BASE,
-                          'status',
-                          sortCol,
-                          sortOrder,
-                          offset,
-                          filter,
-                          undefined,
-                          statusFilter,
-                        ),
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      Status
-                      <span mix={'status' === sortCol ? table.sortArrowActive : table.sortArrow}>
-                        {sortArrow('status', sortCol, sortOrder)}
-                      </span>
-                    </a>
-                  </th>
-                  <th mix={table.thSortable} aria-sort={sortRule('registered', sortCol, sortOrder)}>
-                    <a
-                      href={preservePanel(
-                        buildSortUrl(
-                          ADMIN_BASE,
-                          'registered',
-                          sortCol,
-                          sortOrder,
-                          offset,
-                          filter,
-                          undefined,
-                          statusFilter,
-                        ),
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      Registriert
-                      <span
-                        mix={'registered' === sortCol ? table.sortArrowActive : table.sortArrow}
-                      >
-                        {sortArrow('registered', sortCol, sortOrder)}
-                      </span>
-                    </a>
-                  </th>
-                  <th mix={[table.th, table.floatingActionsHeader]} aria-label="Aktionen">
+                      activeField={sortCol}
+                      direction={sortOrder}
+                      frameTarget={getSelfFrameTarget()}
+                    />
+                  ))}
+                  <th
+                    scope="col"
+                    mix={[table.th, table.floatingActionsHeader]}
+                    aria-label="Aktionen"
+                  >
                     <span mix={table.floatingActionsHeaderText}>Aktionen</span>
                   </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    data-row-id={row.id}
-                    data-status={row.status}
-                    mix={[
-                      table.row,
-                      table.floatingRowReveal,
-                      table.floatingTrailingFade,
-                      editingId === row.id ? table.editingRow : undefined,
-                    ]}
-                  >
-                    <td mix={table.td} title={String(row.id)} data-label="ID">
-                      {row.id}
-                    </td>
-                    <td mix={table.td} title={row.name} data-label="Name">
-                      {row.name}
-                    </td>
-                    <td mix={table.td} title={row.email} data-label="E-Mail">
-                      {row.email}
-                    </td>
-                    <td mix={table.td} data-label="Rolle">
-                      {row.role}
-                    </td>
-                    <td mix={table.td} data-label="Status">
-                      <span
-                        mix={[
-                          table.statusBadge,
-                          row.status === 'Active'
-                            ? table.statusBadgeActive
-                            : table.statusBadgeDisabled,
-                        ]}
-                      >
-                        {row.status}
-                      </span>
-                    </td>
-                    <td
-                      mix={table.td}
-                      title={formatUtcDateDE(row.registered as number)}
-                      data-label="Registriert"
-                      data-floating-trailing
+                </>
+              }
+            >
+              {rows.map((row) => (
+                <tr
+                  key={row.id}
+                  data-row-id={row.id}
+                  data-status={row.status}
+                  mix={[
+                    table.row,
+                    table.floatingRowReveal,
+                    table.floatingTrailingFade,
+                    editingId === row.id ? table.editingRow : undefined,
+                  ]}
+                >
+                  <td mix={table.td} title={String(row.id)} data-label="ID">
+                    {row.id}
+                  </td>
+                  <td mix={table.td} title={row.name} data-label="Name">
+                    {row.name}
+                  </td>
+                  <td mix={table.td} title={row.email} data-label="E-Mail">
+                    {row.email}
+                  </td>
+                  <td mix={table.td} data-label="Rolle">
+                    {row.role}
+                  </td>
+                  <td mix={table.td} data-label="Status">
+                    <span
+                      mix={[
+                        table.statusBadge,
+                        row.status === 'Active'
+                          ? table.statusBadgeActive
+                          : table.statusBadgeDisabled,
+                      ]}
                     >
-                      {formatUtcDateDE(row.registered as number)}
-                    </td>
-                    <td mix={[table.actionCell, table.floatingActionCell]} data-label="Aktionen">
-                      <button
-                        type="button"
-                        data-row-actions-trigger
-                        aria-expanded="false"
-                        aria-controls={`row-actions-${row.id}`}
-                        aria-label={`Weitere Aktionen für ${row.name}`}
-                        title="Weitere Aktionen"
-                        mix={table.floatingActionsTrigger}
+                      {row.status}
+                    </span>
+                  </td>
+                  <td
+                    mix={table.td}
+                    title={formatUtcDateDE(row.registered as number)}
+                    data-label="Registriert"
+                    data-floating-trailing
+                  >
+                    {formatUtcDateDE(row.registered as number)}
+                  </td>
+                  <td mix={[table.actionCell, table.floatingActionCell]} data-label="Aktionen">
+                    <button
+                      type="button"
+                      data-row-actions-trigger
+                      aria-expanded="false"
+                      aria-controls={`row-actions-${row.id}`}
+                      aria-label={`Weitere Aktionen für ${row.name}`}
+                      title="Weitere Aktionen"
+                      mix={table.floatingActionsTrigger}
+                    >
+                      <span aria-hidden="true">⋮</span>
+                    </button>
+                    <div
+                      id={`row-actions-${row.id}`}
+                      mix={[table.actionGroup, table.floatingActions]}
+                      role="group"
+                      aria-label={`Aktionen für ${row.name}`}
+                      data-row-actions
+                    >
+                      <a
+                        href={buildEditUrl(
+                          ADMIN_BASE,
+                          row.id,
+                          offset,
+                          sortCol,
+                          sortOrder,
+                          filter,
+                          undefined,
+                          statusFilter,
+                        )}
+                        data-rmx-target={getSelfFrameTarget()}
+                        aria-label="Bearbeiten"
+                        title="Bearbeiten"
+                        mix={table.actionSeg}
                       >
-                        <span aria-hidden="true">⋮</span>
-                      </button>
-                      <div
-                        id={`row-actions-${row.id}`}
-                        mix={[table.actionGroup, table.floatingActions]}
-                        role="group"
-                        aria-label={`Aktionen für ${row.name}`}
-                        data-row-actions
+                        <Glyph name="edit" width={13} height={13} />
+                      </a>
+                      <RestfulForm
+                        method="POST"
+                        action={
+                          routes.admin.clients.toggleStatus.href({ id: row.id }) + rowActionSuffix
+                        }
+                        data-toggle-form={row.id}
+                        data-rmx-target={getSelfFrameTarget()}
+                        mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                       >
-                        <a
-                          href={buildEditUrl(
-                            ADMIN_BASE,
-                            row.id,
-                            offset,
-                            sortCol,
-                            sortOrder,
-                            filter,
-                            undefined,
-                            statusFilter,
-                          )}
-                          data-rmx-target={getSelfFrameTarget()}
-                          aria-label="Bearbeiten"
-                          title="Bearbeiten"
+                        <GridStateHiddenInputs state={gridState} />
+                        <input
+                          type="hidden"
+                          name="desired_status"
+                          value={row.status === 'Active' ? 'Inactive' : 'Active'}
+                        />
+                        <button
+                          type="submit"
+                          aria-label={row.status === 'Active' ? 'Deaktivieren' : 'Aktivieren'}
+                          title={row.status === 'Active' ? 'Deaktivieren' : 'Aktivieren'}
                           mix={table.actionSeg}
                         >
-                          <Glyph name="edit" width={13} height={13} />
-                        </a>
-                        <RestfulForm
-                          method="POST"
-                          action={
-                            routes.admin.clients.toggleStatus.href({ id: row.id }) + rowActionSuffix
-                          }
-                          data-toggle-form={row.id}
-                          data-rmx-target={getSelfFrameTarget()}
-                          mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
-                        >
-                          <GridStateHiddenInputs state={gridState} />
-                          <input
-                            type="hidden"
-                            name="desired_status"
-                            value={row.status === 'Active' ? 'Inactive' : 'Active'}
+                          <Glyph
+                            name={row.status === 'Active' ? 'shield' : 'check'}
+                            width={13}
+                            height={13}
                           />
-                          <button
-                            type="submit"
-                            aria-label={row.status === 'Active' ? 'Deaktivieren' : 'Aktivieren'}
-                            title={row.status === 'Active' ? 'Deaktivieren' : 'Aktivieren'}
-                            mix={table.actionSeg}
-                          >
-                            <Glyph
-                              name={row.status === 'Active' ? 'shield' : 'check'}
-                              width={13}
-                              height={13}
-                            />
-                          </button>
-                        </RestfulForm>
-                        <RestfulForm
-                          method="DELETE"
-                          action={
-                            routes.admin.clients.destroy.href({ id: row.id }) + rowActionSuffix
-                          }
-                          data-delete-form={row.id}
-                          data-confirm={`Kunde "${row.name}" wirklich löschen?`}
-                          data-rmx-target={getSelfFrameTarget()}
-                          mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
+                        </button>
+                      </RestfulForm>
+                      <RestfulForm
+                        method="DELETE"
+                        action={routes.admin.clients.destroy.href({ id: row.id }) + rowActionSuffix}
+                        data-delete-form={row.id}
+                        data-confirm={`Kunde "${row.name}" wirklich löschen?`}
+                        data-rmx-target={getSelfFrameTarget()}
+                        mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
+                      >
+                        <GridStateHiddenInputs state={gridState} />
+                        <button
+                          type="submit"
+                          aria-label="Löschen"
+                          title="Löschen"
+                          mix={[table.actionSeg, table.actionSegDanger]}
                         >
-                          <GridStateHiddenInputs state={gridState} />
-                          <button
-                            type="submit"
-                            aria-label="Löschen"
-                            title="Löschen"
-                            mix={[table.actionSeg, table.actionSegDanger]}
-                          >
-                            <Glyph name="trash" width={13} height={13} />
-                          </button>
-                        </RestfulForm>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                          <Glyph name="trash" width={13} height={13} />
+                        </button>
+                      </RestfulForm>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </GridTable>
           </div>
         )}
 

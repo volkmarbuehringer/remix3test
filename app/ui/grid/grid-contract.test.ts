@@ -40,6 +40,23 @@ const COMPONENT_FILES = walk(path.join(REPO_ROOT, 'app')).filter(
 /** Hand-rolled sort-header markers: the aria attribute or the sortable-th mix. */
 const HAND_ROLLED = [/aria-sort=/, /table\.thSortable/]
 
+/**
+ * Files allowed to keep hand-rolled headers, with a reason a reviewer can
+ * re-check. Empty-by-default: an exemption is a deliberate decision, never a
+ * convenience. The guard below fails if an exempted path disappears, so the
+ * table cannot rot into a dead entry.
+ */
+const EXEMPTIONS = new Map([
+  [
+    'app/actions/admin/uploads/controller.tsx',
+    'Dense bounded-viewport selection grid with its own style module ' +
+      '(uploads-grid-css.ts: sticky header, 1px rows, hidden narrow-screen ' +
+      'columns). Moving its headers onto SortHeader would restyle the grid; ' +
+      'that is a visual-design task, not a sort-contract bug. The explicit ' +
+      'aria-sort wiring stays page-owned there.',
+  ],
+])
+
 describe('grid contract', () => {
   it('scans the component tree', () => {
     // Guards against a broken walker passing the rule below.
@@ -49,9 +66,17 @@ describe('grid contract', () => {
     )
   })
 
+  it('keeps every exemption path real', () => {
+    let scanned = new Set(COMPONENT_FILES)
+    for (let file of EXEMPTIONS.keys()) {
+      assert.ok(scanned.has(file), `exemption points at a file that is not scanned: ${file}`)
+    }
+  })
+
   it('keeps sort headers in app/ui/grid/sort-header.tsx', () => {
     let offenders: string[] = []
     for (let file of COMPONENT_FILES) {
+      if (EXEMPTIONS.has(file)) continue
       let source = fs.readFileSync(path.join(REPO_ROOT, file), 'utf8')
       if (HAND_ROLLED.some((pattern) => pattern.test(source))) offenders.push(file)
     }

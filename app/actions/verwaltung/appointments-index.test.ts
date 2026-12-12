@@ -190,6 +190,10 @@ describe('Admin Appointments Controller', () => {
 
       // Assert: sort URL references use the correct column
       assert.ok(html.includes('sort=a.title'), 'sort URL should reference title column')
+      assert.ok(
+        html.includes('aria-sort="ascending"'),
+        'active sort column should be announced (shared SortHeader)',
+      )
       // Page should render table with sortable columns
       assert.ok(html.includes('thead'), 'page should have table header')
       // The created appointment should appear in the page

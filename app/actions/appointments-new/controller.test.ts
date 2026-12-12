@@ -129,10 +129,28 @@ describe('Appointments New Controller', () => {
   })
 
   it('GET /appointments/new with sort params renders sorted', async () => {
-    let response = await router.fetch(`${APPT_URL}?sort=a.title&order=desc`, {
-      headers: { Cookie: userCookie },
-    })
-    assert.equal(response.status, 200)
+    // Seed one future row so the grid renders its header row (an empty result
+    // shows GridEmptyState instead, which correctly has no sortable headers).
+    let inserted = await pool.query(
+      `INSERT INTO appointments (user_id, resource_id, title, date, during, created_at, updated_at)
+       VALUES ((SELECT id FROM users WHERE email = 'user@newapp.com'), $1, 'Sort Contract', $2, '[840,900)', $3, $3)
+       RETURNING id`,
+      [firstResourceId, futureDateMs, Date.now()],
+    )
+    let seededId = inserted.rows[0].id as number
+    try {
+      let response = await router.fetch(`${APPT_URL}?sort=a.title&order=desc`, {
+        headers: { Cookie: userCookie },
+      })
+      assert.equal(response.status, 200)
+      let html = await response.text()
+      assert.ok(
+        html.includes('aria-sort="descending"'),
+        'active sort column should be announced (shared SortHeader)',
+      )
+    } finally {
+      await pool.query('DELETE FROM appointments WHERE id = $1', [seededId])
+    }
   })
 
   it('GET /appointments/new with creating=true and step=1 renders wizard step 1', async () => {

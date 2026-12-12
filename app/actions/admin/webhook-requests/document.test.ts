@@ -120,6 +120,16 @@ describe('Admin webhook requests', () => {
     let csrf = form.match(/<input[^>]*name="_csrf"[^>]*value="([^"]*)"/)
     assert.ok(csrf, 'should render a CSRF token')
     assert.equal(csrf![1], csrfToken, 'should use the session token, not an empty SSR value')
+
+    // Grid contract (shared SortHeader/GridTable): the header row renders only
+    // when rows exist, so assert it here where the row was just seeded.
+    assert.ok(html.includes('aria-sort="descending"'), 'default sort column should be announced')
+    assert.ok(html.includes('Webhook-Requests</caption>'), 'grid needs a caption')
+    assert.equal(
+      (html.match(/scope="col"/g) ?? []).length,
+      7,
+      'every header should declare its scope',
+    )
   })
 
   it('POST re-renders 400 with an inline error for an invalid payload', async () => {

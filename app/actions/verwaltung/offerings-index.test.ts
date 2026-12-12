@@ -192,6 +192,10 @@ describe('Admin Offerings Controller', () => {
       )
       let html = await response.text()
       assert.ok(html.includes('status=expired'), 'sort URLs should preserve status param')
+      assert.ok(
+        html.includes('aria-sort="descending"'),
+        'active sort column should be announced (shared SortHeader)',
+      )
     })
 
     it('renders the row actions behind a persistent overlay kebab', async () => {
