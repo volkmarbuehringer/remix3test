@@ -1,4 +1,10 @@
-# Remix 3 Document Shell and Asset Entry
+# Remix 3 Rendering: Document Shell, Asset Entry, and Raw HTML
+
+**Source:** installed guide `node_modules/remix/guides/04-rendering-ui.md` — §"Rendering pages through request context", §"Document shells, head content, and HTML responses", §"Raw HTML with unsafeHTML"; `node_modules/remix/src/html-template/README.md`.
+
+**Consolidated:** 2026-12-12 from `document-shell-and-asset-entry.md` and `rendering-html.md`; app seams and failures invisible to `tsc` are kept, vendor API detail stays in the installed docs.
+
+## Document Shell and Asset Entry
 
 **Source:** installed guide `node_modules/remix/guides/04-rendering-ui.md` — §"Rendering pages through request context" and §"Document shells, head content, and HTML responses".
 
@@ -7,11 +13,11 @@
 
 **Context:** Editing the shared document shell, adding head tags/preloads/styles, wiring the browser entry script or import map, or returning a rendered page with a status/headers.
 
-## Problem
+### Problem
 
 The guide's starter keeps the shell in `app/actions/document.tsx` and passes it a `scriptEntry` resolved per request. In this app the shell is `app/ui/document.tsx` and the entry is request-scoped middleware state, so following the guide's prop signature literally would create a second shell and a per-component asset lookup instead of the one entry the page already resolves.
 
-## Solution
+### Solution
 
 Use the guide for the head/shell rules; wire them to these app seams.
 
@@ -27,14 +33,51 @@ Use the guide for the head/shell rules; wire them to these app seams.
 - **View Transitions:** the shell opts full documents into cross-document transitions with `@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }`. Chrome 126+/Safari 18.2+ animate; Firefox ignores the rule (no cross-document VT as of 2026-11) and navigates normally. Only real document navigations participate (login/logout, `data-rmx-document` links), never frame swaps. Persistent chrome carries unique names: `app-header` on the main nav (`app/ui/main-nav.tsx`) and `app-sidebar` on the shared sidebar shell (`app/ui/sidebar-layout.tsx`). Same-document theme VT lives in `app/ui/theme-toggle.browser.tsx` behind a feature check + reduced-motion guard. Asset target/floor and tests: AGENTS.md § Browser Support Floor, `references/remix3-animation/gotchas.md` § View Transitions.
 - **Response pipeline:** `createHtmlResponse()` (guide §"Document shells, head content, and HTML responses") preserves or prepends `<!DOCTYPE html>` and sets `Content-Type: text/html; charset=UTF-8` unless supplied — note the app test comment at `app/router.test.ts:176` that it always adds the doctype. `context.render(tree, { status, headers })` adds a status/headers (guide §"Rendering pages through request context").
 
+## Rendering HTML Outside Components and Raw-HTML Props
+
+Vendor API detail stays in `node_modules/remix/src/html-template/README.md` and guide 04 §"Raw HTML with unsafeHTML"; this section keeps only the app seams and the failures that are invisible to `tsc`.
+
+### Standalone HTML (`remix/html-template`)
+
+Use the `html` tagged template and coerce it with `String()` when returning a `Response` outside the render pipeline:
+
+```ts
+import { html } from 'remix/html-template'
+
+return new Response(
+  String(html`<!doctype html><html lang="de"><head>...</head><body>...</body></html>`),
+  { status: 500, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+)
+```
+
+- The live 500 page is `renderServerError()` in `app/utils/server-handler.ts` (returned by `server.ts` and `server.bun.ts`); mirror it when adding sibling error pages.
+- Top-level responses emit a complete `<!doctype html>` document with inline CSS; frame responses (e.g. the 401 fragment) emit a bare element. Outside the component system, `--rmx-*` variables and `css()` are unavailable — use hardcoded light-mode values for transient pages.
+- Keep the outermost crash handler static and interpolation-free so a module-system failure cannot cascade.
+- **Do not lose escaping on refactor.** Replacing `html\`<p>${value}</p>\`` with `'<p>' + value + '</p>'`, `.join()`, or a raw template literal silently removes auto-escaping. If a locale/i18n extraction moves away from the tagged template, wrap every interpolated value in an explicit `esc()`; adversarial test values are the guard.
+
+### Raw-HTML props require `unsafeHTML()`
+
+`remix/component` accepts `innerHTML`, iframe `srcDoc`/`srcdoc` only as opaque values from `unsafeHTML()`; `outerHTML` is rejected outright because the reconciler owns the element. The value authorizes rendering but does **not** sanitize — keep escaping and trust decisions at the call site. The app's only raw-HTML prop site is `app/ui/theme/runtime.ts`; other `innerHTML` hits are DOM assignments and are unaffected.
+
+```ts
+createElement('style', {
+  nonce: handle.props.nonce,
+  innerHTML: unsafeHTML(escapeStyleText(cssText)),
+})
+```
+
+`createElement(type, props?: ElementProps, ...)` types props as `Record<string, any>`, so a plain string still compiles and fails only at render time (`Framework invariant: Invalid innerHTML prop: expected a value created with unsafeHTML()`). A mixin that returns `children`/`innerHTML`/`srcDoc`/`srcdoc`/`outerHTML` has those props stripped and logs `mixins must not return children or raw HTML props`; render the host element instead. The server and browser paths both normalize through `vnode.ts`/`vdom.ts` at the installed pin; guide 04 owns the current enforcement details.
+
 ## When to Use
 
 - Adding `title`/`meta`/og tags, modulepreloads, global styles, or the entry script.
-- Debugging a missing/unpopulated import map or entry in a frame fragment.
-- Returning a rendered page with a non-200 status or custom headers.
+- Debugging a missing/unpopulated import map or entry in a frame fragment, or returning a rendered page with a non-200 status or custom headers.
+- A standalone error/rate-limit page returns HTML from `new Response()`, or an i18n refactor replaces the `html` tagged template.
+- `Framework invariant: Invalid innerHTML prop` (or the `srcDoc`/`srcdoc`/`outerHTML` variants) after a preview bump; migrating a raw-HTML prop or a mixin that returns one.
 
 ## Reference
 
-- `node_modules/remix/guides/04-rendering-ui.md` §"Rendering pages through request context", §"Document shells, head content, and HTML responses"
-- `app/ui/document.tsx`, `app/middleware/asset-entry.ts`, `app/middleware/security-headers.ts`
+- `node_modules/remix/guides/04-rendering-ui.md` §"Rendering pages through request context", §"Document shells, head content, and HTML responses", §"Raw HTML with unsafeHTML"
+- `node_modules/remix/src/html-template/README.md`
+- `app/ui/document.tsx`, `app/middleware/asset-entry.ts`, `app/middleware/security-headers.ts`, `app/utils/server-handler.ts`, `app/ui/theme/runtime.ts`
 - `app/ui/document-shell.test.ts` (head placement: import map, preloads, entry script, generated styles)

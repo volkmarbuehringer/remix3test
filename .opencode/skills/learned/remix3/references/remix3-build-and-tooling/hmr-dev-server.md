@@ -71,7 +71,7 @@ hmrRunner = run('server.ts', {
 })
 ```
 
-The assignment runs inside the post-`listening` block from §2a; the app uses its custom `component-hmr-server.ts` loader instead of `remix/component-hmr/node` (§6).
+The assignment runs inside the post-`listening` block from §2a. The app uses `remix/component-hmr/node` directly; the pre-`d7c59639` local no-source-map hook is retired (§6).
 
 ### 2a. Listen before spawning the child (#12472)
 
@@ -103,7 +103,7 @@ function shutdown(exitCode = 0) {
 
 An occupied proxy port now fails with one `EADDRINUSE` error and exits 1 before a child exists, instead of an unhandled `error` event plus a child `EPIPE`. `hmrRunner` is optional during shutdown, and the catch's `shutdown(1)` preserves the nonzero exit code. Do not move `run()` back to module top level; the `await once(server, 'listening')` is the gate. `hmr-startup.test.ts` spawns the real `hmr.ts` against a busy ephemeral port and asserts the single-error, exit-1, no-child contract (it skips under `npm run test:bun`, where `remix/node-tsx` cannot register Node's loader hooks); verify the normal path manually with a start plus `SIGTERM` (exit 0, no listeners left on 44100–44102).
 
-**Re-audit on every bump that moves `@remix-run/cli`:** diff `node_modules/.pnpm/@remix-run+cli@*/node_modules/@remix-run/cli/template/hmr.ts` against this app's `hmr.ts`. The app's copy is a deliberate fork (custom `HMR_EVENT_PORT`/`HOST`, `component-hmr-server.ts` loader, `createHmrFetch` timeout), so template fixes never install automatically; #12472 is the current example.
+**Re-audit on every bump that moves `@remix-run/cli`:** diff `node_modules/.pnpm/@remix-run+cli@*/node_modules/@remix-run/cli/template/hmr.ts` against this app's `hmr.ts`. The app's copy is a deliberate fork (custom `HMR_EVENT_PORT`/`HOST`, `createHmrFetch` timeout), so template fixes never install automatically; #12472 is the current example.
 
 ### 3. Readiness timeout → 503 instead of hanging, `hmr.ts`
 
@@ -178,15 +178,9 @@ The Bun entry (`server.bun.ts`) does not use `serve()`/`createRequestListener` o
 
 Since #12471 (source `0bf53f10`) the parent's browser HMR EventSource writes an SSE `: heartbeat` comment every 30 seconds; the interval is `unref()`'d and cleared when the client closes. That keeps `createFetchProxy()` and other proxies from closing a stream that is quiet for about five minutes (the app's `hmr.ts` proxies through `createFetchProxy`, so this is the production path). Do not add an app-level keepalive or reconnect loop: silence between file changes is expected, and the heartbeat is an SSE comment, not an HMR event.
 
-## `component-hmr/node` boot cost — app hook without server source maps
+## `component-hmr/node` source maps — no local hook
 
-**Symptom:** `npm run hmr` takes ~15–16s before `Server listening` (seed logs appear only at the end), while `npm run dev` is ready in ~1.5–2s. The supervisor itself is not the cause: plain `node server.ts` is ~1.8s, `--conditions=node-hmr` is ~1.9s, and the full proxy/child path adds only ~0.2s.
-
-**Cause:** `remix/component-hmr/node` calls `transformComponentsForServer(..., { sourceMap: true })` for every app module. `generateSourceMap` requests `hires: true` and, for each setup hint, adds a mapping per matching character; `getLineAndColumnAtIndex` re-slices/splits the whole source for every mapping, so a 77KB module costs ~5s. One large client entry is enough to dominate boot.
-
-**Fix:** `component-hmr-server.ts` at the repo root mirrors the vendor hook (`load` → `shouldTransformModule` → `detectImportSource` → `transformComponentsForServer`) but passes `sourceMap: false`; `hmr.ts` loads it via `new URL('./component-hmr-server.ts', import.meta.url).href` instead of `remix/component-hmr/node`. Server stack traces lose inline maps; **browser** assets still get maps from the asset server's `componentHmr()` loader. Measured 16.1s → 2.1s (dev baseline 1.9s).
-
-Re-audit this on every remix bump: if upstream adds a `sourceMap` option to the node hook or fixes the per-character mapper, delete the local hook and go back to `remix/component-hmr/node`. Keep the local copy in sync with `@remix-run/component-hmr/dist/lib/loaders.js` (module filter, import-source detection, canonical URL).
+The pre-`d7c59639` app-owned `component-hmr-server.ts` no-source-map hook is retired; `@remix-run/component-hmr` 1.0.3 at that pin precomputes source-map positions and costs ~0.3 s across all app modules, so `hmr.ts` uses `remix/component-hmr/node`. Do not reintroduce a local hook unless the vendor mapper regresses.
 
 ## Smoke-Testing the HMR Loop
 

@@ -1,10 +1,10 @@
-# Security Checks (CSP, redirects, filesystem paths)
+# Security Checks (CSP, redirects, filesystem paths, IDOR ownership)
 
 **Source:** consolidated from `remix3-csp-inline-scripts`, `remix3-return-to-open-redirect`, `nodejs-path-traversal-guard`; the CSP section absorbed the nonce/policy deltas that used to live inline in `remix3 § Server > Request-Handling Security`.
 
 **Extracted:** 2026-07-09 … 2026-09-17
 **Revalidated:** 2026-11-11 against preview release `v0.20261113.33720-main-5af14d52` / source `5af14d52` — CSP now comes from the vendor `csp()` middleware, not a local implementation.
-**Context:** Three request-boundary checks that are easy to get subtly wrong. For CSRF/ownership/authz see `security-middleware.md` and `idor-scope-write-bypass.md`.
+**Context:** Four request-boundary checks that are easy to get subtly wrong. For CSRF/authz see `security-middleware.md`; IDOR ownership is §"Ownership-Claim Write Bypass During IDOR Fixes" below.
 
 ## CSP-safe inline scripts
 
@@ -127,9 +127,55 @@ async function readFileSafely(filePath: string) {
 
 Review rule: flag any `path.resolve(x, y).startsWith(x)` as a probable vulnerability.
 
+## Ownership-Claim Write Bypass During IDOR Fixes
+
+**Source:** `idor-scope-write-bypass`
+
+**Extracted:** 2026-07-01
+**Updated:** 2026-08-04 (a scoped UPDATE is still bypassable when the row id is client-supplied; replaced with a request-scoped claim)
+
+### Problem
+
+You add ownership scoping to READ queries to fix an IDOR — e.g. changing `SELECT ... WHERE id = $1` to `SELECT ... WHERE id = $1 AND user_id = $2`. But a pre-existing unscoped WRITE query that **sets the owner column** (`UPDATE ... SET user_id = $1 WHERE id = $2`) lets any authenticated user claim ownership of any row by id, then read it through the newly-scoped path.
+
+The two-request exploit:
+
+1. `POST /resource file=42` → unscoped UPDATE sets `uploaded_by = attacker.id WHERE id = 42`
+2. `GET /resource/42/download` → scoped SELECT returns the file (`WHERE id = 42 AND uploaded_by = attacker.id`)
+
+### Why the obvious fix fails
+
+Scoping the claim UPDATE to `(uploaded_by IS NULL OR uploaded_by = $1)` is not enough. An attacker can POST `file=<victimId>` as a plain TEXT field (not a file part, so the upload handler never runs) and still claim any unclaimed row: the WHERE constrains the owner column, not which row may be claimed. A claim keyed by a client-supplied identifier is the root cause.
+
+For DELETE and UPDATE scoping, ensure the WHERE clause includes the owner column on **every** data-access path:
+
+```ts
+// Before (bypassable):
+let existing = await db.findOne(table, { where: { id } })
+await db.delete(table, { id })
+
+// After (scoped):
+let where = { id, user_id: userId }
+let existing = await db.findOne(table, { where })
+await db.delete(table, where)
+```
+
+### Solution: request-scoped claim
+
+Never let the client name the row in a claim step. The server must pass the server-generated id through a request-scoped channel:
+
+1. Add an AsyncLocalStorage scope middleware BEFORE the body parser:
+   `uploadClaimScope()` → `storage.run({}, next)`.
+2. In the upload handler, after `INSERT … RETURNING id`, call `addUploadedId(id)`.
+3. In the post-auth controller, claim only `takeUploadedIds()` — ignore `context.formData.get('file')`.
+4. Make `addUploadedId` throw when the scope is missing, so a middleware reorder fails loudly instead of silently producing unclaimable rows.
+
+Remix 3 makes the ordering explicit: `loadAuth()` runs before `formData()`, but route-level `requireAuth()` still runs after it. The handler cannot bind the owner at insert without moving the parser into action middleware; the pre-parse upload guard rejects unauthenticated/cross-origin requests, but ownership is still claimed post-auth.
+
 ## When to Use
 
 - A CSP violation on an inline `<script>` or `<style>`, a blocked `style="…"` attribute, or a `clientEntry` handler needs several clicks to start working.
 - You are changing the CSP policy, reporting endpoint, Trusted Types rollout, or the CSP route-matrix test.
 - Writing/reviewing a `returnTo`/`next`/`redirect` sanitizer that returns `pathname`/`pathname + search`.
 - An endpoint takes a user-controlled path to the filesystem, or code review finds `path.resolve(...).startsWith(...)`.
+- You are fixing an IDOR and the write path SETS the owner column, or a claim step takes its row id from client input.

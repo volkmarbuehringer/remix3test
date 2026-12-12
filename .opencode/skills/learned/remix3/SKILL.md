@@ -39,7 +39,7 @@ Routes, controllers, middleware, uploads, and request-handling security. Canonic
 | Request pipeline: `serve()`/`createRequestListener` options and the `(request, client)` arg, server `stop()`/`stop(true)` lifecycle, root middleware order, `RouterContext` vs `MiddlewareContext`, `request.body`/`request.signal`, cooperative aborts, raw SQL read checkpoints, the opt-in `REQUEST_TIMEOUT_MS` deadline | `references/remix-controllers/request-middleware.md` |
 | `RoutePattern` is opaque and `.pathname.tokens`/`_parts` access breaks; you need the pattern's variables/wildcards | `references/remix-controllers/route-contract-and-controllers.md` |
 | Constructing or parsing HTTP headers with the typed `remix/headers` classes (Content-Disposition quoting, `Content-Length`, browser-safe `ContentType`) | `references/remix-controllers/controllers-and-context.md` |
-| Adding a standalone route (webhook/API/SSE) and linking it from the admin sidebar; `renderAdminPage()` crashes or renders blank; an SSE endpoint returns 401 instead of a redirect | `references/remix3-route-wiring/standalone-route-admin-sidebar.md` |
+| Adding a standalone route (webhook/API/SSE) and linking it from the admin sidebar; `renderAdminPage()` crashes or renders blank; an SSE endpoint returns 401 instead of a redirect | `references/remix3-route-wiring/route-relocation.md` |
 | Moving a route between trees (admin frame-sidebar ↔ top-level, frame ↔ full-page); keeping the old URL alive; frame removal; upgrading form validation to `parseSafe` + `context.render`; deleting a route | `references/remix3-route-wiring/route-relocation.md` |
 | Converting hardcoded `href`/`action`/`src` strings to the typed `routes.*` tree, or auditing after a route rename | `references/remix3-route-wiring/route-relocation.md` |
 | Upload endpoints, storage, ordering, rejection handling | this file, § File Uploads & Downloads §1–§5 |
@@ -48,8 +48,8 @@ Routes, controllers, middleware, uploads, and request-handling security. Canonic
 | An unsafe request returns 403, a webhook/SSE/agent POST needs to bypass CSRF, or a new POST route returns a 403 body that looks like auth/IP | `references/security-gotchas/security-middleware.md` |
 | Choosing a client IP for a localhost guard, login rate limit, or admin allowlist vs. audit logging; `trustProxy` and `X-Forwarded-For` spoofing | `references/security-gotchas/two-tier-ip-trust-model.md` |
 | CSP-blocked inline script/style or `style="…"` attribute; CSP policy shape, reporting/Trusted Types, or the route-matrix test; `returnTo` open redirect; filesystem path traversal/symlink escape | `references/security-gotchas/security-checks.md` |
-| Fixing an IDOR by scoping reads, when a write path SETs the owner column or the row id comes from client input | `references/security-gotchas/idor-scope-write-bypass.md` |
-| Adding a Bearer-token JSON API alongside session-authenticated routes — reuse the backend logic | `references/security-gotchas/token-json-api-alongside-session.md` |
+| Fixing an IDOR by scoping reads, when a write path SETs the owner column or the row id comes from client input | `references/security-gotchas/security-checks.md` |
+| Adding a Bearer-token JSON API alongside session-authenticated routes — reuse the backend logic | `references/security-gotchas/security-middleware.md` |
 
 ### Core Rules
 
@@ -155,13 +155,12 @@ Sections: Data-Table Grids & Writes · Database & Migrations · Postgres · Form
 | A raw `db.exec` query returns untyped rows and you are about to write `as unknown as SomeRow[]`; decoding `int4`/`int8`/aggregate/JSONB/UUID columns | `references/remix3-data-table/queries.md` |
 | Any of: FK `ON DELETE` changes, `LIMIT` without `ORDER BY`, locale-dependent errors, `int8`/`BIGINT` strings, index-drop safety | `references/postgres-gotchas/gotchas.md` |
 | Adding a `confirm()` dialog to server-rendered delete forms; intercepting a form submit before frame navigation; replacing native `confirm()` with the shell-mounted `@remix-run/ui/dialog` (`dialog.Portal`, `role="alertdialog"`, focus containment, `data-state` motion, focus restoration), reusing it from context-menu/bulk triggers, or freezing a bulk action's confirmed id set | `references/remix-forms/delete-confirmation.md` |
-| Password confirmation (cross-field), keeping passwords out of `defaultValue`, visibility toggle (`data-toggle-pw`), the `app/ui` vs `app/assets` `clientEntry` trap | `references/remix-forms/password-forms.md` |
-| One-shot UI state after a POST that must self-clear on refresh (`session.flash()` vs `session.set()`), or a session value mutated in place is missing on the next request | `references/remix-forms/session-persistence.md` |
+| Password confirmation (cross-field), keeping passwords out of `defaultValue`, visibility toggle (`data-toggle-pw`), or a one-shot post-action state / session value that must persist correctly | `references/remix-forms/forms-and-sessions.md` |
 | An agent tool decision or `ask_user` question must be resolvable without JS; a native `<form>` must post to an SSE-backed route, or a message composer must submit without JS | `references/remix-forms/native-form-on-sse-decision.md` |
 | `parseSafe` + schema, value preservation, select fields, `coerce.number()`/empty-select and Postgres `number`-vs-string traps, the empty-string `""` select fallback, multi-source field precedence, code-based `errorMap` localization, `role="alert"`/`aria-invalid`/focus-first-invalid wiring, cross-field and wizard checks, validation tests | `references/form-error-handling-remix3/validation-and-schema.md` |
-| `s.defaulted()` returning its default **without running the wrapped schema** — defaulted→required fields silently bypass validation; missing-field fail-fast and issue-message mapping | `references/form-error-handling-remix3/defaulted-skips-validation.md` |
+| `s.defaulted()` returning its default **without running the wrapped schema** — defaulted→required fields silently bypass validation; missing-field fail-fast and issue-message mapping | `references/form-error-handling-remix3/validation-and-schema.md` |
 | Admin CRUD grids: a shared `loadPageData`, `grid-state.ts` hidden inputs, `renderGridFormError` (status 400), error banners, partial updates with optional fields, open edit/create panel state | `references/form-error-handling-remix3/admin-grid-state.md` |
-| Adding a new URL-query-param filter that drives a SQL `WHERE` (the 8+ touchpoint checklist), or separating status tabs from text search | `references/form-error-handling-remix3/url-param-filter-checklist.md` |
+| Adding a new URL-query-param filter that drives a SQL `WHERE` (the 8+ touchpoint checklist), or separating status tabs from text search | `references/form-error-handling-remix3/admin-grid-state.md` |
 
 ### Core Rules
 
@@ -250,11 +249,10 @@ Rendering, `css()`/`@remix-run/ui`, theme tokens, motion, frames, and client ent
 | Task involves... | Start with |
 | --- | --- |
 | Sharing a value with descendants (`handle.context`), a stable DOM id (`handle.id`), or a browser-reactive context value (`TypedEventTarget`) | `references/remix3-rendering-ui/first-party-ui-blocks.md` |
-| Adding to `<head>` (meta/og, modulepreload, styles, CSP nonce), wiring the browser entry/import map, or `context.render(tree, ResponseInit)` | `references/remix3-rendering-ui/document-shell-and-asset-entry.md` |
+| Adding to `<head>` (meta/og, modulepreload, styles, CSP nonce), wiring the browser entry/import map, or `context.render(tree, ResponseInit)` | `references/remix3-rendering-ui/rendering-ui-and-html.md` |
 | Choosing between app-owned `css()` and an `@remix-run/ui` primitive, or whether to wrap/replace a vendor component | `references/remix3-rendering-ui/first-party-ui-blocks.md` |
-| A disabled button must stay focusable/hoverable (tooltip reason, in-flight state, blocked row action), or a clickable row should act as a button | `references/remix3-rendering-ui/button-behavior.md` |
-| Rendering raw HTML through a prop (`innerHTML`, iframe `srcDoc`/`srcdoc`) and `Framework invariant: Invalid … prop` after a bump | `references/remix3-rendering-ui/rendering-html.md` |
-| Returning an HTML string outside the component runtime (standalone error pages, frame fragments, email/RSS), with XSS-safe interpolation | `references/remix3-rendering-ui/rendering-html.md` |
+| A disabled button must stay focusable/hoverable (tooltip reason, in-flight state, blocked row action), or a clickable row should act as a button | `references/remix3-rendering-ui/first-party-ui-blocks.md` |
+| Rendering raw HTML through a prop (`innerHTML`, iframe `srcDoc`/`srcdoc`) and `Framework invariant: Invalid … prop` after a bump; returning an HTML string outside the component runtime (standalone error pages, frame fragments, email/RSS), with XSS-safe interpolation | `references/remix3-rendering-ui/rendering-ui-and-html.md` |
 | A hover/focus reveal stays pinned open, two toolbars show after a reorder (`:focus-within` trap), or a row-action overlay appears on row hover | `references/remix3-css-and-layout/responsive-layout.md` |
 | A `css()` override silently loses to vendor rules (double borders, wrong divider colour, `& > *` ignored) while siblings apply | `references/remix3-css-and-layout/cascade-layer-overrides.md` |
 | An inline icon/glyph sits on its own line; a link/span containing an SVG wraps vertically | `references/remix3-css-and-layout/element-resets.md` |
@@ -270,8 +268,7 @@ Rendering, `css()`/`@remix-run/ui`, theme tokens, motion, frames, and client ent
 | A desktop-only hide keeps an element visible, a narrow mouse window keeps the touch layout, or a breakpoint flips test focus/visibility | `references/remix3-css-and-layout/responsive-layout.md` |
 | Understanding the six ways styling drifts, or the app's theme files | `references/remix3-theme-conformance/theme-conformance.md` |
 | Choosing/importing a token, or a token that does not exist yet | `references/remix3-theme-conformance/theme-conformance.md` |
-| A low-contrast or invisible label, badge, glyph, or destructive-outline button | `references/remix3-theme-conformance/contrast-and-light-dark.md` |
-| Vendor `light-dark(...)` palettes ignore the app `data-theme` toggle | `references/remix3-theme-conformance/contrast-and-light-dark.md` |
+| A low-contrast or invisible label, badge, glyph, or destructive-outline button; vendor `light-dark(...)` palettes ignore the app `data-theme` toggle | `references/remix3-theme-conformance/theme-conformance.md` |
 | Building style strings by hand in `clientEntry`/browser DOM code (incl. `var(${theme.…})` re-wrapping) | `references/remix3-theme-conformance/theme-conformance.md` |
 | What `npm run lint` enforces, a past light/dark incident, or the `theme.<group>.<key>` → `--rmx-*` mapping | `references/remix3-theme-conformance/theme-conformance.md` |
 | Adding an icon/glyph missing from the theme set, or a `GlyphValues` type error | `references/remix3-theme-conformance/theme-conformance.md` |
@@ -316,7 +313,7 @@ Rendering, `css()`/`@remix-run/ui`, theme tokens, motion, frames, and client ent
 
 - The shell is app-owned: `app/ui/document.tsx` plus request-scoped `getAssetEntry()` middleware state. Since guide 04's #12509 correction, the vendor example passes a `scriptEntry` prop resolved with `assets.getScriptEntry(...)` on each request; this app's `loadAssetEntry` does the same lookup per document request and stores it on the async context, so `Document` reads it instead of taking a prop. Render the managed import map, nonced modulepreloads, and the entry script in `<head>` (`app/ui/document-shell.test.ts`). Global head/import-map/preload work belongs on document responses only — `loadAssetEntry` skips frame requests, so a fragment never has an entry.
 - `handle.context` is **component-tree** context; the request context is the separate `remix/middleware/async-context` `getContext()`. Never mix them; `handle.context.set` schedules no render.
-- Style the native control with `css()` before reaching for an `@remix-run/ui` primitive, and interactive controls need a `clientEntry` boundary. `button()` must keep upstream's `type="button"` default; an anchor styled as a button uses `buttonLink()` — never nest `<button>` in `<a>`. A button that must stay focusable/hoverable while disabled uses the behavior-only `buttonBehavior` (`{ disabled, focusableWhenDisabled: true }`) with the app styling wrapper, not native `disabled`; see `remix3-rendering-ui/button-behavior.md`.
+- Style the native control with `css()` before reaching for an `@remix-run/ui` primitive, and interactive controls need a `clientEntry` boundary. `button()` must keep upstream's `type="button"` default; an anchor styled as a button uses `buttonLink()` — never nest `<button>` in `<a>`. A button that must stay focusable/hoverable while disabled uses the behavior-only `buttonBehavior` (`{ disabled, focusableWhenDisabled: true }`) with the app styling wrapper, not native `disabled`; see `remix3-rendering-ui/first-party-ui-blocks.md` §"Focusable-disabled buttons and button-like rows".
 - Raw-HTML props accept only the opaque `unsafeHTML()` value, which authorizes but does not sanitize. Outside the runtime, use the `html` tagged template; dropping the tag drops XSS escaping.
 
 **CSS & layout**
@@ -424,7 +421,7 @@ Serving, building, and testing. Canonical API: `node_modules/remix/guides/11-fil
 | Relocating `.browser.*` source into `<route>/public/`; `git mv` breaking relative imports; a `ui/` module importing a non-public `app/actions/**` module (`not-allowed`); tuning `allowFiles` | `references/remix3-build-and-tooling/assets-and-cli.md` |
 | Running `remix new`/`test`/`doctor`/`routes`/`version`/`completion`, programmatic `runRemix`, wiring `node --import remix/node-tsx` or `loadModule`, the `node-tsx` tsconfig, `remix test` filters, `NODE_ENV=test`, or mocking frozen ES-module exports | `references/remix3-build-and-tooling/assets-and-cli.md` |
 | Wiring/debugging the `node-hmr` dev server (`npm run hmr`): fingerprint/watch conflict, IPv6 loopback, ready-gate hang, orphaned child, `trustProxy` | `references/remix3-build-and-tooling/hmr-dev-server.md` |
-| Adding/replacing/auditing a webfont, a page still loads Google Fonts, serving `public/`, or tightening the CSP | `references/remix3-build-and-tooling/self-hosted-fonts.md` |
+| Adding/replacing/auditing a webfont, a page still loads Google Fonts, serving `public/`, or tightening the CSP | `references/remix3-build-and-tooling/assets-and-cli.md` |
 | A preview-pinned dependency may have upstream changes, judging an update, or pinning across the post-#11948 split lines (currently `v0.0.20261212-main-d7c59639`: `remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `component` 1.4.0 / `component-hmr` 1.0.3) | `references/remix3-build-and-tooling/upstream-dependency-analysis.md` |
 | Re-auditing the app against an installed guide chapter: chapter authored/renamed, a pin bump changed `node_modules/remix/guides`, or a learned delta looks stale | `docs/guide-chapter-audit.md` |
 | `pnpm install` on the preview-pinned deps fails/crawls, or you need the current preview-release update flow | `docs/pnpm-remix-preview-installs.md` (historical recipes: `docs/history/pnpm-git-hosted-installs.md`) |
@@ -435,7 +432,7 @@ Serving, building, and testing. Canonical API: `node_modules/remix/guides/11-fil
 | An invariant lives only in a comment/`AGENTS.md` (mutation→GET twin, layer direction, nav labels); adding or extending an architecture fitness test, or classifying a route-contract exemption | `references/remix3-testing/testing-methodology.md` |
 | E2E is slow/flaky because it duplicates client behavior; deciding browser vs e2e | `references/remix3-testing/testing-methodology.md` |
 | `&amp;` assertion failures, a crash card hiding the stack, destructive dev-server verification, or screenshots (repo `tmp/`, not `/tmp`) | `references/remix3-testing/testing-methodology.md` |
-| A rendered page needs content-model validation (`<a><button>`, `<h2>` in `<span>`, `<style>` in `<div>`) | `references/remix3-testing/rendered-html-conformance-html-validate.md` |
+| A rendered page needs content-model validation (`<a><button>`, `<h2>` in `<span>`, `<style>` in `<div>`) | `references/remix3-testing/testing-methodology.md` |
 | A router test shares session/DB state, or an e2e needs `t.serve`/`createTestServer` wiring | `references/remix3-testing/test-suite-isolation.md` |
 | A hover/focus-revealed control behaves differently with a real pointer vs programmatic `.click()`/`.focus()`, or focus retention across a reorder | `references/remix3-testing/browser-test-authoring.md` |
 | A portaled tooltip/popover must be proved above sticky chrome and inside the viewport, or an icon-only control needs an accessible-name audit | `references/remix3-testing/browser-test-authoring.md` |

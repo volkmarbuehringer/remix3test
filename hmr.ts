@@ -44,12 +44,7 @@ try {
         HMR_EVENT_PORT: String(hmrEventPort),
         HOST: '127.0.0.1',
       },
-      nodeArgs: [
-        '--import',
-        'remix/node-tsx',
-        '--import',
-        new URL('./component-hmr-server.ts', import.meta.url).href,
-      ],
+      nodeArgs: ['--import', 'remix/node-tsx', '--import', 'remix/component-hmr/node'],
       browserHmrChannel: { port: hmrEventPort },
     })
 

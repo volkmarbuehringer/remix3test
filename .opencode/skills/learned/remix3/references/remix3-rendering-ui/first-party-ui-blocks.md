@@ -1,4 +1,4 @@
-# Remix 3 First-Party UI Blocks (app styling → headless primitives)
+# Remix 3 First-Party UI Blocks, Button Behavior, and Headless Primitives
 
 **Source:** installed guide `node_modules/remix/guides/04-rendering-ui.md` — §"Optional headless UI primitives", with the styling sections §"Styling with css and dynamic style values" and §"Cascade layers and app-owned design tokens".
 
@@ -17,7 +17,7 @@ Use the guide's selection model, then this app's concrete decisions.
 
 **Selection order (installed `@remix-run/ui` 0.15.0):**
 
-1. **Native elements styled with `css()`** — keep the real `<button>`/`<input>`/checkbox/radio and style it with `remix/component` style descriptors (guide §"Styling with css and dynamic style values"). The former `@remix-run/ui` styled `button`/`input`/`checkbox`/`radio` mixins and the `breadcrumbs` module were deleted in the 0.11 → 0.12 cleanup (#11986), so there is no vendor style mixin to import; the app vendors its own button styling (`app/ui/theme/upstream-button.ts`). The `button()` mixin added in 0.15.0 is behavior-only (disabled/focusable semantics, non-button keyboard activation), not a replacement for that styling; adoption seam, CSS/selector fallout, and tests are in `button-behavior.md`.
+1. **Native elements styled with `css()`** — keep the real `<button>`/`<input>`/checkbox/radio and style it with `remix/component` style descriptors (guide §"Styling with css and dynamic style values"). The former `@remix-run/ui` styled `button`/`input`/`checkbox`/`radio` mixins and the `breadcrumbs` module were deleted in the 0.11 → 0.12 cleanup (#11986), so there is no vendor style mixin to import; the app vendors its own button styling (`app/ui/theme/upstream-button.ts`). The `button()` mixin added in 0.15.0 is behavior-only (disabled/focusable semantics, non-button keyboard activation), not a replacement for that styling; adoption seam, CSS/selector fallout, and tests are in §"Focusable-disabled buttons and button-like rows" below.
 2. **Headless primitives** — `@remix-run/ui` 0.15.0 ships `accordion`, `anchor`, `combobox`, `dialog`, `form`, `listbox`, `menu`, `popover`, `select`, `tabs`, `toast`, `toggle`, and `tooltip` (ui README "Primitives"; `animation` is the separate motion module). `toast` arrived with #12084, `dialog` with #12170, `tooltip` with #12278 (an unreleased minor changeset: `Context` + `trigger()` + `popup({ placement, offset })` + `arrow()` mixins render a portaled popup, and a transient tooltip layer can opt into `passThroughClicks` so outside clicks reach the layer below it), the 0.13→0.14 bump changed no primitive exports, and 0.14→0.15 adds the behavior-only `button` mixin (`@remix-run/ui/button`) with no changes to the existing primitives. They own structural attributes, keyboard/focus behavior, and disclosure/selection state. Use `default*` for uncontrolled and the controlled prop/callback when the parent owns state (names differ by component). Use them only when the product needs their behavior or different markup, not just different colors; the app then owns labels, ARIA, and pointer/keyboard behavior. Select/combobox still need a hidden input to participate in a form. There are no `/primitives` subpaths in this build.
 
 **Icon tooltips in the shell use the vendor primitive.** `app/ui/theme/tooltip.tsx` wraps `tooltip.Context`/`popup`/`arrow` with app theme tokens; `tooltip.trigger()` stays on the control, which keeps its `aria-label` because the popup is visual-only. Adopted by the theme toggle, notification bell, and the settings/logout session actions (`app/ui/layout/nav-session-actions.browser.tsx`, a client entry so the trigger hydrates). The chatlog pane's close link is also a client entry (`app/ui/admin-fragments/chatlog-close-link.browser.tsx`). The lists editor's per-item action cluster (inside the `ListsClient` entry) wraps its icon actions in `tooltip.GroupContext` and keeps the hover-revealed cluster pinned via `onTooltipOpenChange` while a tooltip is open; the offerings grid's per-row kebab is separately hydrated (`admin-offerings-row-menu.tsx`) and uses the same wrapper. The shared surface mounts its portal lazily on the first open (dense rows do not pay for hidden popups), fades in/out with `@starting-style`, and skips the transition under `[data-instant]` and `prefers-reduced-motion`. Content-level row actions that are server-rendered per item (the chatlog list's menu/detail/delete actions, appointment row actions, and the admin users/clients grids) keep native `title` rather than paying a client-entry boundary per row; `tooltip.trigger()` gets `data-state` but no behavior outside a client entry.
@@ -45,6 +45,68 @@ Interactive controls must sit inside a `clientEntry(...)` boundary, directly or 
 - **Confirmations are shell-owned and use `@remix-run/ui/dialog`.** `ConfirmDelete` is mounted once beside `ToastHost` in `app/ui/document.tsx`, keeps the `requestConfirm`/`requestConfirmDecision` event bridge, and renders through `dialog.Portal` with `role="alertdialog"`, `data-state` motion, and vendor focus/dismissal handling. Native `<dialog>` remains for the nav drawer and the lists help/target-picker dialogs, where the platform top layer and Back/`CloseWatcher` behavior are still preferable; do not migrate those just to share a stack.
 - **Toasts stay app-owned; `@remix-run/ui/toast` is not adopted.** Since #12084 the build ships a toast primitive (`@remix-run/ui/toast`; the installed `dist/toast.d.ts` is the API). It is a *component system*: `createToastManager()` returns a browser-only manager (`add`/`close`/`closeAll`; `items` newest-first with id/revision; `timeout` starts when presented; `announcement` overrides the spoken title/description), `Context` renders the manager's items and must be **mounted in a component tree**, `root` provides a labelled keyboard-reachable region, `ItemContext`+`item` add dialog semantics/focus recovery/an optional countdown, `title`/`description`/`close` bind consumer-authored markup, and the consumer owns positioning and styling. This app keeps its own renderer but now has the document-level host the earlier note said was missing: `app/ui/toast.ts` is only the imperative `showToast(message, tone)` API, which dispatches `app:toast-request` on `document`; `app/ui/toast-host.browser.tsx` is the single shell `clientEntry` (mounted by `app/ui/document.tsx`) that owns the viewport, call-order stack, error/success theme tones, live-region roles (`alert`/`status`), and the 3.5 s display + 300 ms exit timers, and renders through `OverlayPortal` into `#app-overlay-root` (outside the page scroller and every frame, so toasts survive frame swaps). The stack is non-interactive: the viewport and every toast stay `pointer-events: none` so toasts never block the chrome underneath (no close button, pause-on-hover, or countdown), each toast is bounded to `min(28rem, calc(100vw - 2rem))` with `box-sizing: border-box` and `overflow-wrap: anywhere`, and a burst keeps only the newest three messages (`MAX_TOASTS = 3`), dropping older toasts immediately and clearing their timers/entrance `requestAnimationFrame`. Its callers are the appointment grid and its helpers (`app/ui/appointment-grid.browser.tsx`, `app/ui/appointment-grid-lib.ts`) and the types panel (`app/ui/appointtype-panel.browser.tsx`), which are independent islands that can be mounted on the same page; the shell host is what keeps one stack across them. There is no close button, title/description split, pause-on-hover, or countdown. Adopting the vendor manager is now a host-internal swap rather than a placement change, but it would still add UX the app does not have; revisit only if the product wants that, and keep the German strings. `app/ui/toast.test.browser.tsx` pins the host contract (overlay-root destination, one viewport, call-order stacking, newest-three cap, long-message width, click-through pointer-events, tone/role split, timeout removal), `app/ui/toast-host.test.e2e.ts` proves the shell host is mounted and receives the bridge event, and `app/ui/toast-frame-survival.test.e2e.ts` proves a toast survives an appointment-content week swap without a document reload.
 
+## Focusable-disabled buttons and button-like rows (`@remix-run/ui/button`)
+
+**Source:** installed `@remix-run/ui` 0.15.0 (`src/button.ts`, `src/button/README.md`) at pin `d7c59639`; the vendor mixin landed in #12482.
+**Extracted:** 2026-12-04
+**Context:** A native `<button>` must stay focusable/hoverable while disabled (blocked row action, in-flight state, a `title` that explains why), or a non-button row must behave like a button. This app's `app/ui/theme/button.ts` / `upstream-button.ts` is styling only; `buttonBehavior` is behavior only.
+
+### Problem
+
+Native `disabled` drops a control from the tab order and suppresses pointer/hover behavior, so a blocked action's reason (`title`, `aria-label`) becomes unreachable exactly when it matters. Hand-rolling `aria-disabled="true"` + `type={blocked ? 'button' : 'submit'}` keeps the control reachable but leaves activation guarding to each handler. The app's styled `button()` wrapper cannot absorb the behavior: it is used app-wide and owns only attributes/styles plus the `type="button"` default.
+
+### Solution
+
+Import with an alias so it cannot be confused with the app's styled helper:
+
+```tsx
+import { button as buttonBehavior } from '@remix-run/ui/button'
+```
+
+Native button, disabled by props:
+
+```tsx
+<button
+  type={blocked ? 'button' : 'submit'}
+  mix={[
+    table.actionSeg, // app styling (unchanged)
+    buttonBehavior({ disabled: blocked, focusableWhenDisabled: true }),
+    blocked ? actionSegDisabledStyle : undefined, // app disabled look
+  ]}
+  aria-label={reason}
+  title={reason}
+>
+```
+
+- `focusableWhenDisabled: true` emits `aria-disabled="true"` and `data-disabled=""`, strips native `disabled`, and keeps the button tabbable/hoverable.
+- Activation is suppressed in the capture phase (`click`, `pointerdown`, `mousedown`, form `submit` whose `submitter` is the button) and Enter/Space are `preventDefault`ed. Same-target sibling `on('click')` handlers are blocked in Chromium and Firefox even though the mixin's nested descriptors are appended after them (verified `app/actions/admin/public/admin-delete-past-button.test.browser.tsx`, `lists-bulk-actions.test.browser.tsx`).
+- `disabled` may be passed as the option (remove the prop) or kept as `disabled={…}` with `buttonBehavior({ focusableWhenDisabled: true })` (README pattern; the mixin strips it). Pick one style per file.
+- Keep a non-submitting `type` for blocked actions. In a **server-only** module (the admin users page, the appointments wizard markup) the attributes render, but the guards only hydrate inside a `clientEntry`; the conditional `type` is the no-hydration guard.
+- Non-button host: `buttonBehavior()` adds `role="button"`, `tabIndex=0`, and Enter/Space activation that dispatches a bubbling `click`. Apply it only while the host contains no input (e.g. `editingId === t.id ? undefined : buttonBehavior()`), add a themed `&:focus-visible` outline, and give it an `aria-label`/title naming the action. Do not put it on links (`buttonLink()` anchors) or menu items/options/checkboxes.
+
+### Styling and selector fallout
+
+- Keep the app styling wrapper; do not replace `table.actionSeg`, `actionSegDisabledStyle`, or `button({ tone })`.
+- Any CSS keyed only on `:disabled` must cover the new state: `&:disabled, &[aria-disabled="true"]` (keeps native and focusable states styled). `data-disabled` is always present while disabled, as an empty-string presence marker, so `&[data-disabled]` also works (`grid-refresh-button.tsx`).
+- Code that finds an enabled action with `button:not(:disabled)` must also exclude `[aria-disabled="true"]`; otherwise it can focus a focusable-disabled control (`lists-view.tsx` kebab first-action focus).
+- `aria-disabled` is what the app's upstream/base styles already target (`app/ui/theme/upstream-button.ts:66`, `app/ui/theme/button.ts:124`); no visual change is expected beyond the absence of the UA disabled styling.
+
+### App sites (2026-12-04)
+
+- `app/ui/admin-users-page.tsx` — self-row deactivate/delete blocked actions (server-only page; conditional `type` retained).
+- `app/actions/admin/public/admin-delete-past-button.tsx` — disabled with an explanatory `title`.
+- `app/actions/lists/public/lists-view.tsx` — header add/duplicate/discard/save, More-menu clear actions, bulk-bar copy/done actions, desktop and touch move up/down; `lists-styles.ts` `iconActionStyle` gained the `[aria-disabled]` selector.
+- `app/actions/client/public/grid-refresh-button.tsx` — in-flight refresh keeps focus; style hook is now `&[data-disabled]`.
+- `app/ui/appointtype-panel.browser.tsx` — resting type rows are `role="button"`/tabbable with Enter/Space rename; the mixin is omitted while the inline input is open.
+
+Not convertible without a refactor (imperative `.disabled` outside a component render): appointments wizard submit (`appointments-new-step2.browser.tsx:8`), offering-configs "Zeiten übertragen" (`week-rule-presets.browser.tsx:75`), uploads dropzone/bulk buttons, agent streams/approval cards. Those need a `clientEntry`-owned control or a hand-rolled `aria-disabled` + capture guard.
+
+### Testing
+
+- Server/render assertion: the blocked control has `aria-disabled="true"`, `data-disabled`, `type="button"`, no native `disabled`, and still carries the reason string. Assert per button tag, not row-wide counts.
+- Browser test: `button.disabled === false`, `tabIndex === 0`, and `button.click()` does not run the action (no fetch/confirm/submit); toggling the state back removes `aria-disabled` and the action works.
+- E2E: Playwright treats `aria-disabled="true"` as "element is not enabled", so `locator.click()` retries and times out. Focus + `page.keyboard.press('Enter'/'Space')` works for the keyboard path; for a pointer-path click use `page.evaluate(() => element.click())`. Tab still reaches the control (`admin-grid-floating-actions.test.e2e.ts`).
+
 ## Component context and stable ids
 
 `handle.context`, `handle.id`, and `TypedEventTarget` are vendor component-tree APIs documented in guide 04 §"Props, local state, context, and updates"; the app has **zero** uses of them (re-checked 2026-12). Do not confuse `handle.context` with the server request context (`remix/middleware/async-context` `getContext()` and middleware `context.set`/`get`), which is what `app/ui/document.tsx` and the asset-entry middleware use. If a new reusable control needs descendant context or a per-instance DOM id, treat it as new surface and drive it with a browser test.
@@ -55,10 +117,14 @@ Interactive controls must sit inside a `clientEntry(...)` boundary, directly or 
 - Deciding whether to use a vendor `remix/component` component, wrap it (as with button), or replace it (as with breadcrumbs).
 - A link styled as a button silently submits/reloads the surrounding form, or an untyped `button()` control starts submitting a form after a vendor bump.
 - Moving from an app-owned control to a primitive when custom markup or behavior is needed.
+- A disabled button must remain focusable/hoverable because its `title`/`aria-label` explains the block, or because disabling it mid-request would drop focus.
+- A clickable row/div should gain button semantics without becoming a real `<button>` (no nested input at rest).
+- A CSS rule or focus query still assumes native `disabled` after adopting `buttonBehavior`.
 - Adding a transient error/success message (toast): the app's `showToast` → shell `ToastHost` pipeline versus the vendor `@remix-run/ui/toast` component system, and what a migration would require.
 
 ## Reference
 
 - `node_modules/remix/guides/04-rendering-ui.md` §"Styling with css and dynamic style values" (including the single-use-inline / extract-at-second-use placement rule), §"Cascade layers and app-owned design tokens", §"Optional headless UI primitives"
-- `node_modules/.pnpm/@remix-run+ui@*/node_modules/@remix-run/ui/README.md` — per-subpath primitives API (the aliased `remix/src/ui` path no longer exists)
+- `node_modules/.pnpm/@remix-run+ui@*/node_modules/@remix-run/ui/README.md` — per-subpath primitives API (the aliased `remix/src/ui` path no longer exists); `src/button/README.md` + `src/button.ts` for `buttonBehavior`
 - `app/ui/theme/button.ts`, `app/ui/breadcrumbs.tsx`, `app/ui/toast.ts` + `app/ui/toast-host.browser.tsx` (with `app/ui/toast.test.browser.tsx` and `app/ui/toast-host.test.e2e.ts`)
+- Button-behavior app sites: `app/ui/admin-users-page.tsx`, `app/actions/admin/public/admin-delete-past-button.tsx`, `app/actions/lists/public/lists-view.tsx`, `app/actions/client/public/grid-refresh-button.tsx`, `app/ui/appointtype-panel.browser.tsx`

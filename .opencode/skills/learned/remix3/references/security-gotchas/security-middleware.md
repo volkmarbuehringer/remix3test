@@ -4,7 +4,7 @@
 
 **Revalidated:** 2026-11-15 against preview release `v0.20261114.200722-main-3fac48ab` / source `3fac48ab` (chapter 10 re-audit). Token sources, origin-resolver semantics, and the `allowMissingOrigin` default below were re-read from the installed `@remix-run/csrf-middleware` source. Updated 2026-11-28 with the SSR-rendered-token caveat (the `webhook-composer` grid edit form previously emitted an empty `_csrf` because its meta fallback ran during SSR).
 
-Covers `remix/middleware/csrf`, `remix/middleware/cors`, `remix/middleware/cop`.
+Covers `remix/middleware/csrf`, `remix/middleware/cors`, `remix/middleware/cop`, and the Bearer-token JSON API lane that bypasses session/CSRF.
 
 ## CSRF Protection
 
@@ -155,6 +155,89 @@ SSR field (API keys, nonces), not just CSRF.
 
 `cors()` is absent because no browser endpoint is meant to be called cross-origin: the JSON API under `/api/` is for server-to-server Bearer-token callers, and the agent/SSE transports are same-origin. The browser contract is enforced by CSP `connect-src 'self'`, `form-action 'self'`, and `frame-ancestors 'none'` (`app/middleware/security-headers.ts`). If a cross-origin browser caller is ever added, install `cors()` on that endpoint only with an exact origin, explicit credentials/headers, and preflight handling — CORS headers do not authenticate or authorize the caller.
 
+## Token-Authenticated JSON API Alongside Session Routes
+
+**Source:** `remix3-token-json-api-alongside-session`
+
+**Extracted:** 2026-06-29
+**Context:** When you need to expose existing CRUD functionality (or a subset of it) via a Bearer-token JSON API, while keeping the existing session-authenticated HTML/JSON routes intact.
+
+### Problem
+
+In a Remix 3 app with session-authenticated routes (cookie + CSRF), you need to serve the same data via a JSON API authenticated by a shared webhook token (`Authorization: Bearer <token>`). You cannot reuse the existing endpoints because:
+
+- Session routes require CSRF tokens and login cookies
+- You want the API consumer to use a simple Bearer token
+- You want to avoid duplicating CRUD logic
+
+### Solution
+
+Use a three-part pattern:
+
+#### 1. Extract shared CRUD logic into a lib module
+
+Move `db.findOne`, `db.create`, `db.updateMany`, `db.delete`, etc. from the controller into pure functions in a data module (e.g. `app/data/<entity>.ts` — the repo convention; do not add an `app/lib/` dumping ground). Keep HTTP concerns (body parsing, status codes, response format) in the controller.
+
+#### 2. Create a token-authenticated API controller
+
+Create a separate controller that calls `authenticateWebhook()` inline (no middleware registry needed) and delegates to the lib:
+
+```ts
+// app/actions/api/<entity>/controller.tsx
+import { createController } from 'remix/router'
+import { authenticateWebhook } from '<path-to-auth-webhook>'
+import { routes } from '../../../routes.ts'
+import type { AppContext } from '../../../types/context.ts'
+import { getWidgetById, createWidget } from '<path-to-lib>'
+
+export default createController<typeof routes.apiWidgets, AppContext>(routes.apiWidgets, {
+  middleware: [], // no session auth
+
+  actions: {
+    async index(context) {
+      let auth = authenticateWebhook(context.request)
+      if (auth instanceof Response) return auth
+      // ... use lib functions
+    },
+    async create(context) {
+      let auth = authenticateWebhook(context.request)
+      if (auth instanceof Response) return auth
+      // ... parse body, validate, call lib, return JSON
+    },
+    // show, update, destroy follow the same pattern
+  },
+})
+```
+
+The repo's live example is `app/actions/api/lists/controller.tsx` — token auth via `app/middleware/api-token-auth.ts` (`apiTokenAuth`) + `app/middleware/api-require-auth.ts` (`requireApiAuth`), with the shared CRUD in `app/data/lists.ts`.
+
+#### 3. Wire the new routes + CSRF exemption
+
+```ts
+// app/routes.ts
+export const routes = route({
+  // ... existing routes
+  apiWidgets: route('api/widgets', {
+    index: get('/'),
+    show: get('/:id'),
+    create: post('/'),
+    update: put('/:id'),
+    destroy: del('/:id'),
+  }),
+})
+```
+
+```ts
+// app/router.ts
+router.map(routes.apiWidgets, apiWidgetsController)
+```
+
+CSRF: the repo's `app/middleware/skip-csrf.ts` already exempts `/api/` paths in `isExternalPath()` — add the new route under `/api/` and it stays CSRF-free.
+
+#### 4. Refactor the existing controller to use the same lib
+
+Replace inline `db` calls with lib imports. Validation and HTTP concerns stay in the controller — only DB operations move to the lib.
+
 ## References
 
 - `node_modules/remix/src/csrf-middleware/README.md` — CSRF token sources, origin validation, caveats
@@ -162,3 +245,4 @@ SSR field (API keys, nonces), not just CSRF.
 - `node_modules/remix/src/cop-middleware/README.md` — tokenless cross-origin protection
 - `node_modules/remix/src/session-middleware/README.md` — required by csrf()
 - `app/middleware/skip-csrf.ts` — the repo's `skipCsrf()` wrapper (external + SSE bypass, header guard)
+- `app/actions/api-lists/controller.tsx` + `app/utils/api-token.ts` — the Bearer-token JSON API lane and its token helper
