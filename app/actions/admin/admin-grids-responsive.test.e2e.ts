@@ -43,6 +43,9 @@ describe('admin grids: mobile layout', () => {
 
   afterEach(async () => {
     await pool.query('DELETE FROM clients WHERE email LIKE $1', [`${PREFIX}%`])
+    await pool.query('DELETE FROM appointments WHERE title LIKE $1', [`${PREFIX}%`])
+    await pool.query('DELETE FROM webhook_requests WHERE source_ip LIKE $1', [`${PREFIX}%`])
+    await pool.query('DELETE FROM lists WHERE description LIKE $1', [`${PREFIX}%`])
   })
 
   it('clients grid stacks into cards at 390px', async (t) => {
@@ -114,4 +117,120 @@ describe('admin grids: mobile layout', () => {
     let rows = await page.locator('[data-clients-table] tbody tr').count()
     assert.equal(rows, PAGE_SIZE_MOBILE_DEFAULT, 'a phone must get the smaller page size')
   })
+
+  // ---------------------------------------------------------------------------
+  // Every remaining stacked-card grid (WP1). Each case asserts the shared
+  // mobileCards contract at 390px — header hidden, cells turned into labelled
+  // rows, compact padding, no dividers — so a page that silently drops the
+  // breakpoint fails here instead of on a phone.
+  // ---------------------------------------------------------------------------
+
+  interface StackedGridCase {
+    label: string
+    path: string
+    table: string
+    seed?: () => Promise<void>
+  }
+
+  const STACKED_GRIDS: StackedGridCase[] = [
+    {
+      label: 'lists',
+      path: routes.admin.lists.index.href(),
+      table: '[data-lists-table]',
+      seed: async () => {
+        let now = Date.now()
+        await pool.query(
+          `INSERT INTO lists (title, description, list, created_at, updated_at)
+           VALUES ($1, $2, '[]'::jsonb, $3, $3), ($4, $5, '[]'::jsonb, $3, $3)`,
+          [`${PREFIX} Liste A`, `${PREFIX}-a`, now, `${PREFIX} Liste B`, `${PREFIX}-b`],
+        )
+      },
+    },
+    {
+      label: 'resources',
+      path: routes.verwaltung.resources.index.href(),
+      table: '[data-resources-table]',
+    },
+    {
+      label: 'messages',
+      path: routes.admin.messages.index.href(),
+      table: '[data-messages-table]',
+    },
+    {
+      // status=all so the seeded current-week offerings still render on a weekend.
+      label: 'offerings',
+      path: routes.verwaltung.offerings.index.href() + '?status=all',
+      table: '[data-offerings-table]',
+    },
+    {
+      label: 'offering-configs',
+      path: routes.verwaltung.offeringConfigs.index.href(),
+      table: '[data-offering-configs-table]',
+    },
+    {
+      label: 'webhook-requests',
+      path: routes.admin.webhookRequests.index.href(),
+      table: '[data-webhook-requests-table]',
+      seed: async () => {
+        await pool.query(
+          `INSERT INTO webhook_requests (payload, headers, source_ip, created_at)
+           VALUES ('{}'::jsonb, '{}'::jsonb, $1, $2), ('{}'::jsonb, '{}'::jsonb, $3, $2)`,
+          [`${PREFIX}-webhook-a`, Date.now(), `${PREFIX}-webhook-b`],
+        )
+      },
+    },
+    {
+      label: 'verwaltung appointments',
+      path: routes.verwaltung.appointments.index.href(),
+      table: '[data-appointments-table]',
+      seed: async () => {
+        let now = Date.now()
+        await pool.query(
+          `INSERT INTO appointments (user_id, resource_id, title, date, during, created_at, updated_at)
+           VALUES ((SELECT id FROM users WHERE email = 'admin@newapp.com'),
+                   (SELECT id FROM resources ORDER BY id LIMIT 1),
+                   $1, $2, '[480,540)', $3, $3),
+                  ((SELECT id FROM users WHERE email = 'admin@newapp.com'),
+                   (SELECT id FROM resources ORDER BY id LIMIT 1),
+                   $4, $2, '[541,600)', $3, $3)`,
+          [`${PREFIX}-pending-a`, now + 2 * 86_400_000, now, `${PREFIX}-pending-b`],
+        )
+      },
+    },
+    {
+      label: 'report1',
+      path: routes.verwaltung.report1.index.href(),
+      table: '[data-report1-table]',
+      seed: async () => {
+        let now = new Date()
+        let date = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 10)
+        let stamp = Date.now()
+        // report1 groups by user, so two distinct users are needed for the
+        // two-row zebra check.
+        await pool.query(
+          `INSERT INTO appointments (user_id, resource_id, title, date, during, created_at, updated_at)
+           VALUES ((SELECT id FROM users WHERE email = 'admin@newapp.com'),
+                   (SELECT id FROM resources ORDER BY id LIMIT 1),
+                   $1, $2, '[480,540)', $3, $3),
+                  ((SELECT id FROM users WHERE email = 'user@newapp.com'),
+                   (SELECT id FROM resources ORDER BY id LIMIT 1),
+                   $4, $2, '[541,600)', $3, $3)`,
+          [`${PREFIX}-report-a`, date, stamp, `${PREFIX}-report-b`],
+        )
+      },
+    },
+  ]
+
+  for (let grid of STACKED_GRIDS) {
+    it(`${grid.label} grid stacks into cards at 390px`, async (t) => {
+      if (grid.seed) await grid.seed()
+      let page = await openAdminPage(t)
+      await assertMobilePage(page, {
+        path: grid.path,
+        ready: grid.table,
+        landmarks: ['main', grid.table, `${grid.table} tbody tr`],
+      })
+      await assertMobileCards(page, grid.table)
+    })
+  }
 })

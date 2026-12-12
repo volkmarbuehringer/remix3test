@@ -227,7 +227,7 @@ function Report1FilterBar(state: Report1ViewState, users: Report1UserOption[]): 
 
 function Report1Table(state: Report1ViewState, rows: Report1Row[]): RemixNode {
   return (
-    <div mix={[table.wrap, table.mobileCards]}>
+    <div mix={[table.wrap, table.mobileCards]} data-report1-table="true">
       {rows.length === 0 ? (
         <GridEmptyState message="Keine Termine in diesem Zeitraum." />
       ) : (
