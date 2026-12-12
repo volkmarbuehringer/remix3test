@@ -220,14 +220,14 @@ importers:
         version: 8.23.1
       remix:
         specifier: https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/remix.tgz
-        version: https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/remix.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.65.2)
+        version: https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/remix.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.66.0)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
       '@fission-ai/openspec':
         specifier: ^2.3.0
-        version: 2.3.0(@types/node@26.6.11)
+        version: 2.3.0(@types/node@26.6.12)
       '@oxlint/plugins':
         specifier: ^1.97.0
         version: 1.97.0
@@ -235,14 +235,14 @@ importers:
         specifier: ^1.4.5
         version: 1.4.5
       '@types/node':
-        specifier: 26.6.11
-        version: 26.6.11
+        specifier: 26.6.12
+        version: 26.6.12
       '@types/nodemailer':
         specifier: ^8.0.2
         version: 8.0.2
       '@types/pdfmake':
-        specifier: ^0.3.5
-        version: 0.3.5
+        specifier: ^0.3.6
+        version: 0.3.6
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
@@ -265,8 +265,8 @@ importers:
         specifier: ^7.0.2009
         version: 7.0.2009
       playwright:
-        specifier: ^1.65.2
-        version: 1.65.2
+        specifier: ^1.66.0
+        version: 1.66.0
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -2823,8 +2823,8 @@ packages:
   '@types/ms@2.1.0':
     resolution: {integrity: sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==}
 
-  '@types/node@26.6.11':
-    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+  '@types/node@26.6.12':
+    resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
 
   '@types/nodemailer@8.0.2':
     resolution: {integrity: sha512-c7M5ox8p0nEOfbJ2E9Qcmt8/QCu/VzsiAhzBiZbvky2PhKZDHpKB3sQHBM5MEZNkCfBOaS6S9//AGPRTNB7IaA==}
@@ -2832,8 +2832,8 @@ packages:
   '@types/pdfkit@0.17.7':
     resolution: {integrity: sha512-VMOZDWw7HtNtLbjIuHIhVArm9PlV0gxpz32jAl1IuXWlIgbr1lKFoTsrtvEzY8a9BIpQJEE5DwNPKD50otTs6g==}
 
-  '@types/pdfmake@0.3.5':
-    resolution: {integrity: sha512-AQI4ISWzt7qmnKaipkikibz9x2XIvU/1zqfEHwKhBU7vP6oIhlGoLB9KsSIAryH7f9uuJebXScldb6F4ebwFxg==}
+  '@types/pdfmake@0.3.6':
+    resolution: {integrity: sha512-nyWKZ4dnhipg/9uhBmh8GQy+Q4NU61ur8bgPFoZdwfHMf6bms8KQWTNTQjcCsvHxe7CSjiCb1Tw6Ssbnew2MOQ==}
 
   '@types/pg@8.23.1':
     resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}
@@ -3644,9 +3644,6 @@ packages:
   get-stream@9.0.1:
     resolution: {integrity: sha512-kVCxPF3vQM/N0B1PmoqVUqgHP+EeVjmZSQn+1oCRPxd2P21P2F19lIgbR3HBosbB1PUhOAoctJnfEn2GbN2eZA==}
     engines: {node: '>=18'}
-
-  get-tsconfig@4.14.3:
-    resolution: {integrity: sha512-++QEw4DIY7WGoukz+/+A/8dGYPT9l9yIadnmSgZ8Rjr3YVSVDipQSO9CdnJo9ePqFqUUqh+wk9uIaoiAwsiPkA==}
 
   get-tsconfig@4.14.6:
     resolution: {integrity: sha512-rAoS+bjL3OtXp9TsB5FQZc3qPh01/82Ymqn1/VQUvtp5f+rKIfxyKLm9ZcT5/lj5j1VAndqJUzMdxjjXe7GC+A==}
@@ -4532,13 +4529,13 @@ packages:
   platform@1.3.6:
     resolution: {integrity: sha512-fnWVljUchTro6RiCFvCXBbNhJc2NijN7oIQxbwsyL0buWJPG85v81ehlHI9fXrJsMNgTofEoWIQeClKpgxFLrg==}
 
-  playwright-core@1.65.2:
-    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+  playwright-core@1.66.0:
+    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.65.2:
-    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
+  playwright@1.66.0:
+    resolution: {integrity: sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -4969,8 +4966,8 @@ packages:
     resolution: {integrity: sha512-1PnNuUgmJofwJNBuwpzV2EbopxyF+Y2lx25oQQ/PnVHGXLrWKUOQKrZXK7es5eg1vPjprbpu7NBDSegtfryHdw==}
     engines: {node: '>=14'}
 
-  undici-types@8.13.1:
-    resolution: {integrity: sha512-wEtfquPVc1e9umZh73XVwnPauVuGQp20M/u/4ENuWMRkZ8NZx0ut6q3HLLdMUb9awNlxxHcsaGVhaerZu/2SSw==}
+  undici-types@8.14.1:
+    resolution: {integrity: sha512-yzyRonQ9qjBl2nyeY0t5/7K6j54Liqfi7zPRCn+GH1a+sIAUG+PMatjpIeKyZKgphmKmvtl5nX7xa3J6RJMqgQ==}
 
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
@@ -5687,10 +5684,10 @@ snapshots:
 
   '@expo/sudo-prompt@9.3.2': {}
 
-  '@fission-ai/openspec@2.3.0(@types/node@26.6.11)':
+  '@fission-ai/openspec@2.3.0(@types/node@26.6.12)':
     dependencies:
-      '@inquirer/core': 12.1.1(@types/node@26.6.11)
-      '@inquirer/prompts': 8.8.1(@types/node@26.6.11)
+      '@inquirer/core': 12.1.1(@types/node@26.6.12)
+      '@inquirer/prompts': 8.8.1(@types/node@26.6.12)
       brace-expansion: 5.1.4
       chalk: 6.0.1
       commander: 14.0.3
@@ -5731,123 +5728,123 @@ snapshots:
 
   '@inquirer/ansi@2.1.1': {}
 
-  '@inquirer/checkbox@5.3.1(@types/node@26.6.11)':
+  '@inquirer/checkbox@5.3.1(@types/node@26.6.12)':
     dependencies:
       '@inquirer/ansi': 2.1.1
-      '@inquirer/core': 12.1.1(@types/node@26.6.11)
+      '@inquirer/core': 12.1.1(@types/node@26.6.12)
       '@inquirer/figures': 2.1.1
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
+      '@inquirer/type': 4.3.1(@types/node@26.6.12)
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
-  '@inquirer/confirm@6.4.1(@types/node@26.6.11)':
+  '@inquirer/confirm@6.4.1(@types/node@26.6.12)':
     dependencies:
-      '@inquirer/core': 12.1.1(@types/node@26.6.11)
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
+      '@inquirer/core': 12.1.1(@types/node@26.6.12)
+      '@inquirer/type': 4.3.1(@types/node@26.6.12)
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
-  '@inquirer/core@12.1.1(@types/node@26.6.11)':
+  '@inquirer/core@12.1.1(@types/node@26.6.12)':
     dependencies:
       '@inquirer/ansi': 2.1.1
       '@inquirer/figures': 2.1.1
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
+      '@inquirer/type': 4.3.1(@types/node@26.6.12)
       cli-width: 4.1.0
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.4
       mute-stream: 3.0.0
       signal-exit: 4.1.0
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
-  '@inquirer/editor@5.5.0(@types/node@26.6.11)':
+  '@inquirer/editor@5.5.0(@types/node@26.6.12)':
     dependencies:
-      '@inquirer/core': 12.1.1(@types/node@26.6.11)
-      '@inquirer/external-editor': 3.1.1(@types/node@26.6.11)
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
+      '@inquirer/core': 12.1.1(@types/node@26.6.12)
+      '@inquirer/external-editor': 3.1.1(@types/node@26.6.12)
+      '@inquirer/type': 4.3.1(@types/node@26.6.12)
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
-  '@inquirer/expand@5.2.1(@types/node@26.6.11)':
+  '@inquirer/expand@5.2.1(@types/node@26.6.12)':
     dependencies:
-      '@inquirer/core': 12.1.1(@types/node@26.6.11)
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
+      '@inquirer/core': 12.1.1(@types/node@26.6.12)
+      '@inquirer/type': 4.3.1(@types/node@26.6.12)
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
-  '@inquirer/external-editor@3.1.1(@types/node@26.6.11)':
+  '@inquirer/external-editor@3.1.1(@types/node@26.6.12)':
     dependencies:
       chardet: 2.2.0
       iconv-lite: 0.7.3
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@inquirer/figures@2.1.1': {}
 
-  '@inquirer/input@5.2.1(@types/node@26.6.11)':
+  '@inquirer/input@5.2.1(@types/node@26.6.12)':
     dependencies:
-      '@inquirer/core': 12.1.1(@types/node@26.6.11)
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
+      '@inquirer/core': 12.1.1(@types/node@26.6.12)
+      '@inquirer/type': 4.3.1(@types/node@26.6.12)
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
-  '@inquirer/number@4.3.1(@types/node@26.6.11)':
+  '@inquirer/number@4.3.1(@types/node@26.6.12)':
     dependencies:
-      '@inquirer/core': 12.1.1(@types/node@26.6.11)
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
+      '@inquirer/core': 12.1.1(@types/node@26.6.12)
+      '@inquirer/type': 4.3.1(@types/node@26.6.12)
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
-  '@inquirer/password@5.3.1(@types/node@26.6.11)':
-    dependencies:
-      '@inquirer/ansi': 2.1.1
-      '@inquirer/core': 12.1.1(@types/node@26.6.11)
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
-    optionalDependencies:
-      '@types/node': 26.6.11
-
-  '@inquirer/prompts@8.8.1(@types/node@26.6.11)':
-    dependencies:
-      '@inquirer/checkbox': 5.3.1(@types/node@26.6.11)
-      '@inquirer/confirm': 6.4.1(@types/node@26.6.11)
-      '@inquirer/editor': 5.5.0(@types/node@26.6.11)
-      '@inquirer/expand': 5.2.1(@types/node@26.6.11)
-      '@inquirer/input': 5.2.1(@types/node@26.6.11)
-      '@inquirer/number': 4.3.1(@types/node@26.6.11)
-      '@inquirer/password': 5.3.1(@types/node@26.6.11)
-      '@inquirer/rawlist': 5.4.1(@types/node@26.6.11)
-      '@inquirer/search': 4.4.1(@types/node@26.6.11)
-      '@inquirer/select': 5.3.1(@types/node@26.6.11)
-    optionalDependencies:
-      '@types/node': 26.6.11
-
-  '@inquirer/rawlist@5.4.1(@types/node@26.6.11)':
-    dependencies:
-      '@inquirer/core': 12.1.1(@types/node@26.6.11)
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
-    optionalDependencies:
-      '@types/node': 26.6.11
-
-  '@inquirer/search@4.4.1(@types/node@26.6.11)':
-    dependencies:
-      '@inquirer/core': 12.1.1(@types/node@26.6.11)
-      '@inquirer/figures': 2.1.1
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
-    optionalDependencies:
-      '@types/node': 26.6.11
-
-  '@inquirer/select@5.3.1(@types/node@26.6.11)':
+  '@inquirer/password@5.3.1(@types/node@26.6.12)':
     dependencies:
       '@inquirer/ansi': 2.1.1
-      '@inquirer/core': 12.1.1(@types/node@26.6.11)
-      '@inquirer/figures': 2.1.1
-      '@inquirer/type': 4.3.1(@types/node@26.6.11)
+      '@inquirer/core': 12.1.1(@types/node@26.6.12)
+      '@inquirer/type': 4.3.1(@types/node@26.6.12)
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
-  '@inquirer/type@4.3.1(@types/node@26.6.11)':
+  '@inquirer/prompts@8.8.1(@types/node@26.6.12)':
+    dependencies:
+      '@inquirer/checkbox': 5.3.1(@types/node@26.6.12)
+      '@inquirer/confirm': 6.4.1(@types/node@26.6.12)
+      '@inquirer/editor': 5.5.0(@types/node@26.6.12)
+      '@inquirer/expand': 5.2.1(@types/node@26.6.12)
+      '@inquirer/input': 5.2.1(@types/node@26.6.12)
+      '@inquirer/number': 4.3.1(@types/node@26.6.12)
+      '@inquirer/password': 5.3.1(@types/node@26.6.12)
+      '@inquirer/rawlist': 5.4.1(@types/node@26.6.12)
+      '@inquirer/search': 4.4.1(@types/node@26.6.12)
+      '@inquirer/select': 5.3.1(@types/node@26.6.12)
     optionalDependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
+
+  '@inquirer/rawlist@5.4.1(@types/node@26.6.12)':
+    dependencies:
+      '@inquirer/core': 12.1.1(@types/node@26.6.12)
+      '@inquirer/type': 4.3.1(@types/node@26.6.12)
+    optionalDependencies:
+      '@types/node': 26.6.12
+
+  '@inquirer/search@4.4.1(@types/node@26.6.12)':
+    dependencies:
+      '@inquirer/core': 12.1.1(@types/node@26.6.12)
+      '@inquirer/figures': 2.1.1
+      '@inquirer/type': 4.3.1(@types/node@26.6.12)
+    optionalDependencies:
+      '@types/node': 26.6.12
+
+  '@inquirer/select@5.3.1(@types/node@26.6.12)':
+    dependencies:
+      '@inquirer/ansi': 2.1.1
+      '@inquirer/core': 12.1.1(@types/node@26.6.12)
+      '@inquirer/figures': 2.1.1
+      '@inquirer/type': 4.3.1(@types/node@26.6.12)
+    optionalDependencies:
+      '@types/node': 26.6.12
+
+  '@inquirer/type@4.3.1(@types/node@26.6.12)':
+    optionalDependencies:
+      '@types/node': 26.6.12
 
   '@isaacs/fs-minipass@4.0.1':
     dependencies:
@@ -5880,7 +5877,7 @@ snapshots:
   '@mastra/agent-browser@0.8.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      playwright-core: 1.65.2
+      playwright-core: 1.66.0
       zod: 4.6.7
 
   '@mastra/client-js@1.65.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
@@ -6816,7 +6813,7 @@ snapshots:
       '@remix-run/mime': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/mime.tgz
       chokidar: 5.0.0
       es-module-lexer: 2.3.2
-      get-tsconfig: 4.14.3
+      get-tsconfig: 4.14.7
       lightningcss: 1.33.0
       magic-string: 0.30.21
       oxc-minify: 0.121.0(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
@@ -6843,7 +6840,7 @@ snapshots:
       '@remix-run/fetch-router': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/fetch-router.tgz
       '@remix-run/session': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/session.tgz
 
-  '@remix-run/cli@https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/cli.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.65.2)':
+  '@remix-run/cli@https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/cli.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.66.0)':
     dependencies:
       '@remix-run/assets': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/assets.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
       '@remix-run/data-table': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/data-table.tgz
@@ -6851,7 +6848,7 @@ snapshots:
       '@remix-run/data-table-postgres': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/data-table-postgres.tgz(pg@8.23.1)
       '@remix-run/data-table-sqlite': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/data-table-sqlite.tgz
       '@remix-run/terminal': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/terminal.tgz
-      '@remix-run/test': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/test.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(playwright@1.65.2)
+      '@remix-run/test': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/test.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(playwright@1.66.0)
       jsonc-parser: 3.3.1
       semver: 7.8.6
     transitivePeerDependencies:
@@ -6999,7 +6996,7 @@ snapshots:
 
   '@remix-run/node-tsx@https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/node-tsx.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)':
     dependencies:
-      get-tsconfig: 4.14.3
+      get-tsconfig: 4.14.7
       oxc-transform: 0.121.0(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
     transitivePeerDependencies:
       - '@emnapi/core'
@@ -7060,13 +7057,13 @@ snapshots:
 
   '@remix-run/terminal@https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/terminal.tgz': {}
 
-  '@remix-run/test@https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/test.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(playwright@1.65.2)':
+  '@remix-run/test@https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/test.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(playwright@1.66.0)':
     dependencies:
       '@remix-run/node-tsx': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/node-tsx.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
       '@remix-run/terminal': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/terminal.tgz
       es-module-lexer: 2.3.2
       esbuild: 0.27.7
-      get-tsconfig: 4.14.3
+      get-tsconfig: 4.14.7
       istanbul-lib-coverage: 3.2.2
       istanbul-lib-report: 3.0.1
       istanbul-reports: 3.2.0
@@ -7075,7 +7072,7 @@ snapshots:
       source-map-js: 1.2.2
       v8-to-istanbul: 9.3.0
     optionalDependencies:
-      playwright: 1.65.2
+      playwright: 1.66.0
     transitivePeerDependencies:
       - '@emnapi/core'
       - '@emnapi/runtime'
@@ -7243,13 +7240,13 @@ snapshots:
 
   '@slack/logger@4.0.1':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@slack/socket-mode@2.0.7(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
       '@slack/logger': 4.0.1
       '@slack/web-api': 7.19.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       '@types/ws': 8.18.2
       eventemitter3: 5.0.4
       ws: 8.23.2
@@ -7265,7 +7262,7 @@ snapshots:
     dependencies:
       '@slack/logger': 4.0.1
       '@slack/types': 2.22.0
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       '@types/retry': 0.12.0
       axios: 1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       eventemitter3: 5.0.4
@@ -7327,7 +7324,7 @@ snapshots:
   '@types/jsonwebtoken@9.0.10':
     dependencies:
       '@types/ms': 2.1.0
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/mdast@4.0.4':
     dependencies:
@@ -7335,26 +7332,26 @@ snapshots:
 
   '@types/ms@2.1.0': {}
 
-  '@types/node@26.6.11':
+  '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
 
   '@types/nodemailer@8.0.2':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@types/pdfkit@0.17.7':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
-  '@types/pdfmake@0.3.5':
+  '@types/pdfmake@0.3.6':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       '@types/pdfkit': 0.17.7
 
   '@types/pg@8.23.1':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       pg-protocol: 1.16.1
       pg-types: 2.2.0
 
@@ -7366,7 +7363,7 @@ snapshots:
 
   '@types/ws@8.18.2':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
 
   '@typescript-eslint/scope-manager@8.73.0':
     dependencies:
@@ -7603,8 +7600,8 @@ snapshots:
 
   bun-types@1.4.5:
     dependencies:
-      '@types/node': 26.6.11
-      undici-types: 8.13.1
+      '@types/node': 26.6.12
+      undici-types: 8.14.1
 
   bytes@3.0.0: {}
 
@@ -8151,10 +8148,6 @@ snapshots:
     dependencies:
       '@sec-ant/readable-stream': 0.4.1
       is-stream: 4.0.1
-
-  get-tsconfig@4.14.3:
-    dependencies:
-      resolve-pkg-maps: 1.0.0
 
   get-tsconfig@4.14.6:
     dependencies:
@@ -9351,11 +9344,11 @@ snapshots:
 
   platform@1.3.6: {}
 
-  playwright-core@1.65.2: {}
+  playwright-core@1.66.0: {}
 
-  playwright@1.65.2:
+  playwright@1.66.0:
     dependencies:
-      playwright-core: 1.65.2
+      playwright-core: 1.66.0
 
   png-js@3.0.0:
     dependencies:
@@ -9495,14 +9488,14 @@ snapshots:
 
   remend@1.5.2: {}
 
-  remix@https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/remix.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.65.2):
+  remix@https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/remix.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.66.0):
     dependencies:
       '@remix-run/assert': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/assert.tgz
       '@remix-run/assets': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/assets.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
       '@remix-run/async-context-middleware': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/async-context-middleware.tgz
       '@remix-run/auth': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/auth.tgz
       '@remix-run/auth-middleware': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/auth-middleware.tgz
-      '@remix-run/cli': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/cli.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.65.2)
+      '@remix-run/cli': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/cli.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.66.0)
       '@remix-run/component': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/component.tgz
       '@remix-run/component-hmr': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/component-hmr.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
       '@remix-run/compression-middleware': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/compression-middleware.tgz
@@ -9545,10 +9538,10 @@ snapshots:
       '@remix-run/static-middleware': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/static-middleware.tgz
       '@remix-run/tar-parser': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/tar-parser.tgz
       '@remix-run/terminal': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/terminal.tgz
-      '@remix-run/test': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/test.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(playwright@1.65.2)
+      '@remix-run/test': https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/test.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(playwright@1.66.0)
     optionalDependencies:
       pg: 8.23.1
-      playwright: 1.65.2
+      playwright: 1.66.0
     transitivePeerDependencies:
       - '@emnapi/core'
       - '@emnapi/runtime'
@@ -9890,7 +9883,7 @@ snapshots:
 
   unbash@6.0.6: {}
 
-  undici-types@8.13.1: {}
+  undici-types@8.14.1: {}
 
   undici-types@8.9.0: {}
 

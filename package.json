@@ -66,9 +66,9 @@
     "@fission-ai/openspec": "^2.3.0",
     "@oxlint/plugins": "^1.97.0",
     "@types/bun": "^1.4.5",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/nodemailer": "^8.0.2",
-    "@types/pdfmake": "^0.3.5",
+    "@types/pdfmake": "^0.3.6",
     "@types/pg": "^8.23.1",
     "html-validate": "^11.28.0",
     "knip": "^6.55.0",
@@ -76,7 +76,7 @@
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
-    "playwright": "^1.65.2",
+    "playwright": "^1.66.0",
     "typescript": "7.0.2"
   },
   "engines": {
