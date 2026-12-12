@@ -13,14 +13,15 @@ import {
   verwaltungGridWrap,
 } from './mixins/verwaltung-grid.ts'
 import {
-  sortArrow,
-  sortRule,
   buildSortUrl,
   buildPaginationUrl,
   buildCreateUrl,
   buildEditUrl,
   formatTimestamp,
 } from './mixins/admin-urls.ts'
+import { GridEmptyState } from './grid/grid-empty-state.tsx'
+import { GridTable } from './grid/grid-table.tsx'
+import { SortHeader } from './grid/sort-header.tsx'
 
 import { routes } from '../routes.ts'
 import { getSelfFrameTarget } from '../utils/frame-target.ts'
@@ -326,61 +327,70 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
           data-appointments-table="true"
         >
           {rows.length === 0 ? (
-            <div mix={table.empty}>
-              {filter ? 'Keine Termine gefunden für diese Suche.' : 'Keine Termine vorhanden.'}
+            <GridEmptyState
+              message={
+                filter ? 'Keine Termine gefunden für diese Suche.' : 'Keine Termine vorhanden.'
+              }
+            >
               {!filter && status !== 'all' ? (
-                <div mix={css({ marginTop: theme.space.sm })}>
-                  <a
-                    href={ADMIN_BASE + '?status=all'}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={table.clearLink}
-                  >
-                    Alle Termine anzeigen
-                  </a>
-                </div>
+                <a
+                  href={ADMIN_BASE + '?status=all'}
+                  data-rmx-target={getSelfFrameTarget()}
+                  mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
+                >
+                  Alle Termine anzeigen
+                </a>
               ) : null}
-              {!hasFormPanel && (
-                <div mix={css({ marginTop: theme.space.md })}>
-                  <a
-                    href={buildCreateUrl(
-                      ADMIN_BASE,
-                      offset,
-                      sortColumn,
-                      sortDirection,
-                      filter,
-                      period,
-                      status,
-                    )}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
-                  >
-                    <Glyph name="add" width={14} height={14} /> Neu anlegen
-                  </a>
-                </div>
-              )}
-            </div>
+              {!hasFormPanel ? (
+                <a
+                  href={buildCreateUrl(
+                    ADMIN_BASE,
+                    offset,
+                    sortColumn,
+                    sortDirection,
+                    filter,
+                    period,
+                    status,
+                  )}
+                  data-rmx-target={getSelfFrameTarget()}
+                  mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
+                >
+                  <Glyph name="add" width={14} height={14} /> Neu anlegen
+                </a>
+              ) : null}
+            </GridEmptyState>
           ) : (
-            <table mix={table.table}>
-              <colgroup>
-                <col />
-                <col />
-                <col />
-                <col />
-                <col />
-                <col />
-                <col mix={[colActionsWidth, table.floatingActionsCol]} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th
-                    mix={table.thSortable}
-                    aria-sort={sortRule('a.title', sortColumn, sortDirection)}
-                    title="Titel"
-                  >
-                    <a
+            <GridTable
+              caption="Terminliste"
+              columns={[
+                {},
+                {},
+                {},
+                {},
+                {},
+                {},
+                { mix: [colActionsWidth, table.floatingActionsCol] },
+              ]}
+              head={
+                <>
+                  {(
+                    [
+                      ['a.title', 'Titel'],
+                      ['u.email', 'E-Mail'],
+                      ['r.description', 'Ressource'],
+                      ['a.date', 'Datum'],
+                      ['a.during', 'Zeit'],
+                      ['a.updated_at', 'Aktualisiert'],
+                    ] as const
+                  ).map(([field, label]) => (
+                    <SortHeader
+                      key={field}
+                      field={field}
+                      label={label}
+                      title={label}
                       href={buildSortUrl(
                         ADMIN_BASE,
-                        'a.title',
+                        field,
                         sortColumn,
                         sortDirection,
                         offset,
@@ -388,154 +398,11 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
                         period,
                         status,
                       )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      Titel
-                      <span
-                        mix={'a.title' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                      >
-                        {sortArrow('a.title', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
-                  <th
-                    mix={table.thSortable}
-                    aria-sort={sortRule('u.email', sortColumn, sortDirection)}
-                    title="E-Mail"
-                  >
-                    <a
-                      href={buildSortUrl(
-                        ADMIN_BASE,
-                        'u.email',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        period,
-                        status,
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      E-Mail
-                      <span
-                        mix={'u.email' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                      >
-                        {sortArrow('u.email', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
-                  <th
-                    mix={table.thSortable}
-                    aria-sort={sortRule('r.description', sortColumn, sortDirection)}
-                    title="Ressource"
-                  >
-                    <a
-                      href={buildSortUrl(
-                        ADMIN_BASE,
-                        'r.description',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        period,
-                        status,
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      Ressource
-                      <span
-                        mix={
-                          'r.description' === sortColumn ? table.sortArrowActive : table.sortArrow
-                        }
-                      >
-                        {sortArrow('r.description', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
-                  <th
-                    mix={table.thSortable}
-                    aria-sort={sortRule('a.date', sortColumn, sortDirection)}
-                    title="Datum"
-                  >
-                    <a
-                      href={buildSortUrl(
-                        ADMIN_BASE,
-                        'a.date',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        period,
-                        status,
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      Datum
-                      <span mix={'a.date' === sortColumn ? table.sortArrowActive : table.sortArrow}>
-                        {sortArrow('a.date', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
-                  <th
-                    mix={table.thSortable}
-                    aria-sort={sortRule('a.during', sortColumn, sortDirection)}
-                    title="Zeit"
-                  >
-                    <a
-                      href={buildSortUrl(
-                        ADMIN_BASE,
-                        'a.during',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        period,
-                        status,
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      Zeit
-                      <span
-                        mix={'a.during' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                      >
-                        {sortArrow('a.during', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
-                  <th
-                    mix={table.thSortable}
-                    aria-sort={sortRule('a.updated_at', sortColumn, sortDirection)}
-                    title="Aktualisiert"
-                  >
-                    <a
-                      href={buildSortUrl(
-                        ADMIN_BASE,
-                        'a.updated_at',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                        period,
-                        status,
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                    >
-                      Aktualisiert
-                      <span
-                        mix={
-                          'a.updated_at' === sortColumn ? table.sortArrowActive : table.sortArrow
-                        }
-                      >
-                        {sortArrow('a.updated_at', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
+                      activeField={sortColumn}
+                      direction={sortDirection}
+                      frameTarget={getSelfFrameTarget()}
+                    />
+                  ))}
                   <th
                     scope="col"
                     mix={[table.th, colActionsWidth, table.floatingActionsHeader]}
@@ -543,144 +410,143 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
                   >
                     <span mix={table.floatingActionsHeaderText}>Aktionen</span>
                   </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    mix={[
-                      table.row,
-                      table.floatingRowReveal,
-                      table.floatingTrailingFade,
-                      editRow?.id === row.id ? table.editingRow : undefined,
-                    ]}
-                    data-row-id={row.id}
+                </>
+              }
+            >
+              {rows.map((row) => (
+                <tr
+                  key={row.id}
+                  mix={[
+                    table.row,
+                    table.floatingRowReveal,
+                    table.floatingTrailingFade,
+                    editRow?.id === row.id ? table.editingRow : undefined,
+                  ]}
+                  data-row-id={row.id}
+                >
+                  <td mix={table.td} data-label="Titel" title={row.title}>
+                    {row.title}
+                  </td>
+                  <td mix={table.td} data-label="E-Mail" title={row.user_email ?? ''}>
+                    {row.user_email ?? '\u2014'}
+                  </td>
+                  <td
+                    mix={table.td}
+                    data-label="Ressource"
+                    title={row.resource_description ?? row.resource_name ?? ''}
                   >
-                    <td mix={table.td} data-label="Titel" title={row.title}>
-                      {row.title}
-                    </td>
-                    <td mix={table.td} data-label="E-Mail" title={row.user_email ?? ''}>
-                      {row.user_email ?? '\u2014'}
-                    </td>
-                    <td
-                      mix={table.td}
-                      data-label="Ressource"
-                      title={row.resource_description ?? row.resource_name ?? ''}
-                    >
-                      {row.resource_name ?? row.resource_description ?? '\u2014'}
-                    </td>
-                    <td mix={table.td} data-label="Datum" title={formatDate(row.date)}>
-                      <span mix={dateCellStyle}>
-                        {/* The badge only adds information when no status filter
+                    {row.resource_name ?? row.resource_description ?? '\u2014'}
+                  </td>
+                  <td mix={table.td} data-label="Datum" title={formatDate(row.date)}>
+                    <span mix={dateCellStyle}>
+                      {/* The badge only adds information when no status filter
                             is applied; otherwise every row repeats the active
                             filter and the badge eats the date column. */}
-                        {status === 'all' ? (
-                          <span
-                            mix={[
-                              table.statusBadge,
-                              Number(row.date) < todayMidnight
-                                ? table.statusBadgeDisabled
-                                : table.statusBadgeActive,
-                            ]}
-                          >
-                            {Number(row.date) < todayMidnight ? 'Abgelaufen' : 'Ausstehend'}
-                          </span>
-                        ) : null}
-                        {formatDate(row.date)}
-                      </span>
-                    </td>
-                    <td mix={table.td} data-label="Zeit" title={row.during}>
-                      {formatDuring(row.during)}
-                    </td>
-                    <td
-                      mix={table.td}
-                      data-label="Aktualisiert"
-                      data-floating-trailing
-                      title={formatTimestamp(row.updated_at)}
-                    >
-                      {formatTimestamp(row.updated_at)}
-                    </td>
-                    <td
-                      mix={[table.actionCell, table.floatingActionCell, table.mobileActionsCell]}
-                      data-label="Aktionen"
-                    >
-                      <button
-                        type="button"
-                        data-row-actions-trigger
-                        aria-expanded="false"
-                        aria-controls={`appointment-row-actions-${row.id}`}
-                        aria-label={`Weitere Aktionen für ${row.title}`}
-                        title="Weitere Aktionen"
-                        mix={table.floatingActionsTrigger}
-                      >
-                        <span aria-hidden="true">⋮</span>
-                      </button>
-                      <div
-                        id={`appointment-row-actions-${row.id}`}
-                        mix={[table.actionGroup, table.floatingActions]}
-                        role="group"
-                        aria-label={`Aktionen für ${row.title}`}
-                        data-row-actions
-                      >
-                        <a
-                          href={buildEditUrl(
-                            ADMIN_BASE,
-                            row.id,
-                            offset,
-                            sortColumn,
-                            sortDirection,
-                            filter,
-                            period,
-                            status,
-                          )}
-                          data-rmx-target={getSelfFrameTarget()}
-                          mix={[table.actionSeg, table.actionSegLabeled]}
-                          aria-label="Bearbeiten"
-                          title="Bearbeiten"
+                      {status === 'all' ? (
+                        <span
+                          mix={[
+                            table.statusBadge,
+                            Number(row.date) < todayMidnight
+                              ? table.statusBadgeDisabled
+                              : table.statusBadgeActive,
+                          ]}
                         >
-                          <Glyph name="edit" width={14} height={14} mix={table.actionGlyph} />
-                          <span data-action-label mix={table.actionLabel}>
-                            Bearbeiten
-                          </span>
-                        </a>
+                          {Number(row.date) < todayMidnight ? 'Abgelaufen' : 'Ausstehend'}
+                        </span>
+                      ) : null}
+                      {formatDate(row.date)}
+                    </span>
+                  </td>
+                  <td mix={table.td} data-label="Zeit" title={row.during}>
+                    {formatDuring(row.during)}
+                  </td>
+                  <td
+                    mix={table.td}
+                    data-label="Aktualisiert"
+                    data-floating-trailing
+                    title={formatTimestamp(row.updated_at)}
+                  >
+                    {formatTimestamp(row.updated_at)}
+                  </td>
+                  <td
+                    mix={[table.actionCell, table.floatingActionCell, table.mobileActionsCell]}
+                    data-label="Aktionen"
+                  >
+                    <button
+                      type="button"
+                      data-row-actions-trigger
+                      aria-expanded="false"
+                      aria-controls={`appointment-row-actions-${row.id}`}
+                      aria-label={`Weitere Aktionen für ${row.title}`}
+                      title="Weitere Aktionen"
+                      mix={table.floatingActionsTrigger}
+                    >
+                      <span aria-hidden="true">⋮</span>
+                    </button>
+                    <div
+                      id={`appointment-row-actions-${row.id}`}
+                      mix={[table.actionGroup, table.floatingActions]}
+                      role="group"
+                      aria-label={`Aktionen für ${row.title}`}
+                      data-row-actions
+                    >
+                      <a
+                        href={buildEditUrl(
+                          ADMIN_BASE,
+                          row.id,
+                          offset,
+                          sortColumn,
+                          sortDirection,
+                          filter,
+                          period,
+                          status,
+                        )}
+                        data-rmx-target={getSelfFrameTarget()}
+                        mix={[table.actionSeg, table.actionSegLabeled]}
+                        aria-label="Bearbeiten"
+                        title="Bearbeiten"
+                      >
+                        <Glyph name="edit" width={14} height={14} mix={table.actionGlyph} />
+                        <span data-action-label mix={table.actionLabel}>
+                          Bearbeiten
+                        </span>
+                      </a>
 
-                        <RestfulForm
-                          method="DELETE"
-                          action={routes.verwaltung.appointments.destroy.href({ id: row.id })}
-                          data-delete-form={row.id}
-                          data-confirm={`Termin "${row.title}" wirklich löschen?`}
-                          data-rmx-target={getSelfFrameTarget()}
-                          mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
+                      <RestfulForm
+                        method="DELETE"
+                        action={routes.verwaltung.appointments.destroy.href({ id: row.id })}
+                        data-delete-form={row.id}
+                        data-confirm={`Termin "${row.title}" wirklich löschen?`}
+                        data-rmx-target={getSelfFrameTarget()}
+                        mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
+                      >
+                        <GridStateHiddenInputs
+                          state={{
+                            offset: String(offset),
+                            sort: sortColumn,
+                            order: sortDirection,
+                            filter: filter ?? '',
+                            period: period ?? '',
+                            status: status ?? '',
+                          }}
+                        />
+                        <button
+                          type="submit"
+                          mix={[table.actionSeg, table.actionSegDanger, table.actionSegLabeled]}
+                          aria-label="Löschen"
+                          title="Löschen"
                         >
-                          <GridStateHiddenInputs
-                            state={{
-                              offset: String(offset),
-                              sort: sortColumn,
-                              order: sortDirection,
-                              filter: filter ?? '',
-                              period: period ?? '',
-                              status: status ?? '',
-                            }}
-                          />
-                          <button
-                            type="submit"
-                            mix={[table.actionSeg, table.actionSegDanger, table.actionSegLabeled]}
-                            aria-label="Löschen"
-                            title="Löschen"
-                          >
-                            <Glyph name="trash" width={14} height={14} mix={table.actionGlyph} />
-                            <span data-action-label mix={table.actionLabel}>
-                              Löschen
-                            </span>
-                          </button>
-                        </RestfulForm>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                          <Glyph name="trash" width={14} height={14} mix={table.actionGlyph} />
+                          <span data-action-label mix={table.actionLabel}>
+                            Löschen
+                          </span>
+                        </button>
+                      </RestfulForm>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </GridTable>
           )}
         </div>
 
