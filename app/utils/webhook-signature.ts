@@ -19,7 +19,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 export const WEBHOOK_SIGNATURE_TOLERANCE_MS = 5 * 60 * 1000
 
 /** Delivery ids longer than this are rejected (they are indexed, not free text). */
-export const MAX_DELIVERY_ID_LENGTH = 200
+const MAX_DELIVERY_ID_LENGTH = 200
 
 export type WebhookSignatureResult =
   | { ok: true; deliveryId: string }
