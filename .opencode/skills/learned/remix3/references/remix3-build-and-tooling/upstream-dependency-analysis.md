@@ -3,7 +3,7 @@
 **Source:** `remix-upstream-dependency-analysis`
 
 **Extracted:** 2026-07-10
-**Re-validated:** 2026-12-11 against preview release `v0.0.20261211-main-81d4bfb4` / source `81d4bfb4`; the retained-tarball and `github:…#preview/main&path:` flows below are historical.
+**Re-validated:** 2026-12-12 against preview release `v0.0.20261212-main-d7c59639` / source `d7c59639`; the retained-tarball and `github:…#preview/main&path:` flows below are historical.
 **Context:** A project pins a dependency to a preview build — `remix-run/previews` release asset tarballs since #12174, retained `t/<sha>/<pkg>.tgz` tarballs since #12126, or the old `github:owner/repo#branch&path:subdir` layout — and upstream commits land. Need to determine whether updating the dependency would break the project.
 
 ## Problem
@@ -107,16 +107,17 @@ Key focus areas when reviewing diffs:
 
 ## Current pin and history
 
-Current install: `remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3 at preview release `v0.0.20261211-main-81d4bfb4` (source `81d4bfb4`). The two `package.json` specs are the release asset URLs; the lock has 277 release tarball refs at that tag.
+Current install: `remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3 at preview release `v0.0.20261212-main-d7c59639` (source `d7c59639`). The two `package.json` specs are the release asset URLs; the lock has 277 release tarball refs at that tag.
 
-Current pin: `a25228e9` → `81d4bfb4` (1 commit).
+Current pin: `81d4bfb4` → `d7c59639` (2 commits).
 
-Current range summary: 1 commit.
+Current range summary: 2 commits.
 
-- **#12552** fixes three prefetch/frame-lifecycle edge cases in `@remix-run/component`: intent-prefetched links now track their current destination (`href`, `data-rmx-src`, and `data-rmx-target`) instead of a one-shot boolean, so a destination mutation before press warms the updated URL; viewport-prefetch links targeting a named `<Frame>` re-observe when that frame registers or unregisters, and an in-flight named-frame caller is aborted when its target unmounts; and nested `defaultPrefetch()` traversals record visited frames as entries rather than a string set, so a frame already completed in one traversal is not rejoined to an unrelated later fetch for the same source/target.
-- Installed-tree diff: only `@remix-run/component` (`src/runtime/frame-runtime.ts`, `src/runtime/prefetch.ts`, `src/runtime/run.ts`, a patch changeset, and the matching `dist`/tests/READMEs). Every other package's `src`/`dist` is byte-identical (package.json files only repoint dependency URLs); installed versions are unchanged (`remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3). All 15 guides are byte-identical.
+- **#12553** reduces mixin-mounting allocations in `@remix-run/component`: the per-slot lifecycle `EventTarget` keeps a lone function listener inline (upgrading to entry objects only for `capture`/`once`/`signal` or additional listeners), `HostMixinRuntime` shares a frozen empty runner array until index zero is written, and the null-prototype listener table keeps `__proto__`/`constructor` event names working as ordinary keys. No API or behavior change for app code.
+- **#12546** fixes unmount retention: `@remix-run/component` now creates the shared `AbortError`/`AbortSignal` (and `on()`'s `EventReentry` DOMException) at module scope instead of lazily inside `handleEvent`/teardown, and drops the removed component's parent/task/update/render references on dispose, so a cached abort reason's stack cannot keep an unmounted component, vnode, DOM node, or handler alive.
+- Installed-tree diff: only `@remix-run/component` (`src/runtime/mixins/{mixin,on-mixin,ref-mixin}.ts`, `src/runtime/{vdom,vnode}.ts`, two patch changesets, and the matching `dist`/tests/READMEs). Every other package's `src`/`dist` is byte-identical (package.json files only repoint dependency URLs); installed versions are unchanged (`remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3). All 15 guides are byte-identical.
 
-App state: prefetch/resolve hooks delegate to the vendor defaults (`app/assets/frame-response.browser.tsx`, `app/assets/frame-prefetch.browser.ts`). `run({ prefetch })` in `app/assets/entry.tsx` calls the app's `prefetchFrame()`, which delegates to `defaultPrefetch(src, options, { fetch, processFrame })`; the #12552 listener and named-frame lifecycle fixes therefore reach the app without production wiring. The app's `fetch` override deliberately deletes `init.signal` and checks `callerSignal.aborted` before caching, so a target-unmount caller abort prevents a stale warm from being claimed while keeping the shared response body readable for a navigation that is already consuming it (#12277 guard). The scoped admin-lists grid ⇄ editor swap uses the commit hook; no production code passes a `clientEntry()` as a prop/child, uses `handle.context` from serialized props, or builds `css()` at-rules through descriptors; `SuperHeaders` call sites assign typed headers and replace `setCookie` arrays rather than using the removed traps; `server.ts` starts through `serve()`; browser tests use `t.waitFor()` and property/accessor mocks.
+App state: prefetch/resolve hooks delegate to the vendor defaults (`app/assets/frame-response.browser.tsx`, `app/assets/frame-prefetch.browser.ts`). `run({ prefetch })` in `app/assets/entry.tsx` calls the app's `prefetchFrame()`, which delegates to `defaultPrefetch(src, options, { fetch, processFrame })`; the #12552 listener and named-frame lifecycle fixes therefore reach the app without production wiring. The app's `fetch` override deliberately deletes `init.signal` and checks `callerSignal.aborted` before caching, so a target-unmount caller abort prevents a stale warm from being claimed while keeping the shared response body readable for a navigation that is already consuming it (#12277 guard). The #12553/#12546 mixin and abort paths are exercised by the app's `on()` handlers, `ref()` callbacks, `handle.signal` abort listeners, and custom `createMixin()` (`app/actions/lists/public/lists-drag-mixin.ts`); both changes are internal (allocation and retention) and behavior-compatible, so no production wiring or guard is required. The scoped admin-lists grid ⇄ editor swap uses the commit hook; no production code passes a `clientEntry()` as a prop/child, uses `handle.context` from serialized props, or builds `css()` at-rules through descriptors; `SuperHeaders` call sites assign typed headers and replace `setCookie` arrays rather than using the removed traps; `server.ts` starts through `serve()`; browser tests use `t.waitFor()` and property/accessor mocks.
 
 Per-bump records (build/source pairs, PR ranges, runtime deltas, app-clearance notes, verification) live in [`docs/remix-pin-history.md`](../../../../../../docs/remix-pin-history.md). The chapter-to-skill registry is [`docs/guide-skill-coverage.md`](../../../../../../docs/guide-skill-coverage.md). Operational pnpm recipes are in [`docs/pnpm-remix-preview-installs.md`](../../../../../../docs/pnpm-remix-preview-installs.md) (current release-asset flow); old `github:…#path:` recipes are in [`docs/history/pnpm-git-hosted-installs.md`](../../../../../../docs/history/pnpm-git-hosted-installs.md).
 
@@ -261,8 +262,8 @@ declare `@remix-run/component`(-hmr) directly; they arrive transitively and
 dedupe to one copy:
 
 ```jsonc
-"remix": "https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/remix.tgz",
-"@remix-run/ui": "https://github.com/remix-run/previews/releases/download/v0.0.20261211-main-81d4bfb4/ui.tgz"
+"remix": "https://github.com/remix-run/previews/releases/download/v0.0.20261212-main-d7c59639/remix.tgz",
+"@remix-run/ui": "https://github.com/remix-run/previews/releases/download/v0.0.20261212-main-d7c59639/ui.tgz"
 ```
 
 Both must come from the same release. Do not hand-pin one and leave the other

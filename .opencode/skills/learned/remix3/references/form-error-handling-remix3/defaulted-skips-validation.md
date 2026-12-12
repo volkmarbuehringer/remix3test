@@ -5,9 +5,9 @@
 
 ## Vendor fact (version-pinned)
 
-`@remix-run/data-schema` at preview release `v0.0.20261211-main-81d4bfb4` / source `81d4bfb4` (the current install):
+`@remix-run/data-schema` at preview release `v0.0.20261212-main-d7c59639` / source `d7c59639` (the current install):
 
-- `src/lib/schema.ts:667` — `export function defaulted<input, output>(...)`
+- `src/lib/schema.ts:666` — `export function defaulted<input, output>(...)`
 - `src/lib/schema.ts:671-685` — when the input is `undefined`, `defaulted` resolves the
   default and returns `{ value: resolved }` **immediately, without invoking the wrapped
   schema's `~run`**. Validations (`.refine`, `.check`, `.transform` chains, etc.) built

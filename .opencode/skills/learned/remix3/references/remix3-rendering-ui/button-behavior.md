@@ -1,6 +1,6 @@
 # Focusable-disabled buttons and button-like rows (`@remix-run/ui/button`)
 
-**Source:** installed `@remix-run/ui` 0.15.0 (`src/button.ts`, `src/button/README.md`) at pin `81d4bfb4`; the vendor mixin landed in #12482.
+**Source:** installed `@remix-run/ui` 0.15.0 (`src/button.ts`, `src/button/README.md`) at pin `d7c59639`; the vendor mixin landed in #12482.
 **Extracted:** 2026-12-04
 **Context:** A native `<button>` must stay focusable/hoverable while disabled (blocked row action, in-flight state, a `title` that explains why), or a non-button row must behave like a button. This app's `app/ui/theme/button.ts` / `upstream-button.ts` is styling only; `buttonBehavior` is behavior only.
 
