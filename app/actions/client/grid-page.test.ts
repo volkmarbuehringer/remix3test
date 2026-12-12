@@ -37,37 +37,51 @@ interface RemixElement {
   $rmx: true
 }
 
+/**
+ * Values a node contributes: its children plus every prop value. The shared
+ * grid primitives carry content in props (`head`, `label`, `message`, `href`),
+ * so a direct-tree assertion must look through props too — otherwise moving a
+ * page onto SortHeader/GridTable would hide its text from these tests.
+ */
+function nodeValues(node: unknown): unknown[] {
+  if (!node || typeof node !== 'object') return []
+  let values: unknown[] = []
+  for (let value of Object.values((node as RemixElement).props ?? {})) {
+    if (Array.isArray(value)) values.push(...value)
+    else values.push(value)
+  }
+  return values
+}
+
 function treeContainsText(node: unknown, text: string): boolean {
   if (!node) return false
+  if (Array.isArray(node)) return node.some((child) => treeContainsText(child, text))
   if (typeof node === 'string') return node.includes(text)
   if (typeof node === 'number' || typeof node === 'bigint') {
     return String(node).includes(text)
   }
   if (typeof node === 'object' && node !== null) {
-    let el = node as RemixElement
-    if (el.props?.children) {
-      let children = Array.isArray(el.props.children) ? el.props.children : [el.props.children]
-      for (let child of children) {
-        if (treeContainsText(child, text)) return true
-      }
+    for (let value of nodeValues(node)) {
+      if (treeContainsText(value, text)) return true
     }
   }
   return false
 }
 
 function findElementsWithProp(node: unknown, prop: string, value?: unknown): RemixElement[] {
+  if (!node) return []
+  if (Array.isArray(node)) {
+    return node.flatMap((child) => findElementsWithProp(child, prop, value))
+  }
   let matches: RemixElement[] = []
-  if (!node) return matches
   if (typeof node === 'object' && node !== null) {
     let el = node as RemixElement
-    if (prop in el.props && (value === undefined || el.props[prop] === value)) {
+    let props = el.props ?? {}
+    if (prop in props && (value === undefined || props[prop] === value)) {
       matches.push(el)
     }
-    if (el.props?.children) {
-      let children = Array.isArray(el.props.children) ? el.props.children : [el.props.children]
-      for (let child of children) {
-        matches.push(...findElementsWithProp(child, prop, value))
-      }
+    for (let child of nodeValues(node)) {
+      matches.push(...findElementsWithProp(child, prop, value))
     }
   }
   return matches
