@@ -4,7 +4,10 @@ import { theme } from '../ui/theme/theme.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 import { table } from './mixins/admin-table.ts'
 import { buttonLink } from '../ui/theme/button.ts'
-import { formatTimestamp, sortArrow, sortRule } from './mixins/admin-urls.ts'
+import { formatTimestamp, sortArrow } from './mixins/admin-urls.ts'
+import { GridEmptyState } from './grid/grid-empty-state.tsx'
+import { GridTable } from './grid/grid-table.tsx'
+import { SortHeader } from './grid/sort-header.tsx'
 import { formatCompactDateDE } from '../utils/date-utils.ts'
 import { messagesGridHref } from '../utils/messages-grid-url.ts'
 
@@ -105,20 +108,6 @@ const descriptionStyle = css({
   margin: `0 0 ${theme.space.md}`,
   color: theme.colors.text.secondary,
   fontSize: theme.fontSize.sm,
-})
-
-/** Screen-reader-only table caption / helper text. */
-const srOnlyStyle = css({
-  position: 'absolute',
-  width: '1px',
-  height: '1px',
-  padding: 0,
-  margin: '-1px',
-  overflow: 'hidden',
-  clip: 'rect(0, 0, 0, 0)',
-  clipPath: 'inset(50%)',
-  whiteSpace: 'nowrap',
-  border: 0,
 })
 
 /**
@@ -322,17 +311,11 @@ const messagesGridWrapStyle = css({
   },
 })
 
-const emptyStateStyle = css({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
+/** Keeps the shared empty state filling the messages grid's fill shell. */
+const messagesEmptyFillStyle = css({
   flex: '1 1 auto',
   minHeight: 0,
-  gap: theme.space.sm,
-  padding: theme.space.xxl,
-  color: theme.colors.text.muted,
-  textAlign: 'center',
+  justifyContent: 'center',
 })
 
 const emptyGlyphStyle = css({
@@ -705,11 +688,15 @@ function MessagesGrid(handle: Handle<MessagesGridProps>) {
         data-messages-table="true"
       >
         {messages.length === 0 ? (
-          <div mix={emptyStateStyle}>
-            <span mix={emptyGlyphStyle} aria-hidden="true">
-              <Glyph name="chat" width={18} height={18} />
-            </span>
-            <p mix={emptyTextStyle}>{emptyMessage}</p>
+          <GridEmptyState
+            mix={messagesEmptyFillStyle}
+            icon={
+              <span mix={emptyGlyphStyle} aria-hidden="true">
+                <Glyph name="chat" width={18} height={18} />
+              </span>
+            }
+            message={<span mix={emptyTextStyle}>{emptyMessage}</span>}
+          >
             {emptyHref ? (
               <a
                 href={emptyHref}
@@ -719,96 +706,65 @@ function MessagesGrid(handle: Handle<MessagesGridProps>) {
                 {emptyActionLabel}
               </a>
             ) : null}
-          </div>
+          </GridEmptyState>
         ) : (
-          <table mix={table.table}>
-            <caption mix={srOnlyStyle}>Nachrichten</caption>
-            <colgroup>
-              <col mix={colSenderWidth} />
-              <col />
-              <col mix={colDateWidth} />
-              <col mix={[colActionsWidth, table.floatingActionsCol]} />
-            </colgroup>
-            <thead>
-              <tr>
-                <th
-                  scope="col"
-                  mix={table.thSortable}
-                  aria-sort={sortRule('sender_name', sortColumn, sortDirection)}
-                >
-                  <a
-                    href={sortHref('sender_name', sortColumn, sortDirection, filter)}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={table.sortLink}
-                    title="Nach Absender sortieren"
-                  >
-                    Absender
-                    <span
-                      aria-hidden="true"
-                      mix={'sender_name' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                    >
-                      {sortArrow('sender_name', sortColumn, sortDirection)}
-                    </span>
-                  </a>
-                </th>
-                <th
-                  scope="col"
-                  mix={table.thSortable}
-                  aria-sort={sortRule('content', sortColumn, sortDirection)}
-                >
-                  <a
-                    href={sortHref('content', sortColumn, sortDirection, filter)}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={table.sortLink}
-                    title="Nach Nachricht sortieren"
-                  >
-                    Nachricht
-                    <span
-                      aria-hidden="true"
-                      mix={'content' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                    >
-                      {sortArrow('content', sortColumn, sortDirection)}
-                    </span>
-                  </a>
-                </th>
-                <th
-                  scope="col"
-                  mix={table.thSortable}
-                  aria-sort={sortRule('created_at', sortColumn, sortDirection)}
-                >
-                  <a
-                    href={sortHref('created_at', sortColumn, sortDirection, filter)}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={table.sortLink}
-                    title="Nach Erstellungsdatum sortieren"
-                  >
-                    Erstellt
-                    <span
-                      aria-hidden="true"
-                      mix={'created_at' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                    >
-                      {sortArrow('created_at', sortColumn, sortDirection)}
-                    </span>
-                  </a>
-                </th>
+          <GridTable
+            caption="Nachrichten"
+            columns={[
+              { mix: colSenderWidth },
+              {},
+              { mix: colDateWidth },
+              { mix: [colActionsWidth, table.floatingActionsCol] },
+            ]}
+            head={
+              <>
+                <SortHeader
+                  field="sender_name"
+                  label="Absender"
+                  title="Nach Absender sortieren"
+                  arrowHidden
+                  href={sortHref('sender_name', sortColumn, sortDirection, filter)}
+                  activeField={sortColumn}
+                  direction={sortDirection}
+                  frameTarget={getSelfFrameTarget()}
+                />
+                <SortHeader
+                  field="content"
+                  label="Nachricht"
+                  title="Nach Nachricht sortieren"
+                  arrowHidden
+                  href={sortHref('content', sortColumn, sortDirection, filter)}
+                  activeField={sortColumn}
+                  direction={sortDirection}
+                  frameTarget={getSelfFrameTarget()}
+                />
+                <SortHeader
+                  field="created_at"
+                  label="Erstellt"
+                  title="Nach Erstellungsdatum sortieren"
+                  arrowHidden
+                  href={sortHref('created_at', sortColumn, sortDirection, filter)}
+                  activeField={sortColumn}
+                  direction={sortDirection}
+                  frameTarget={getSelfFrameTarget()}
+                />
                 <th scope="col" aria-label="Aktionen" mix={[table.th, table.floatingActionsHeader]}>
                   <span mix={table.floatingActionsHeaderText}>Aktionen</span>
                 </th>
-              </tr>
-            </thead>
-            <tbody>
-              {messages.map((msg) => (
-                <MessageRowItem
-                  key={msg.id}
-                  message={msg}
-                  offset={offset}
-                  sortColumn={sortColumn}
-                  sortDirection={sortDirection}
-                  filter={filter}
-                />
-              ))}
-            </tbody>
-          </table>
+              </>
+            }
+          >
+            {messages.map((msg) => (
+              <MessageRowItem
+                key={msg.id}
+                message={msg}
+                offset={offset}
+                sortColumn={sortColumn}
+                sortDirection={sortDirection}
+                filter={filter}
+              />
+            ))}
+          </GridTable>
         )}
       </div>
     )

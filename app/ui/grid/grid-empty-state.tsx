@@ -5,6 +5,8 @@ import { theme } from '../theme/theme.ts'
 
 interface GridEmptyStateProps {
   message: RemixNode
+  /** Decorative lead-in (e.g. the messages chat glyph), rendered above the message. */
+  icon?: RemixNode
   /** Recovery/create links below the message. */
   children?: RemixNode
   /** Page-specific height/alignment (e.g. the Verwaltung fill shell). */
@@ -35,10 +37,11 @@ const actionsStyle = css({
  */
 export function GridEmptyState(handle: Handle<GridEmptyStateProps>) {
   return () => {
-    let { message, children, mix } = handle.props
+    let { message, icon, children, mix } = handle.props
 
     return (
       <div mix={[emptyStyle, mix]}>
+        {icon}
         <span>{message}</span>
         {children ? <div mix={actionsStyle}>{children}</div> : null}
       </div>
