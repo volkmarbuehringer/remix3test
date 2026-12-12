@@ -13,8 +13,6 @@ import {
   verwaltungGridWrap,
 } from './mixins/verwaltung-grid.ts'
 import {
-  sortArrow,
-  sortRule,
   buildSortUrl,
   buildPaginationUrl,
   buildCreateUrl,
@@ -22,6 +20,9 @@ import {
   buildCancelUrl,
   formatTimestamp,
 } from './mixins/admin-urls.ts'
+import { GridEmptyState } from './grid/grid-empty-state.tsx'
+import { GridTable } from './grid/grid-table.tsx'
+import { SortHeader } from './grid/sort-header.tsx'
 
 import { routes } from '../routes.ts'
 import { getSelfFrameTarget } from '../utils/frame-target.ts'
@@ -261,24 +262,8 @@ const weekMetaStyle = css({
   color: theme.colors.text.muted,
 })
 
-const emptyStateStyle = css({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: theme.space.md,
-  minHeight: '220px',
-  padding: theme.space.xxl,
-  textAlign: 'center',
-  color: theme.colors.text.muted,
-})
-
-const emptyActionsStyle = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'center',
-  gap: theme.space.sm,
-})
+/** Keeps the grid's historical empty-state height without forking the primitive. */
+const configsEmptyMinHeightStyle = css({ minHeight: '220px' })
 
 const srOnlyStyle = css({
   position: 'absolute',
@@ -548,112 +533,85 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
           data-offering-configs-table="true"
         >
           {rows.length === 0 ? (
-            <div mix={emptyStateStyle}>
-              <span>{emptyMessage}</span>
-              <div mix={emptyActionsStyle}>
-                {stalePage ? (
-                  <a
-                    href={buildPaginationUrl(ADMIN_BASE, 0, sortColumn, sortDirection, filter)}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
-                  >
-                    Zur ersten Seite
-                  </a>
-                ) : null}
-                {filter ? (
-                  <a
-                    href={routes.verwaltung.offeringConfigs.index.href()}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
-                  >
-                    Filter zurücksetzen
-                  </a>
-                ) : null}
-                {!hasFormPanel ? (
-                  <a
-                    href={buildCreateUrl(ADMIN_BASE, offset, sortColumn, sortDirection, filter)}
-                    data-rmx-target={getSelfFrameTarget()}
-                    mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
-                  >
-                    <Glyph name="add" width={14} height={14} /> Neu anlegen
-                  </a>
-                ) : null}
-              </div>
-            </div>
+            <GridEmptyState message={emptyMessage} mix={configsEmptyMinHeightStyle}>
+              {stalePage ? (
+                <a
+                  href={buildPaginationUrl(ADMIN_BASE, 0, sortColumn, sortDirection, filter)}
+                  data-rmx-target={getSelfFrameTarget()}
+                  mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
+                >
+                  Zur ersten Seite
+                </a>
+              ) : null}
+              {filter ? (
+                <a
+                  href={routes.verwaltung.offeringConfigs.index.href()}
+                  data-rmx-target={getSelfFrameTarget()}
+                  mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
+                >
+                  Filter zurücksetzen
+                </a>
+              ) : null}
+              {!hasFormPanel ? (
+                <a
+                  href={buildCreateUrl(ADMIN_BASE, offset, sortColumn, sortDirection, filter)}
+                  data-rmx-target={getSelfFrameTarget()}
+                  mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
+                >
+                  <Glyph name="add" width={14} height={14} /> Neu anlegen
+                </a>
+              ) : null}
+            </GridEmptyState>
           ) : (
-            <table mix={table.table}>
-              <caption mix={srOnlyStyle}>Angebotskonfigurationen</caption>
-              <colgroup>
-                <col mix={css({ width: '180px' })} />
-                <col />
-                <col mix={css({ width: '210px' })} />
-                <col mix={css({ width: '170px' })} />
-                <col mix={[colActionsWidth, table.floatingActionsCol]} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th
-                    scope="col"
-                    mix={table.thSortable}
-                    aria-sort={sortRule('resource_description', sortColumn, sortDirection)}
-                  >
-                    <a
-                      href={buildSortUrl(
-                        ADMIN_BASE,
-                        'resource_description',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                      title="Nach Ressource sortieren"
-                    >
-                      Ressource
-                      <span
-                        mix={
-                          'resource_description' === sortColumn
-                            ? table.sortArrowActive
-                            : table.sortArrow
-                        }
-                      >
-                        {sortArrow('resource_description', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
+            <GridTable
+              caption="Angebotskonfigurationen"
+              columns={[
+                { mix: css({ width: '180px' }) },
+                {},
+                { mix: css({ width: '210px' }) },
+                { mix: css({ width: '170px' }) },
+                { mix: [colActionsWidth, table.floatingActionsCol] },
+              ]}
+              head={
+                <>
+                  <SortHeader
+                    field="resource_description"
+                    label="Ressource"
+                    title="Nach Ressource sortieren"
+                    href={buildSortUrl(
+                      ADMIN_BASE,
+                      'resource_description',
+                      sortColumn,
+                      sortDirection,
+                      offset,
+                      filter,
+                    )}
+                    activeField={sortColumn}
+                    direction={sortDirection}
+                    frameTarget={getSelfFrameTarget()}
+                  />
                   <th scope="col" mix={table.th}>
                     Beschreibung
                   </th>
                   <th scope="col" mix={table.th}>
                     Zeiten
                   </th>
-                  <th
-                    scope="col"
-                    mix={table.thSortable}
-                    aria-sort={sortRule('updated_at', sortColumn, sortDirection)}
-                  >
-                    <a
-                      href={buildSortUrl(
-                        ADMIN_BASE,
-                        'updated_at',
-                        sortColumn,
-                        sortDirection,
-                        offset,
-                        filter,
-                      )}
-                      data-rmx-target={getSelfFrameTarget()}
-                      mix={table.sortLink}
-                      title="Nach Änderungsdatum sortieren"
-                    >
-                      Aktualisiert
-                      <span
-                        mix={'updated_at' === sortColumn ? table.sortArrowActive : table.sortArrow}
-                      >
-                        {sortArrow('updated_at', sortColumn, sortDirection)}
-                      </span>
-                    </a>
-                  </th>
+                  <SortHeader
+                    field="updated_at"
+                    label="Aktualisiert"
+                    title="Nach Änderungsdatum sortieren"
+                    href={buildSortUrl(
+                      ADMIN_BASE,
+                      'updated_at',
+                      sortColumn,
+                      sortDirection,
+                      offset,
+                      filter,
+                    )}
+                    activeField={sortColumn}
+                    direction={sortDirection}
+                    frameTarget={getSelfFrameTarget()}
+                  />
                   <th
                     scope="col"
                     mix={[table.th, colActionsWidth, table.floatingActionsHeader]}
@@ -661,140 +619,139 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
                   >
                     <span mix={table.floatingActionsHeaderText}>Aktionen</span>
                   </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  let summary = summarizeWeek(row.rules)
-                  let label = rowResourceName(row)
-                  let editHref = buildEditUrl(
-                    ADMIN_BASE,
-                    row.id,
-                    offset,
-                    sortColumn,
-                    sortDirection,
-                    filter,
-                  )
-                  return (
-                    <tr
-                      key={row.id}
-                      mix={[
-                        table.row,
-                        table.floatingRowReveal,
-                        table.floatingTrailingFade,
-                        editRow?.id === row.id ? table.editingRow : undefined,
-                      ]}
-                      data-row-id={row.id}
+                </>
+              }
+            >
+              {rows.map((row) => {
+                let summary = summarizeWeek(row.rules)
+                let label = rowResourceName(row)
+                let editHref = buildEditUrl(
+                  ADMIN_BASE,
+                  row.id,
+                  offset,
+                  sortColumn,
+                  sortDirection,
+                  filter,
+                )
+                return (
+                  <tr
+                    key={row.id}
+                    mix={[
+                      table.row,
+                      table.floatingRowReveal,
+                      table.floatingTrailingFade,
+                      editRow?.id === row.id ? table.editingRow : undefined,
+                    ]}
+                    data-row-id={row.id}
+                  >
+                    <td mix={table.td} data-label="Ressource" title={label}>
+                      <a
+                        href={editHref}
+                        data-rmx-target={getSelfFrameTarget()}
+                        mix={nameLinkStyle}
+                        title={`${label} bearbeiten`}
+                      >
+                        {label}
+                      </a>
+                    </td>
+                    <td
+                      mix={table.td}
+                      data-label="Beschreibung"
+                      title={row.resource_description ?? ''}
                     >
-                      <td mix={table.td} data-label="Ressource" title={label}>
+                      <span mix={cellValueStyle}>{row.resource_description ?? '—'}</span>
+                    </td>
+                    <td mix={table.td} data-label="Zeiten" title={summary.detail}>
+                      <span mix={[table.cellStack, weekCellStackStyle]}>
+                        <span mix={weekSummaryStyle}>
+                          {summary.groups.map((group, index) => (
+                            // The separator sits outside the nowrap span so a long week wraps
+                            // between groups instead of splitting "Di 08:00–17:00" in half.
+                            <span key={group}>
+                              {index > 0 ? ' · ' : null}
+                              <span mix={weekGroupStyle}>{group}</span>
+                            </span>
+                          ))}
+                        </span>
+                        <span mix={weekMetaStyle}>{weekMeta(summary)}</span>
+                      </span>
+                    </td>
+                    <td
+                      mix={table.td}
+                      data-label="Aktualisiert"
+                      data-floating-trailing
+                      title={formatTimestamp(row.updated_at)}
+                    >
+                      <span mix={cellValueStyle}>{formatTimestamp(row.updated_at)}</span>
+                    </td>
+                    <td
+                      mix={[table.actionCell, table.floatingActionCell, table.mobileActionsCell]}
+                      data-label="Aktionen"
+                    >
+                      <button
+                        type="button"
+                        data-row-actions-trigger
+                        aria-expanded="false"
+                        aria-controls={`offering-config-row-actions-${row.id}`}
+                        aria-label={`Weitere Aktionen für ${label}`}
+                        title="Weitere Aktionen"
+                        mix={table.floatingActionsTrigger}
+                      >
+                        <span aria-hidden="true">⋮</span>
+                      </button>
+                      <div
+                        id={`offering-config-row-actions-${row.id}`}
+                        mix={[table.actionGroup, table.floatingActions]}
+                        role="group"
+                        aria-label={`Aktionen für ${label}`}
+                        data-row-actions
+                      >
                         <a
                           href={editHref}
                           data-rmx-target={getSelfFrameTarget()}
-                          mix={nameLinkStyle}
-                          title={`${label} bearbeiten`}
+                          mix={[table.actionSeg, table.actionSegLabeled]}
+                          aria-label={`${label} bearbeiten`}
+                          title="Bearbeiten"
                         >
-                          {label}
-                        </a>
-                      </td>
-                      <td
-                        mix={table.td}
-                        data-label="Beschreibung"
-                        title={row.resource_description ?? ''}
-                      >
-                        <span mix={cellValueStyle}>{row.resource_description ?? '—'}</span>
-                      </td>
-                      <td mix={table.td} data-label="Zeiten" title={summary.detail}>
-                        <span mix={[table.cellStack, weekCellStackStyle]}>
-                          <span mix={weekSummaryStyle}>
-                            {summary.groups.map((group, index) => (
-                              // The separator sits outside the nowrap span so a long week wraps
-                              // between groups instead of splitting "Di 08:00–17:00" in half.
-                              <span key={group}>
-                                {index > 0 ? ' · ' : null}
-                                <span mix={weekGroupStyle}>{group}</span>
-                              </span>
-                            ))}
+                          <Glyph name="edit" width={14} height={14} mix={table.actionGlyph} />
+                          <span data-action-label mix={table.actionLabel}>
+                            Bearbeiten
                           </span>
-                          <span mix={weekMetaStyle}>{weekMeta(summary)}</span>
-                        </span>
-                      </td>
-                      <td
-                        mix={table.td}
-                        data-label="Aktualisiert"
-                        data-floating-trailing
-                        title={formatTimestamp(row.updated_at)}
-                      >
-                        <span mix={cellValueStyle}>{formatTimestamp(row.updated_at)}</span>
-                      </td>
-                      <td
-                        mix={[table.actionCell, table.floatingActionCell, table.mobileActionsCell]}
-                        data-label="Aktionen"
-                      >
-                        <button
-                          type="button"
-                          data-row-actions-trigger
-                          aria-expanded="false"
-                          aria-controls={`offering-config-row-actions-${row.id}`}
-                          aria-label={`Weitere Aktionen für ${label}`}
-                          title="Weitere Aktionen"
-                          mix={table.floatingActionsTrigger}
+                        </a>
+                        <RestfulForm
+                          method="DELETE"
+                          action={routes.verwaltung.offeringConfigs.destroy.href({ id: row.id })}
+                          data-delete-form={row.id}
+                          data-confirm={`Konfiguration für „${label}“ wirklich löschen?`}
+                          data-rmx-target={getSelfFrameTarget()}
+                          mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                         >
-                          <span aria-hidden="true">⋮</span>
-                        </button>
-                        <div
-                          id={`offering-config-row-actions-${row.id}`}
-                          mix={[table.actionGroup, table.floatingActions]}
-                          role="group"
-                          aria-label={`Aktionen für ${label}`}
-                          data-row-actions
-                        >
-                          <a
-                            href={editHref}
-                            data-rmx-target={getSelfFrameTarget()}
-                            mix={[table.actionSeg, table.actionSegLabeled]}
-                            aria-label={`${label} bearbeiten`}
-                            title="Bearbeiten"
+                          <GridStateHiddenInputs
+                            state={{
+                              offset: String(offset),
+                              sort: sortColumn,
+                              order: sortDirection,
+                              filter: filter ?? '',
+                            }}
+                          />
+                          <button
+                            type="submit"
+                            mix={[table.actionSeg, table.actionSegDanger, table.actionSegLabeled]}
+                            aria-label={`${label} löschen`}
+                            title="Löschen"
                           >
-                            <Glyph name="edit" width={14} height={14} mix={table.actionGlyph} />
+                            <Glyph name="trash" width={14} height={14} mix={table.actionGlyph} />
                             <span data-action-label mix={table.actionLabel}>
-                              Bearbeiten
+                              Löschen
                             </span>
-                          </a>
-                          <RestfulForm
-                            method="DELETE"
-                            action={routes.verwaltung.offeringConfigs.destroy.href({ id: row.id })}
-                            data-delete-form={row.id}
-                            data-confirm={`Konfiguration für „${label}“ wirklich löschen?`}
-                            data-rmx-target={getSelfFrameTarget()}
-                            mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
-                          >
-                            <GridStateHiddenInputs
-                              state={{
-                                offset: String(offset),
-                                sort: sortColumn,
-                                order: sortDirection,
-                                filter: filter ?? '',
-                              }}
-                            />
-                            <button
-                              type="submit"
-                              mix={[table.actionSeg, table.actionSegDanger, table.actionSegLabeled]}
-                              aria-label={`${label} löschen`}
-                              title="Löschen"
-                            >
-                              <Glyph name="trash" width={14} height={14} mix={table.actionGlyph} />
-                              <span data-action-label mix={table.actionLabel}>
-                                Löschen
-                              </span>
-                            </button>
-                          </RestfulForm>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                          </button>
+                        </RestfulForm>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </GridTable>
           )}
 
           {/* Context menu data and clientEntry */}
