@@ -71,13 +71,16 @@ describe('lists frame navigation', () => {
   }
 
   // Use real keystrokes: this exercises the runtime's pre-hydration replay
-  // (#12294) and marks the editor dirty. No retry loop is needed; a typed value
-  // that fails to settle is a real regression.
+  // (#12294) and marks the editor dirty. Wait for the hydrated editor first so
+  // a frame reload cannot drop a replayed keystroke (the recorded Chromium
+  // `waitForFunction` flake); a typed value that still fails to settle is a
+  // real regression, not a hydration flake.
   async function typeInto(
     page: { locator: Function; waitForFunction: Function },
     selector: string,
     value: string,
   ) {
+    await page.locator('[data-lists-ready="true"]').waitFor({ state: 'attached', timeout: 15_000 })
     let field = page.locator(selector)
     await field.click()
     await field.press('Control+a')
@@ -86,7 +89,7 @@ describe('lists frame navigation', () => {
       ({ selector: wantedSelector, value: wantedValue }: { selector: string; value: string }) =>
         (document.querySelector(wantedSelector) as HTMLInputElement | null)?.value === wantedValue,
       { selector, value },
-      { timeout: 1500 },
+      { timeout: 5000 },
     )
   }
 

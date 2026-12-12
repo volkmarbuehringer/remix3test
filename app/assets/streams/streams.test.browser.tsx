@@ -878,28 +878,9 @@ describe('ConnectionIndicator invalidate event', () => {
     assert.ok(true, 'invalidate event dispatched without error')
   })
 
-  it.skip('invalidate event in window mode calls window.location.reload', async () => {
-    // Skipped: `window.location.reload` is unforgeable in real Chromium, so
-    // dispatching invalidate in window mode navigates the page away and hangs
-    // the test. There is no way to stub the reload, so this cannot be asserted
-    // in a browser test. Window-mode reload is exercised manually instead.
-    installSseMock()
-    resetCreatedEventSources()
-
-    let result = render(<ConnectionIndicator url="/test/subscribe" reloadMode="window" />)
-    cleanup = result.cleanup
-
-    await new Promise((r) => setTimeout(r, 20))
-
-    let sources = getCreatedEventSources()
-    assert.ok(sources.length > 0, 'EventSource should be created')
-
-    sources[0]!.emit('invalidate', {})
-    await new Promise((r) => setTimeout(r, 20))
-
-    assert.ok(true, 'invalidate event dispatched in window mode without error')
-  })
-
+  // Window-mode reload (`reloadMode="window"` → `window.location.reload()`) is
+  // manual-only: the reload is unforgeable in Chromium, so a browser test would
+  // reload the suite document. See `docs/e2e-boundary-inventory.md`.
   it('invalidate event is skipped when skipReloadParams match', async () => {
     installSseMock()
     resetCreatedEventSources()

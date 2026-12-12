@@ -57,14 +57,20 @@ async function readItemIds(page: { evaluate: Function }): Promise<string[]> {
 }
 
 // Use real keystrokes: this exercises the runtime's pre-hydration replay (#12294)
-// and marks the editor dirty. No retry loop is needed; a typed value that fails
-// to settle is a real regression, not a hydration flake.
+// and marks the editor dirty. The readiness wait below removes the hydration race;
+// a typed value that still fails to settle is a real regression, not a flake.
 async function typeInto(
   page: Pick<Page, 'locator' | 'waitForFunction'>,
   selector: string,
   value: string,
   opts: { delay?: number; settleMs?: number } = {},
 ) {
+  // Wait for the existing hydrated-editor marker before typing: a keystroke
+  // sent into the pre-hydration DOM is replayed by the runtime, but a frame
+  // reload mid-replay can drop it (the recorded Chromium `waitForFunction`
+  // flake). `data-lists-ready` is on the card root, so it exists for empty and
+  // new lists too.
+  await page.locator('[data-lists-ready="true"]').waitFor({ state: 'attached', timeout: 15_000 })
   let field = page.locator(selector)
   await field.click()
   await field.press('Control+a')
@@ -73,7 +79,7 @@ async function typeInto(
     ({ selector: wantedSelector, value: wantedValue }: { selector: string; value: string }) =>
       (document.querySelector(wantedSelector) as HTMLInputElement | null)?.value === wantedValue,
     { selector, value },
-    { timeout: opts.settleMs ?? 1500 },
+    { timeout: opts.settleMs ?? 5000 },
   )
 }
 

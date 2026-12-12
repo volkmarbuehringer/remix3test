@@ -33,6 +33,15 @@ Current shape after the 2026-11-12 audit:
 - **Platform pointer/keyboard**: real hover hit-testing and native
   keyboard/Escape semantics.
 
+## Manual-only checks
+
+- **`ConnectionIndicator` window-mode reload** (`app/ui/connection-indicator.browser.tsx`,
+  `reloadMode="window"`): `window.location.reload()` is unforgeable in Chromium, so a
+  browser test reloads the suite document and hangs. The `skipReloadParams` browser case
+  still covers the early-return guard; the actual reload stays manual. No production page
+  currently opts into window mode (framed pages use `handle.frame.reload()`), so re-check
+  this branch if a standalone page adopts it.
+
 ## Inventory
 
 | File                                                                  | Boundary retained                                                 | Notes                                                                                                                 |
