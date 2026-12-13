@@ -27,6 +27,11 @@ export const ADMIN_NAV_GROUPS = [
       { id: 'lists', label: 'Listen', route: routes.admin.lists.index },
       { id: 'support', label: 'Support-Agent', route: routes.admin.supportAgent.index },
       { id: 'clients', label: 'Client-Test', route: routes.admin.clients.index },
+      {
+        id: 'clientsService',
+        label: 'Client-Test (Service)',
+        route: routes.admin.clientsService.index,
+      },
       { id: 'users', label: 'Benutzer', route: routes.admin.users.index },
       { id: 'uploads', label: 'Uploads', route: routes.admin.uploads.index },
       { id: 'uploadnew', label: 'Upload (Dateisystem)', route: routes.admin.uploadnew.index },
@@ -106,4 +111,5 @@ export const ROUTE_LABELS: Record<string, string> = {
 
   // Client
   [routeParentPath(routes.admin.clients.edit)]: 'Edit',
+  [routeParentPath(routes.admin.clientsService.edit)]: 'Edit',
 }

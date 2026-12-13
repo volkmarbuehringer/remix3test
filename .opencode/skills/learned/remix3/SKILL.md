@@ -42,6 +42,7 @@ Routes, controllers, middleware, uploads, and request-handling security. Canonic
 | Adding a standalone route (webhook/API/SSE) and linking it from the admin sidebar; `renderAdminPage()` crashes or renders blank; an SSE endpoint returns 401 instead of a redirect | `references/remix3-route-wiring/route-relocation.md` |
 | Moving a route between trees (admin frame-sidebar ↔ top-level, frame ↔ full-page); keeping the old URL alive; frame removal; upgrading form validation to `parseSafe` + `context.render`; deleting a route | `references/remix3-route-wiring/route-relocation.md` |
 | Converting hardcoded `href`/`action`/`src` strings to the typed `routes.*` tree, or auditing after a route rename | `references/remix3-route-wiring/route-relocation.md` |
+| Adding an admin CRUD route backed by an external HTTP service instead of the local database; reusing DB-backed forms with custom action/cancel URLs; keeping service-owned pagination and frame GET twins | `references/remix3-route-wiring/service-backed-admin-route.md` |
 | Upload endpoints, storage, ordering, rejection handling | this file, § File Uploads & Downloads §1–§5 |
 | Bulk ZIP download without a dependency | this file, § File Uploads & Downloads §6 |
 | Adding a PDF/CSV export — sharing the page's parser, exporting client-held view state, bounding pdfmake's `break-all` cost, `data-rmx-document` / `X-Remix-Frame` traps | `references/remix-file-uploads/report-pdf-export.md` |

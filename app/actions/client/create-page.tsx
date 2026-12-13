@@ -59,6 +59,10 @@ interface ClientCreatePageProps {
   status?: string
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
+  /** Exact form action; service-backed routes include their page state in the URL. */
+  actionHref?: string | undefined
+  /** Exact cancel URL; defaults to the direct-database client grid. */
+  cancelHref?: string | undefined
 }
 
 function ClientCreatePage(handle: Handle<ClientCreatePageProps>) {
@@ -71,6 +75,8 @@ function ClientCreatePage(handle: Handle<ClientCreatePageProps>) {
       status = '',
       formValues,
       fieldErrors,
+      actionHref,
+      cancelHref,
     } = handle.props
     let selectedRole =
       formValues?.role === 'Admin' || formValues?.role === 'Editor' || formValues?.role === 'Viewer'
@@ -84,7 +90,7 @@ function ClientCreatePage(handle: Handle<ClientCreatePageProps>) {
       <div mix={panelEntrance}>
         <RestfulForm
           method="POST"
-          action={routes.admin.clients.index.href()}
+          action={actionHref ?? routes.admin.clients.index.href()}
           data-rmx-target={getSelfFrameTarget()}
         >
           <GridStateHiddenInputs state={{ offset, sort, order, filter, status }} />
@@ -277,11 +283,11 @@ function ClientCreatePage(handle: Handle<ClientCreatePageProps>) {
                     filter,
                     status,
                   }).toString()
-                  let cancelHref =
+                  let fallbackCancelHref =
                     routes.admin.clients.index.href() + (cancelQ ? '?' + cancelQ : '')
                   return (
                     <a
-                      href={cancelHref}
+                      href={cancelHref ?? fallbackCancelHref}
                       data-rmx-target={getSelfFrameTarget()}
                       mix={[
                         buttonLink({ tone: 'secondary' }),

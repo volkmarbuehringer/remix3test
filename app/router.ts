@@ -70,6 +70,7 @@ export function createNewappRouter(options?: NewappRouterOptions) {
 
   // Client Lab route
   router.map(routes.admin.clients, admin.adminClients)
+  router.map(routes.admin.clientsService, admin.adminClientsService)
 
   // Lists routes (separate controller with requireAuth middleware)
   router.map(routes.lists, listsController)

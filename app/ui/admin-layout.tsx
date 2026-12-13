@@ -19,6 +19,7 @@ const NAV_ICONS: Record<AdminNavItem, () => RemixNode> = {
   lists: () => <Glyph name="menu" width={16} height={16} />,
   support: supportSvg,
   clients: usersSvg,
+  clientsService: usersSvg,
   users: usersSvg,
   uploads: uploadSvg,
   uploadnew: uploadSvg,

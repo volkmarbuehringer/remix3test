@@ -15,5 +15,6 @@ export { default as adminWebhookRequestsCreate } from './webhook-requests/create
 // Flat admin-route groups re-exported through their doctor entry points, which
 // in turn re-export the colocated top-level controllers.
 export { default as adminClients } from './clients/controller.tsx'
+export { default as adminClientsService } from './clients-service/controller.tsx'
 export { default as agentEvents } from './agent-events/controller.tsx'
 export { default as supportAgent } from './support-agent/controller.tsx'

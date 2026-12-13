@@ -179,6 +179,12 @@ const SHARED_SEAMS: SharedSeam[] = [
       'an admin route re-exports its colocated top-level controller; keep the admin file a thin re-export',
   },
   {
+    from: /^app\/actions\/admin\/clients-service\/controller\.tsx$/,
+    to: /^app\/actions\/client\/service-controller\.tsx$/,
+    reason:
+      'the flat admin clients-service entry point re-exports the service-backed alternative to the client lab; keep it a thin re-export',
+  },
+  {
     to: /^app\/actions\/mastra\//,
     reason: 'mastra is the shared agent service; routes are its callers',
   },

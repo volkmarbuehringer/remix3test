@@ -1,13 +1,9 @@
 import { createController } from 'remix/router'
 import { and, ilike, or, type Database, type SingleTableWhere } from 'remix/data-table'
-import * as s from 'remix/data-schema'
-import { minLength, maxLength, email } from 'remix/data-schema/checks'
-import * as f from 'remix/data-schema/form-data'
 import { redirect } from 'remix/response/redirect'
 
 import { parseId } from '../../utils/ids.ts'
 import { parseOffsetParam } from '../../utils/query-params.ts'
-import { parseIsoDateUtc } from '../../utils/date-utils.ts'
 import { requireAuth } from '../../middleware/auth.ts'
 import { requireAdmin } from '../../middleware/admin.ts'
 import { routes } from '../../routes.ts'
@@ -36,117 +32,34 @@ import {
   gridStateToParams,
   editingRedirect,
 } from '../../utils/grid-state.ts'
-import { issuesToFieldErrors, readFormFieldValues, trimmedText } from '../../utils/schema-utils.ts'
+import { issuesToFieldErrors, readFormFieldValues } from '../../utils/schema-utils.ts'
+import {
+  CLIENT_FORM_KEYS,
+  parseClientForm,
+  parseDate,
+  parseDesiredClientStatus,
+  readClientFormValues,
+} from './form.ts'
 import { renderGridFormError, type AdminGridErrorState } from '../../ui/admin-grid-error.tsx'
 import { flashError, flashSuccess } from '../../utils/flash.ts'
+
+export { clientErrorMap } from './form.ts'
 
 type Row = Client
 
 const PAGE_SIZE = 15
-const CLIENT_FORM_KEYS = [
-  'name',
-  'email',
-  'role',
-  'status',
-  'registered',
-  '_offset',
-  '_sort',
-  '_order',
-  '_filter',
-  '_status',
-] as const
 const SORTABLE_FIELDS = ['id', 'name', 'email', 'role', 'status', 'registered'] as const
-const CLIENT_OPTIONAL_FORM_KEYS = ['role', 'status', 'registered'] as const
-const CLIENT_ROLES = ['Admin', 'Editor', 'Viewer'] as const
-const CLIENT_STATUSES = ['Active', 'Inactive'] as const
-
-type ClientStatus = (typeof CLIENT_STATUSES)[number]
-
-/** The desired state submitted by the row toggle; absent on stale pre-deploy forms. */
-function parseDesiredClientStatus(value: unknown): ClientStatus | undefined {
-  return value === 'Active' || value === 'Inactive' ? value : undefined
-}
-
-/**
- * The lab's registered-date rule: a real calendar date in 2026. Date-only
- * strings parse as UTC midnight; comparing the round-trip catches rollovers
- * such as 2026-02-30 instead of accepting whatever the Date constructor did.
- */
-function isClientRegisteredDate(value: string): boolean {
-  let ms = parseIsoDateUtc(value)
-  return ms !== null && new Date(ms).getUTCFullYear() === 2026
-}
-
-const clientSaveSchema = f.object({
-  name: f.field(s.defaulted(trimmedText(), '').pipe(minLength(8), maxLength(100))),
-  email: f.field(s.defaulted(trimmedText(), '').pipe(email(), maxLength(100))),
-  role: f.field(s.optional(s.enum_(CLIENT_ROLES))),
-  status: f.field(s.optional(s.enum_(CLIENT_STATUSES))),
-  registered: f.field(
-    s.defaulted(s.string(), '').refine((value) => {
-      if (!value || value === '0') return true
-      return isClientRegisteredDate(value)
-    }, 'Bitte ein gültiges Datum aus 2026 angeben.'),
-  ),
-  _offset: f.field(s.defaulted(s.string(), '')),
-  _sort: f.field(s.defaulted(s.string(), '')),
-  _order: f.field(s.defaulted(s.string(), '')),
-  _filter: f.field(s.defaulted(s.string(), '')),
-  _status: f.field(s.defaulted(s.string(), '')),
-})
-
-function parseDate(value: string): number | undefined {
-  if (!value || value === '0') return undefined
-  return parseIsoDateUtc(value) ?? undefined
-}
-
-/**
- * German UI copy for the schema's built-in checks, resolved from the check's
- * `code` via `parseSafe`'s `errorMap` instead of comparing the vendor's
- * English default messages. Standard Schema issues expose only `message` and
- * `path`, so the code is available solely through `errorMap`.
- */
-export function clientErrorMap(context: s.ErrorMapContext): string | undefined {
-  let field = context.path?.[0]
-
-  if (field === 'name') {
-    if (context.code === 'string.min_length') {
-      return 'Der Name muss mindestens 8 Zeichen enthalten.'
-    }
-    if (context.code === 'string.max_length') {
-      return 'Der Name darf höchstens 100 Zeichen enthalten.'
-    }
-  }
-
-  if (field === 'email') {
-    if (context.code === 'string.email') {
-      return 'Bitte eine gültige E-Mail-Adresse eingeben.'
-    }
-    if (context.code === 'string.max_length') {
-      return 'Die E-Mail-Adresse darf höchstens 100 Zeichen enthalten.'
-    }
-  }
-
-  if (field === 'role') return 'Ungültige Rolle.'
-  if (field === 'status') return 'Ungültiger Status.'
-
-  return undefined
-}
-
-function parseClientForm(formData: FormData) {
-  return s.parseSafe(clientSaveSchema, formData, { errorMap: clientErrorMap })
-}
-
-/** Trim and escape LIKE wildcards so user text is matched literally. */
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&')
-}
 
 /** Whitelist the status tab value; anything else means "no status filter". */
 function normalizeStatusFilter(
   status: string | null | undefined,
 ): 'active' | 'inactive' | undefined {
   return status === 'active' || status === 'inactive' ? status : undefined
+}
+
+/** Trim and escape LIKE wildcards so user text is matched literally. */
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&')
 }
 
 /**
@@ -200,20 +113,6 @@ async function loadGridData(
   let total = await db.count(clients, where ? { where } : undefined)
 
   return { rows: page, hasMore, total }
-}
-
-/**
- * Values for the edit panel after a failed update. Required fields are always
- * present (empty when omitted, so their error stays visible); optional fields
- * are omitted when absent so the panel falls back to the row's current value
- * instead of inventing a role, status, or date.
- */
-function readClientFormValues(formData: FormData): Record<string, string> {
-  let values = readFormFieldValues(CLIENT_FORM_KEYS, formData)
-  for (let key of CLIENT_OPTIONAL_FORM_KEYS) {
-    if (!formData.has(key)) delete values[key]
-  }
-  return values
 }
 
 type ClientsRenderContext = {

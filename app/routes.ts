@@ -137,6 +137,20 @@ export const routes = route({
       toggleStatusResolve: get('/:id/toggle-status'),
     }),
 
+    // Alternative client lab backed by the Go clients webservice. Same UI
+    // surface and frame contract as `admin.clients`, but every read/write and
+    // the page is resolved by the service over HTTP.
+    clientsService: route('clients-service', {
+      index: get('/'),
+      show: get('/:id'),
+      edit: get('/edit/:rowId'),
+      create: post('/'),
+      update: put('/:id'),
+      destroy: del('/:id'),
+      toggleStatus: post('/:id/toggle-status'),
+      toggleStatusResolve: get('/:id/toggle-status'),
+    }),
+
     chatlog: route('chatlog', {
       index: get('/'),
       destroy: post('/:id/delete'),

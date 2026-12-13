@@ -27,6 +27,10 @@ interface ClientEditPageProps {
   status?: string
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
+  /** Exact form action; service-backed routes include their page state in the URL. */
+  actionHref?: string | undefined
+  /** Exact cancel URL; defaults to the direct-database client grid. */
+  cancelHref?: string | undefined
 }
 
 // ---------------------------------------------------------------------------
@@ -89,6 +93,8 @@ function ClientEditPage(handle: Handle<ClientEditPageProps>) {
       status = '',
       formValues,
       fieldErrors,
+      actionHref,
+      cancelHref,
     } = handle.props
     let rowRole =
       row.role === 'Admin' || row.role === 'Editor' || row.role === 'Viewer' ? row.role : 'Viewer'
@@ -117,7 +123,7 @@ function ClientEditPage(handle: Handle<ClientEditPageProps>) {
       <div mix={panelEntrance}>
         <RestfulForm
           method="PUT"
-          action={routes.admin.clients.update.href({ id: row.id }) + actionSuffix}
+          action={actionHref ?? routes.admin.clients.update.href({ id: row.id }) + actionSuffix}
           data-rmx-target={getSelfFrameTarget()}
         >
           <GridStateHiddenInputs state={{ offset, sort, order, filter, status }} />
@@ -304,15 +310,18 @@ function ClientEditPage(handle: Handle<ClientEditPageProps>) {
               <div mix={table.actions}>
                 <PendingSubmitButton>Speichern</PendingSubmitButton>
                 <a
-                  href={buildCancelUrl(
-                    routes.admin.clients.index.href(),
-                    offset,
-                    sort,
-                    order,
-                    filter,
-                    undefined,
-                    status,
-                  )}
+                  href={
+                    cancelHref ??
+                    buildCancelUrl(
+                      routes.admin.clients.index.href(),
+                      offset,
+                      sort,
+                      order,
+                      filter,
+                      undefined,
+                      status,
+                    )
+                  }
                   data-rmx-target={getSelfFrameTarget()}
                   mix={[buttonLink({ tone: 'secondary' }), table.spacer, css({ width: '100%' })]}
                 >
