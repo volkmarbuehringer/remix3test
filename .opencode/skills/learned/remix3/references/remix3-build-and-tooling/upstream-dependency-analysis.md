@@ -3,7 +3,7 @@
 **Source:** `remix-upstream-dependency-analysis`
 
 **Extracted:** 2026-07-10
-**Re-validated:** 2026-12-12 against preview release `v0.0.20261212-main-d7c59639` / source `d7c59639`; the retained-tarball and `github:…#preview/main&path:` flows below are historical.
+**Re-validated:** 2026-12-14 against preview release `v0.0.20261214-main-7b157437` / source `7b157437`; the retained-tarball and `github:…#preview/main&path:` flows below are historical.
 **Context:** A project pins a dependency to a preview build — `remix-run/previews` release asset tarballs since #12174, retained `t/<sha>/<pkg>.tgz` tarballs since #12126, or the old `github:owner/repo#branch&path:subdir` layout — and upstream commits land. Need to determine whether updating the dependency would break the project.
 
 ## Problem
@@ -107,17 +107,16 @@ Key focus areas when reviewing diffs:
 
 ## Current pin and history
 
-Current install: `remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3 at preview release `v0.0.20261212-main-d7c59639` (source `d7c59639`). The two `package.json` specs are the release asset URLs; the lock has 277 release tarball refs at that tag.
+Current install: `remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3 at preview release `v0.0.20261214-main-7b157437` (source `7b157437`). The two `package.json` specs are the release asset URLs; the lock has 277 release tarball refs at that tag.
 
-Current pin: `81d4bfb4` → `d7c59639` (2 commits).
+Current pin: `d7c59639` → `7b157437` (1 commit).
 
-Current range summary: 2 commits.
+Current range summary: 1 commit.
 
-- **#12553** reduces mixin-mounting allocations in `@remix-run/component`: the per-slot lifecycle `EventTarget` keeps a lone function listener inline (upgrading to entry objects only for `capture`/`once`/`signal` or additional listeners), `HostMixinRuntime` shares a frozen empty runner array until index zero is written, and the null-prototype listener table keeps `__proto__`/`constructor` event names working as ordinary keys. No API or behavior change for app code.
-- **#12546** fixes unmount retention: `@remix-run/component` now creates the shared `AbortError`/`AbortSignal` (and `on()`'s `EventReentry` DOMException) at module scope instead of lazily inside `handleEvent`/teardown, and drops the removed component's parent/task/update/render references on dispose, so a cached abort reason's stack cannot keep an unmounted component, vnode, DOM node, or handler alive.
-- Installed-tree diff: only `@remix-run/component` (`src/runtime/mixins/{mixin,on-mixin,ref-mixin}.ts`, `src/runtime/{vdom,vnode}.ts`, two patch changesets, and the matching `dist`/tests/READMEs). Every other package's `src`/`dist` is byte-identical (package.json files only repoint dependency URLs); installed versions are unchanged (`remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3). All 15 guides are byte-identical.
+- **#12524** adds the `@remix-run/ui/autocomplete` primitive (minor changeset): a new `Context` provider plus `input()`/`popover()`/`list()`/`option()`/`clear()`/`Portal` mixins for free-text inputs with popup suggestions and consumer-owned filtering, controlled/uncontrolled `value` and `open`, async `onQueryChange(query, signal)` cancellation, `inlinePreview`, `autoHighlight`, `loopHighlight`, accessible combobox ARIA, IME-safe keyboard handling, screen-reader announcements, and bubbling `rmx:autocomplete-*` events. `popover.surface()` gains an optional `ignoreOutsideClick(target)` predicate; the autocomplete surface uses it to keep clicks inside the active session.
+- Installed-tree diff: only `@remix-run/ui` (`src/autocomplete.tsx`, `src/autocomplete/README.md`, `src/popover.ts`, `src/{overlay-conformance,pattern-portal,popover-context}.test.tsx`, `README.md`, `package.json`; the repo commit also adds demos, the docs-site autocomplete page/examples, and the changeset). Every other package's `src`/`dist` is byte-identical (package.json files only repoint dependency URLs); installed versions are unchanged (`remix` 3.4.0 / `@remix-run/ui` 0.15.0 / `@remix-run/component` 1.4.0 / `component-hmr` 1.0.3). All 15 guides are byte-identical.
 
-App state: prefetch/resolve hooks delegate to the vendor defaults (`app/assets/frame-response.browser.tsx`, `app/assets/frame-prefetch.browser.ts`). `run({ prefetch })` in `app/assets/entry.tsx` calls the app's `prefetchFrame()`, which delegates to `defaultPrefetch(src, options, { fetch, processFrame })`; the #12552 listener and named-frame lifecycle fixes therefore reach the app without production wiring. The app's `fetch` override deliberately deletes `init.signal` and checks `callerSignal.aborted` before caching, so a target-unmount caller abort prevents a stale warm from being claimed while keeping the shared response body readable for a navigation that is already consuming it (#12277 guard). The #12553/#12546 mixin and abort paths are exercised by the app's `on()` handlers, `ref()` callbacks, `handle.signal` abort listeners, and custom `createMixin()` (`app/actions/lists/public/lists-drag-mixin.ts`); both changes are internal (allocation and retention) and behavior-compatible, so no production wiring or guard is required. The scoped admin-lists grid ⇄ editor swap uses the commit hook; no production code passes a `clientEntry()` as a prop/child, uses `handle.context` from serialized props, or builds `css()` at-rules through descriptors; `SuperHeaders` call sites assign typed headers and replace `setCookie` arrays rather than using the removed traps; `server.ts` starts through `serve()`; browser tests use `t.waitFor()` and property/accessor mocks.
+App state: prefetch/resolve hooks delegate to the vendor defaults (`app/assets/frame-response.browser.tsx`, `app/assets/frame-prefetch.browser.ts`). `run({ prefetch })` in `app/assets/entry.tsx` calls the app's `prefetchFrame()`, which delegates to `defaultPrefetch(src, options, { fetch, processFrame })`; the #12552 listener and named-frame lifecycle fixes therefore reach the app without production wiring. The app's `fetch` override deliberately deletes `init.signal` and checks `callerSignal.aborted` before caching, so a target-unmount caller abort prevents a stale warm from being claimed while keeping the shared response body readable for a navigation that is already consuming it (#12277 guard). The #12553/#12546 mixin and abort paths are exercised by the app's `on()` handlers, `ref()` callbacks, `handle.signal` abort listeners, and custom `createMixin()` (`app/actions/lists/public/lists-drag-mixin.ts`); both changes are internal (allocation and retention) and behavior-compatible, so no production wiring or guard is required. The scoped admin-lists grid ⇄ editor swap uses the commit hook; no production code passes a `clientEntry()` as a prop/child, uses `handle.context` from serialized props, or builds `css()` at-rules through descriptors; `SuperHeaders` call sites assign typed headers and replace `setCookie` arrays rather than using the removed traps; `server.ts` starts through `serve()`; browser tests use `t.waitFor()` and property/accessor mocks. The #12524 autocomplete change is additive: the app imports neither `@remix-run/ui/autocomplete` nor `@remix-run/ui/popover`, and no app code passes the new `ignoreOutsideClick` option, so no production wiring or guard is required.
 
 Per-bump records (build/source pairs, PR ranges, runtime deltas, app-clearance notes, verification) live in [`docs/remix-pin-history.md`](../../../../../../docs/remix-pin-history.md). The chapter-to-skill registry is [`docs/guide-skill-coverage.md`](../../../../../../docs/guide-skill-coverage.md). Operational pnpm recipes are in [`docs/pnpm-remix-preview-installs.md`](../../../../../../docs/pnpm-remix-preview-installs.md) (current release-asset flow); old `github:…#path:` recipes are in [`docs/history/pnpm-git-hosted-installs.md`](../../../../../../docs/history/pnpm-git-hosted-installs.md).
 
@@ -262,8 +261,8 @@ declare `@remix-run/component`(-hmr) directly; they arrive transitively and
 dedupe to one copy:
 
 ```jsonc
-"remix": "https://github.com/remix-run/previews/releases/download/v0.0.20261212-main-d7c59639/remix.tgz",
-"@remix-run/ui": "https://github.com/remix-run/previews/releases/download/v0.0.20261212-main-d7c59639/ui.tgz"
+"remix": "https://github.com/remix-run/previews/releases/download/v0.0.20261214-main-7b157437/remix.tgz",
+"@remix-run/ui": "https://github.com/remix-run/previews/releases/download/v0.0.20261214-main-7b157437/ui.tgz"
 ```
 
 Both must come from the same release. Do not hand-pin one and leave the other
