@@ -70,8 +70,6 @@ export function FlashBanner(handle: Handle<{ compact?: boolean }>) {
   }
 }
 
-const surface = theme.surface as Record<string, string>
-
 const bannerCss = css({
   padding: `${theme.space.sm} ${theme.space.lg}`,
   fontSize: theme.fontSize.sm,
@@ -79,15 +77,15 @@ const bannerCss = css({
 })
 
 const errorCss = css({
-  background: surface.dangerBg,
-  color: surface.dangerText,
-  borderBottom: `1px solid ${surface.dangerBorder}`,
+  background: theme.surface.dangerBg,
+  color: theme.surface.dangerText,
+  borderBottom: `1px solid ${theme.surface.dangerBorder}`,
 })
 
 const successCss = css({
-  background: surface.successBg,
-  color: surface.successText,
-  borderBottom: `1px solid ${surface.successBorder}`,
+  background: theme.surface.successBg,
+  color: theme.surface.successText,
+  borderBottom: `1px solid ${theme.surface.successBorder}`,
 })
 
 const compactCss = css({

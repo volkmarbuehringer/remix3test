@@ -20,7 +20,19 @@ type ThemeVariableNames = {
   readonly control: {
     readonly height: ThemeVariableGroup<'sm' | 'md' | 'lg'>
   }
-  readonly surface: ThemeVariableGroup<'lvl0' | 'lvl1' | 'lvl2' | 'lvl3' | 'lvl4'>
+  readonly surface: ThemeVariableGroup<
+    | 'lvl0'
+    | 'lvl1'
+    | 'lvl2'
+    | 'lvl3'
+    | 'lvl4'
+    | 'dangerBg'
+    | 'dangerText'
+    | 'dangerBorder'
+    | 'successBg'
+    | 'successText'
+    | 'successBorder'
+  >
   readonly shadow: ThemeVariableGroup<'xs' | 'sm' | 'md' | 'lg' | 'xl'>
   readonly colors: {
     readonly text: ThemeVariableGroup<'primary' | 'secondary' | 'muted' | 'link'>
@@ -100,6 +112,15 @@ const themeVariableNamesSource: ThemeVariableNames = {
     lvl2: '--rmx-surface-lvl2',
     lvl3: '--rmx-surface-lvl3',
     lvl4: '--rmx-surface-lvl4',
+    // Status surfaces exist in app/theme.tsx's light/dark `surface` values;
+    // they must be present in the contract tree or createTheme omits them and
+    // every css() declaration that reads them resolves to undefined.
+    dangerBg: '--rmx-surface-danger-bg',
+    dangerText: '--rmx-surface-danger-text',
+    dangerBorder: '--rmx-surface-danger-border',
+    successBg: '--rmx-surface-success-bg',
+    successText: '--rmx-surface-success-text',
+    successBorder: '--rmx-surface-success-border',
   },
   shadow: {
     xs: '--rmx-shadow-xs',

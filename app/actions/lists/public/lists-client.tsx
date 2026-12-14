@@ -87,8 +87,10 @@ export const ListsClient = clientEntry(
     // successful save or an explicit dismissal.
     let saveError = ''
     // Browser connectivity, surfaced as a banner. Kept in closure state so a
-    // reconnect can retry the pending write.
-    let offline = typeof navigator !== 'undefined' && navigator.onLine === false
+    // reconnect can retry the pending write. The initial value matches SSR;
+    // the queued browser task below reads `navigator.onLine` after the commit
+    // (guide 04 §"Server and browser work").
+    let offline = false
     let editingIndex: number | null = null
     let editText = ''
     let editPriority: '' | ItemPriority = ''
@@ -1713,6 +1715,9 @@ export const ListsClient = clientEntry(
       sendKeepalivePatch(getCsrfHeaders(), loadedListId, partial)
     }
     handle.queueTask(() => {
+      offline = navigator.onLine === false
+      if (offline) void handle.update()
+
       window.addEventListener('beforeunload', flushWithKeepalive, { signal: handle.signal })
 
       // Lost connectivity: keep the editor and the dirty draft, surface a

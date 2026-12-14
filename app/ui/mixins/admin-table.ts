@@ -344,8 +344,9 @@ export const table = {
   }),
   actionSegLabeled: css({
     '@media (max-width: 768px)': {
-      // The actionSeg layer owns width/padding; mobile card overrides need the
-      // boost because sibling @layer declarations otherwise win on order.
+      // The actionSeg rule owns width/padding; these mobile overrides need a
+      // boost because both rules share the single `rmx` layer and the base
+      // class can still win on insertion order.
       width: 'auto !important',
       padding: `0 ${theme.space.sm} !important`,
     },

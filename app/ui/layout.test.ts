@@ -5,6 +5,7 @@ import { createSession } from 'remix/session'
 import { router } from '../test-router.ts'
 import { serializeSessionCookie, sessionStorage } from '../middleware/session.ts'
 import { initializeAppDatabase } from '../db.ts'
+import { theme } from './theme/theme.ts'
 
 import { pool } from '../../test/pool.ts'
 // ---------------------------------------------------------------------------
@@ -100,6 +101,26 @@ describe('Layout — flash messages', () => {
       'the error banner is marked for the announcer',
     )
     assert.ok(html.includes('role="alert"'), 'the error banner must be announced on insertion')
+    assert.ok(
+      html.includes('--rmx-surface-danger-bg: #fef2f2;'),
+      'theme emits the danger fill token',
+    )
+    assert.ok(
+      html.includes(`background: ${theme.surface.dangerBg};`),
+      'the error banner uses the typed danger fill token',
+    )
+    assert.ok(
+      html.includes(`color: ${theme.surface.dangerText};`),
+      'the error banner uses the typed danger ink token',
+    )
+    assert.ok(
+      html.includes(`border-bottom: 1px solid ${theme.surface.dangerBorder};`),
+      'the error banner uses the typed danger border token',
+    )
+    assert.ok(
+      !html.includes('1px solid undefined'),
+      'no css() declaration may resolve to undefined',
+    )
   })
 
   // -----------------------------------------------------------------------
@@ -130,6 +151,22 @@ describe('Layout — flash messages', () => {
     assert.ok(
       html.includes('data-flash-status'),
       'the document shell must render the persistent flash status region',
+    )
+    assert.ok(
+      html.includes('--rmx-surface-success-bg: #f0fdf4;'),
+      'theme emits the success fill token',
+    )
+    assert.ok(
+      html.includes(`background: ${theme.surface.successBg};`),
+      'the success banner uses the typed success fill token',
+    )
+    assert.ok(
+      html.includes(`color: ${theme.surface.successText};`),
+      'the success banner uses the typed success ink token',
+    )
+    assert.ok(
+      html.includes(`border-bottom: 1px solid ${theme.surface.successBorder};`),
+      'the success banner uses the typed success border token',
     )
   })
 

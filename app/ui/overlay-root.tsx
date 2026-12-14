@@ -29,8 +29,21 @@ export function getAppOverlayRoot(): HTMLElement | null {
  * fall back to `document.body`, `Portal`'s own default.
  */
 export function OverlayPortal(handle: Handle<OverlayPortalProps>) {
+  let container: HTMLElement | null = null
+  let resolved = false
+
+  // Resolve the destination after the client commit, not during render (guide
+  // 04 §"Server and browser work"). SSR renders nothing either way; the task
+  // is a no-op there and fills the destination before the browser paints.
+  handle.queueTask(() => {
+    if (handle.signal.aborted) return
+    container = getAppOverlayRoot()
+    resolved = true
+    void handle.update()
+  })
+
   return () => {
-    let container = getAppOverlayRoot()
+    if (!resolved) return null
     let children = handle.props.children
     return container ? (
       <Portal container={container}>{children}</Portal>

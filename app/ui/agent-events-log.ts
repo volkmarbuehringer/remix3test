@@ -56,11 +56,12 @@ export function kindGlyph(kind: RowKind): string {
 export function kindColor(kind: RowKind): string {
   switch (kind) {
     case 'success':
-      return theme.colors.success.background
+      // `*.background` is a fill; success's pale tint is not readable as ink.
+      return theme.colors.success.foreground
     case 'active':
       return theme.colors.action.primary.background
     case 'error':
-      return theme.colors.action.danger.background
+      return theme.surface.dangerText
     default:
       return theme.colors.text.muted
   }

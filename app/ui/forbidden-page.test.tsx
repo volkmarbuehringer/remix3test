@@ -87,20 +87,41 @@ describe('ForbiddenPage', () => {
   })
 
   // -----------------------------------------------------------------------
-  // Fragment rendering — no full document wrapper
+  // Document shell for browser navigations; fragment for frame requests
   // -----------------------------------------------------------------------
 
-  it('does NOT render a full HTML document (no <html> tag)', async () => {
+  it('renders a complete document for a browser navigation', async () => {
     // Arrange & Act
     let response = await router.fetch(ADMIN_URL, {
       headers: { Cookie: userCookie },
     })
     let html = await response.text()
 
+    // Assert: guide 04 §"Document shells, head content, and HTML responses"
+    assert.match(html, /^<!DOCTYPE html>/i, 'should start with the doctype')
+    assert.ok(html.includes('<html'), 'should use the shared Document shell')
+    assert.ok(html.includes('<title>Zugriff verweigert</title>'), 'should carry the shell title')
+    assert.ok(html.includes('data-rmx-import-map'), 'should carry the managed import map')
+    assert.ok(html.includes('data-rmx-theme'), 'should carry the app theme tokens')
+    assert.ok(html.includes('/assets/app/assets/entry.'), 'should load the browser entry')
+  })
+
+  it('renders a fragment (no <html> tag) for a frame request', async () => {
+    // Arrange & Act
+    let response = await router.fetch(ADMIN_URL, {
+      headers: {
+        Cookie: userCookie,
+        'X-Remix-Frame': 'true',
+        'X-Remix-Target': 'admin-content',
+      },
+    })
+    let html = await response.text()
+
     // Assert
+    assert.equal(response.status, 403)
     assert.ok(
       !html.includes('<html'),
-      'should not contain <html> tag since it is rendered as a fragment',
+      'should not contain <html> tag since a frame response is a fragment',
     )
   })
 

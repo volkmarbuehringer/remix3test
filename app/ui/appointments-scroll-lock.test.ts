@@ -27,21 +27,45 @@ describe('AppointmentsScrollLock', () => {
   let scrollX = 0
   let scrollY = 0
   let abortHandlers: Array<Function>
+  let queuedTasks: Array<() => void>
+  let signalAborted: boolean
 
   function makeHandle(): Handle {
     abortHandlers = []
+    queuedTasks = []
+    signalAborted = false
     return {
       signal: {
+        get aborted() {
+          return signalAborted
+        },
         addEventListener: (event: string, handler: Function) => {
           if (event === 'abort') abortHandlers.push(handler)
         },
       },
+      queueTask: (task: () => void) => {
+        queuedTasks.push(task)
+      },
     } as unknown as Handle
   }
 
+  function runQueuedTasks() {
+    for (let task of queuedTasks.splice(0)) task()
+  }
+
   function triggerAbort() {
+    signalAborted = true
     for (let h of abortHandlers) h()
     abortHandlers = []
+  }
+
+  /** Run setup + render, then the browser-only task scheduled by setup. */
+  function mountAndRun() {
+    let handle = makeHandle()
+    let initFn = AppointmentsScrollLock(handle)
+    initFn()
+    runQueuedTasks()
+    return { handle, initFn }
   }
 
   function setupDom(search: string, setupOptions: { adoptedStyleSheets?: boolean } = {}) {
@@ -96,52 +120,49 @@ describe('AppointmentsScrollLock', () => {
     assert.ok(AppointmentsScrollLock)
   })
 
-  it('locks scroll when URL has editing param', () => {
+  it('schedules the document work after render instead of touching the DOM in render', () => {
     setupDom('?editing=42')
 
     let handle = makeHandle()
     let initFn = AppointmentsScrollLock(handle)
     initFn()
 
+    assert.equal(queuedTasks.length, 1, 'setup queues the browser-only work')
+    assert.equal(documentElementStyle.overflow, '', 'render must not touch the document')
+    assert.equal(capturedEvents.length, 0, 'render must not register global listeners')
+
+    runQueuedTasks()
+    assert.equal(documentElementStyle.overflow, 'hidden', 'the queued task applies the lock')
+    assert.ok(capturedEvents.some((event) => event.event === 'popstate'))
+  })
+
+  it('locks scroll when URL has editing param', () => {
+    setupDom('?editing=42')
+    mountAndRun()
     assert.equal(documentElementStyle.overflow, 'hidden')
   })
 
   it('locks scroll when URL has deleting param', () => {
     setupDom('?deleting=7')
-
-    let handle = makeHandle()
-    let initFn = AppointmentsScrollLock(handle)
-    initFn()
-
+    mountAndRun()
     assert.equal(documentElementStyle.overflow, 'hidden')
   })
 
   it('locks scroll when URL has creating=true param', () => {
     setupDom('?creating=true')
-
-    let handle = makeHandle()
-    let initFn = AppointmentsScrollLock(handle)
-    initFn()
-
+    mountAndRun()
     assert.equal(documentElementStyle.overflow, 'hidden')
   })
 
   it('does not lock scroll when no panel param is present', () => {
     setupDom('?sort=title&order=asc')
-
-    let handle = makeHandle()
-    let initFn = AppointmentsScrollLock(handle)
-    initFn()
-
+    mountAndRun()
     assert.equal(documentElementStyle.overflow, '')
   })
 
   it('registers a popstate listener with abort signal', () => {
     setupDom('')
-
-    let handle = makeHandle()
-    let initFn = AppointmentsScrollLock(handle)
-    initFn()
+    mountAndRun()
 
     let popstateCall = capturedEvents.find((c) => c.event === 'popstate')
     assert.ok(popstateCall, 'should register popstate listener')
@@ -150,10 +171,7 @@ describe('AppointmentsScrollLock', () => {
 
   it('unlocks and relocks on popstate when panel state changes', () => {
     setupDom('')
-
-    let handle = makeHandle()
-    let initFn = AppointmentsScrollLock(handle)
-    initFn()
+    mountAndRun()
 
     assert.equal(documentElementStyle.overflow, '')
 
@@ -183,19 +201,18 @@ describe('AppointmentsScrollLock', () => {
     let handle = makeHandle()
     let initFn = AppointmentsScrollLock(handle)
     initFn()
+    runQueuedTasks()
 
     documentElementStyle.overflow = ''
     initFn()
+    runQueuedTasks()
 
     assert.equal(documentElementStyle.overflow, '', 'second init should not re-lock')
   })
 
   it('unlocks scroll on abort (unmount)', () => {
     setupDom('?editing=1')
-
-    let handle = makeHandle()
-    let initFn = AppointmentsScrollLock(handle)
-    initFn()
+    mountAndRun()
 
     assert.equal(documentElementStyle.overflow, 'hidden', 'should be locked after init')
 
@@ -206,10 +223,7 @@ describe('AppointmentsScrollLock', () => {
 
   it('uses a non-destructive adopted stylesheet when the document supports it', () => {
     setupDom('?editing=42', { adoptedStyleSheets: true })
-
-    let handle = makeHandle()
-    let initFn = AppointmentsScrollLock(handle)
-    initFn()
+    mountAndRun()
 
     // lockScroll replaces the array, so re-read the document property instead
     // of the array passed into the fixture.

@@ -152,13 +152,13 @@ export const ListsSearch = clientEntry(
       if (input && input.value.trim()) input.focus()
     }
 
-    // Frame reload events only fire in the browser. Registering during SSR passes
-    // @remix-run/component's frozen AbortSignal-shaped `handle.signal` stub to
-    // native addEventListener, which Bun rejects (`TypeError: Type error`); Node
-    // tolerates it. See remix3 (§ Tooling > Bun Runtime).
-    if (handle.frame && typeof document !== 'undefined') {
+    // Frame reload events only fire in the browser. Register from a queued task
+    // (guide 04 §"Server and browser work"), which is a no-op during SSR; the
+    // client entry's `handle.signal` is a real AbortSignal here.
+    handle.queueTask(() => {
+      if (handle.signal.aborted || !handle.frame) return
       handle.frame.addEventListener('reloadComplete', wire, { signal: handle.signal })
-    }
+    })
 
     return () => (
       <div

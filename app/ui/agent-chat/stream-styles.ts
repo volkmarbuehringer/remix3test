@@ -107,9 +107,9 @@ export const agentEventsStreamStyles = css({
     lineHeight: 1.4,
   },
   '.ae-badge': { flex: '0 0 1rem', textAlign: 'center', fontWeight: 600 },
-  '.ae-badge-success': { color: theme.colors.success.background },
+  '.ae-badge-success': { color: theme.colors.success.foreground },
   '.ae-badge-active': { color: theme.colors.action.primary.background },
-  '.ae-badge-error': { color: theme.colors.action.danger.background },
+  '.ae-badge-error': { color: theme.surface.dangerText },
   '.ae-badge-info': { color: theme.colors.text.muted },
   '.ae-time': {
     flex: '0 0 4.5rem',
@@ -118,5 +118,5 @@ export const agentEventsStreamStyles = css({
     color: theme.colors.text.muted,
   },
   '.ae-text': { color: theme.colors.text.primary, wordBreak: 'break-word' },
-  '.ae-text-error': { color: theme.colors.action.danger.background },
+  '.ae-text-error': { color: theme.surface.dangerText },
 })

@@ -1,8 +1,12 @@
 import * as autocomplete from '@remix-run/ui/autocomplete'
 import { clientEntry, css, type Handle } from 'remix/component'
 
+import {
+  autocompleteListStyle,
+  autocompleteOptionStyle,
+  autocompletePopoverStyle,
+} from './autocomplete-popup-styles.ts'
 import { input } from './mixins/input.ts'
-import { theme } from './theme/theme.ts'
 
 interface AppointmentTitleAutocompleteProps {
   id: string
@@ -19,36 +23,6 @@ interface AppointmentTitleAutocompleteProps {
 
 /** Keep the popup short; the data query already returns recent distinct titles. */
 const SUGGESTION_LIMIT = 12
-
-const popoverStyle = css({
-  minWidth: '240px',
-  maxWidth: '420px',
-  maxHeight: '260px',
-  overflowY: 'auto',
-  padding: theme.space.xs,
-  background: theme.surface.lvl1,
-  border: `1px solid ${theme.colors.border.default}`,
-  borderRadius: theme.radius.md,
-  boxShadow: theme.shadow.md,
-  zIndex: 30,
-})
-
-const listStyle = css({
-  margin: 0,
-  padding: 0,
-})
-
-const optionStyle = css({
-  padding: `${theme.space.xs} ${theme.space.sm}`,
-  borderRadius: theme.radius.sm,
-  fontSize: theme.fontSize.sm,
-  color: theme.colors.text.primary,
-  cursor: 'pointer',
-  '&[data-highlighted="true"]': {
-    background: theme.colors.action.primary.background,
-    color: theme.colors.action.primary.foreground,
-  },
-})
 
 // iOS Safari zooms focused text fields whose font size is below 16px. Mirror
 // the appointments wizard's phone sizing when the field is used there.
@@ -126,10 +100,16 @@ export const AppointmentTitleAutocomplete = clientEntry(
           />
           <autocomplete.Portal>
             <autocomplete.PopoverContext>
-              <div mix={[popoverStyle, autocomplete.popover()]}>
-                <div aria-label="Terminvorschläge" mix={[listStyle, autocomplete.list()]}>
+              <div mix={[autocompletePopoverStyle, autocomplete.popover()]}>
+                <div
+                  aria-label="Terminvorschläge"
+                  mix={[autocompleteListStyle, autocomplete.list()]}
+                >
                   {matches.map((title) => (
-                    <div key={title} mix={[optionStyle, autocomplete.option({ value: title })]}>
+                    <div
+                      key={title}
+                      mix={[autocompleteOptionStyle, autocomplete.option({ value: title })]}
+                    >
                       {title}
                     </div>
                   ))}

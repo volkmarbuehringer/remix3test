@@ -8,9 +8,9 @@ import { theme } from '../theme/theme.ts'
 // header is unchanged.
 //
 // The hide rule lives on this single class instead of composing a separate
-// desktop-only class: each css() mixin gets its own CSS layer, and a
-// cross-class display override inside a media query wins or loses by layer
-// insertion order (a later base rule can keep the element visible).
+// desktop-only class: css() rules share the `rmx` layer, so a cross-class
+// display override inside a media query would win or lose by insertion order
+// (a later base rule can keep the element visible).
 export const navCollapseCss = css({
   display: 'flex',
   alignItems: 'center',

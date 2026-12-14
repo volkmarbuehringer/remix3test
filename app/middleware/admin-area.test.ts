@@ -86,12 +86,40 @@ describe('admin area boundary', () => {
 
     let users = await get('/admin/users', auth.cookie)
     assert.equal(users.status, 403)
+    let usersHtml = await users.text()
+    assert.ok(usersHtml.includes('403'), 'the 403 document renders the forbidden page')
+    assert.match(usersHtml, /^<!DOCTYPE html>/i, 'a browser navigation gets a document')
+    assert.ok(usersHtml.includes('<html'), 'the forbidden page uses the shared document shell')
+    assert.ok(usersHtml.includes('data-rmx-import-map'), 'the document carries its import map')
+    assert.ok(usersHtml.includes('data-rmx-theme'), 'the document carries the app theme tokens')
+    assert.ok(
+      usersHtml.includes('/assets/app/assets/entry.'),
+      'the document loads the browser entry',
+    )
 
     let verwaltung = await get('/verwaltung', auth.cookie)
     assert.equal(verwaltung.status, 403)
 
     let dashboard = await get('/admin', auth.cookie)
     assert.equal(dashboard.status, 403)
+  })
+
+  it('keeps the 403 response a fragment for a frame request', async () => {
+    let auth = await createAuthCookieWithCsrfForUser('user@newapp.com')
+    assert.ok(auth, 'the seeded customer must exist')
+
+    let response = await router.fetch(`${BASE}/admin/users`, {
+      headers: {
+        Cookie: auth.cookie,
+        'X-Remix-Frame': 'true',
+        'X-Remix-Target': 'admin-content',
+      },
+    })
+    assert.equal(response.status, 403)
+    let html = await response.text()
+    assert.ok(html.includes('403'), 'the frame gets the forbidden panel')
+    assert.ok(!html.includes('<html'), 'a frame 403 must not receive the document shell')
+    assert.ok(!html.includes('data-rmx-import-map'), 'a frame 403 must not carry an import map')
   })
 
   it('still serves the owner-scoped uploads page to a customer', async () => {

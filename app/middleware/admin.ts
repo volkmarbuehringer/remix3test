@@ -48,7 +48,10 @@ export function requireAdmin(options?: RequireAdminOptions): Middleware {
       }
 
       let render = context.get(Renderer) as (node: RemixNode, init?: ResponseInit) => Response
-      return render(renderForbiddenPage(), {
+      // A frame response must stay a fragment; a browser navigation gets the
+      // shared document shell through Layout (guide 04 §"Document shells").
+      let frame = context.request.headers.get('X-Remix-Frame') === 'true'
+      return render(renderForbiddenPage({ frame }), {
         status: 403,
       })
     }
