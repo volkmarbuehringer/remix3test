@@ -87,6 +87,54 @@ describe('Lists controller', () => {
     assert.ok(text.includes('data-sidebar-result-count'), 'should render the result count')
   })
 
+  it('GET /lists wires the sidebar filter to list-title suggestions', async () => {
+    let title = 'Sidebar suggestion title ' + Date.now()
+    let saveResponse = await router.fetch(LISTS_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Csrf-Token': userCsrfToken,
+        Cookie: userCookie,
+      },
+      body: JSON.stringify({ title, description: '', items: [{ label: 'Not a title' }] }),
+    })
+    assert.equal(saveResponse.status, 200)
+    let { id } = await saveResponse.json()
+
+    try {
+      let response = await router.fetch(LISTS_URL, {
+        headers: { Cookie: userCookie },
+      })
+      assert.equal(response.status, 200)
+      let text = await response.text()
+      let filterInput = text.match(/<input[^>]*id="lists-sidebar-search"[^>]*>/)?.[0] ?? ''
+
+      assert.ok(
+        filterInput.includes('role="combobox"'),
+        'the sidebar filter must be the autocomplete combobox',
+      )
+      assert.ok(
+        filterInput.includes('aria-autocomplete="list"'),
+        'the sidebar filter must announce list-style autocomplete',
+      )
+      assert.ok(
+        text.includes('filter-autocomplete.browser'),
+        'the sidebar must hydrate the shared filter autocomplete entry',
+      )
+      let escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      assert.ok(
+        new RegExp(`"suggestions":\\[[^\\]]*"${escaped}"`).test(text),
+        'a visible sidebar list title must reach the serialized suggestions',
+      )
+      assert.ok(
+        !/"suggestions":\[[^\]]*"Not a title"/.test(text),
+        'the sidebar must not invent item-label suggestions from its titles-only data',
+      )
+    } finally {
+      await db.delete(lists, { id })
+    }
+  })
+
   it('GET /lists?filter= searches item labels and reports the result count', async () => {
     let marker = 'itemsearch-' + Date.now()
     let saveResponse = await router.fetch(LISTS_URL, {

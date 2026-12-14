@@ -13,6 +13,7 @@ import { CsrfTokenInput } from './csrf-token-input.tsx'
 import { ListNameEdit } from '../actions/lists/public/list-name-edit.tsx'
 import { ListsSearch } from '../actions/lists/public/lists-search.tsx'
 import { ListsSidebarKeyboard } from '../actions/lists/public/lists-sidebar-keyboard.tsx'
+import { FilterAutocomplete } from './filter-autocomplete.browser.tsx'
 import { ListsRowActions } from '../actions/lists/public/lists-row-actions.tsx'
 import { UNTITLED_LIST_LABEL } from '../actions/lists/public/sidebar-sync.ts'
 import {
@@ -176,32 +177,6 @@ const countRingStyle = css({
   flexShrink: 0,
   borderRadius: theme.radius.full,
   border: `1px solid ${theme.colors.border.default}`,
-})
-
-const searchInputStyle = css({
-  flex: 1,
-  minWidth: 0,
-  padding: `${theme.space.xs} ${theme.space.sm}`,
-  borderRadius: theme.radius.sm,
-  border: `1px solid ${theme.colors.border.default}`,
-  fontSize: theme.fontSize.xs,
-  outline: 'none',
-  fontFamily: theme.fontFamily.sans,
-  boxSizing: 'border-box',
-  backgroundColor: theme.surface.lvl0,
-  color: theme.colors.text.primary,
-  '&:focus': {
-    borderColor: theme.colors.focus.ring,
-  },
-  '&::placeholder': {
-    color: theme.colors.text.muted,
-  },
-  // The sidebar renders its own clear-search link while a filter is active
-  // (works in Firefox too). Hide the Chromium/WebKit-native clear button so
-  // there is exactly one, consistently styled reset control.
-  '&::-webkit-search-cancel-button': {
-    display: 'none',
-  },
 })
 
 const searchButtonStyle = css({
@@ -406,6 +381,11 @@ function ListsLayout(
         ? Number(activeItem.slice(5))
         : null
     let filterValue = currentFilter() ?? ''
+    // The sidebar already receives each visible list's label; derive suggestions
+    // only from that page-local data, never from item labels it does not expose.
+    let filterSuggestions = [
+      ...new Set(sidebarEntries.map((entry) => entry.label.trim()).filter(Boolean)),
+    ]
     let pageLimit = pagination?.limit ?? 15
     let sizeValue = currentSize() ?? (pageLimit >= 100 ? 'all' : String(pageLimit))
     let sizeOptions =
@@ -452,14 +432,14 @@ function ListsLayout(
               mix={sidebarFormStyle}
             >
               <div mix={searchFormStyle}>
-                <input
+                <FilterAutocomplete
                   id="lists-sidebar-search"
                   type="search"
-                  name="filter"
+                  variant="sidebar"
                   defaultValue={filterValue}
                   placeholder="Listen oder Einträge suchen…"
-                  aria-label="Listen und Einträge suchen"
-                  mix={searchInputStyle}
+                  ariaLabel="Listen und Einträge suchen"
+                  suggestions={filterSuggestions}
                 />
                 {activeListId !== null ? (
                   <input type="hidden" name="load" value={activeListId} />

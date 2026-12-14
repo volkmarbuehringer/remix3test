@@ -6,9 +6,14 @@ import {
   autocompleteOptionStyle,
   autocompletePopoverStyle,
 } from './autocomplete-popup-styles.ts'
+import { sidebarFilterInputStyle } from './filter-autocomplete-styles.ts'
 import { table } from './mixins/admin-table.ts'
 
 interface FilterAutocompleteProps {
+  /** Optional DOM id for page-owned wiring such as the lists sidebar search. */
+  id?: string | undefined
+  /** Layout variant; all values are plain serializable strings. */
+  variant?: 'grid' | 'sidebar' | undefined
   /** Server-rendered filter value; the input stays a normal GET-form field. */
   defaultValue?: string | undefined
   placeholder?: string | undefined
@@ -35,10 +40,15 @@ export const FilterAutocomplete = clientEntry(
   import.meta.url + '#FilterAutocomplete',
   function FilterAutocomplete(handle: Handle<FilterAutocompleteProps>) {
     let query = ''
+    let value = ''
     let inputEl: HTMLInputElement | undefined
+    /** Previous server-rendered filter value; changes across frame reloads. */
+    let lastDefaultValue: string | undefined
 
     return () => {
       let {
+        id,
+        variant = 'grid',
         defaultValue = '',
         placeholder,
         ariaLabel,
@@ -47,6 +57,16 @@ export const FilterAutocomplete = clientEntry(
         enterKeyHint,
         suggestions = [],
       } = handle.props
+      // A client entry can survive an in-place frame reload while the server
+      // renders a new filter value (for example when the sidebar Escape clear
+      // navigates to the unfiltered URL). Keep the autocomplete's value
+      // controlled by this local state so a new server defaultValue always
+      // wins over the previous uncontrolled value instead of restoring it.
+      if (lastDefaultValue === undefined || defaultValue !== lastDefaultValue) {
+        value = defaultValue
+        query = ''
+      }
+      lastDefaultValue = defaultValue
       let normalizedQuery = query.trim().toLocaleLowerCase('de-DE')
       let matches = suggestions
         .filter(
@@ -58,7 +78,7 @@ export const FilterAutocomplete = clientEntry(
 
       return (
         <autocomplete.Context
-          defaultValue={defaultValue}
+          value={value}
           announcement={normalizedQuery !== '' && matches.length === 0 ? 'Keine Vorschläge.' : ''}
           autoHighlight
           openOnInputClick
@@ -66,16 +86,21 @@ export const FilterAutocomplete = clientEntry(
             query = nextQuery
             void handle.update()
           }}
-          onValueChange={(_value, reason) => {
+          onValueChange={(nextValue, reason) => {
+            value = nextValue
             // Only an explicit option pick submits. Typing keeps the normal
             // form contract (Enter submits whatever is in the field).
-            if (reason !== 'option-select') return
+            if (reason !== 'option-select') {
+              void handle.update()
+              return
+            }
             query = ''
             void handle.update()
             inputEl?.form?.requestSubmit()
           }}
         >
           <input
+            id={id}
             type={type}
             // The DOM typing requires `list` for a text/search input that may
             // become a combobox; autocomplete.input() supplies the role, not a
@@ -87,7 +112,7 @@ export const FilterAutocomplete = clientEntry(
             autoComplete={autoComplete}
             enterKeyHint={enterKeyHint}
             mix={[
-              table.filterInput,
+              variant === 'sidebar' ? sidebarFilterInputStyle : table.filterInput,
               autocomplete.input(),
               // Keep the element handle for the post-select submit.
               ref((node: HTMLInputElement) => {

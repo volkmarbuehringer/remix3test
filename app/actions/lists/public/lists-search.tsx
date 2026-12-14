@@ -7,16 +7,18 @@ import { clientEntry, css, ref, type Handle } from 'remix/component'
  * serializes `filter` and the hidden open-list `load` id into the URL), so it
  * works without JS and no longer builds URLs in the client. This entry drives
  * the interactive layer: debounced typing into a submit, and clear + resubmit
- * on Escape. The field keeps focus across every submit-navigation because the
- * form is marked `data-rmx-reset-focus="manual"` (remix #11939), so the
- * previous reloadComplete refocus hack is retired. We still focus on initial
- * mount when the field arrives with a filter already set (e.g. arriving via
+ * on Escape. The form is marked `data-rmx-reset-focus="manual"` (remix #11939);
+ * when a submit originated in the field, the rebind on `reloadComplete` also
+ * restores the caret to the replacement input so typing can continue. Initial
+ * mount still focuses a field that arrives with a filter already set (e.g.
  * `?filter=...` or back/forward navigation), which is not a navigation.
  */
 export const ListsSearch = clientEntry(
   import.meta.url + '#ListsSearch',
   function ListsSearch(handle: Handle) {
     let controllers: AbortController[] = []
+    /** Set by a submit from the focused search field; consumed after frame reload. */
+    let restoreFocusAfterReload = false
 
     function wire() {
       // The sidebar DOM can be reused or replaced by a frame reload; drop the
@@ -31,7 +33,13 @@ export const ListsSearch = clientEntry(
       let ac = new AbortController()
       controllers.push(ac)
       let timer: ReturnType<typeof setTimeout> | null = null
-      let submit = () => form.requestSubmit()
+      let submit = () => {
+        if (timer) {
+          clearTimeout(timer)
+          timer = null
+        }
+        form.requestSubmit()
+      }
 
       input.addEventListener(
         'input',
@@ -48,15 +56,42 @@ export const ListsSearch = clientEntry(
       input.addEventListener(
         'keydown',
         (event) => {
-          if (event.key === 'Escape' && input.value) {
-            event.preventDefault()
+          if (event.key !== 'Escape') return
+          // While the FilterAutocomplete popup is open, Escape belongs to the
+          // combobox: it closes the popup and keeps the typed query. The event
+          // may already be prevented or still carry aria-expanded=true until
+          // the close render commits. Do not clear, submit, or let a pending
+          // typing debounce fire after the popup closed.
+          if (event.defaultPrevented || input.getAttribute('aria-expanded') === 'true') {
             if (timer) {
               clearTimeout(timer)
               timer = null
             }
-            input.value = ''
-            submit()
+            return
           }
+          if (!input.value) return
+          event.preventDefault()
+          if (timer) {
+            clearTimeout(timer)
+            timer = null
+          }
+          input.value = ''
+          submit()
+        },
+        { signal: ac.signal },
+      )
+
+      // FilterAutocomplete submits the form directly on option selection. Clear
+      // any debounce from the preceding keystrokes so the pick is the only
+      // submit, and remember focus so the frame swap can put the caret back.
+      form.addEventListener(
+        'submit',
+        () => {
+          if (timer) {
+            clearTimeout(timer)
+            timer = null
+          }
+          if (document.activeElement === input) restoreFocusAfterReload = true
         },
         { signal: ac.signal },
       )
@@ -102,6 +137,13 @@ export const ListsSearch = clientEntry(
       // Hydration marker for e2e: the form is server-rendered, so only this
       // client-side attribute proves the change listeners are attached.
       form.setAttribute('data-lists-search-ready', 'true')
+
+      if (restoreFocusAfterReload) {
+        restoreFocusAfterReload = false
+        input.focus({ preventScroll: true })
+        let end = input.value.length
+        input.setSelectionRange(end, end)
+      }
     }
 
     function mount() {
