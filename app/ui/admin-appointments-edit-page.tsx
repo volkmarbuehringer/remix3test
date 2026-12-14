@@ -10,6 +10,7 @@ interface AdminAppointmentsEditPageProps {
   row: AppointmentRow
   resources: AppointmentResourceOption[]
   users: AppointmentUserOption[]
+  titleSuggestions?: string[] | undefined
   offset: string
   sort: string
   order: string
@@ -27,6 +28,7 @@ export function AdminAppointmentsEditPage(handle: Handle<AdminAppointmentsEditPa
       row,
       resources,
       users,
+      titleSuggestions = [],
       offset,
       sort,
       order,
@@ -43,6 +45,7 @@ export function AdminAppointmentsEditPage(handle: Handle<AdminAppointmentsEditPa
         row={row}
         resources={resources}
         users={users}
+        titleSuggestions={titleSuggestions}
         gridState={{ offset, sort, order, filter: filter ?? '', period, status }}
         formValues={formValues}
         fieldErrors={fieldErrors}

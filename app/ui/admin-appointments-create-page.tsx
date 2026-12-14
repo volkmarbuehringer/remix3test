@@ -5,6 +5,7 @@ import { AdminAppointmentsForm } from './admin-appointments-form.tsx'
 interface AdminAppointmentsCreatePageProps {
   resources: AppointmentResourceOption[]
   users: AppointmentUserOption[]
+  titleSuggestions?: string[] | undefined
   offset?: string
   sort?: string
   order?: string
@@ -23,6 +24,7 @@ export function AdminAppointmentsCreatePage(handle: Handle<AdminAppointmentsCrea
     let {
       resources,
       users,
+      titleSuggestions = [],
       offset = '',
       sort = '',
       order = '',
@@ -40,6 +42,7 @@ export function AdminAppointmentsCreatePage(handle: Handle<AdminAppointmentsCrea
         mode="create"
         resources={resources}
         users={users}
+        titleSuggestions={titleSuggestions}
         gridState={{ offset, sort, order, filter: filter ?? '', period, status }}
         defaultStartMin={defaultStartMin}
         defaultEndMin={defaultEndMin}

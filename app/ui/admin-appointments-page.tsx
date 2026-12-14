@@ -95,6 +95,7 @@ interface AdminAppointmentsPageProps {
   creating?: boolean | undefined
   resources: AppointmentResourceOption[]
   users: AppointmentUserOption[]
+  titleSuggestions: string[]
   error?: string | undefined
   defaultStartMin?: number | undefined
   defaultEndMin?: number | undefined
@@ -152,6 +153,7 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
       creating = false,
       resources,
       users,
+      titleSuggestions,
       error,
       defaultStartMin,
       defaultEndMin,
@@ -642,6 +644,7 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
                     row={editRow}
                     resources={resources}
                     users={users}
+                    titleSuggestions={titleSuggestions}
                     offset={String(offset)}
                     sort={sortColumn}
                     order={sortDirection}
@@ -656,6 +659,7 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
                   <AdminAppointmentsCreatePage
                     resources={resources}
                     users={users}
+                    titleSuggestions={titleSuggestions}
                     offset={String(offset)}
                     sort={sortColumn}
                     order={sortDirection}

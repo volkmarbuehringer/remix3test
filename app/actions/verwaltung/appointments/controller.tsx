@@ -34,6 +34,7 @@ import {
   fetchAppointmentEditRow,
   listResourcesForAppointments,
   listUsersForAppointments,
+  listAppointmentTitleSuggestions,
   adminCreateAppointment,
   adminUpdateAppointment,
   adminDeleteAppointment,
@@ -75,6 +76,7 @@ const CACHE_TTL_MS = 60_000
 let appointmentsResourcesCache: { data: AppointmentResourceOption[]; expiresAt: number } | null =
   null
 let appointmentsUsersCache: { data: AppointmentUserOption[]; expiresAt: number } | null = null
+let appointmentsTitleSuggestionsCache: { data: string[]; expiresAt: number } | null = null
 
 const APPOINTMENTS_SORTABLE_FIELDS = [
   'a.id',
@@ -102,6 +104,7 @@ interface AppointmentPageData {
   status: string | undefined
   resources: AppointmentResourceOption[]
   users: AppointmentUserOption[]
+  titleSuggestions: string[]
   editRow: AppointmentRow | null
   creating: boolean
   error: string | undefined
@@ -166,7 +169,7 @@ async function loadAppointmentPageData(
         defaultDirection: 'asc',
       })
 
-  let [{ rows, hasMore }, resourcesResult, usersResult] = await Promise.all([
+  let [{ rows, hasMore }, resourcesResult, usersResult, titleSuggestions] = await Promise.all([
     listAppointments(context.db, {
       offset,
       pageSize: effectivePageSize,
@@ -191,6 +194,18 @@ async function loadAppointmentPageData(
       }
       return listUsersForAppointments(context.db).then((data) => {
         appointmentsUsersCache = { data, expiresAt: Date.now() + CACHE_TTL_MS }
+        return data
+      })
+    })(),
+    (() => {
+      if (
+        appointmentsTitleSuggestionsCache &&
+        Date.now() < appointmentsTitleSuggestionsCache.expiresAt
+      ) {
+        return Promise.resolve(appointmentsTitleSuggestionsCache.data)
+      }
+      return listAppointmentTitleSuggestions(context.db).then((data) => {
+        appointmentsTitleSuggestionsCache = { data, expiresAt: Date.now() + CACHE_TTL_MS }
         return data
       })
     })(),
@@ -249,6 +264,7 @@ async function loadAppointmentPageData(
     status,
     resources: resourcesResult,
     users: usersResult,
+    titleSuggestions,
     editRow,
     creating,
     error,
@@ -284,6 +300,7 @@ function renderAppointmentsPage(
       creating={data.creating}
       resources={data.resources}
       users={data.users}
+      titleSuggestions={data.titleSuggestions}
       error={data.error}
       defaultStartMin={data.defaultStartMin}
       defaultEndMin={data.defaultEndMin}
@@ -425,6 +442,7 @@ export default createController(routes.verwaltung.appointments, {
             date: dayMs,
             during,
           })
+          appointmentsTitleSuggestionsCache = null
 
           let authIdentity = getAdminIdentity(context.auth)
           if (authIdentity) {
@@ -580,6 +598,7 @@ export default createController(routes.verwaltung.appointments, {
             date: dayMs,
             during,
           })
+          appointmentsTitleSuggestionsCache = null
           if (!changed) return false
 
           let authIdentity = getAdminIdentity(context.auth)
@@ -642,6 +661,7 @@ export default createController(routes.verwaltung.appointments, {
       try {
         let deleted = await context.db.transaction(async (tx) => {
           let removed = await adminDeleteAppointment(tx, id)
+          appointmentsTitleSuggestionsCache = null
           if (!removed) return false
 
           let authIdentity = getAdminIdentity(context.auth)

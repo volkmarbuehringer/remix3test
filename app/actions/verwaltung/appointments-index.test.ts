@@ -3,6 +3,8 @@ import * as assert from 'remix/assert'
 
 import { router } from '../../test-router.ts'
 import { pool } from '../../../test/pool.ts'
+import { db } from '../../db.ts'
+import { adminCreateAppointment } from '../../data/appointments.ts'
 import {
   ADMIN_APPT_URL,
   setupTestEnvironment,
@@ -150,6 +152,28 @@ describe('Admin Appointments Controller', () => {
         html.includes('Suche nach Titel') || html.includes('Suchen'),
         'page should include search form',
       )
+    })
+
+    it('wires the appointment title field to the autocomplete combobox', async () => {
+      let id = await adminCreateAppointment(db, {
+        title: '[AQ] Autocomplete title',
+        userId,
+        resourceId,
+        date: Date.now() + 30 * 86_400_000,
+        during: '[480,540)',
+      })
+      createdAppointmentIds.push(id)
+
+      let response = await router.fetch(`${ADMIN_APPT_URL}?editing=${id}`, {
+        headers: { Cookie: adminCookie },
+      })
+      assert.equal(response.status, 200)
+      let html = await response.text()
+
+      assert.ok(html.includes('id="ae-title"'), 'edit panel renders the title field')
+      assert.ok(html.includes('name="title"'), 'title field participates in the form')
+      assert.ok(html.includes('role="combobox"'), 'title field is the autocomplete combobox')
+      assert.ok(html.includes('aria-autocomplete="list"'))
     })
 
     it('shows empty search result message when filter matches nothing', async () => {

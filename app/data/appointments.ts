@@ -454,6 +454,24 @@ export async function listUsersForAppointments(db: Database): Promise<Appointmen
   )
 }
 
+/**
+ * Distinct non-empty appointment titles for the title autocomplete. Ordered
+ * alphabetically so the suggestion order is stable; the caller may cache it.
+ */
+export async function listAppointmentTitleSuggestions(db: Database, limit = 20): Promise<string[]> {
+  let safeLimit = Math.max(1, Math.min(200, Math.trunc(limit)))
+  let rows = await queryRows(
+    db,
+    sql`SELECT DISTINCT title
+        FROM appointments
+        WHERE btrim(title) <> ''
+        ORDER BY title ASC
+        LIMIT ${safeLimit}`,
+    z.object({ title: z.string() }),
+  )
+  return rows.map((row) => row.title)
+}
+
 export async function adminCreateAppointment(
   db: Database,
   data: {

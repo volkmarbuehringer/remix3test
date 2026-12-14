@@ -10,6 +10,7 @@ import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { IntervalBounds } from './interval-bounds.browser.tsx'
 import { PendingSubmitButton } from './pending-submit.browser.tsx'
 import { FormErrorFocus } from './form-error-focus.browser.tsx'
+import { AppointmentTitleAutocomplete } from './appointment-title-autocomplete.browser.tsx'
 import { routes } from '../routes.ts'
 import { getSelfFrameTarget } from '../utils/frame-target.ts'
 import { buildCancelUrl } from './mixins/admin-urls.ts'
@@ -64,6 +65,8 @@ interface AdminAppointmentsFormProps {
   mode: 'create' | 'edit'
   resources: AppointmentResourceOption[]
   users: AppointmentUserOption[]
+  /** Distinct existing titles offered by the title autocomplete. */
+  titleSuggestions?: string[] | undefined
   /** Grid state for hidden inputs and cancel URL. */
   gridState: GridState
   /** Row data (required in edit mode). */
@@ -93,6 +96,7 @@ export function AdminAppointmentsForm(handle: Handle<AdminAppointmentsFormProps>
       mode,
       resources,
       users,
+      titleSuggestions = [],
       gridState,
       row,
       defaultStartMin = 480,
@@ -255,16 +259,16 @@ export function AdminAppointmentsForm(handle: Handle<AdminAppointmentsFormProps>
                 <label mix={table.label} htmlFor={ids.title}>
                   Titel
                 </label>
-                <input
+                <AppointmentTitleAutocomplete
+                  key={isEdit && row ? `edit-${row.id}` : 'create'}
                   id={ids.title}
                   name="title"
-                  type="text"
-                  required
+                  suggestions={titleSuggestions}
+                  defaultValue={resolvedTitle}
                   placeholder={titlePlaceholder}
-                  aria-invalid={fieldErrors?.title ? 'true' : undefined}
-                  aria-describedby={fieldErrors?.title ? ids.title + '-error' : undefined}
-                  mix={[input.base, input.focus, fieldErrors?.title ? input.error : undefined]}
-                  value={resolvedTitle}
+                  required
+                  ariaInvalid={Boolean(fieldErrors?.title)}
+                  ariaDescribedBy={fieldErrors?.title ? ids.title + '-error' : undefined}
                 />
                 {fieldErrors?.title ? (
                   <span id={ids.title + '-error'} role="alert" mix={inlineErrorStyle}>

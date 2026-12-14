@@ -8,6 +8,7 @@ import {
   listAppointmentsByWeek,
   listResourcesForAppointments,
   listUsersForAppointments,
+  listAppointmentTitleSuggestions,
   adminCreateAppointment as createAppointment,
   adminUpdateAppointment as updateAppointment,
   adminDeleteAppointment as deleteAppointment,
@@ -127,6 +128,29 @@ describe('appointments-queries', () => {
     let rows = await listUsersForAppointments(db)
     assert.ok(rows.length >= 1)
     assert.ok(rows.some((r) => Number(r.id) === testUserId))
+  })
+
+  it('listAppointmentTitleSuggestions returns distinct non-empty titles alphabetically', async () => {
+    for (let [index, title] of [
+      '[AQ] Title Beta',
+      '[AQ] Title Alpha',
+      '[AQ] Title Alpha',
+    ].entries()) {
+      await createAppointment(db, {
+        title,
+        userId: testUserId,
+        resourceId: testResourceId,
+        date: apptDate + index * 86_400_000,
+        during: '[480,540)',
+      })
+    }
+
+    let titles = await listAppointmentTitleSuggestions(db, 50)
+    let ours = titles.filter((title) => title.startsWith('[AQ] Title'))
+
+    assert.deepEqual(ours, ['[AQ] Title Alpha', '[AQ] Title Beta'])
+    assert.equal(new Set(titles).size, titles.length, 'suggestions must be distinct')
+    assert.equal(titles.includes(''), false, 'empty titles are not suggestions')
   })
 
   it('listAppointments returns paginated results', async () => {
