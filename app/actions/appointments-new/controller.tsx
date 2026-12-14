@@ -39,6 +39,7 @@ import type { AppointmentsNewRow, ResourceOption, DayWithSlots } from '../../dat
 import {
   listResources,
   listAppointmentsNew,
+  listAppointmentTitleSuggestions,
   APPOINTMENTS_NEW_PAGE_SIZE,
   APPOINTMENTS_NEW_ORDER_BY_COLUMNS,
   checkResourceExists,
@@ -87,6 +88,7 @@ interface AppointmentsNewPageData {
   wizardResourceDescription?: string | undefined
   weekStart?: number | undefined
   daysWithSlots?: DayWithSlots[] | undefined
+  titleSuggestions: string[]
 }
 
 type AppointmentsNewPageOverrides = Partial<{
@@ -215,6 +217,14 @@ async function loadAppointmentsNewPageData(
     }
   }
 
+  // The title autocomplete only appears in step 2; keep the distinct-title
+  // query off the grid and step-1 paths. It is scoped to the signed-in user, so
+  // it is queried per request rather than cached process-wide.
+  let titleSuggestions: string[] = []
+  if (creating && step === 2) {
+    titleSuggestions = await listAppointmentTitleSuggestions(context.db, { userId })
+  }
+
   let isAdmin = !!(context.auth?.ok && context.auth.identity.role === 'admin')
   for (let r of rows) {
     let apptStartMs = Number(r.date) + r.start_min * 60000
@@ -330,6 +340,7 @@ async function loadAppointmentsNewPageData(
     wizardResourceDescription,
     weekStart,
     daysWithSlots,
+    titleSuggestions,
   }
 }
 
@@ -376,6 +387,7 @@ function renderAppointmentsNewPage(
       wizardResourceDescription={data.wizardResourceDescription}
       weekStart={data.weekStart}
       daysWithSlots={data.daysWithSlots}
+      titleSuggestions={data.titleSuggestions}
     />
   )
 

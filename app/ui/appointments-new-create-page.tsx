@@ -61,6 +61,7 @@ interface AppointmentsNewCreatePageProps {
   wizardResourceDescription?: string | undefined
   weekStart?: number | undefined
   daysWithSlots?: DayWithSlots[] | undefined
+  titleSuggestions?: string[] | undefined
 }
 
 export function AppointmentsNewCreatePage(handle: Handle<AppointmentsNewCreatePageProps>) {
@@ -82,6 +83,7 @@ export function AppointmentsNewCreatePage(handle: Handle<AppointmentsNewCreatePa
       wizardResourceDescription,
       weekStart,
       daysWithSlots,
+      titleSuggestions = [],
     } = handle.props
 
     let gridState = { offset, sort, order, filter: filter ?? '', period: period ?? '', status }
@@ -97,6 +99,7 @@ export function AppointmentsNewCreatePage(handle: Handle<AppointmentsNewCreatePa
           weekStart={weekStart}
           daysWithSlots={daysWithSlots}
           gridState={gridState}
+          titleSuggestions={titleSuggestions}
           formValues={formValues}
           fieldErrors={fieldErrors}
           formError={formError}

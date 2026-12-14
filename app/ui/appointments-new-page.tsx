@@ -70,6 +70,7 @@ interface AppointmentsNewPageProps {
   wizardResourceDescription?: string | undefined
   weekStart?: number | undefined
   daysWithSlots?: DayWithSlots[] | undefined
+  titleSuggestions?: string[] | undefined
 }
 
 const headerBarStyle = css({
@@ -190,6 +191,7 @@ export function AppointmentsNewPage(handle: Handle<AppointmentsNewPageProps>) {
       wizardResourceDescription,
       weekStart,
       daysWithSlots,
+      titleSuggestions = [],
     } = handle.props
     let pageStart = rows.length > 0 ? offset + 1 : 0
     let pageEnd = offset + rows.length
@@ -655,6 +657,7 @@ export function AppointmentsNewPage(handle: Handle<AppointmentsNewPageProps>) {
                   wizardResourceDescription={wizardResourceDescription}
                   weekStart={weekStart}
                   daysWithSlots={daysWithSlots}
+                  titleSuggestions={titleSuggestions}
                 />
               ) : null}
             </div>

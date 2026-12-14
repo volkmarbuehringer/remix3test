@@ -457,18 +457,34 @@ export async function listUsersForAppointments(db: Database): Promise<Appointmen
 /**
  * Distinct non-empty appointment titles for the title autocomplete. Ordered
  * alphabetically so the suggestion order is stable; the caller may cache it.
+ * Pass `userId` to keep the list scoped to one user's appointments (the
+ * customer-facing wizard); omit it for the admin form.
  */
-export async function listAppointmentTitleSuggestions(db: Database, limit = 20): Promise<string[]> {
-  let safeLimit = Math.max(1, Math.min(200, Math.trunc(limit)))
-  let rows = await queryRows(
-    db,
-    sql`SELECT DISTINCT title
-        FROM appointments
-        WHERE btrim(title) <> ''
-        ORDER BY title ASC
-        LIMIT ${safeLimit}`,
-    z.object({ title: z.string() }),
-  )
+export async function listAppointmentTitleSuggestions(
+  db: Database,
+  options: { userId?: number | undefined; limit?: number | undefined } = {},
+): Promise<string[]> {
+  let safeLimit = Math.max(1, Math.min(200, Math.trunc(options.limit ?? 20)))
+  let rows =
+    options.userId === undefined
+      ? await queryRows(
+          db,
+          sql`SELECT DISTINCT title
+              FROM appointments
+              WHERE btrim(title) <> ''
+              ORDER BY title ASC
+              LIMIT ${safeLimit}`,
+          z.object({ title: z.string() }),
+        )
+      : await queryRows(
+          db,
+          sql`SELECT DISTINCT title
+              FROM appointments
+              WHERE user_id = ${options.userId} AND btrim(title) <> ''
+              ORDER BY title ASC
+              LIMIT ${safeLimit}`,
+          z.object({ title: z.string() }),
+        )
   return rows.map((row) => row.title)
 }
 

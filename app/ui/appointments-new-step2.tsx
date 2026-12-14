@@ -3,7 +3,6 @@ import { css } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
 import button, { buttonLink } from '../ui/theme/button.ts'
 
-import { input } from './mixins/input.ts'
 import { table } from './mixins/admin-table.ts'
 import { RestfulForm } from './restful-form.tsx'
 import {
@@ -18,6 +17,7 @@ import type { DayWithSlots } from '../data/appointments.ts'
 import { frames, routes } from '../routes.ts'
 import { buildCancelUrl } from './mixins/admin-urls.ts'
 import { AppointmentsNewStep2Live } from './appointments-new-step2.browser.tsx'
+import { AppointmentTitleAutocomplete } from './appointment-title-autocomplete.browser.tsx'
 import { WizardSteps } from './appointments-new-steps.tsx'
 import { FormErrorFocus } from './form-error-focus.browser.tsx'
 
@@ -198,15 +198,6 @@ const weekNavBtnCss = css({
   },
 })
 
-// iOS Safari zooms focused text fields whose font size is below 16px. Match
-// the platform default on phones and give the controls a comfortable target.
-const touchInputStyle = css({
-  '@media (max-width: 768px)': {
-    minHeight: '44px',
-    fontSize: '16px',
-  },
-})
-
 const touchTargetStyle = css({
   '@media (max-width: 768px)': {
     minHeight: '44px',
@@ -247,6 +238,7 @@ interface Step2Props {
   weekStart: number
   daysWithSlots: DayWithSlots[]
   gridState: GridState
+  titleSuggestions?: string[] | undefined
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
@@ -261,6 +253,7 @@ export function Step2(handle: Handle<Step2Props>) {
       weekStart,
       daysWithSlots,
       gridState,
+      titleSuggestions = [],
       formValues,
       fieldErrors,
       formError,
@@ -527,20 +520,15 @@ export function Step2(handle: Handle<Step2Props>) {
                 <label mix={table.label} htmlFor="wiz-title">
                   Titel (optional)
                 </label>
-                <input
+                <AppointmentTitleAutocomplete
                   id="wiz-title"
                   name="title"
-                  type="text"
+                  suggestions={titleSuggestions}
+                  defaultValue={formValues?.title ?? ''}
                   placeholder="Titel eingeben..."
-                  aria-invalid={fieldErrors?.title ? true : undefined}
-                  aria-describedby={fieldErrors?.title ? 'wiz-title-error' : undefined}
-                  mix={[
-                    input.base,
-                    input.focus,
-                    touchInputStyle,
-                    fieldErrors?.title ? input.error : undefined,
-                  ]}
-                  value={formValues?.title ?? ''}
+                  ariaInvalid={Boolean(fieldErrors?.title)}
+                  ariaDescribedBy={fieldErrors?.title ? 'wiz-title-error' : undefined}
+                  touch
                 />
                 {fieldErrors?.title ? (
                   <span id="wiz-title-error" role="alert" mix={inlineErrorStyle}>

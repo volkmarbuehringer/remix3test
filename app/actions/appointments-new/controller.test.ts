@@ -214,6 +214,9 @@ describe('Appointments New Controller', () => {
     assert.ok(html.includes('aria-live="polite"'))
     assert.ok(html.includes('Termin anlegen'))
     assert.ok(html.includes('Zurück'))
+    assert.ok(html.includes('id="wiz-title"'), 'wizard renders the title field')
+    assert.ok(html.includes('role="combobox"'), 'wizard title is the autocomplete combobox')
+    assert.ok(html.includes('aria-autocomplete="list"'))
   })
 
   // ── Create (2-step flow) ──

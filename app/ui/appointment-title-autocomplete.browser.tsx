@@ -13,6 +13,8 @@ interface AppointmentTitleAutocompleteProps {
   required?: boolean | undefined
   ariaInvalid?: boolean | undefined
   ariaDescribedBy?: string | undefined
+  /** Apply the wizard's iOS-safe 16px/44px phone sizing. */
+  touch?: boolean | undefined
 }
 
 /** Keep the popup short; the data query already returns recent distinct titles. */
@@ -48,11 +50,21 @@ const optionStyle = css({
   },
 })
 
+// iOS Safari zooms focused text fields whose font size is below 16px. Mirror
+// the appointments wizard's phone sizing when the field is used there.
+const touchInputStyle = css({
+  '@media (max-width: 768px)': {
+    minHeight: '44px',
+    fontSize: '16px',
+  },
+})
+
 /**
- * Title field for the admin appointment form. The vendor autocomplete owns the
- * combobox/popup protocol; this entry supplies the app's input styles and
- * filters the server-provided distinct titles. Free text stays valid: the
- * input's own value is what the form submits.
+ * Title field for the admin appointment form and the `/appointments/new`
+ * wizard. The vendor autocomplete owns the combobox/popup protocol; this entry
+ * supplies the app's input styles and filters the server-provided distinct
+ * titles. Free text stays valid: the input's own value is what the form
+ * submits.
  */
 export const AppointmentTitleAutocomplete = clientEntry(
   import.meta.url + '#AppointmentTitleAutocomplete',
@@ -69,6 +81,7 @@ export const AppointmentTitleAutocomplete = clientEntry(
         required,
         ariaInvalid,
         ariaDescribedBy,
+        touch,
       } = handle.props
       let normalizedQuery = query.trim().toLocaleLowerCase('de-DE')
       let matches = suggestions
@@ -106,6 +119,7 @@ export const AppointmentTitleAutocomplete = clientEntry(
             mix={[
               input.base,
               input.focus,
+              ...(touch ? [touchInputStyle] : []),
               ...(ariaInvalid ? [input.error] : []),
               autocomplete.input(),
             ]}

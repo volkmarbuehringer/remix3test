@@ -17,6 +17,7 @@ import {
 
 describe('appointments-queries', () => {
   let testUserId: number
+  let secondUserId: number
   let testResourceId: number
   let apptDate: number
 
@@ -24,6 +25,8 @@ describe('appointments-queries', () => {
     await initializeAppDatabase()
     let userResult = await pool.query("SELECT id FROM users WHERE email = 'admin@newapp.com'")
     testUserId = userResult.rows[0].id
+    let otherUserResult = await pool.query("SELECT id FROM users WHERE email = 'user@newapp.com'")
+    secondUserId = otherUserResult.rows[0].id
     let resourceResult = await pool.query('SELECT id FROM resources LIMIT 1')
     testResourceId = resourceResult.rows[0].id
     apptDate = Date.now() + 365 * 86_400_000
@@ -145,12 +148,38 @@ describe('appointments-queries', () => {
       })
     }
 
-    let titles = await listAppointmentTitleSuggestions(db, 50)
+    let titles = await listAppointmentTitleSuggestions(db, { limit: 50 })
     let ours = titles.filter((title) => title.startsWith('[AQ] Title'))
 
     assert.deepEqual(ours, ['[AQ] Title Alpha', '[AQ] Title Beta'])
     assert.equal(new Set(titles).size, titles.length, 'suggestions must be distinct')
     assert.equal(titles.includes(''), false, 'empty titles are not suggestions')
+  })
+
+  it('listAppointmentTitleSuggestions scopes to one user when asked', async () => {
+    await createAppointment(db, {
+      title: '[AQ] Title Mine',
+      userId: testUserId,
+      resourceId: testResourceId,
+      date: apptDate,
+      during: '[480,540)',
+    })
+    await createAppointment(db, {
+      title: '[AQ] Title Foreign',
+      userId: secondUserId,
+      resourceId: testResourceId,
+      date: apptDate + 86_400_000,
+      during: '[480,540)',
+    })
+
+    let mine = await listAppointmentTitleSuggestions(db, { userId: testUserId, limit: 50 })
+
+    assert.ok(mine.includes('[AQ] Title Mine'))
+    assert.equal(
+      mine.includes('[AQ] Title Foreign'),
+      false,
+      'customer-facing suggestions must not leak another user’s titles',
+    )
   })
 
   it('listAppointments returns paginated results', async () => {
