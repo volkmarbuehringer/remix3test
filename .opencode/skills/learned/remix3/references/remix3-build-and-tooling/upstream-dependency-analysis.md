@@ -173,6 +173,16 @@ the missing pin-history entry from the persisted abort context.
   symlinks, the current-pin strings, and the analysis `Current pin` line are
   already at the new tag; lint, format, tests, and the pin-history write are what
   did not run. `--no-tests` does not skip `typecheck`.
+- Expect a docs-gate stop even when the install and code are clean. The refresh
+  rewrites the pin sentence plus the analysis `Current pin`/`Current range
+  summary` lines, but AGENTS's editorial `Current bump (old → new): N commits`
+  paragraph and the analysis bullets still describe the old range. Until they
+  are rewritten, `scripts/remix-pin-docs.test.ts` → "keeps the real AGENTS
+  current bump on the current install" fails inside the first
+  `npm run test:parallel`, after the install and before the pin-history write.
+  Add the new Current-bump paragraph, demote the previous ones, rewrite the
+  analysis bullets, then run `npm run update:remix -- --verify`; no reinstall is
+  needed.
 - Do not re-run `update:remix` to finish. When the tag already matches and the lock
   is unified it prints `Already up to date; nothing to do.` and returns **before**
   the checks, so it cannot rerun them.
