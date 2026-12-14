@@ -27,6 +27,7 @@ import { PAGE_SIZE_KEYS, type PageSizeKey } from '../../utils/get-page-size.ts'
 import { formatUtcDateDE } from '../../utils/date-utils.ts'
 import { ClientsContextMenu } from './public/clients-context-menu.tsx'
 import { AdminRowActionsOverlay } from '../../ui/admin-row-actions-overlay.browser.tsx'
+import { FilterAutocomplete } from '../../ui/filter-autocomplete.browser.tsx'
 
 type Row = Client
 
@@ -119,6 +120,18 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
         ),
     )
 
+    // Suggestions stay scoped to the rows this page already exposes. The
+    // autocomplete filters locally, so no cross-page or cross-tenant query is
+    // needed to make suggestions useful.
+    let filterSuggestions = [
+      ...new Set(
+        rows
+          .flatMap((row) => [row.name, row.email, String(row.id)])
+          .map((value) => value.trim())
+          .filter(Boolean),
+      ),
+    ]
+
     // Shared grid state carried across row actions / tab filter links.
     let gridState = {
       offset: String(offset),
@@ -186,13 +199,11 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
           <input type="hidden" name="sort" value={sortCol} />
           <input type="hidden" name="order" value={sortOrder} />
           {isStatusFilter ? <input type="hidden" name="status" value={statusFilter} /> : null}
-          <input
-            type="text"
-            name="filter"
-            placeholder="Suche nach Name, E-Mail oder ID..."
+          <FilterAutocomplete
             defaultValue={filter ?? ''}
-            aria-label="Nach Name, E-Mail oder ID suchen"
-            mix={table.filterInput}
+            placeholder="Suche nach Name, E-Mail oder ID..."
+            ariaLabel="Nach Name, E-Mail oder ID suchen"
+            suggestions={filterSuggestions}
           />
           <button type="submit" mix={table.searchBtn}>
             <Glyph name="search" width={14} height={14} /> Suchen

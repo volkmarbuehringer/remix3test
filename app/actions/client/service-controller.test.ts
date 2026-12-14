@@ -229,6 +229,42 @@ describe('Service-backed client lab controller', () => {
     assert.equal(listRequest.search.get('order'), 'asc')
   })
 
+  it('wires the filter field to visible service name, email and id suggestions', async () => {
+    resetClients()
+
+    let response = await router.fetch(`${BASE}${CLIENTS_SERVICE_PATH}`, {
+      headers: authHeaders(),
+    })
+    assert.equal(response.status, 200)
+    let html = await response.text()
+    let filterInput = html.match(/<input[^>]*name="filter"[^>]*>/)?.[0] ?? ''
+
+    assert.ok(
+      filterInput.includes('role="combobox"'),
+      'the service filter must be the autocomplete combobox',
+    )
+    assert.ok(
+      filterInput.includes('aria-autocomplete="list"'),
+      'the service filter must announce list-style autocomplete',
+    )
+    assert.ok(
+      html.includes('filter-autocomplete.browser'),
+      'the page must hydrate the shared filter autocomplete entry',
+    )
+    assert.ok(
+      /"suggestions":\[[^\]]*"Service User 042"/.test(html),
+      'a visible service name must reach the serialized suggestions',
+    )
+    assert.ok(
+      /"suggestions":\[[^\]]*"service-user-42@example\.com"/.test(html),
+      'a visible service email must reach the serialized suggestions',
+    )
+    assert.ok(
+      /"suggestions":\[[^\]]*"42"/.test(html),
+      'a visible service id must reach the serialized suggestions as a string',
+    )
+  })
+
   it('defaults to newest registrations and forwards the default sort to the service', async () => {
     resetClients()
 

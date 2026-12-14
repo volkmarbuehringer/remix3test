@@ -1,7 +1,8 @@
 import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 
-import type { Handle } from 'remix/component'
+import { createElement, type Handle } from 'remix/component'
+import { renderToString } from 'remix/component/server'
 import { asyncContext } from 'remix/middleware/async-context'
 import type { RequestContext } from 'remix/router'
 import { ClientGridPage } from './grid-page.tsx'
@@ -286,6 +287,43 @@ describe('ClientGridPage', () => {
     assert.ok(treeContainsText(tree, 'Suchen'), 'should have Suchen button')
   })
 
+  it('wires the filter field to visible component name, email and id suggestions', async () => {
+    let html = await renderToString(
+      createElement(ClientGridPage, {
+        rows: sampleRows,
+        offset: 0,
+        hasPrev: false,
+        hasNext: true,
+      }),
+    )
+    let filterInput = html.match(/<input[^>]*name="filter"[^>]*>/)?.[0] ?? ''
+
+    assert.ok(
+      filterInput.includes('role="combobox"'),
+      'the filter field must be the autocomplete combobox',
+    )
+    assert.ok(
+      filterInput.includes('aria-autocomplete="list"'),
+      'the filter field must announce list-style autocomplete',
+    )
+    assert.ok(
+      html.includes('filter-autocomplete.browser'),
+      'the page must hydrate the shared filter autocomplete entry',
+    )
+    assert.ok(
+      /"suggestions":\[[^\]]*"User 1"/.test(html),
+      'a visible client name must reach the serialized suggestions',
+    )
+    assert.ok(
+      /"suggestions":\[[^\]]*"user1@example\.com"/.test(html),
+      'a visible client email must reach the serialized suggestions',
+    )
+    assert.ok(
+      /"suggestions":\[[^\]]*"1"/.test(html),
+      'a visible client id must reach the serialized suggestions as a string',
+    )
+  })
+
   it('marks the GET filter form with data-rmx-history="replace"', async () => {
     let tree = await renderInAdminFrame(() => {
       let renderFn = ClientGridPage(
@@ -404,9 +442,9 @@ describe('ClientGridPage', () => {
       'the Alle tab should clear the status but keep the search',
     )
     assert.equal(
-      findElementsWithProp(tree, 'name', 'filter')[0]?.props.defaultValue,
+      findElementsWithProp(tree, 'suggestions')[0]?.props.defaultValue,
       'user',
-      'the search form should keep the search text',
+      'the autocomplete-backed search field should keep the search text',
     )
     assert.ok(
       findElementsWithProp(tree, 'name', 'status').some((el) => el.props.value === 'active'),

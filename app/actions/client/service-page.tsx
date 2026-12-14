@@ -8,6 +8,7 @@ import type {
   ServiceClientStatusFilter,
 } from '../../data/clients-service.ts'
 import { AdminRowActionsOverlay } from '../../ui/admin-row-actions-overlay.browser.tsx'
+import { FilterAutocomplete } from '../../ui/filter-autocomplete.browser.tsx'
 import { buttonLink } from '../../ui/theme/button.ts'
 import { Glyph } from '../../ui/theme/glyph/glyph.tsx'
 import { GridEmptyState } from '../../ui/grid/grid-empty-state.tsx'
@@ -115,6 +116,16 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
     let pageStart = rows.length > 0 ? (page - 1) * pageSize + 1 : 0
     let pageEnd = (page - 1) * pageSize + rows.length
     let isStatusFilter = status === 'active' || status === 'inactive'
+    // Names, emails and ids come from the service page rows already rendered
+    // here; keeping the source page-local avoids an unscoped cross-tenant query.
+    let filterSuggestions = [
+      ...new Set(
+        rows
+          .flatMap((row) => [row.name, row.email, String(row.id)])
+          .map((value) => value.trim())
+          .filter(Boolean),
+      ),
+    ]
     let state: ServiceClientListState = { page, sort, order, filter, status }
     let displayState = { offset: '', sort, order, filter: filter ?? '', status: status ?? '' }
     let statusTabHref = (nextStatus?: ServiceClientStatusFilter) =>
@@ -179,13 +190,11 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
           <input type="hidden" name="sort" value={sort} />
           <input type="hidden" name="order" value={order} />
           {status ? <input type="hidden" name="status" value={status} /> : null}
-          <input
-            type="text"
-            name="filter"
-            placeholder="Suche nach Name, E-Mail oder ID..."
+          <FilterAutocomplete
             defaultValue={filter ?? ''}
-            aria-label="Nach Name, E-Mail oder ID suchen"
-            mix={table.filterInput}
+            placeholder="Suche nach Name, E-Mail oder ID..."
+            ariaLabel="Nach Name, E-Mail oder ID suchen"
+            suggestions={filterSuggestions}
           />
           <button type="submit" mix={table.searchBtn}>
             <Glyph name="search" width={14} height={14} /> Suchen
