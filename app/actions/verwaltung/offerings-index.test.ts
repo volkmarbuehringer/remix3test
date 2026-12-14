@@ -221,6 +221,36 @@ describe('Admin Offerings Controller', () => {
       )
     })
 
+    it('wires the filter to resource name and description suggestions', async () => {
+      let response = await router.fetch(`${ADMIN_OFFERINGS_URL}?status=all`, {
+        headers: { Cookie: adminCookie },
+      })
+      assert.equal(response.status, 200)
+      let html = await response.text()
+      let filterInput = html.match(/<input[^>]*name="filter"[^>]*>/)?.[0] ?? ''
+
+      assert.ok(
+        filterInput.includes('role="combobox"'),
+        'the offerings filter must be the autocomplete combobox',
+      )
+      assert.ok(
+        filterInput.includes('aria-autocomplete="list"'),
+        'the offerings filter must announce list-style autocomplete',
+      )
+      assert.ok(
+        html.includes('filter-autocomplete.browser'),
+        'the page must hydrate the shared filter autocomplete entry',
+      )
+      assert.ok(
+        /"suggestions":\[[^\]]*"Raum 1"/.test(html),
+        'a resource name must reach the serialized suggestions',
+      )
+      assert.ok(
+        /"suggestions":\[[^\]]*"Hauptraum mit Beamer und Whiteboard"/.test(html),
+        'a resource description must reach the serialized suggestions',
+      )
+    })
+
     it('preserves the active period, status and sort when searching', async () => {
       let response = await router.fetch(
         `${ADMIN_OFFERINGS_URL}?status=all&period=this-week&sort=ao.day&order=desc`,

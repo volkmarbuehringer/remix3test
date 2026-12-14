@@ -36,6 +36,8 @@ import { PendingSubmitButton } from './pending-submit.browser.tsx'
 import { FormErrorFocus } from './form-error-focus.browser.tsx'
 import { GridStateScript } from './grid-state-script.tsx'
 import { FilterAutoSubmit } from './filter-autosubmit.browser.tsx'
+import { FilterAutocomplete } from './filter-autocomplete.browser.tsx'
+import { dedupeFilterSuggestions } from './filter-suggestions.ts'
 import { EditorAutofocus } from './editor-autofocus.browser.tsx'
 import { DirtyFormGuard } from './dirty-form-guard.browser.tsx'
 import { WeekRulePresets } from './week-rule-presets.browser.tsx'
@@ -459,6 +461,12 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
     let pageEnd = offset + rows.length
     let currentPage = Math.floor(offset / pageSize) + 1
     let hasFormPanel = !!(editRow || creating)
+    // Suggestions come from the configuration rows and resource options this
+    // page already received; no additional query or global cache is involved.
+    let filterSuggestions = dedupeFilterSuggestions([
+      ...rows.flatMap((row) => [row.resource_name, row.resource_description]),
+      ...resources.flatMap((resource) => [resource.name, resource.description]),
+    ])
     // A delete or a filter change can leave the URL on a page that no longer
     // exists; that is not the same as "no configurations exist".
     let stalePage = rows.length === 0 && offset > 0
@@ -490,13 +498,11 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
               (no offset field), so it can never land on an empty page. */}
           <input type="hidden" name="sort" value={sortColumn} />
           <input type="hidden" name="order" value={sortDirection} />
-          <input
-            type="text"
-            name="filter"
-            placeholder="Ressource oder Beschreibung…"
+          <FilterAutocomplete
             defaultValue={filter ?? ''}
-            aria-label="Nach Ressource oder Beschreibung suchen"
-            mix={table.filterInput}
+            placeholder="Ressource oder Beschreibung…"
+            ariaLabel="Nach Ressource oder Beschreibung suchen"
+            suggestions={filterSuggestions}
           />
           <button type="submit" mix={table.searchBtn}>
             <Glyph name="search" width={14} height={14} /> Suchen

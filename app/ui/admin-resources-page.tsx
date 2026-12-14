@@ -34,6 +34,7 @@ import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { PendingSubmitButton } from './pending-submit.browser.tsx'
 import { GridStateScript } from './grid-state-script.tsx'
 import { FilterAutoSubmit } from './filter-autosubmit.browser.tsx'
+import { dedupeFilterSuggestions, shortCapabilitySuggestions } from './filter-suggestions.ts'
 import { AdminResourcesContextMenu } from '../actions/admin/public/admin-resources-context-menu.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
@@ -165,6 +166,14 @@ export function AdminResourcesPage(handle: Handle<AdminResourcesPageProps>) {
     let pageEnd = offset + rows.length
     let currentPage = Math.floor(offset / pageSize) + 1
     let hasFormPanel = !!(editRow || creating)
+    // Suggestions come only from the resources already loaded for this page.
+    let filterSuggestions = dedupeFilterSuggestions(
+      rows.flatMap((row) => [
+        row.name,
+        row.description,
+        ...shortCapabilitySuggestions(row.capabilities),
+      ]),
+    )
     // A delete or a filter change can leave the URL on a page that no longer
     // exists. Distinguish that from a genuinely empty result set.
     let stalePage = rows.length === 0 && offset > 0
@@ -192,6 +201,7 @@ export function AdminResourcesPage(handle: Handle<AdminResourcesPageProps>) {
           filterValue={filter ?? ''}
           filterPlaceholder="Name, Beschreibung, Ausstattung…"
           filterAriaLabel="Nach Name, Beschreibung oder Ausstattung suchen"
+          filterSuggestions={filterSuggestions}
           resetHref={filter ? routes.verwaltung.resources.index.href() : undefined}
           trailing={
             <>

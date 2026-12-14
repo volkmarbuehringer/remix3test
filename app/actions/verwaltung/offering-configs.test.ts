@@ -804,6 +804,37 @@ describe('Admin Offering Configs UX', () => {
     return router.fetch(CONFIGS_URL + query, { headers: { Cookie: adminCookie } })
   }
 
+  it('wires the filter to resource name and description suggestions', async () => {
+    let resourceId = await seedResource(`${UX_TOKEN}Vorschlag`, `Beschreibung ${UX_TOKEN}Vorschlag`)
+    await seedConfig(resourceId, { monday: [480, 1020] })
+
+    let response = await getConfigs(`?filter=${UX_TOKEN}Vorschlag`)
+    assert.equal(response.status, 200)
+    let text = await response.text()
+    let filterInput = text.match(/<input[^>]*name="filter"[^>]*>/)?.[0] ?? ''
+
+    assert.ok(
+      filterInput.includes('role="combobox"'),
+      'the offering-configs filter must be the autocomplete combobox',
+    )
+    assert.ok(
+      filterInput.includes('aria-autocomplete="list"'),
+      'the offering-configs filter must announce list-style autocomplete',
+    )
+    assert.ok(
+      text.includes('filter-autocomplete.browser'),
+      'the page must hydrate the shared filter autocomplete entry',
+    )
+    assert.ok(
+      /"suggestions":\[[^\]]*"ux-config-Vorschlag"/.test(text),
+      'a resource name must reach the serialized suggestions',
+    )
+    assert.ok(
+      /"suggestions":\[[^\]]*"Beschreibung ux-config-Vorschlag"/.test(text),
+      'a resource description must reach the serialized suggestions',
+    )
+  })
+
   it('groups the week by weekday and reports the filtered total', async () => {
     let resourceId = await seedResource(`${UX_TOKEN}Gruppenraum`, `Ruhiger Raum ${UX_TOKEN}`)
     await seedConfig(resourceId, {

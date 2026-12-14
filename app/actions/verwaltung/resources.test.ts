@@ -234,6 +234,49 @@ describe('Admin Resources Controller', () => {
       assert.equal(response.status, 200)
     })
 
+    it('wires the filter to resource name, description and short capability suggestions', async () => {
+      let token = 'res-suggest-' + Date.now()
+      let name = 'Ressource Vorschlag ' + token
+      let description = 'Beschreibung Vorschlag ' + token
+      let capability = 'Beamer ' + token
+      let id = await insertResource(name, description, `${capability}, Whiteboard`)
+
+      try {
+        let response = await router.fetch(RESOURCES_URL + '?filter=' + encodeURIComponent(token), {
+          headers: { Cookie: adminCookie },
+        })
+        assert.equal(response.status, 200)
+        let text = await response.text()
+        let filterInput = text.match(/<input[^>]*name="filter"[^>]*>/)?.[0] ?? ''
+
+        assert.ok(
+          filterInput.includes('role="combobox"'),
+          'the resources filter must be the autocomplete combobox',
+        )
+        assert.ok(
+          filterInput.includes('aria-autocomplete="list"'),
+          'the resources filter must announce list-style autocomplete',
+        )
+        assert.ok(
+          text.includes('filter-autocomplete.browser'),
+          'the page must hydrate the shared filter autocomplete entry',
+        )
+        let escaped = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        for (let [label, value] of [
+          ['resource name', name],
+          ['resource description', description],
+          ['short capability value', capability],
+        ] as const) {
+          assert.ok(
+            new RegExp(`"suggestions":\\[[^\\]]*"${escaped(value)}"`).test(text),
+            `${label} must reach the serialized suggestions`,
+          )
+        }
+      } finally {
+        await pool.query('DELETE FROM resources WHERE id = $1', [id])
+      }
+    })
+
     it('supports pagination', async () => {
       let response = await router.fetch(`${RESOURCES_URL}?offset=0`, {
         headers: { Cookie: adminCookie },

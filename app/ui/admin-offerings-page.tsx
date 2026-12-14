@@ -35,6 +35,8 @@ import { GridStateScript } from './grid-state-script.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { AdminOfferingsContextMenu } from '../actions/admin/public/admin-offerings-context-menu.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
+import { FilterAutocomplete } from './filter-autocomplete.browser.tsx'
+import { dedupeFilterSuggestions } from './filter-suggestions.ts'
 import { DeletePastButton } from '../actions/admin/public/admin-delete-past-button.tsx'
 import type { OfferingRow, OfferingsResourceOption } from '../data/offerings-queries.ts'
 import { formatDuring } from '../utils/during.ts'
@@ -236,6 +238,11 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
     } = handle.props
     let pageStart = rows.length > 0 ? offset + 1 : 0
     let pageEnd = offset + rows.length
+    // Suggestions stay scoped to the rows/resources already rendered here.
+    let filterSuggestions = dedupeFilterSuggestions([
+      ...rows.flatMap((row) => [row.resource_name, row.resource_description]),
+      ...resources.flatMap((resource) => [resource.name, resource.description]),
+    ])
 
     let csrfToken = ''
     try {
@@ -286,13 +293,11 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
             <input type="hidden" name="period" value={period} />
           ) : null}
           {status ? <input type="hidden" name="status" value={status} /> : null}
-          <input
-            type="text"
-            name="filter"
-            placeholder="Suche nach Ressource..."
-            aria-label="Nach Ressource suchen"
+          <FilterAutocomplete
             defaultValue={filter ?? ''}
-            mix={table.filterInput}
+            placeholder="Suche nach Ressource..."
+            ariaLabel="Nach Ressource suchen"
+            suggestions={filterSuggestions}
           />
           <button type="submit" mix={table.searchBtn}>
             <Glyph name="search" width={14} height={14} /> Suchen

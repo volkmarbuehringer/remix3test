@@ -149,6 +149,114 @@ describe('verwaltung offering configs: UX', () => {
     )
   })
 
+  it('selects a suggestion once and keeps Escape local while the popup is open', async (t) => {
+    let token = String(Date.now())
+    let resourceId = await seedResource(
+      `${TOKEN_PREFIX}Vorschlag-${token}`,
+      `Beschreibung Vorschlag ${token}`,
+    )
+    await seedConfig(resourceId, { monday: [480, 1020] })
+    let chosen = `${TOKEN_PREFIX}Vorschlag-${token}`
+    let page = await openConfigsPage(t, '?sort=updated_at&order=desc')
+
+    let filteredFrameRequests: string[] = []
+    page.on('request', (request) => {
+      if (request.headers()['x-remix-frame'] !== 'true') return
+      let url = new URL(request.url())
+      if (url.pathname !== routes.verwaltung.offeringConfigs.index.href()) return
+      let filter = url.searchParams.get('filter')
+      if (filter !== null) filteredFrameRequests.push(filter)
+    })
+
+    let input = page.locator('form[data-offering-configs-filter] input[name="filter"]')
+    await input.click()
+    await input.fill(token)
+    let option = page.getByRole('option', { name: chosen, exact: true })
+    await option.waitFor({ timeout: 15_000 })
+
+    let frameGet = page.waitForResponse(
+      (candidate) => {
+        if (candidate.request().headers()['x-remix-frame'] !== 'true') return false
+        let url = new URL(candidate.url())
+        return (
+          url.pathname === routes.verwaltung.offeringConfigs.index.href() &&
+          url.searchParams.get('filter') === chosen
+        )
+      },
+      { timeout: 15_000 },
+    )
+    await option.click()
+    let response = await frameGet
+    assert.equal(response.status(), 200, 'the filtered configs grid must answer with HTML')
+
+    await page.waitForURL((url) => url.searchParams.get('filter') === chosen, {
+      timeout: 15_000,
+    })
+    await page
+      .locator('form[data-offering-configs-filter][data-filter-autosubmit-ready="true"]')
+      .waitFor({ timeout: 15_000 })
+    await page.waitForFunction(
+      () =>
+        document.activeElement?.matches(
+          'form[data-offering-configs-filter] input[name="filter"]',
+        ) === true,
+      undefined,
+      { timeout: 15_000 },
+    )
+    await page.waitForTimeout(500)
+
+    assert.deepEqual(
+      filteredFrameRequests,
+      [chosen],
+      'selecting a suggestion must trigger exactly one frame GET for the chosen value',
+    )
+    let state = await page.evaluate(() => {
+      let form = document.querySelector('form[data-offering-configs-filter]')
+      let url = new URL(location.href)
+      return {
+        filter: url.searchParams.get('filter'),
+        sort: url.searchParams.get('sort'),
+        order: url.searchParams.get('order'),
+        hiddenSort: form?.querySelector<HTMLInputElement>('input[name="sort"]')?.value ?? null,
+        hiddenOrder: form?.querySelector<HTMLInputElement>('input[name="order"]')?.value ?? null,
+      }
+    })
+    assert.deepEqual(state, {
+      filter: chosen,
+      sort: 'updated_at',
+      order: 'desc',
+      hiddenSort: 'updated_at',
+      hiddenOrder: 'desc',
+    })
+
+    await input.click()
+    await input.fill(token)
+    await option.waitFor({ timeout: 15_000 })
+    assert.equal(
+      await input.getAttribute('aria-expanded'),
+      'true',
+      'the suggestion popup should be open before Escape',
+    )
+    await page.keyboard.press('Escape')
+    assert.equal(
+      await input.inputValue(),
+      token,
+      'Escape with the popup open must preserve the typed text',
+    )
+    await page.waitForTimeout(500)
+
+    assert.deepEqual(
+      filteredFrameRequests,
+      [chosen],
+      'Escape with the popup open must not clear, submit, or let the debounce fire',
+    )
+    assert.equal(
+      new URL(page.url()).searchParams.get('filter'),
+      chosen,
+      'the applied filter must remain unchanged after closing the popup',
+    )
+  })
+
   it('opens the editor from the resource name and clears a filtered empty state', async (t) => {
     let resourceId = await seedResource(TOKEN_PREFIX + 'Editor', 'Ein Raum zum Bearbeiten')
     await seedConfig(resourceId, { monday: [480, 1020] })
