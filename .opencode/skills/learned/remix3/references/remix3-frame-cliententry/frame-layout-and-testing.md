@@ -217,6 +217,59 @@ The `restoreFilterValue` client-side approach still applies when a value must *p
 
 Use when server-rendered form inputs with `defaultValue` inside a Frame don't show the expected value after navigation, filter/search inputs are empty after a Frame reload even though the URL has the correct query parameter, or the frame content updates but `<input>` elements keep their old values.
 
+### `@remix-run/ui/autocomplete` inside a frame-reloaded live-search form (validated 2026-12-14)
+
+**Context:** A `FilterAutocomplete` client entry can survive an in-place frame
+reload while receiving a new `handle.props.defaultValue` (for example after
+selecting a suggestion or clearing the sidebar search). `autocomplete.Context`
+initializes its uncontrolled value once, so it ignores later `defaultValue`
+changes and its render task calls `setInputDomValue(getValue())` with the stale
+selection — overwriting the fresh server-rendered input even though the frame
+HTML contains `value=""`.
+
+**Fix — keep the provider controlled and resync from server props:**
+
+```tsx
+let value = ''
+let lastDefaultValue: string | undefined
+
+return () => {
+  let { defaultValue = '' } = handle.props
+  if (lastDefaultValue === undefined || defaultValue !== lastDefaultValue) {
+    value = defaultValue
+    query = ''
+  }
+  lastDefaultValue = defaultValue
+
+  return (
+    <autocomplete.Context
+      value={value}
+      onValueChange={(nextValue, reason) => {
+        value = nextValue
+        if (reason !== 'option-select') {
+          void handle.update()
+          return
+        }
+        query = ''
+        void handle.update()
+        inputEl?.form?.requestSubmit()
+      }}
+    >
+      {/* input + portaled listbox */}
+    </autocomplete.Context>
+  )
+}
+```
+
+**Live-search wiring rules:**
+
+- Option selection updates the input without dispatching a native `input` event. Call `form.requestSubmit()` only for `reason === 'option-select'`; do not add a second submit handler.
+- If a live-search enhancer (`FilterAutoSubmit`, `ListsSearch`) listens for `input`, also listen for form `submit` and clear its pending timer. Otherwise the debounce scheduled by the pre-selection typing can fire as a second GET.
+- Escape belongs to an open popup. In the debounced keydown handler, skip the clear when `event.defaultPrevented || input.getAttribute('aria-expanded') === 'true'` and cancel the pending timer. With `aria-expanded="false"` and no prevented event, retain clear-and-submit.
+- Keep client-entry props serializable: pass `suggestions: string[]`, and if the sidebar needs a distinct input style add only scalar props such as `id` and `variant: 'grid' | 'sidebar'`; never pass mixins or callbacks across the boundary.
+
+**Test contract:** Assert SSR client-entry props with `/"suggestions":\[[^\]]*"<value>"/`; in `.ts` server tests use `createElement(Component, props)` with `renderToString` (JSX only in `.tsx`). Browser tests use fake timers to prove selection submits once despite the debounce and that Escape with an open popup neither clears nor submits. E2E counts requests with `request.headers()['x-remix-frame'] === 'true'` plus pathname/filter equality, waits `data-filter-autosubmit-ready="true"` before typing and again after a swap, and queries `document` for the portaled `[role="option"]` elements.
+
 ## Verifying Frame-Rendered HTML in Tests
 
 **Context:** Checking that a layout/CSS change to an admin page (e.g. `/admin/workflowagent2`) actually landed, without a browser, by asserting on the server-rendered fragment.
