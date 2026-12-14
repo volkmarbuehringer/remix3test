@@ -1,5 +1,6 @@
 import type { Handle, RemixNode } from 'remix/component'
 
+import { FilterAutocomplete } from '../filter-autocomplete.browser.tsx'
 import { table } from '../mixins/admin-table.ts'
 import { Glyph } from '../theme/glyph/glyph.tsx'
 
@@ -21,6 +22,8 @@ interface GridFilterBarProps {
   filterAriaLabel?: string | undefined
   filterAutoComplete?: string | undefined
   filterEnterKeyHint?: 'search' | 'enter' | 'done' | 'go' | 'next' | 'previous' | 'send' | undefined
+  /** When present, the filter field offers these local suggestions. */
+  filterSuggestions?: string[] | undefined
   /** When set, render the "Zurücksetzen" link. */
   resetHref?: string | undefined
   resetLabel?: string | undefined
@@ -52,6 +55,7 @@ export function GridFilterBar(handle: Handle<GridFilterBarProps>) {
       filterAriaLabel,
       filterAutoComplete,
       filterEnterKeyHint,
+      filterSuggestions,
       resetHref,
       resetLabel = 'Zurücksetzen',
       leading,
@@ -75,7 +79,17 @@ export function GridFilterBar(handle: Handle<GridFilterBarProps>) {
         )}
         {showFilter ? (
           <>
-            {filterType === 'search' ? (
+            {filterSuggestions !== undefined ? (
+              <FilterAutocomplete
+                defaultValue={filterValue}
+                placeholder={filterPlaceholder}
+                ariaLabel={filterAriaLabel}
+                type={filterType}
+                autoComplete={filterAutoComplete}
+                enterKeyHint={filterEnterKeyHint}
+                suggestions={filterSuggestions}
+              />
+            ) : filterType === 'search' ? (
               <input
                 type="search"
                 name="filter"

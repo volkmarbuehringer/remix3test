@@ -458,6 +458,16 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
     let searchValue = filter ?? ''
     let hasFilters = searchValue.length > 0 || activeStatus !== undefined
     let stalePage = rows.length === 0 && offset > 0
+    // Suggestion source is data this page already exposes. The autocomplete
+    // filters locally, so the whole list can be passed once.
+    let filterSuggestions = [
+      ...new Set(
+        rows
+          .flatMap((user) => [user.name, user.email])
+          .map((value) => value.trim())
+          .filter(Boolean),
+      ),
+    ]
 
     // Export the whole filtered/sorted result set, not just this page: the
     // offset is deliberately omitted from the link. `data-rmx-document` makes
@@ -507,6 +517,7 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
           filterValue={searchValue}
           filterPlaceholder="Name, E-Mail oder ID…"
           filterAriaLabel="Nach Name, E-Mail oder ID suchen"
+          filterSuggestions={filterSuggestions}
           resetHref={hasFilters ? routes.admin.users.index.href() : undefined}
           leading={
             <div mix={table.filterGroup} role="group" aria-label="Status filtern">

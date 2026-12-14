@@ -176,6 +176,29 @@ describe('Admin Appointments Controller', () => {
       assert.ok(html.includes('aria-autocomplete="list"'))
     })
 
+    it('wires the grid filter to title and resource suggestions', async () => {
+      let response = await router.fetch(ADMIN_APPT_URL, {
+        headers: { Cookie: adminCookie },
+      })
+      assert.equal(response.status, 200)
+      let html = await response.text()
+      let filterInput = html.match(/<input[^>]*name="filter"[^>]*>/)?.[0] ?? ''
+
+      assert.ok(
+        filterInput.includes('role="combobox"'),
+        'the appointments filter must be the autocomplete combobox',
+      )
+      assert.ok(filterInput.includes('aria-autocomplete="list"'))
+      assert.ok(
+        html.includes('filter-autocomplete.browser'),
+        'the page must hydrate the shared filter autocomplete entry',
+      )
+      assert.ok(
+        /"suggestions":\[[^\]]*"Raum 1"/.test(html),
+        'resource names must reach the serialized suggestion list',
+      )
+    })
+
     it('shows empty search result message when filter matches nothing', async () => {
       // Arrange & Act: search for a string that won't match any appointment
       let response = await router.fetch(`${ADMIN_APPT_URL}?filter=ZZZZNOMATCHXXXX`, {

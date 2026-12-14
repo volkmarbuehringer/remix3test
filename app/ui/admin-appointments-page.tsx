@@ -22,6 +22,7 @@ import {
 import { GridEmptyState } from './grid/grid-empty-state.tsx'
 import { GridTable } from './grid/grid-table.tsx'
 import { SortHeader } from './grid/sort-header.tsx'
+import { FilterAutocomplete } from './filter-autocomplete.browser.tsx'
 
 import { routes } from '../routes.ts'
 import { getSelfFrameTarget } from '../utils/frame-target.ts'
@@ -166,6 +167,12 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
 
     let todayMidnight = getTodayUtcMidnight()
 
+    // The grid filter already shows appointment/resource data; suggestions stay
+    // scoped to what this page exposes (distinct titles + resource names).
+    let filterSuggestions = [
+      ...new Set([...titleSuggestions, ...resources.map((resource) => resource.name)]),
+    ]
+
     let hasFormPanel = !!(editRow || creating)
     let gridSection = (
       <div mix={[table.minWidth0, hasFormPanel ? table.twoColumnGrid : verwaltungGridFill]}>
@@ -186,12 +193,11 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
           data-rmx-target={getSelfFrameTarget()}
           mix={table.filterBar}
         >
-          <input
-            type="text"
-            name="filter"
-            placeholder="Suche nach Titel, E-Mail oder Ressource..."
+          <FilterAutocomplete
             defaultValue={filter ?? ''}
-            mix={table.filterInput}
+            placeholder="Suche nach Titel, E-Mail oder Ressource..."
+            ariaLabel="Nach Titel, E-Mail oder Ressource suchen"
+            suggestions={filterSuggestions}
           />
           <button type="submit" mix={table.searchBtn}>
             <Glyph name="search" width={14} height={14} /> Suchen

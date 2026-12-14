@@ -382,6 +382,32 @@ describe('Admin Users Controller', () => {
       )
     })
 
+    it('wires the filter bar to local name/email suggestions', async () => {
+      let response = await router.fetch(USERS_URL, {
+        headers: { Cookie: adminCookie },
+      })
+      assert.equal(response.status, 200)
+      let text = await response.text()
+      let filterInput = text.match(/<input[^>]*name="filter"[^>]*>/)?.[0] ?? ''
+
+      assert.ok(
+        filterInput.includes('role="combobox"'),
+        'the filter field must be the autocomplete combobox',
+      )
+      assert.ok(
+        filterInput.includes('aria-autocomplete="list"'),
+        'the filter field must announce list-style autocomplete',
+      )
+      assert.ok(
+        text.includes('filter-autocomplete.browser'),
+        'the page must hydrate the shared filter autocomplete entry',
+      )
+      assert.ok(
+        /"suggestions":\[[^\]]*"admin@newapp\.com"/.test(text),
+        'a visible user email must reach the serialized suggestions',
+      )
+    })
+
     it('embedding in an agent panel frame targets the panel for the toggle form', async () => {
       // The activate/deactivate (toggle-disabled) form must target the agent panel
       // frame when the users grid is loaded inside it, so toggling stays put
