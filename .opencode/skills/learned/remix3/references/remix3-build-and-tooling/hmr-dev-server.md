@@ -6,7 +6,7 @@
 **Revalidated:** 2026-12-01 against preview release `v0.0.20261201-main-9345dc17` / source `9345dc17` (#12472 moves the proxy `listen()` before the child spawn; #12471 adds the 30 s SSE heartbeat; the 2026-11-13 findings below were checked against `v0.20261113.33720-main-5af14d52` / source `5af14d52`: `@remix-run/node-hmr` 1.0.0, `@remix-run/assets` and `@remix-run/component-hmr` from that release; `hmr.ts` delegates to `createHmrReadyFetch()`; #12290 fixes nested-closure forward references).
 **Context:** This app adopted the opt-in HMR dev server from `@remix-run/node-hmr` + `@remix-run/component-hmr`. `npm run hmr` runs `hmr.ts`, which spawns `server.ts` as a child behind a readiness-gated loopback proxy (proxy :44100, SSE :44101, child :44102). These are the app-specific pitfalls hit while wiring and smoke-testing it; re-grep the installed `@remix-run/node-hmr` / `@remix-run/assets` before trusting a line number after a bump.
 
-## Current API anchors (release `v0.0.20261214-main-7b157437`)
+## Current API anchors (release `v0.0.20261214-main-8493fd30`)
 
 - `run(entry, options)` at `@remix-run/node-hmr/dist/index.d.ts:114`; `RunOptions` at `:4` with `browserHmrChannel` at `:9`, plus `cwd`/`entryArgs`/`env`/`nodeArgs`/`watch`.
 - `createHmrReadyFetch(runner, fetch, options)` at `dist/index.d.ts:126`; `dist/index.js:17` uses `shouldRetrySafeUnavailableRequest` (`:81`) for GET/HEAD on `502/503/504` **or** a thrown error.
@@ -14,7 +14,7 @@
 - `REMIX_NODE_HMR` is injected by the runner itself (`dist/lib/runner.js:17`, `buildChildProcessEnv` at `:887`) — never set it yourself.
 - The `fingerprint cannot be used with watch mode` guard is at `@remix-run/assets/dist/lib/asset-server.js:811` (source `src/lib/asset-server.ts:1342`).
 - The browser HMR channel is an **EventSource** at `http://127.0.0.1:<HMR_PORT>/hmr` (`@remix-run/assets/dist/lib/hmr.js:90`; channel default host `127.0.0.1`, port `proxy + 1`), not a WebSocket on the proxy port.
-- `componentHmr` setup-state rewriting lives in `@remix-run/component-hmr/dist/lib/transform.js` (`createHmrImplementationBody` builds the retained setup source at `:780-810`; `rewriteReferences` at `:860`; the former `createSetupSource` helper is gone, at source `7b157437`).
+- `componentHmr` setup-state rewriting lives in `@remix-run/component-hmr/dist/lib/transform.js` (`createHmrImplementationBody` builds the retained setup source at `:780-810`; `rewriteReferences` at `:860`; the former `createSetupSource` helper is gone, at source `8493fd30`).
 
 ## Problem
 
@@ -71,7 +71,7 @@ hmrRunner = run('server.ts', {
 })
 ```
 
-The assignment runs inside the post-`listening` block from §2a. The app uses `remix/component-hmr/node` directly; the pre-`7b157437` local no-source-map hook is retired (§6).
+The assignment runs inside the post-`listening` block from §2a. The app uses `remix/component-hmr/node` directly; the pre-`8493fd30` local no-source-map hook is retired (§6).
 
 ### 2a. Listen before spawning the child (#12472)
 
@@ -180,7 +180,7 @@ Since #12471 (source `0bf53f10`) the parent's browser HMR EventSource writes an 
 
 ## `component-hmr/node` source maps — no local hook
 
-The pre-`7b157437` app-owned `component-hmr-server.ts` no-source-map hook is retired; `@remix-run/component-hmr` 1.0.3 at that pin precomputes source-map positions and costs ~0.3 s across all app modules, so `hmr.ts` uses `remix/component-hmr/node`. Do not reintroduce a local hook unless the vendor mapper regresses.
+The pre-`8493fd30` app-owned `component-hmr-server.ts` no-source-map hook is retired; `@remix-run/component-hmr` 1.0.3 at that pin precomputes source-map positions and costs ~0.3 s across all app modules, so `hmr.ts` uses `remix/component-hmr/node`. Do not reintroduce a local hook unless the vendor mapper regresses.
 
 ## Smoke-Testing the HMR Loop
 
