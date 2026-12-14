@@ -107,22 +107,32 @@ export function toSafeUser(u: User): SafeUser {
  * are already live, and unlocking must not let a session issued before the
  * lock come back to life. The conditional WHERE makes a retry a no-op — no
  * second bump, no `updated_at` movement, and therefore no audit row.
+ *
+ * `bumpTokenVersion: false` is only for a transaction that already changes the
+ * password through `setUserPassword`, which owns the one bump for that
+ * credential transition.
  */
 export async function setUserDisabled(
   db: Database,
-  options: { id: number; disabled: boolean; now?: number },
+  options: {
+    id: number
+    disabled: boolean
+    now?: number
+    bumpTokenVersion?: boolean
+  },
 ): Promise<boolean> {
   let now = options.now ?? Date.now()
+  let tokenBump = options.bumpTokenVersion === false ? '' : ', token_version = token_version + 1'
   let result = options.disabled
     ? await db.exec(
         `UPDATE users
-         SET disabled_at = $1, updated_at = $1, token_version = token_version + 1
+         SET disabled_at = $1, updated_at = $1${tokenBump}
          WHERE id = $2 AND disabled_at IS NULL`,
         [now, options.id],
       )
     : await db.exec(
         `UPDATE users
-         SET disabled_at = NULL, updated_at = $1, token_version = token_version + 1
+         SET disabled_at = NULL, updated_at = $1${tokenBump}
          WHERE id = $2 AND disabled_at IS NOT NULL`,
         [now, options.id],
       )

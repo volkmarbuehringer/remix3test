@@ -7,6 +7,8 @@ import * as fs from 'node:fs'
 import { assetServer } from './app/assets.ts'
 import { createNewappRouter } from './app/router.ts'
 import { initializeAppDatabase, closeAppDatabase } from './app/db.ts'
+import { mastra } from './app/actions/mastra/index.ts'
+import { isTest } from './app/config.ts'
 import { toBunCompatibleResponse } from './app/utils/bun-response.ts'
 import { createServerHandler, renderServerError } from './app/utils/server-handler.ts'
 import { configuredPublicOrigin } from './app/utils/public-origin.ts'
@@ -14,6 +16,11 @@ import { multiInstanceWarning } from './app/utils/multi-instance.ts'
 import { setPendingRequestsSource } from './app/utils/metrics.ts'
 
 await initializeAppDatabase()
+if (!isTest) {
+  // See server.ts: scheduling and workflow recovery run only after the Mastra
+  // workers start.
+  await mastra.startWorkers()
+}
 
 const REQUIRED_ENV = ['SESSION_SECRET', 'DATABASE_URL'] as const
 for (let key of REQUIRED_ENV) {
@@ -122,6 +129,14 @@ async function shutdown(reason: string) {
     console.error('[shutdown] failed to drain connections:', error)
   } finally {
     clearTimeout(timer)
+  }
+
+  if (!isTest) {
+    try {
+      await mastra.stopWorkers()
+    } catch (error) {
+      console.error('[shutdown] failed to stop Mastra workers:', error)
+    }
   }
 
   let results = await Promise.allSettled([closeAppDatabase(), assetServer.close()])

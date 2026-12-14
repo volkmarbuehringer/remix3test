@@ -37,6 +37,22 @@ const listsSaveSchema = s.object({
   items: s.array(listItemSchema),
 })
 
+/**
+ * Parse an `If-Match` value into the `updated_at` precondition used by
+ * `patchList`. The browser sends the bare integer; tolerate a quoted or weak
+ * ETag form too, but reject anything that is not a positive safe integer.
+ */
+function parseIfMatch(value: string): number | undefined {
+  let normalized = value.trim()
+  if (normalized.startsWith('W/')) normalized = normalized.slice(2)
+  if (normalized.startsWith('"') && normalized.endsWith('"')) {
+    normalized = normalized.slice(1, -1)
+  }
+  if (!/^[1-9]\d*$/.test(normalized)) return undefined
+  let parsed = Number(normalized)
+  return Number.isSafeInteger(parsed) ? parsed : undefined
+}
+
 export default createController(routes.apiLists, {
   middleware: [apiTokenAuth(), requireApiAuth(), apiListsRateLimit()],
 
@@ -64,14 +80,17 @@ export default createController(routes.apiLists, {
         return context.json({ error: 'List not found' }, { status: 404 })
       }
 
-      return context.json({
-        id: row.id,
-        items: row.list,
-        title: row.title,
-        description: row.description,
-        created_at: row.created_at,
-        updated_at: row.updated_at,
-      })
+      return context.json(
+        {
+          id: row.id,
+          items: row.list,
+          title: row.title,
+          description: row.description,
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+        },
+        { headers: { ETag: String(row.updated_at) } },
+      )
     },
     async create(context) {
       let userId = requireApiUser(context).id
@@ -103,7 +122,16 @@ export default createController(routes.apiLists, {
       }
 
       let row = await createList(context.db, { title, description, items }, userId)
-      return context.json({ id: row.id, title: row.title, description: row.description })
+      return context.json(
+        { id: row.id, title: row.title, description: row.description },
+        {
+          status: 201,
+          headers: {
+            Location: routes.apiLists.show.href({ id: row.id }),
+            ETag: String(row.updated_at),
+          },
+        },
+      )
     },
     async update(context) {
       let apiUser = requireApiUser(context)
@@ -150,19 +178,34 @@ export default createController(routes.apiLists, {
       }
       if (title !== undefined) partial.title = title
 
-      let result = await patchList(context.db, listId, partial, listUserId)
+      let ifMatch = context.request.headers.get('If-Match')
+      let expectedUpdatedAt: number | undefined
+      if (ifMatch !== null) {
+        expectedUpdatedAt = parseIfMatch(ifMatch)
+        if (expectedUpdatedAt === undefined) {
+          return context.json({ error: 'Invalid If-Match precondition' }, { status: 400 })
+        }
+      }
+
+      let result = await patchList(context.db, listId, partial, listUserId, { expectedUpdatedAt })
       if (!result.ok && result.reason === 'not_found') {
         return context.json({ error: 'List not found' }, { status: 404 })
       }
       if (!result.ok && result.reason === 'conflict') {
-        return context.json({ error: 'List changed, retry' }, { status: 409 })
+        return context.json(
+          { error: 'List changed, retry' },
+          { status: 409, headers: { ETag: String(result.current.updated_at) } },
+        )
       }
 
-      return context.json({
-        id: listId,
-        title: result.row.title,
-        description: result.row.description,
-      })
+      return context.json(
+        {
+          id: listId,
+          title: result.row.title,
+          description: result.row.description,
+        },
+        { headers: { ETag: String(result.row.updated_at) } },
+      )
     },
     async destroy(context) {
       let apiUser = requireApiUser(context)

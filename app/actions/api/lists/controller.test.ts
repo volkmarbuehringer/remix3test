@@ -93,10 +93,12 @@ describe('API Lists controller', () => {
         items: [{ id: '1', label: 'Item A' }],
       }),
     })
-    assert.equal(response.status, 200)
+    assert.equal(response.status, 201)
     let body = await response.json()
     assert.ok(typeof body.id === 'number', 'should return numeric id')
     assert.equal(body.description, 'API test list')
+    assert.equal(response.headers.get('Location'), `/api/lists/${body.id}`)
+    assert.match(response.headers.get('ETag') ?? '', /^\d+$/)
     createdId = body.id
   })
 
@@ -142,6 +144,7 @@ describe('API Lists controller', () => {
     assert.equal(body.id, createdId)
     assert.equal(body.description, 'API test list')
     assert.ok(Array.isArray(body.items))
+    assert.equal(response.headers.get('ETag'), String(body.updated_at))
   })
 
   it('GET /api/lists/9999999 returns 404', async () => {
@@ -175,6 +178,59 @@ describe('API Lists controller', () => {
     let body = await response.json()
     assert.equal(body.id, createdId)
     assert.equal(body.description, 'Updated API list')
+    assert.match(response.headers.get('ETag') ?? '', /^\d+$/)
+  })
+
+  it('PUT /api/lists/:id honors If-Match and rejects a stale precondition with 409', async () => {
+    assert.ok(createdId !== null, 'a list must have been created')
+    let current = await router.fetch(`${API_URL}/${createdId}`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+    assert.equal(current.status, 200)
+    let currentBody = await current.json()
+    let currentUpdatedAt = Number(currentBody.updated_at)
+    assert.ok(Number.isSafeInteger(currentUpdatedAt), 'show must expose the version timestamp')
+
+    let write = (ifMatch: string) =>
+      router.fetch(`${API_URL}/${createdId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+          'If-Match': ifMatch,
+        },
+        body: JSON.stringify({
+          description: 'If-Match update',
+          items: [{ id: '1', label: 'If-Match item' }],
+        }),
+      })
+
+    let stale = await write(String(currentUpdatedAt - 1))
+    assert.equal(stale.status, 409)
+    assert.equal(stale.headers.get('ETag'), String(currentUpdatedAt))
+    assert.ok((await stale.json()).error)
+
+    let fresh = await write(String(currentUpdatedAt))
+    assert.equal(fresh.status, 200)
+    assert.equal((await fresh.json()).description, 'If-Match update')
+  })
+
+  it('PUT /api/lists/:id rejects a malformed If-Match precondition with 400', async () => {
+    assert.ok(createdId !== null, 'a list must have been created')
+    let response = await router.fetch(`${API_URL}/${createdId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+        'If-Match': 'not-a-version',
+      },
+      body: JSON.stringify({
+        description: 'Invalid precondition',
+        items: [{ id: '1', label: 'Item' }],
+      }),
+    })
+    assert.equal(response.status, 400)
+    assert.match((await response.json()).error, /If-Match/)
   })
 
   it('PUT /api/lists/:id preserves item metadata when a client round-trips GET', async () => {
@@ -199,7 +255,7 @@ describe('API Lists controller', () => {
         ],
       }),
     })
-    assert.equal(createResponse.status, 200)
+    assert.equal(createResponse.status, 201)
     let created = await createResponse.json()
 
     let getBefore = await router.fetch(`${API_URL}/${created.id}`, {

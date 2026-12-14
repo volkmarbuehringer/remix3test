@@ -4,7 +4,7 @@ import { redirect } from 'remix/response/redirect'
 import type { Middleware } from 'remix/router'
 
 import { db } from '../db.ts'
-import { insertUpload, uploadsTotalQuotaBytes } from '../data/uploads.ts'
+import { insertUploadWithinTotalQuota } from '../data/uploads.ts'
 import { getCurrentUserSafely } from '../utils/context.ts'
 import { addUploadedId, setUploadError } from './upload-claim.ts'
 import { createUploadFilesParser, isMultipartForm, uploadLimitErrorCode } from './upload-files.ts'
@@ -115,25 +115,32 @@ async function uploadHandler(file: FileUpload): Promise<string | void> {
   }
   let data = Buffer.concat(chunks)
 
-  // Global storage quota. Returning without storing (and without throwing — a
-  // throw inside the handler rejects formData() and becomes a 500) leaves
-  // uploadedId unset, so the uploads action renders its error banner for this
-  // multipart post.
-  let total = await db.exec('SELECT COALESCE(SUM(size), 0) AS total FROM uploads')
-  let storedBytes = Number((total.rows?.[0] as { total: unknown } | undefined)?.total ?? 0)
-  if (storedBytes + data.length > uploadsTotalQuotaBytes) {
+  // Global storage quota. The quota check and insert share one transaction
+  // under the upload-quota lock; returning without storing (and without
+  // throwing — a throw inside the handler rejects formData() and becomes a
+  // 500) leaves uploadedId unset, so the uploads action renders the banner.
+  let inserted: Awaited<ReturnType<typeof insertUploadWithinTotalQuota>>
+  try {
+    inserted = await insertUploadWithinTotalQuota(db, {
+      filename: file.name,
+      mimeType: normalizeMimeType(file.type),
+      buffer: data,
+      size: data.length,
+      now: Date.now(),
+    })
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('Failed to store uploaded file', error)
+    }
+    setUploadError('Upload fehlgeschlagen. Bitte versuchen Sie es erneut.')
     return
   }
-
-  let id = await insertUpload(db, {
-    filename: file.name,
-    mimeType: normalizeMimeType(file.type),
-    buffer: data,
-    size: data.length,
-    now: Date.now(),
-  })
-  addUploadedId(id)
-  return id
+  if (!inserted.ok) {
+    setUploadError('Das Speicherkontingent für Datei-Uploads ist erschöpft.')
+    return
+  }
+  addUploadedId(inserted.id)
+  return inserted.id
 }
 
 const uploadsActionPath = routes.admin.uploads.action.href()

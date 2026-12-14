@@ -12,7 +12,8 @@ import { frames, routes } from '../../routes.ts'
 import { isFrameTargeted } from '../../utils/frame-target.ts'
 
 import { requireAuth } from '../../middleware/auth.ts'
-import { apiTokens, users, type User } from '../../data/schema.ts'
+import type { User } from '../../data/schema.ts'
+import { setUserPassword } from '../../data/user-credentials.ts'
 import { hashPassword, verifyPassword } from '../../utils/password-hash.ts'
 import { getCurrentUser } from '../../utils/context.ts'
 import { createRateLimiter } from '../../utils/rate-limiter.ts'
@@ -297,21 +298,20 @@ export default createController(routes.settings, {
         )
       }
 
-      let newTv = (user as { token_version?: number }).token_version ?? 0
-
       // Hash outside the transaction so the key derivation does not hold the
-      // transaction connection. Credential rotation and the API-token wipe are
-      // one atomic mutation: a failed wipe must roll the password change back
-      // rather than leaving every previously issued bearer token valid. This
-      // mirrors the self-service password-reset flow (auth/controller.tsx).
+      // transaction connection. Credential rotation and every derived-credential
+      // invalidation are one atomic mutation through setUserPassword().
       let passwordHash = await hashPassword(newPassword)
 
-      await context.db.transaction(async (tx) => {
-        await tx.update(users, user.id, {
-          password_hash: passwordHash,
-          token_version: newTv + 1,
+      let tokenVersion = await context.db.transaction(async (tx) => {
+        let password = await setUserPassword(tx, {
+          id: user.id,
+          passwordHash,
         })
-        await tx.deleteMany(apiTokens, { where: { user_id: user.id } })
+        if (!password.updated) {
+          throw new Error('Expected the authenticated user to exist during a password change')
+        }
+        return password.tokenVersion
       })
 
       // Best-effort security events, logged after the mutation so an audit
@@ -334,7 +334,7 @@ export default createController(routes.settings, {
       let session = context.session
       if (session) {
         session.regenerateId(true)
-        session.set('auth', { userId: user.id, tv: newTv + 1 })
+        session.set('auth', { userId: user.id, tv: tokenVersion })
       }
 
       changePasswordLimiter.reset(user.id)

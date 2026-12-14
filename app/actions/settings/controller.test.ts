@@ -465,6 +465,10 @@ describe('Settings controller', () => {
       )
       userId = inserted.rows[0].id as number
       initialTv = inserted.rows[0].token_version as number
+      await pool.query(
+        'UPDATE users SET password_reset_token = $1, password_reset_expires = $2 WHERE id = $3',
+        [`sett-reset-${Date.now()}`, Date.now() + 3_600_000, userId],
+      )
 
       let login = await router.fetch(`${BASE}/api/login`, {
         method: 'POST',
@@ -518,11 +522,25 @@ describe('Settings controller', () => {
       assert.equal(exactToken.rows.length, 0, 'the exact issued token must be gone')
       assert.equal(await listsWithToken(), 401, 'the wiped token must no longer authenticate')
 
-      let userRow = await pool.query('SELECT token_version FROM users WHERE id = $1', [userId])
+      let userRow = await pool.query(
+        `SELECT token_version, password_reset_token, password_reset_expires
+         FROM users WHERE id = $1`,
+        [userId],
+      )
       assert.equal(
         userRow.rows[0].token_version as number,
         initialTv + 1,
         'token_version must invalidate session cookies too',
+      )
+      assert.equal(
+        userRow.rows[0].password_reset_token,
+        null,
+        'a password change must invalidate an outstanding reset link',
+      )
+      assert.equal(
+        userRow.rows[0].password_reset_expires,
+        null,
+        'the reset expiry must be cleared with the token',
       )
 
       // M6: the password change and the token wipe must be audited.

@@ -3,11 +3,13 @@ import { z } from 'zod/v4'
 
 import { envPositiveNumber } from '../config.ts'
 import { int8, int8Aggregate, queryRow, queryRows } from './rows.ts'
+import { lockGlobalUploadQuota } from './upload-quota.ts'
 
 /**
- * Hard cap on the total bytes recorded for filesystem uploads. Enforced by the
- * streaming upload handler before and after each write using
- * {@link sumUploadFileBytes}; the bytes themselves never enter Postgres.
+ * Hard cap on the total bytes recorded for filesystem uploads. Enforced
+ * atomically by {@link insertUploadFileWithinUserQuota}; the streaming handler
+ * also pre-checks {@link sumUploadFileBytes} before and after each write. The
+ * bytes themselves never enter Postgres.
  */
 export const uploadFilesTotalQuotaBytes = envPositiveNumber(
   'UPLOAD_FILES_QUOTA_BYTES',
@@ -98,35 +100,40 @@ export async function insertUploadFile(db: Database, data: NewUploadFile): Promi
 }
 
 /** Outcome of {@link insertUploadFileWithinUserQuota}. */
-type QuotaGuardedInsertResult = { ok: true; id: string } | { ok: false; reason: 'per_user_quota' }
+type QuotaGuardedInsertResult =
+  | { ok: true; id: string }
+  | { ok: false; reason: 'per_user_quota' | 'total_quota' }
 
 /**
- * Record a stored upload only when its owner still fits under `quotaBytes`.
+ * Record a stored upload only when the global total and (when owned) the
+ * owner's usage still fit under the quotas.
  *
- * The admission check (SUM + INSERT) runs in one transaction under a per-user
- * advisory lock, so two concurrent uploads cannot both read the same pre-insert
- * total and jointly exceed the quota. A rejected file is the caller's to
- * delete; no row is written for it.
- *
- * Rows without an owner (`uploadedBy === null`) only count against the global
- * quota, which the streaming handler checks separately, so they are inserted
- * directly.
+ * The admission checks (SUM + INSERT) run in one transaction under the shared
+ * global quota advisory lock, then the per-user lock, so two concurrent
+ * uploads — from the same user or different users — cannot both read the same
+ * pre-insert total and jointly exceed a cap. A rejected file is the caller's
+ * to delete; no row is written for it. Ownerless rows count against the global
+ * quota only.
  */
 export async function insertUploadFileWithinUserQuota(
   db: Database,
   data: NewUploadFile,
   quotaBytes: number,
+  totalQuotaBytes: number = uploadFilesTotalQuotaBytes,
 ): Promise<QuotaGuardedInsertResult> {
-  if (data.uploadedBy == null) {
-    return { ok: true, id: await insertUploadFile(db, data) }
-  }
-
-  let userId = data.uploadedBy
   return await db.transaction(async (tx): Promise<QuotaGuardedInsertResult> => {
-    // Serialize admission for one uploader; see `claimUpload` in uploads.ts.
-    await tx.exec('SELECT pg_advisory_xact_lock($1::bigint)', [userId])
-    let usedBytes = await sumUploadFileBytesForUser(tx, userId)
-    if (usedBytes + data.size > quotaBytes) return { ok: false, reason: 'per_user_quota' }
+    // Both upload stacks take the global lock first, then the per-user lock,
+    // so their lock order is consistent and cannot deadlock.
+    await lockGlobalUploadQuota(tx)
+    if (data.uploadedBy != null) {
+      await tx.exec('SELECT pg_advisory_xact_lock($1::bigint)', [data.uploadedBy])
+      let usedBytes = await sumUploadFileBytesForUser(tx, data.uploadedBy)
+      if (usedBytes + data.size > quotaBytes) return { ok: false, reason: 'per_user_quota' }
+    }
+    let totalUsedBytes = await sumUploadFileBytes(tx)
+    if (totalUsedBytes + data.size > totalQuotaBytes) {
+      return { ok: false, reason: 'total_quota' }
+    }
     return { ok: true, id: await insertUploadFile(tx, data) }
   })
 }

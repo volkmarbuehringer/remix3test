@@ -3,6 +3,7 @@ import { z } from 'zod/v4'
 
 import { toSqlOrderDirection } from './order-by.ts'
 import { int8, likePattern, queryRows, queryRow, int8Aggregate } from './rows.ts'
+import { lockGlobalUploadQuota } from './upload-quota.ts'
 import { envPositiveNumber } from '../config.ts'
 
 /** Hard cap on total BYTEA storage across all users (uploads live in the primary database). */
@@ -538,4 +539,36 @@ export async function insertUpload(
   )
   if (!row) throw new Error('insertUpload: INSERT … RETURNING produced no row')
   return String(row.id)
+}
+
+type QuotaGuardedUploadInsertResult =
+  | { ok: true; id: string }
+  | { ok: false; reason: 'total_quota' }
+
+/**
+ * Insert one BYTEA upload only when the global storage budget still has room.
+ *
+ * The SUM and INSERT run in one transaction under the shared global quota
+ * advisory lock, so concurrent uploads from different users serialize and the
+ * total cannot overshoot. Per-user admission happens later in `claimUpload(s)`
+ * under the per-user lock, once the controller knows who owns the row.
+ */
+export async function insertUploadWithinTotalQuota(
+  db: Database,
+  data: Parameters<typeof insertUpload>[1],
+  totalQuotaBytes: number = uploadsTotalQuotaBytes,
+): Promise<QuotaGuardedUploadInsertResult> {
+  return await db.transaction(async (tx) => {
+    await lockGlobalUploadQuota(tx)
+    let row = await queryRow(
+      tx,
+      sql`SELECT COALESCE(SUM(size), 0) AS total FROM uploads`,
+      z.object({ total: int8Aggregate }),
+    )
+    let usedBytes = row?.total ?? 0
+    if (usedBytes + data.size > totalQuotaBytes) {
+      return { ok: false, reason: 'total_quota' } as const
+    }
+    return { ok: true, id: await insertUpload(tx, data) } as const
+  })
 }

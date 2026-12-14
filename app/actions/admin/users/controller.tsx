@@ -8,6 +8,7 @@ import { redirect } from 'remix/response/redirect'
 import { parseId } from '../../../utils/ids.ts'
 import { parseOffsetParam } from '../../../utils/query-params.ts'
 import { logAdminActionStrict } from '../../../data/audit-log.ts'
+import { setUserPassword } from '../../../data/user-credentials.ts'
 import {
   USERS_SORTABLE_FIELDS,
   loadUsersPage,
@@ -576,39 +577,43 @@ export default createController(routes.admin.users, {
       let disabledChanged = desiredDisabled !== (existingUser.disabled_at != null)
       let now = Date.now()
 
-      let changes: Partial<TableRow<typeof users>> = {}
-      if (fields.name?.trim()) changes.name = fields.name.trim()
-      if (fields.email?.trim()) changes.email = fields.email.trim().toLowerCase()
-      if (fields.role === 'admin' || fields.role === 'customer') changes.role = fields.role
-      if (fields.password) {
-        changes.password_hash = await hashPassword(fields.password)
-        // A combined password + state change lets setUserDisabled own the one
-        // token_version bump; otherwise the password change bumps it here.
-        if (!disabledChanged) changes.token_version = existingUser.token_version + 1
+      let profileChanges: Partial<TableRow<typeof users>> = {}
+      if (fields.name?.trim()) profileChanges.name = fields.name.trim()
+      if (fields.email?.trim()) profileChanges.email = fields.email.trim().toLowerCase()
+      if (fields.role === 'admin' || fields.role === 'customer') {
+        profileChanges.role = fields.role
       }
+      let passwordHash = fields.password ? await hashPassword(fields.password) : undefined
 
       // The credential change, its API-token wipe, the disabled-state transition
       // and the audit row are one transaction: a failure anywhere rolls the
       // whole mutation back (logAdminActionStrict keeps the audit entry from
       // being swallowed).
       await db.transaction(async (tx) => {
-        if (Object.keys(changes).length > 0) {
-          await tx.updateMany(users, changes, { where: { id } })
+        if (Object.keys(profileChanges).length > 0) {
+          await tx.updateMany(users, profileChanges, { where: { id } })
+        }
+        if (passwordHash !== undefined) {
+          await setUserPassword(tx, { id, passwordHash, now })
         }
         if (disabledChanged) {
-          await setUserDisabled(tx, { id, disabled: desiredDisabled, now })
-        }
-        if (fields.password) {
-          await tx.deleteMany(apiTokens, { where: { user_id: id } })
+          // A combined password + state change bumps token_version exactly once
+          // in setUserPassword; only a state-only edit bumps it here.
+          await setUserDisabled(tx, {
+            id,
+            disabled: desiredDisabled,
+            now,
+            bumpTokenVersion: passwordHash === undefined,
+          })
         }
 
         let authIdentity = getAdminIdentity(context.auth)
         if (authIdentity) {
-          let safeChanges: Record<string, unknown> = { ...changes }
+          let safeChanges: Record<string, unknown> = { ...profileChanges }
           if (disabledChanged) {
             safeChanges.disabled_at = desiredDisabled ? now : null
           }
-          if ('password_hash' in safeChanges) {
+          if (passwordHash !== undefined) {
             safeChanges.password_hash = '***REDACTED***'
           }
           await logAdminActionStrict(tx, {

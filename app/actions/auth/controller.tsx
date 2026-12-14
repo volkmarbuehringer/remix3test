@@ -8,7 +8,8 @@ import { createAction, createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 
 import { logAdminActionStrict } from '../../data/audit-log.ts'
-import { apiTokens, users } from '../../data/schema.ts'
+import { users } from '../../data/schema.ts'
+import { setUserPassword } from '../../data/user-credentials.ts'
 import { passwordProvider } from '../../middleware/auth.ts'
 import { routes } from '../../routes.ts'
 import type { AppContext } from '../../types/context.ts'
@@ -510,25 +511,20 @@ export const authForgottenReset = createController(routes.auth.forgottenReset, {
         )
       }
 
-      let currentUser = (await context.db.find(users, result.user.id)) as
-        | { token_version: number }
-        | undefined
-
       // Compute the hash before opening the transaction so the key derivation
       // does not hold the transaction connection.
       let passwordHash = await hashPassword(parsed.value.password)
 
       // Credential rotation and session invalidation are one transaction: a
-      // failed API-token wipe must roll the password change back with it, and
-      // the audit row shares the mutation's fate (logAdminActionStrict).
-      await context.db.transaction(async (tx) => {
-        await tx.update(users, result.user.id, {
-          password_hash: passwordHash,
-          token_version: (currentUser?.token_version ?? 0) + 1,
-          password_reset_token: null,
-          password_reset_expires: null,
+      // failed derived-credential invalidation must roll the password change
+      // back with it, and the audit row shares the mutation's fate
+      // (logAdminActionStrict).
+      let passwordUpdated = await context.db.transaction(async (tx) => {
+        let password = await setUserPassword(tx, {
+          id: result.user.id,
+          passwordHash,
         })
-        await tx.deleteMany(apiTokens, { where: { user_id: result.user.id } })
+        if (!password.updated) return false
 
         await logAdminActionStrict(tx, {
           admin_user_id: result.user.id,
@@ -537,7 +533,18 @@ export const authForgottenReset = createController(routes.auth.forgottenReset, {
           target_type: 'user',
           target_id: result.user.id,
         })
+        return true
       })
+
+      if (!passwordUpdated) {
+        return context.render(
+          <ResetErrorPage
+            title="Invalid reset link"
+            message="This reset link is invalid or has already been used."
+          />,
+          { status: 400 },
+        )
+      }
 
       let session = context.session
       if (session) {

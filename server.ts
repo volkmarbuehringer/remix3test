@@ -4,6 +4,8 @@ import { serve, type ClientAddress } from 'remix/node-fetch-server'
 import { assetServer } from './app/assets.ts'
 import { createNewappRouter } from './app/router.ts'
 import { initializeAppDatabase, closeAppDatabase } from './app/db.ts'
+import { mastra } from './app/actions/mastra/index.ts'
+import { isTest } from './app/config.ts'
 import { createServerHandler, handleServerError } from './app/utils/server-handler.ts'
 import { configuredPublicOrigin } from './app/utils/public-origin.ts'
 import { multiInstanceWarning } from './app/utils/multi-instance.ts'
@@ -11,6 +13,12 @@ import { setPendingRequestsSource } from './app/utils/metrics.ts'
 import { startSessionMaintenance, stopSessionMaintenance } from './app/middleware/session.ts'
 
 await initializeAppDatabase()
+if (!isTest) {
+  // Mastra does not start its scheduler/worker loop on construction. The
+  // booking-reminder workflow's cron only fires (and stopped workflows only
+  // recover) once the in-process workers are started.
+  await mastra.startWorkers()
+}
 startSessionMaintenance()
 
 const REQUIRED_ENV = ['SESSION_SECRET', 'DATABASE_URL'] as const
@@ -119,6 +127,14 @@ async function shutdown(reason: string) {
     console.error('[shutdown] failed to drain connections:', error)
   } finally {
     clearTimeout(timer)
+  }
+
+  if (!isTest) {
+    try {
+      await mastra.stopWorkers()
+    } catch (error) {
+      console.error('[shutdown] failed to stop Mastra workers:', error)
+    }
   }
 
   let results = await Promise.allSettled([assetServer.close(), closeAppDatabase()])

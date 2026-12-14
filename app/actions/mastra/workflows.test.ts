@@ -5,10 +5,19 @@ import { initializeAppDatabase } from '../../db.ts'
 import { pool } from '../../../test/pool.ts'
 import { db } from '../../db.ts'
 // Side-effect: initializes Mastra instance with all workflows
-import {} from './index.ts'
+import { mastra } from './index.ts'
 import { consoleNotificationSender, dbNotificationSender } from './notifications/sender.ts'
 import { createAppointmentRecord, deleteAppointmentRecord } from '../../data/appointments.ts'
 import { notificationsChannel } from '../../utils/notifications-sse.ts'
+
+describe('workflow schedules', () => {
+  it('keeps the booking reminder cron declared on the registered workflow', () => {
+    let schedules = mastra.getWorkflow('bookingReminderWorkflow').getScheduleConfigs()
+    assert.equal(schedules.length, 1)
+    assert.equal(schedules[0]?.cron, '0 8 * * *')
+    assert.equal(schedules[0]?.timezone, 'Europe/Berlin')
+  })
+})
 
 async function getAdminId(): Promise<number> {
   let r = await pool.query('SELECT id FROM users WHERE email = $1', ['admin@newapp.com'])

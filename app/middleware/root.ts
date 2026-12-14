@@ -14,6 +14,7 @@ import { staticFiles } from 'remix/middleware/static'
 import type { SessionStorage } from 'remix/session'
 
 import { globalRateLimit } from './global-rate-limit.ts'
+import { apiJsonErrors } from './api-errors.ts'
 import { requestTimeout } from './request-timeout.ts'
 import { queryAbortScope } from './query-abort.ts'
 import { skipCsrf } from './skip-csrf.ts'
@@ -166,6 +167,10 @@ export function createNewappMiddleware(cookie: Cookie, storage: SessionStorage) 
       filter: (response) => !isFastResponse(response),
     }),
     fastResponseCsp(),
+    // Catch unexpected errors on the token JSON API before the server boundary
+    // can answer with the HTML 500 page. Inside securityHeaders()/csp() so the
+    // JSON still gets the hardening headers.
+    apiJsonErrors(),
     compression(),
     // Root-served static files (self-hosted fonts under `public/`). Runs after
     // `securityHeaders()`/`csp()` so static responses still get the headers, and

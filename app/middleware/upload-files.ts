@@ -187,10 +187,10 @@ async function storeUploadedFile(upload: FileUpload): Promise<string | void> {
   }
 
   // Index the file in Postgres so listing/quota/audit are queryable without a
-  // BYTEA column. The insert re-checks the per-user quota under a per-user
-  // advisory lock, so two concurrent uploads cannot both pass the pre-check and
-  // jointly exceed the cap. A rejected or failed insert must remove the
-  // already-written file.
+  // BYTEA column. The insert re-checks the global total and the per-user quota
+  // under the shared global advisory lock, then the per-user lock, so
+  // concurrent uploads cannot both pass the pre-check and jointly exceed a
+  // cap. A rejected or failed insert must remove the already-written file.
   let inserted: Awaited<ReturnType<typeof insertUploadFileWithinUserQuota>>
   try {
     inserted = await insertUploadFileWithinUserQuota(
@@ -215,11 +215,13 @@ async function storeUploadedFile(upload: FileUpload): Promise<string | void> {
   }
 
   if (!inserted.ok) {
-    // The authoritative admission check rejected the file: the owner's quota
-    // would be crossed once this file is counted. Drop the stored bytes so a
-    // refused upload leaves no orphan.
+    // The authoritative admission check rejected the file: either the owner's
+    // or the global quota would be crossed once this file is counted. Drop the
+    // stored bytes so a refused upload leaves no orphan.
     await removeStoredFile(key)
-    setUploadFilesError(userQuotaExceededMessage())
+    setUploadFilesError(
+      inserted.reason === 'per_user_quota' ? userQuotaExceededMessage() : QUOTA_EXCEEDED_MESSAGE,
+    )
     return
   }
 

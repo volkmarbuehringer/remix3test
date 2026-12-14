@@ -795,6 +795,47 @@ describe('Admin Users Controller', () => {
       await pool.query('DELETE FROM users WHERE id = $1', [id])
     })
 
+    it('clears an outstanding password-reset link when an admin changes the password', async () => {
+      let email = `test-reset-clear-${Date.now()}@example.com`
+      let id = await createTestUser(email)
+      assert.ok(id, 'test user must be created')
+      await pool.query(
+        'UPDATE users SET password_reset_token = $1, password_reset_expires = $2 WHERE id = $3',
+        ['admin-reset-token-hash', Date.now() + 3_600_000, id],
+      )
+
+      let body = new URLSearchParams({
+        name: 'Reset Clear',
+        email,
+        role: 'customer',
+        password: 'reset-clear-pass-123!',
+        _csrf: adminCsrfToken,
+        _offset: '',
+        _sort: '',
+        _order: '',
+        _filter: '',
+      })
+      let response = await router.fetch(`${BASE}/admin/users/${id}`, {
+        method: 'PUT',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': adminCsrfToken,
+        },
+        body: body.toString(),
+      })
+      assert.equal(response.status, 303)
+
+      let after = await pool.query(
+        'SELECT password_reset_token, password_reset_expires FROM users WHERE id = $1',
+        [id],
+      )
+      assert.equal(after.rows[0]?.password_reset_token, null, 'the reset token must be cleared')
+      assert.equal(after.rows[0]?.password_reset_expires, null, 'the reset expiry must be cleared')
+
+      await pool.query('DELETE FROM users WHERE id = $1', [id])
+    })
+
     it('renders a password reset field in the edit panel', async () => {
       let id = await createTestUser(`test-edit-pwd-${Date.now()}@example.com`)
       assert.ok(id, 'test user for edit password field must be created')
