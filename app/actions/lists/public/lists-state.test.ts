@@ -8,7 +8,9 @@ import {
   countItemsByStatus,
   cloneItems,
   createItem,
+  currentTagToken,
   deleteItemAt,
+  distinctTags,
   dueBadge,
   editItemFields,
   filterItems,
@@ -18,6 +20,7 @@ import {
   orderViewItems,
   parseItemsFingerprint,
   removeItemsByIds,
+  replaceCurrentTag,
   reverseItems,
   shuffleItems,
   sortItems,
@@ -164,6 +167,34 @@ describe('lists-state', () => {
 
   it('itemsFingerprint / parseItemsFingerprint round-trip', () => {
     assert.deepEqual(parseItemsFingerprint(itemsFingerprint(sample)), sample)
+  })
+
+  it('distinctTags dedupes tags across items in first-seen order', () => {
+    assert.deepEqual(
+      distinctTags([
+        item('a', 'A', { tags: ['work', 'home'] }),
+        item('b', 'B', { tags: ['home', 'Workshop'] }),
+        item('c', 'C'),
+      ]),
+      ['work', 'home', 'Workshop'],
+    )
+  })
+
+  it('currentTagToken matches only the text after the last comma', () => {
+    assert.equal(currentTagToken('work, ho'), 'ho')
+    assert.equal(currentTagToken('work,ho'), 'ho')
+    assert.equal(currentTagToken('  work  '), 'work')
+    assert.equal(currentTagToken('work, '), '')
+    assert.equal(currentTagToken(''), '')
+  })
+
+  it('replaceCurrentTag replaces only the tail and appends a separator', () => {
+    assert.equal(replaceCurrentTag('work, ho', 'home'), 'work, home, ')
+    assert.equal(replaceCurrentTag('work,ho', 'home'), 'work, home, ')
+    assert.equal(replaceCurrentTag('work, ', 'home'), 'work, home, ')
+    assert.equal(replaceCurrentTag('ho', 'home'), 'home, ')
+    assert.equal(replaceCurrentTag('  ho', 'home'), '  home, ')
+    assert.equal(replaceCurrentTag('', 'home'), 'home, ')
   })
 
   it('filterItems matches case-insensitively and returns the input when empty', () => {

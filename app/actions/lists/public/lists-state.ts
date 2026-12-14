@@ -374,3 +374,26 @@ export function filterItems(items: ListItem[], query: string): ListItem[] {
       (item.tags ?? []).some((t) => t.toLowerCase().includes(q)),
   )
 }
+
+/** Distinct tags already used in the list, in first-seen order. */
+export function distinctTags(items: ListItem[]): string[] {
+  return [...new Set(items.flatMap((item) => item.tags ?? []))]
+}
+
+/** The tag currently being typed: text after the last comma, trimmed. */
+export function currentTagToken(value: string): string {
+  return value.slice(value.lastIndexOf(',') + 1).trim()
+}
+
+/**
+ * Replace the token after the last comma with `tag` and append `, ` for the
+ * next tag. Earlier tags keep their exact text/formatting.
+ */
+export function replaceCurrentTag(value: string, tag: string): string {
+  let comma = value.lastIndexOf(',')
+  let head = comma === -1 ? '' : value.slice(0, comma + 1)
+  let token = comma === -1 ? value : value.slice(comma + 1)
+  let leading = token.slice(0, token.length - token.trimStart().length)
+  let prefix = head ? head + (head.endsWith(' ') ? '' : ' ') : leading
+  return `${prefix}${tag}, `
+}

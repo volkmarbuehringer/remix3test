@@ -1,10 +1,16 @@
 import { type RemixNode, css, on, ref } from 'remix/component'
 import { animateEntrance, animateExit } from '@remix-run/ui/animation'
+import * as autocomplete from '@remix-run/ui/autocomplete'
 import { button as buttonBehavior } from '@remix-run/ui/button'
 import * as menu from '@remix-run/ui/menu'
 import { onMenuSelect } from '@remix-run/ui/menu'
 import * as tooltip from '@remix-run/ui/tooltip'
 import { theme } from '../../../ui/theme/theme.ts'
+import {
+  autocompleteListStyle,
+  autocompleteOptionStyle,
+  autocompletePopoverStyle,
+} from '../../../ui/autocomplete-popup-styles.ts'
 import { Tooltip } from '../../../ui/theme/tooltip.tsx'
 import { MenuItem, MenuList } from '../../../ui/theme/menu/index.tsx'
 import { entrance, exit } from '../../../utils/motion.ts'
@@ -23,8 +29,11 @@ import {
   type StatusCounts,
   type StatusFilter,
   type UndoKind,
+  currentTagToken,
+  distinctTags,
   dueBadge,
   priorityLabel,
+  replaceCurrentTag,
 } from './lists-state.ts'
 import { UNTITLED_LIST_LABEL } from './sidebar-sync.ts'
 import { listViewSearchParams } from './lists-view-params.ts'
@@ -177,6 +186,8 @@ export type ListsEditorView = {
   editPriority: '' | ItemPriority
   editDue: string
   editTags: string
+  /** Current comma-delimited token used to filter tag suggestions. */
+  tagQuery: string
   selectedItemIds: Set<string>
   /** Rows added client-side this commit; only these get an entrance animation. */
   enteringItemIds: ReadonlySet<string>
@@ -269,6 +280,7 @@ export type ListsEditorView = {
   setEditPriority: (value: '' | ItemPriority) => void
   setEditDue: (value: string) => void
   setEditTags: (value: string) => void
+  setTagQuery: (value: string) => void
 
   onTitleInputRef: (el: HTMLInputElement | null) => void
   onDescriptionInputRef: (el: HTMLTextAreaElement | null) => void
@@ -385,6 +397,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
     editPriority,
     editDue,
     editTags,
+    tagQuery,
     selectedItemIds,
     copyBusy,
     copyError,
@@ -454,7 +467,20 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
     closeItemMenu,
     focusItemTrigger,
     focusItemAction,
+    setTagQuery,
   } = view
+
+  // Tag suggestions are already-used tags from the current list. Matching is
+  // consumer-owned (vendor autocomplete): only the token after the last comma
+  // narrows the list, so earlier tags stay visible context rather than search
+  // terms.
+  let normalizedTagQuery = tagQuery.trim().toLocaleLowerCase('de-DE')
+  let tagMatches = distinctTags(items)
+    .filter(
+      (tag) =>
+        normalizedTagQuery === '' || tag.toLocaleLowerCase('de-DE').includes(normalizedTagQuery),
+    )
+    .slice(0, 12)
 
   let vis = visibleItems()
   // One-pass visible→real index map. The row loop runs inside a `vis.map`, and
@@ -1919,22 +1945,74 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                             aria-label="Fällig am"
                             defaultValue={editDue}
                           />
-                          <input
-                            type="text"
-                            mix={[
-                              metaFieldStyle,
-                              // Uncontrolled via `defaultValue` (same reason as the date
-                              // field): a controlled `value={editTags}` is snapped back
-                              // toward the empty last-render value after each keystroke,
-                              // so the user can't type a tag at all until a later render.
-                              on('input', (e) => {
-                                view.setEditTags(e.currentTarget.value)
-                              }),
-                            ]}
-                            placeholder="Tags, kommagetrennt"
-                            aria-label="Tags"
+                          <autocomplete.Context
                             defaultValue={editTags}
-                          />
+                            announcement={
+                              normalizedTagQuery !== '' && tagMatches.length === 0
+                                ? 'Keine Tag-Vorschläge.'
+                                : ''
+                            }
+                            autoHighlight
+                            openOnInputClick
+                            onQueryChange={(nextQuery) => {
+                              setTagQuery(currentTagToken(nextQuery))
+                            }}
+                            onValueChange={(value, reason) => {
+                              // Option values are the complete replaced field text,
+                              // so the vendor has already written the final DOM value.
+                              if (reason !== 'option-select') return
+                              view.setEditTags(value)
+                              setTagQuery('')
+                            }}
+                          >
+                            <input
+                              type="text"
+                              mix={[
+                                metaFieldStyle,
+                                // Uncontrolled via `defaultValue` (same reason as the date
+                                // field): a controlled `value={editTags}` is snapped back
+                                // toward the empty last-render value after each keystroke,
+                                // so the user can't type a tag at all until a later render.
+                                on('input', (e) => {
+                                  view.setEditTags(e.currentTarget.value)
+                                }),
+                                // Enter only ever selects a highlighted suggestion
+                                // (handled by the autocomplete mixin). With no
+                                // highlight it must not save/submit the row.
+                                on('keydown', (e) => {
+                                  if (e.key === 'Enter') e.preventDefault()
+                                }),
+                                autocomplete.input(),
+                              ]}
+                              placeholder="Tags, kommagetrennt"
+                              aria-label="Tags"
+                              defaultValue={editTags}
+                            />
+                            <autocomplete.Portal>
+                              <autocomplete.PopoverContext>
+                                <div mix={[autocompletePopoverStyle, autocomplete.popover()]}>
+                                  <div
+                                    aria-label="Tag-Vorschläge"
+                                    mix={[autocompleteListStyle, autocomplete.list()]}
+                                  >
+                                    {tagMatches.map((tag) => (
+                                      <div
+                                        key={tag}
+                                        mix={[
+                                          autocompleteOptionStyle,
+                                          autocomplete.option({
+                                            value: replaceCurrentTag(editTags, tag),
+                                          }),
+                                        ]}
+                                      >
+                                        {tag}
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              </autocomplete.PopoverContext>
+                            </autocomplete.Portal>
+                          </autocomplete.Context>
                         </div>
                       </div>
                     ) : (

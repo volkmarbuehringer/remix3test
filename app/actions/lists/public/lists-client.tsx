@@ -94,6 +94,9 @@ export const ListsClient = clientEntry(
     let editPriority: '' | ItemPriority = ''
     let editDue = ''
     let editTags = ''
+    // Only the token after the last comma filters the tag suggestions; the full
+    // comma-separated string stays canonical in `editTags`.
+    let tagQuery = ''
     let newItemRef: HTMLTextAreaElement | null = null
     let filterInputRef: HTMLInputElement | null = null
     let listRef: HTMLDivElement | null = null
@@ -1628,6 +1631,7 @@ export const ListsClient = clientEntry(
       editPriority = item.priority ?? ''
       editDue = item.due ?? ''
       editTags = (item.tags ?? []).join(', ')
+      tagQuery = ''
       void handle.update()
     }
 
@@ -1652,6 +1656,7 @@ export const ListsClient = clientEntry(
       editPriority = ''
       editDue = ''
       editTags = ''
+      tagQuery = ''
       void handle.update()
     }
 
@@ -1661,6 +1666,7 @@ export const ListsClient = clientEntry(
       editPriority = ''
       editDue = ''
       editTags = ''
+      tagQuery = ''
       void handle.update()
     }
 
@@ -1987,6 +1993,7 @@ export const ListsClient = clientEntry(
       editPriority,
       editDue,
       editTags,
+      tagQuery,
       selectedItemIds,
       enteringItemIds,
       copyBusy,
@@ -2121,6 +2128,13 @@ export const ListsClient = clientEntry(
       },
       setEditTags: (value) => {
         editTags = value
+      },
+      setTagQuery: (value) => {
+        tagQuery = value
+        // Always re-render: after an option select the field text changed even
+        // when the next token query is the same, and the rendered option values
+        // must be recomputed from the new `editTags`.
+        void handle.update()
       },
       onTitleInputRef: (el) => {
         titleInputRef = el

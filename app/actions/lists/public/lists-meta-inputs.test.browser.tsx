@@ -48,6 +48,42 @@ function editButtonFor(container: HTMLElement, index: number): HTMLButtonElement
   return btns[index] as HTMLButtonElement
 }
 
+function tagInput(container: HTMLElement): HTMLInputElement {
+  return container.querySelector('input[aria-label="Tags"]') as HTMLInputElement
+}
+
+/** The autocomplete popup is portaled to document.body. */
+function suggestionTexts(): string[] {
+  return [...document.querySelectorAll<HTMLElement>('[role="option"]')].map(
+    (option) => option.textContent ?? '',
+  )
+}
+
+async function typeTags(result: ReturnType<typeof render>, input: HTMLInputElement, value: string) {
+  input.value = value
+  await result.act(() => input.dispatchEvent(new Event('input', { bubbles: true })))
+}
+
+async function pressTagKey(
+  result: ReturnType<typeof render>,
+  input: HTMLInputElement,
+  key: string,
+): Promise<KeyboardEvent> {
+  let event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+  await result.act(() => input.dispatchEvent(event))
+  return event
+}
+
+function saveButton(container: HTMLElement): HTMLButtonElement {
+  return [...container.querySelectorAll('button')].find(
+    (b) => b.getAttribute('aria-label') === 'Speichern',
+  ) as HTMLButtonElement
+}
+
+async function settle(ms = 500) {
+  await new Promise((resolve) => setTimeout(resolve, ms))
+}
+
 const state: ListInitialState = {
   id: 7,
   title: 'x',
@@ -76,6 +112,9 @@ afterEach(() => {
   removeCsrf = null
   cleanup?.()
   cleanup = null
+  // The autocomplete listbox is portaled to document.body; a failed assertion
+  // must not leak options into the next test.
+  document.querySelectorAll('[role="listbox"]').forEach((node) => node.remove())
 })
 
 describe('lists metadata editor (date + tags + priority)', () => {
@@ -202,5 +241,124 @@ describe('lists metadata editor (date + tags + priority)', () => {
       'low',
       'changed priority must reach the PATCH payload',
     )
+  })
+
+  it('suggests list tags for the current token and persists only on save', async () => {
+    let tagged: ListInitialState = {
+      ...state,
+      items: [
+        { id: 'a', label: 'Alpha', tags: ['work', 'home'] },
+        { id: 'b', label: 'Beta', tags: ['Workshop'] },
+        { id: 'c', label: 'Gamma' },
+      ],
+    }
+    let result = render(<ListsClient initialState={tagged} />)
+    cleanup = result.cleanup
+    await actFlush(result)
+
+    await result.act(() => editButtonFor(result.container, 2).click())
+    await actFlush(result)
+
+    let tags = tagInput(result.container)
+    tags.focus()
+    tags.click()
+    await actFlush(result)
+
+    await typeTags(result, tags, 'pre, wo')
+    assert.deepEqual(
+      suggestionTexts(),
+      ['work', 'Workshop'],
+      'suggestions come from any item tag and match case-insensitively',
+    )
+
+    let enter = await pressTagKey(result, tags, 'Enter')
+    assert.ok(enter.defaultPrevented, 'selecting a suggestion must not submit/save')
+    assert.equal(tags.value, 'pre, work, ', 'only the current token is replaced')
+
+    // Continue with a second token to prove earlier tags stay intact.
+    await typeTags(result, tags, `${tags.value}ho`)
+    await pressTagKey(result, tags, 'Enter')
+    assert.equal(tags.value, 'pre, work, home, ')
+
+    // Selecting must not schedule the autosave PATCH; only Speichern does.
+    await settle()
+    await actFlush(result)
+    assert.equal(calls.length, 0, 'selection alone must not persist')
+
+    await result.act(() => saveButton(result.container).click())
+    let deadline = Date.now() + 8000
+    while (calls.length === 0 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25))
+      await actFlush(result)
+    }
+
+    let patch = calls.find((c) => c.method === 'PATCH')
+    assert.ok(patch, 'saving the row must issue a PATCH')
+    let sent = patch!.body as { items: Array<{ id: string; tags?: string[] }> }
+    assert.deepEqual(
+      sent.items.find((i) => i.id === 'c')?.tags,
+      ['pre', 'work', 'home'],
+      'the autocomplete result must feed editItemFields exactly like typed text',
+    )
+  })
+
+  it('keeps free-form tags valid when no suggestion matches', async () => {
+    let result = render(<ListsClient initialState={state} />)
+    cleanup = result.cleanup
+    await actFlush(result)
+
+    await result.act(() => editButtonFor(result.container, 0).click())
+    await actFlush(result)
+
+    let tags = tagInput(result.container)
+    await typeTags(result, tags, 'custom tag, second')
+    assert.deepEqual(suggestionTexts(), [], 'unmatched free text shows no suggestions')
+
+    await result.act(() => saveButton(result.container).click())
+    let deadline = Date.now() + 8000
+    while (calls.length === 0 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25))
+      await actFlush(result)
+    }
+
+    let patch = calls.find((c) => c.method === 'PATCH')
+    assert.ok(patch, 'free text must still save')
+    let sent = patch!.body as { items: Array<{ id: string; tags?: string[] }> }
+    assert.deepEqual(
+      sent.items.find((i) => i.id === 'a')?.tags,
+      ['custom tag', 'second'],
+      'free-form tags keep the comma-separated wire format',
+    )
+  })
+
+  it('keeps typed text on Escape and does not save on plain Enter', async () => {
+    let result = render(<ListsClient initialState={state} />)
+    cleanup = result.cleanup
+    await actFlush(result)
+
+    await result.act(() => editButtonFor(result.container, 0).click())
+    await actFlush(result)
+
+    let tags = tagInput(result.container)
+    tags.focus()
+    tags.click()
+    await actFlush(result)
+
+    await typeTags(result, tags, 'pre, wo')
+    await pressTagKey(result, tags, 'Escape')
+    assert.equal(tags.value, 'pre, wo', 'Escape keeps the typed text')
+    assert.equal(tags.getAttribute('aria-expanded'), 'false', 'Escape closes the popup')
+
+    // One match + ArrowDown loops back to the input and clears the highlight.
+    await typeTags(result, tags, 'pre, hom')
+    await pressTagKey(result, tags, 'ArrowDown')
+    let enter = await pressTagKey(result, tags, 'Enter')
+    assert.ok(enter.defaultPrevented, 'plain Enter must be swallowed by the tag field')
+    assert.equal(tags.value, 'pre, hom', 'Enter with no highlighted option keeps the text')
+    assert.ok(tagInput(result.container), 'the row editor is still open')
+
+    await settle()
+    await actFlush(result)
+    assert.equal(calls.length, 0, 'Enter must never save the row')
   })
 })
