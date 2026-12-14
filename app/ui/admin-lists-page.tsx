@@ -564,6 +564,21 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
     let noun = total === 1 ? 'Liste' : 'Listen'
     let hasFilters = Boolean(filter || activeItemFilter)
     let resetFilterHref = ADMIN_BASE + '?' + buildFilterParams('', sortColumn, sortDirection, 0)
+    // Suggestions come from the rows already loaded for this grid page. The
+    // autocomplete matches locally, so the serialized payload stays bounded by
+    // the visible page instead of issuing another query.
+    let filterSuggestions = [
+      ...new Set(
+        lists
+          .flatMap((row) => [
+            listDisplayTitle(row.title),
+            row.owner_email ?? '',
+            ...row.list.map((item) => item.label),
+          ])
+          .map((value) => value.trim())
+          .filter(Boolean),
+      ),
+    ]
 
     let pageInfo =
       total === 0
@@ -606,6 +621,7 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
           filterAriaLabel="Nach Titel, Beschreibung, Element oder Besitzer suchen"
           filterAutoComplete="off"
           filterEnterKeyHint="search"
+          filterSuggestions={filterSuggestions}
           resetHref={hasFilters ? resetFilterHref : undefined}
           leading={
             <div mix={table.filterGroup} role="group" aria-label="Nach Elementanzahl filtern">

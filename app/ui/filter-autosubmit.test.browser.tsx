@@ -150,6 +150,35 @@ describe('FilterAutoSubmit', () => {
     assert.equal(mounted!.submits(), 1, 'Escape bypasses the debounce')
   })
 
+  it('leaves Escape to an open autocomplete popup and keeps typed text', (t) => {
+    let timers = t.useFakeTimers()
+    mount()
+
+    mounted!.input.setAttribute('aria-expanded', 'true')
+    type('alpha')
+    mounted!.input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    )
+    timers.advance(SEARCH_DEBOUNCE_MS)
+
+    assert.equal(mounted!.input.value, 'alpha', 'the popup owns Escape and preserves the query')
+    assert.equal(mounted!.submits(), 0, 'closing the popup must not clear or submit the field')
+  })
+
+  it('does not clear a fill when Escape was already handled', (t) => {
+    let timers = t.useFakeTimers()
+    mount()
+
+    type('alpha')
+    let event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    event.preventDefault()
+    mounted!.input.dispatchEvent(event)
+    timers.advance(SEARCH_DEBOUNCE_MS)
+
+    assert.equal(mounted!.input.value, 'alpha', 'a handled Escape must leave the typed text')
+    assert.equal(mounted!.submits(), 0, 'a handled Escape must not start a clear-and-search')
+  })
+
   it('restores focus and the caret after reloadComplete when it submitted', (t) => {
     let timers = t.useFakeTimers()
     mount()

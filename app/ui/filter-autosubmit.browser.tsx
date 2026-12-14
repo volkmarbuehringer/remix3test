@@ -153,6 +153,16 @@ export const FilterAutoSubmit = clientEntry(
           if (event.key !== 'Escape') return
           let target = event.target
           if (!ownsFilterInput(target)) return
+          // An open autocomplete popup owns Escape: the primitive closes the
+          // popup and prevents the event. Do not clear the field, submit, or
+          // let an earlier typing debounce fire after the popup closed.
+          if (event.defaultPrevented || target.getAttribute('aria-expanded') === 'true') {
+            if (timer) {
+              clearTimeout(timer)
+              timer = undefined
+            }
+            return
+          }
           if (target.value === '') return
           if (timer) clearTimeout(timer)
           target.value = ''

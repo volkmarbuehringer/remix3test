@@ -273,6 +273,48 @@ describe('Admin Lists Controller', () => {
       assert.ok(text.includes('role="search"'), 'the filter form should expose the search role')
     })
 
+    it('wires the filter to row title, owner email and item label suggestions', async () => {
+      let token = 'test-admin-suggestions-' + Date.now()
+      let title = 'Suggestion Title ' + token
+      let itemLabel = 'Suggestion Item ' + token
+      await insertList(
+        title,
+        token,
+        [{ id: 'suggestion-item', label: itemLabel }],
+        'user@newapp.com',
+      )
+
+      let response = await router.fetch(LISTS_URL, { headers: { Cookie: adminCookie } })
+      assert.equal(response.status, 200)
+      let text = await response.text()
+      let filterInput = text.match(/<input[^>]*name="filter"[^>]*>/)?.[0] ?? ''
+
+      assert.ok(
+        filterInput.includes('role="combobox"'),
+        'the filter field must be the autocomplete combobox',
+      )
+      assert.ok(
+        filterInput.includes('aria-autocomplete="list"'),
+        'the filter field must announce list-style autocomplete',
+      )
+      assert.ok(
+        text.includes('filter-autocomplete.browser'),
+        'the page must hydrate the shared filter autocomplete entry',
+      )
+
+      let escaped = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      for (let [label, value] of [
+        ['title fallback', title],
+        ['owner email', 'user@newapp.com'],
+        ['item label', itemLabel],
+      ] as const) {
+        assert.ok(
+          new RegExp(`"suggestions":\\[[^\\]]*"${escaped(value)}"`).test(text),
+          `${label} must reach the serialized suggestions`,
+        )
+      }
+    })
+
     it('hides the preview/date columns and offers a close action while editing', async () => {
       let id = await insertList('Compact Row', 'test-admin-compact-' + Date.now(), [
         { id: 'a', label: 'Widget' },

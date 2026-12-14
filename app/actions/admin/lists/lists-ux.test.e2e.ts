@@ -137,6 +137,100 @@ describe('admin lists: UX', () => {
     )
   })
 
+  it('selects a filter suggestion with one frame GET and keeps popup Escape local', async (t) => {
+    let token = 'test-ux-list-suggest-' + Date.now()
+    let chosen = 'UX ' + token
+    await seed([token])
+    let page = await openListsPage(t)
+
+    let filteredFrameRequests: string[] = []
+    page.on('request', (request) => {
+      if (request.headers()['x-remix-frame'] !== 'true') return
+      let url = new URL(request.url())
+      if (url.pathname !== routes.admin.lists.index.href()) return
+      let filter = url.searchParams.get('filter')
+      if (filter !== null) filteredFrameRequests.push(filter)
+    })
+
+    let input = page.locator('form[data-lists-filter] input[name="filter"]')
+    await input.click()
+    await input.pressSequentially(token, { delay: 0 })
+    let option = page.getByRole('option', { name: chosen, exact: true })
+    await option.waitFor({ timeout: 15_000 })
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('form[data-lists-filter] input[name="filter"]')
+          ?.getAttribute('aria-expanded') === 'true',
+      undefined,
+      { timeout: 15_000 },
+    )
+
+    await page.keyboard.press('Escape')
+    assert.equal(
+      await input.inputValue(),
+      token,
+      'Escape with the popup open must preserve the typed text',
+    )
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('form[data-lists-filter] input[name="filter"]')
+          ?.getAttribute('aria-expanded') === 'false',
+      undefined,
+      { timeout: 15_000 },
+    )
+    await page.waitForTimeout(500)
+    assert.deepEqual(
+      filteredFrameRequests,
+      [],
+      'Escape with the popup open must not clear the field or submit the search',
+    )
+
+    await input.click()
+    await option.waitFor({ timeout: 15_000 })
+    let frameGet = page.waitForResponse(
+      (response) => {
+        let url = new URL(response.url())
+        return (
+          response.request().headers()['x-remix-frame'] === 'true' &&
+          url.pathname === routes.admin.lists.index.href() &&
+          url.searchParams.get('filter') === chosen
+        )
+      },
+      { timeout: 15_000 },
+    )
+    await option.click()
+    let response = await frameGet
+    assert.equal(response.status(), 200, 'the selected filter should answer with frame HTML')
+
+    await page.waitForURL((url) => url.searchParams.get('filter') === chosen, {
+      timeout: 15_000,
+    })
+    await page
+      .locator('form[data-lists-filter][data-filter-autosubmit-ready="true"]')
+      .waitFor({ timeout: 15_000 })
+    await page.waitForFunction(
+      () =>
+        document.activeElement?.matches('form[data-lists-filter] input[name="filter"]') === true,
+      undefined,
+      { timeout: 15_000 },
+    )
+    // Give a pending debounce or a duplicate submit path time to fire.
+    await page.waitForTimeout(500)
+
+    assert.deepEqual(
+      filteredFrameRequests,
+      [chosen],
+      'selecting a suggestion must trigger exactly one frame GET for the chosen filter',
+    )
+    assert.equal(
+      await page.locator('form[data-lists-filter] input[name="filter"]').inputValue(),
+      chosen,
+      'the reloaded filter field must keep the chosen suggestion',
+    )
+  })
+
   it('renders labelled cards and keeps row actions visible on a phone', async (t) => {
     let token = 'test-ux-list-mobile-' + Date.now()
     await seed(
