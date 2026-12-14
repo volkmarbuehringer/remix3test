@@ -136,6 +136,7 @@ This skill is the **index** for Mastra Workflow deltas. For the streaming transp
 | Client aborts the SSE stream then resumes a suspended workflow; server-side Map/cache cleanup races the resume | `references/mastra-workflow/workflow-gotchas.md` |
 | TS errors about `inputSchema` compatibility in `.parallel()` or output/input mismatch across `.then()` chains | `references/mastra-workflow/workflow-gotchas.md` |
 | Reconnect/re-attach after a reader cancel (run stays `running`, snapshot `suspended`), or `[object Object]` from a failed run's `result.error` | `references/mastra-workflow/workflow-gotchas.md` |
+| A workflow declares `schedule: { cron }` but never fires, or a custom Node/Bun server needs Mastra's scheduler/recovery loop | `references/mastra-workflow/workflow-gotchas.md` (§ Scheduled Workflows and the Worker Loop) |
 
 ### Core Rules
 

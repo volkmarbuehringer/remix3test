@@ -248,6 +248,44 @@ function runErrorMessage(error: unknown): string {
 error: result.status === 'failed' ? runErrorMessage(result.error) : 'unknown_error',
 ```
 
+## Scheduled Workflows and the Worker Loop
+
+### What This Covers
+
+A workflow declares `schedule: { cron, timezone }` and is registered on `Mastra`, but it never fires in this app; or a run interrupted by a restart is never recovered. Read this when adding a scheduled workflow or changing either server entrypoint.
+
+### Problem
+
+Constructing `Mastra` does not start its scheduler/worker loop. The generated `mastra dev` / `mastra build` server starts it; a custom server adapter must call `mastra.startWorkers()` itself. The installed vendor docs state the rule directly: without this call, schedules are saved but never fire (`node_modules/@mastra/core/dist/docs/references/docs-workflows-scheduled-workflows.md` § "Execution engine"; `docs-deployment-workers.md` § "Start background workers"). This app's `server.ts` and `server.bun.ts` are custom `serve()` / `Bun.serve()` entries, so both must own the call. The same loop runs the default-engine workflow recovery pass, so an interrupted run is not restarted without it.
+
+### Solution
+
+```ts
+// server.ts and server.bun.ts
+await initializeAppDatabase()
+if (!isTest) await mastra.startWorkers()
+
+// shutdown, after server.stop() and before closeAppDatabase()
+if (!isTest) {
+  try {
+    await mastra.stopWorkers()
+  } catch (error) {
+    console.error('[shutdown] failed to stop Mastra workers:', error)
+  }
+}
+```
+
+- Gate the start on `isTest`: every test worker shares one DB and would otherwise run scheduler/recovery loops.
+- Keep `stopWorkers()` before closing the app pool; a teardown failure logs and continues so DB/asset cleanup still runs.
+- The installed `@mastra/pg` store supports the `schedules` domain; the missing piece is lifecycle wiring, not storage.
+- The app's cron is a workflow declaration (`bookingReminderWorkflow` → `0 8 * * * Europe/Berlin`), not a route, so no request path can trigger it.
+
+### Verification
+
+- One-off: in a `NODE_ENV=development` process, `await mastra.startWorkers()`, assert `mastra.scheduler?.isRunning === true` and `mastra.getWorkflow('bookingReminderWorkflow').getScheduleConfigs()` returns `{ cron: '0 8 * * *', timezone: 'Europe/Berlin' }`, then `await mastra.stopWorkers()` and exit.
+- `app/actions/mastra/workers-wiring.test.ts` pins the start/stop calls in both entrypoints.
+- `app/actions/mastra/workflows.test.ts` keeps the reminder cron declared on the registered workflow; `server-startup.test.ts` still covers graceful shutdown under `NODE_ENV=test`.
+
 ## When to Use
 
 - Building a reconnect / re-attach flow for a suspended Mastra workflow gate
@@ -256,3 +294,6 @@ error: result.status === 'failed' ? runErrorMessage(result.error) : 'unknown_err
 - An executor (or any `run.start()` consumer) maps failed runs to `error?: string`
 - A test asserting a failed run's error text receives `"[object Object]"`
 - Admin-facing reports show `[object Object]` after a workflow failure
+- A workflow declares `schedule: { cron }` but never runs, or no schedule appears
+- Changing the Mastra boot/shutdown path or adding a Node/Bun server entrypoint
+- A run interrupted by a restart is never recovered

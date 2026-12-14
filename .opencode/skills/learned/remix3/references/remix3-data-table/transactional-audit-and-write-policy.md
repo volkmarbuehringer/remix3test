@@ -90,21 +90,11 @@ await db.transaction(async (tx) => {
 
 Inserting after the delete fails the FK and rolls the whole deletion back.
 
-### 3. Keep one `token_version` bump per request
+### 3. Passwords are their own write policy
 
-For a combined password + disabled edit, let the state helper own the bump when the state
-actually changes; otherwise the password path bumps it:
+`setUserPassword(tx, { id, passwordHash, now? })` in `app/data/user-credentials.ts` owns the whole password transition: writes the hash, bumps `token_version`, clears `password_reset_token`/`password_reset_expires`, deletes the user's `api_tokens`, and touches `updated_at`. Callers compute the hash outside the transaction and keep their audit/security-event decisions.
 
-```ts
-let disabledChanged = desiredDisabled !== (existingUser.disabled_at != null)
-if (fields.password) {
-  changes.password_hash = await hashPassword(fields.password)
-  if (!disabledChanged) changes.token_version = existingUser.token_version + 1
-}
-// inside the tx: updateMany(changes), then setUserDisabled(...) when disabledChanged
-```
-
-Otherwise the helper and the password branch each bump, producing `+2`.
+The admin combined password + disabled edit composes the policies: `setUserPassword` owns the single bump, then `setUserDisabled(tx, { ..., bumpTokenVersion: false })` applies the state transition. Never write `password_hash` or delete `api_tokens` in a controller.
 
 ### 4. Move test failure injection to the transaction handle
 
