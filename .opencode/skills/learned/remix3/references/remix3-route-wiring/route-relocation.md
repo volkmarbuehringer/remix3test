@@ -201,7 +201,7 @@ When REMOVING a route entirely (not moving it), the reference sweep is wider tha
 
 ## Remix 3: Audit for Non-Typesafe URLs
 
-**Re-audited:** 2026-11-14 (guide chapter 02 re-audit) — the sweep converted the last production offenders: the `/lists` client API + editor/copy links, admin list links, grid context-menu `fallbackBaseHref`s, agent-events dispatch/not-found links, the appointments-new `BASE`, customer/support-agent stream submit URLs and agent card form actions, the admin/verwaltung `returnTo` prefix guards, the CSRF agent-path list, and the legacy webhook-viewer `Location` prefix. Remaining literals are intentional: test fixtures/assertions, static asset URLs (`/favicon.svg`, `/fonts/fonts.css`), the `/ai` breadcrumb prefix that has no route, comments, and `appointment-grid-test-helpers.ts`.
+**Re-audited:** 2026-12-15 (guide chapter 02 re-audit) — production URL sweep still leaves only intentional literals: test fixtures/assertions, static asset URLs (`/favicon.svg`, `/fonts/fonts.css`), middleware pathname guards, JSDoc/comments, and `appointment-grid-test-helpers.ts`. No composed `app/actions/**/routes.ts` files exist; browser modules import the allowlisted root `app/routes.ts`, so `remix.json` `allowFiles` needs no composed-route entry (#12509). Previously 2026-11-14: the sweep converted the last production offenders: the `/lists` client API + editor/copy links, admin list links, grid context-menu `fallbackBaseHref`s, agent-events dispatch/not-found links, the appointments-new `BASE`, customer/support-agent stream submit URLs and agent card form actions, the admin/verwaltung `returnTo` prefix guards, the CSRF agent-path list, and the legacy webhook-viewer `Location` prefix.
 
 ### Problem
 

@@ -155,6 +155,32 @@ describe('untrusted grid inputs', () => {
     assert.equal(response.status, 400, 'an exponential list id is a client error')
   })
 
+  it('rejects an exponential list id or target id on copy-items', async () => {
+    let invalidSource = await router.fetch(BASE + '/lists/1e30/copy-items', {
+      method: 'POST',
+      headers: {
+        Cookie: adminCookie,
+        'Content-Type': 'application/json',
+        Origin: BASE,
+        'X-Csrf-Token': csrfToken,
+      },
+      body: JSON.stringify({ targetId: 1, itemIds: ['x'], _if_match: 1 }),
+    })
+    assert.equal(invalidSource.status, 400, 'an exponential route id is a client error')
+
+    let invalidTarget = await router.fetch(BASE + '/lists/1/copy-items', {
+      method: 'POST',
+      headers: {
+        Cookie: adminCookie,
+        'Content-Type': 'application/json',
+        Origin: BASE,
+        'X-Csrf-Token': csrfToken,
+      },
+      body: JSON.stringify({ targetId: 1e30, itemIds: ['x'], _if_match: 1 }),
+    })
+    assert.equal(invalidTarget.status, 400, 'an unsafe integer target id is a client error')
+  })
+
   it('drops fractional bulk upload ids instead of sending them to int4 SQL', async () => {
     let download = await formPost(routes.admin.uploads.downloadMany.href(), { ids: '1.5' })
     assert.equal(download.status, 400, 'no valid ids means no download')

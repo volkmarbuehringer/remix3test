@@ -38,7 +38,7 @@ export const authLogout = createAction(routes.auth.logout, () => { ... })
 router.post(routes.auth.logout, authLogout) // Route object directly; no .href()
 ```
 
-Reference: `app/actions/auth/controller.tsx:588` (`authLogout`), wired in `app/router.ts`.
+Reference: `app/actions/auth/controller.tsx:655` (`authLogout`), wired in `app/router.ts`.
 
 #### Complementary Pattern: `form()` Routes Need `createController`
 
@@ -51,7 +51,7 @@ does not satisfy the constraint 'ActionRoute'.
 
 `form()` creates a virtual route map with `index` (GET) and `action` (POST) sub-routes, but `createAction` expects a single `Route` object.
 
-**Fix:** `form()` creates `{ index, action }`; use `createController` with `actions.index`/`actions.action` and `router.map()`. Reference: `app/routes.ts:50` (`login: form('login')`) and the auth controller's form actions.
+**Fix:** `form()` creates `{ index, action }`; use `createController` with `actions.index`/`actions.action` and `router.map()`. Reference: `app/routes.ts:58` (`login: form('login')`) and the auth controller's form actions.
 
 #### Quick reference
 
@@ -81,7 +81,7 @@ export default createController(routes.admin.users, { ... })
 export default createController<typeof routes.admin.users, AppContext>(routes.admin.users, { ... })
 ```
 
-Reference: the app uses the global fix at `app/middleware/auth.ts:92` (`requireAuthenticatedUser<User>()`), so no per-controller generics remain for the auth case.
+Reference: the app uses the global fix at `app/middleware/auth.ts:105` (`requireAuthenticatedUser<User>()`), so no per-controller generics remain for the auth case.
 
 **Alternative: fix the source, not the call site.** If `requireAuth()` wraps `requireAuthenticatedUser` without a type argument, the identity type defaults to `unknown` and every gated controller sees `GoodAuth<unknown>`. Pass the identity type through the app's own wrapper once:
 

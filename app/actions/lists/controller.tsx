@@ -450,7 +450,7 @@ export default createController(routes.lists, {
 
       let { targetId, itemId } = parseResult.value
 
-      if (!Number.isInteger(targetId) || targetId < 1) {
+      if (!Number.isSafeInteger(targetId) || targetId < 1) {
         return context.json({ error: 'Invalid target ID' }, { status: 400 })
       }
 
@@ -531,7 +531,7 @@ export default createController(routes.lists, {
 
       let { targetId, itemIds } = parseResult.value
 
-      if (!Number.isInteger(targetId) || targetId < 1) {
+      if (!Number.isSafeInteger(targetId) || targetId < 1) {
         return context.json({ error: 'Invalid target ID' }, { status: 400 })
       }
       if (itemIds.length === 0) {
@@ -621,7 +621,7 @@ export default createController(routes.lists, {
 
       let { targetId } = parseResult.value
 
-      if (!Number.isInteger(targetId) || targetId < 1) {
+      if (!Number.isSafeInteger(targetId) || targetId < 1) {
         return context.json({ error: 'Invalid target ID' }, { status: 400 })
       }
 
@@ -674,18 +674,8 @@ export default createController(routes.lists, {
       let user = getCurrentUser()
       let listUserId = user.role === 'admin' ? undefined : user.id
 
-      let sourceId: number
-      try {
-        sourceId = s.parse(s.number(), Number(context.params.id))
-      } catch (error) {
-        logEvent(context.logger, 'warn', 'lists.copy_items_invalid_id', {
-          error: String(error),
-          path: context.url.pathname,
-        })
-        return context.json({ error: 'Invalid list ID' }, { status: 400 })
-      }
-
-      if (!Number.isInteger(sourceId) || sourceId < 1) {
+      let sourceId = parseId(context.params.id)
+      if (sourceId === undefined || sourceId < 1) {
         return context.json({ error: 'Invalid list ID' }, { status: 400 })
       }
 
@@ -703,7 +693,7 @@ export default createController(routes.lists, {
 
       let { targetId, itemIds } = parseResult.value
 
-      if (!Number.isInteger(targetId) || targetId < 1) {
+      if (!Number.isSafeInteger(targetId) || targetId < 1) {
         return context.json({ error: 'Invalid target ID' }, { status: 400 })
       }
       if (itemIds.length === 0) {
