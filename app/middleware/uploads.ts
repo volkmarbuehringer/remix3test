@@ -92,7 +92,10 @@ function fileUploadErrorMessage(file: FileUpload): string | null {
 }
 
 async function uploadHandler(file: FileUpload): Promise<string | void> {
-  if (file.fieldName !== 'file') return
+  // A browser submits an untouched <input type="file"> as a file part with an
+  // empty filename. Guide 11 §"Accept file uploads" says to ignore empty file
+  // inputs; treating it as an unknown extension reports a false type error.
+  if (file.fieldName !== 'file' || file.name === '') return
 
   let validationError = fileUploadErrorMessage(file)
   if (validationError != null) {
@@ -226,8 +229,16 @@ export function uploadFormData(): Middleware<{
   let parseUploadNewForm = createUploadFilesParser()
 
   return async (context, next) => {
-    let isUploadAction = context.url.pathname === uploadsActionPath
-    let isUploadNewAction = context.url.pathname === uploadNewActionPath
+    let isUploadPath =
+      context.url.pathname === uploadsActionPath || context.url.pathname === uploadNewActionPath
+    // Only a POST to an upload action may select a parser with a storage
+    // `uploadHandler`. The router runs root middleware before dispatch, so a
+    // PUT/PATCH/DELETE to the same pathname would otherwise reach storage
+    // before CSRF/route matching rejects it. Non-POST methods use the
+    // handler-free parser and fall through to the normal 403/405 path.
+    let isUploadAction = context.method === 'POST' && context.url.pathname === uploadsActionPath
+    let isUploadNewAction =
+      context.method === 'POST' && context.url.pathname === uploadNewActionPath
     let isUploadRequest = isUploadAction || isUploadNewAction
 
     // Fast, pre-allocation rejection for a lying (or merely huge) Content-Length.
@@ -249,7 +260,6 @@ export function uploadFormData(): Middleware<{
     if (
       isMultipartForm(context.request) &&
       isUploadRequest &&
-      context.method === 'POST' &&
       (!hasAuthenticatedUser() || (isUploadNewAction && !hasAuthenticatedAdmin()))
     ) {
       return new Response('Unauthorized', {
@@ -258,7 +268,9 @@ export function uploadFormData(): Middleware<{
       })
     }
 
-    if (isMultipartForm(context.request) && isUploadRequest && !isAllowedUploadOrigin(context)) {
+    // Guard every multipart request to an upload pathname, including non-POST
+    // methods, so cross-site provenance can never reach any parser.
+    if (isMultipartForm(context.request) && isUploadPath && !isAllowedUploadOrigin(context)) {
       return new Response('Forbidden', {
         status: 403,
         headers: { 'Cache-Control': 'no-store' },
@@ -274,7 +286,7 @@ export function uploadFormData(): Middleware<{
     try {
       return await parse(context, next)
     } catch (error) {
-      if (context.method === 'POST' && isUploadRequest) {
+      if (isUploadRequest) {
         let code = uploadLimitErrorCode(error)
         if (code != null) {
           // A file parsed before the offending part was already stored. The DB

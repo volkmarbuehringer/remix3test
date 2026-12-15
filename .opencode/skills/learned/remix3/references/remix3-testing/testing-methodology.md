@@ -109,6 +109,19 @@ assert.ok(
 - `&` → `&amp;` (and `"` → `&quot;`) in rendered attribute values; absence assertions need the escaped form too.
 - Prefer asserting a redirect `Location` header when possible — headers keep the raw `&` and are not HTML-escaped.
 
+### Probe upload endpoints with raw multipart and non-POST methods
+
+**Extended:** 2026-12-15 by the §11 files-and-assets re-audit
+
+The built-in `FormData`/`File` helpers hide two browser behaviors that upload handlers must handle:
+
+- `new FormData().append('file', new File([], ''))` serializes without a `filename` parameter, while a browser sends an untouched `<input type="file">` as a file part with `filename=""`. A handler that rejects an empty filename as an unknown extension passes the helper-based test and still fails real users. Build a raw multipart body with `filename=""` to reproduce it.
+- Route/middleware tests that only use `POST` miss root middleware running before route dispatch. When `formData({ uploadHandler })` is selected by pathname, a `PUT`/`PATCH`/`DELETE` to that pathname can run the storage handler before CSRF or route matching responds. Loop the unsafe methods and assert no row/file was written.
+
+Use the real router stack, not a unit call to the handler, so pre-parse auth/origin gates and middleware ordering are exercised too. Keep the probe as a permanent regression when the bug is security- or browser-shape-sensitive.
+
+App guards: `app/actions/admin/uploads/controller.test.ts` and `app/actions/admin/uploadnew/controller.test.ts` (non-POST method matrix + raw `filename=""` multipart).
+
 ### Attribute a flaky e2e to the baseline before changing app code
 
 Before spending a fix budget on a flaky e2e, reproduce it at the parent commit in a throwaway worktree: `git worktree add /tmp/opencode/bisect HEAD~2`, copy the project's `.env`, symlink `node_modules`, then run the single failing `*.test.e2e.ts` there 3×. Same failures at the baseline prove the flake predates the session's changes. Measure honestly: 5 repeat runs single-file, plus one batch at the suite's `--concurrency`. One green run under noise is not a fix. Keep the `.env` copy local to the scratch worktree — never quote secrets into skill text, commits, or logs.

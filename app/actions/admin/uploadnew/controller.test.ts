@@ -175,6 +175,67 @@ describe('Admin UploadNew controller (filesystem bytes + DB metadata)', () => {
     )
   })
 
+  it('never selects the filesystem storage handler for non-POST multipart requests', async () => {
+    for (let method of ['PUT', 'PATCH', 'DELETE'] as const) {
+      let name = `${TEST_FILE_PREFIX}method-${method.toLowerCase()}.png`
+      let formData = new FormData()
+      formData.append('file', new File([PNG_BYTES], name, { type: 'image/png' }))
+
+      let response = await router.fetch(ACTION_URL, {
+        method,
+        body: formData,
+        redirect: 'manual',
+      })
+
+      assert.equal(response.status, 403, `${method} must be rejected before routing`)
+      assert.equal(
+        await notFoundOrStored(name),
+        true,
+        `${method} must not write to filesystem storage before CSRF rejects it`,
+      )
+    }
+  })
+
+  it('POST /admin/uploadnew ignores an empty file input part', async () => {
+    let session = await createAuthCookieWithCsrf()
+    if (!session) throw new Error('Could not create an admin session')
+
+    let boundary = 'ch11-empty-file'
+    let body = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="_csrf"',
+      '',
+      session.csrfToken,
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename=""',
+      'Content-Type: application/octet-stream',
+      '',
+      '',
+      `--${boundary}--`,
+      '',
+    ].join('\r\n')
+
+    let response = await router.fetch(ACTION_URL, {
+      method: 'POST',
+      headers: {
+        Cookie: session.cookie,
+        'Content-Type': `multipart/form-data; boundary=${boundary}`,
+      },
+      body,
+    })
+
+    assert.equal(response.status, 400, 'empty file pickers still have nothing to store')
+    let html = await response.text()
+    assert.ok(
+      html.includes('Upload fehlgeschlagen'),
+      'an untouched file input should behave like no file being selected',
+    )
+    assert.ok(
+      !html.includes('Dateityp nicht erlaubt'),
+      'an empty filename must not be misreported as a disallowed file type',
+    )
+  })
+
   it('protects downloads: non-admin 403, anonymous 302, malformed id 404', async () => {
     let adminSession = await createAuthCookieWithCsrf()
     if (!adminSession) throw new Error('Could not create an admin session')

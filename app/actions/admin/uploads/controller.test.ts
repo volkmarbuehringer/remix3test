@@ -118,6 +118,28 @@ describe('Admin Uploads controller', () => {
     assert.equal(Number(result.rows[0].c), 0, 'the rejected upload must not reach storage')
   })
 
+  it('never selects the storage handler for non-POST multipart requests', async () => {
+    for (let method of ['PUT', 'PATCH', 'DELETE'] as const) {
+      let name = `uplctl-method-${method.toLowerCase()}.txt`
+      let formData = new FormData()
+      formData.append('file', new File([Buffer.from('nope')], name, { type: 'text/plain' }))
+
+      let response = await router.fetch(UPLOADS_URL, {
+        method,
+        body: formData,
+        redirect: 'manual',
+      })
+
+      assert.equal(response.status, 403, `${method} must be rejected before routing`)
+      let result = await pool.query('SELECT COUNT(*) AS c FROM uploads WHERE filename = $1', [name])
+      assert.equal(
+        Number(result.rows[0].c),
+        0,
+        `${method} must not reach the upload storage handler before CSRF rejects it`,
+      )
+    }
+  })
+
   it('does not store files from multipart bodies posted to non-upload actions', async () => {
     let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
     if (!session) throw new Error('Could not create auth session')
@@ -258,6 +280,46 @@ describe('Admin Uploads controller', () => {
     assert.ok(
       html.includes('Upload fehlgeschlagen'),
       'should surface the failure banner when no usable file is uploaded',
+    )
+  })
+
+  it('POST /admin/uploads ignores an empty file input part', async () => {
+    let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
+    if (!session) throw new Error('Could not create auth session')
+
+    let boundary = 'ch11-empty-file'
+    let body = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="_csrf"',
+      '',
+      session.csrfToken,
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename=""',
+      'Content-Type: application/octet-stream',
+      '',
+      '',
+      `--${boundary}--`,
+      '',
+    ].join('\r\n')
+
+    let response = await router.fetch(UPLOADS_URL, {
+      method: 'POST',
+      headers: {
+        Cookie: session.cookie,
+        'Content-Type': `multipart/form-data; boundary=${boundary}`,
+      },
+      body,
+    })
+
+    assert.equal(response.status, 400, 'empty file pickers still have nothing to store')
+    let html = await response.text()
+    assert.ok(
+      html.includes('Upload fehlgeschlagen'),
+      'an untouched file input should behave like no file being selected',
+    )
+    assert.ok(
+      !html.includes('Dateityp nicht erlaubt'),
+      'an empty filename must not be misreported as a disallowed file type',
     )
   })
 

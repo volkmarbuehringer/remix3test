@@ -63,6 +63,25 @@ describe('asset server conditional requests', () => {
     )
   })
 
+  it('ships the node-hmr server:update top-frame reload handler', async () => {
+    let entry = await assetServer.getScriptEntry('app/assets/entry.tsx')
+    let updateHref = entry.preloads.find((href) => href.includes('app/assets/server-update'))
+    assert.ok(updateHref, 'the browser entry graph must include the server:update helper')
+
+    let response = await assetServer.fetch(new Request(`${BASE}${updateHref}`))
+    assert.ok(response, 'the server:update helper should compile')
+    assert.equal(response.status, 200)
+    let script = await response.text()
+    assert.ok(
+      script.includes('server:update'),
+      'the browser entry must subscribe to node-hmr server updates',
+    )
+    assert.ok(
+      script.includes('frames.top.reload'),
+      'a server update must reload the top frame to pick up fresh SSR output',
+    )
+  })
+
   it('serves files from a root directory whose name contains glob syntax', async () => {
     // remix #11973 (source `a25228e9`): leading rootDir segments are literal,
     // so parentheses in a checkout path no longer become a glob group.

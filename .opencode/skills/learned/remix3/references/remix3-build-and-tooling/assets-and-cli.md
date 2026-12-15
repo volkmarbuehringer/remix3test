@@ -63,7 +63,7 @@ files (the self-hosted fonts) stay on `staticFiles()`, not the asset server.
 - `node_modules/remix/schema/remix.json` — `assets` JSON schema (`additionalProperties: false`, `mounts`).
 - `node_modules/.pnpm/@remix-run+assets@*/node_modules/@remix-run/assets/src/lib/inspection.ts` — `AssetStatus`, `AssetKind`, `getAssets()`, `getAssetDetails()`.
 - `node_modules/.pnpm/@remix-run+assets@*/node_modules/@remix-run/assets/src/lib/asset-server.ts` — `AssetServerOptions` (accepts `rootDir`, `basePath`, `mounts`, `allowFiles`, `allowPackages`, `denyFiles`, `files`).
-- App wiring: `app/assets.ts`, `remix.json → assets`, covered by `app/assets.test.ts` (re-checked 2026-11-15, re-pinned 2026-12-05 at build `d0a8767a` in the §11 re-audit: `remix assets inspect` still reports a `*.test.*` file as `denied` by `app/**/*.test.*` and `app/middleware/uploads.ts` as `not-allowed`; the non-dev config fingerprints/minifies and `assetServer.close()` runs after `server.close()`; no config drift).
+- App wiring: `app/assets.ts`, `remix.json → assets`, covered by `app/assets.test.ts` (revalidated 2026-12-15 against `v0.0.20261215-main-8c0f8106` / source `8c0f8106` in the §11 re-audit: `remix assets inspect` still reports a `*.test.*` file as `denied` by `app/**/*.test.*`, `app/middleware/uploads.ts` as `not-allowed`, and `app/utils/session-secrets.ts` as `not-allowed`; the non-dev config fingerprints/minifies, `assetServer.close()` runs after server close, and the entry's compiled graph ships the node-hmr `server:update` reload helper; no config drift).
 
 ## Remix 3 Browser Source Colocation into `public/`
 

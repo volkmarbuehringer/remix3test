@@ -8,10 +8,10 @@
 
 ## Current API anchors (release `v0.0.20261215-main-8c0f8106`)
 
-- `run(entry, options)` at `@remix-run/node-hmr/dist/index.d.ts:114`; `RunOptions` at `:4` with `browserHmrChannel` at `:9`, plus `cwd`/`entryArgs`/`env`/`nodeArgs`/`watch`.
-- `createHmrReadyFetch(runner, fetch, options)` at `dist/index.d.ts:126`; `dist/index.js:17` uses `shouldRetrySafeUnavailableRequest` (`:81`) for GET/HEAD on `502/503/504` **or** a thrown error.
+- `run(entry, options)` at `@remix-run/node-hmr/dist/index.d.ts:126`; `RunOptions` at `:4` with `browserHmrChannel` at `:9`, plus `cwd`/`entryArgs`/`env`/`nodeArgs`/`watch`.
+- `createHmrReadyFetch(runner, fetch, options)` at `dist/index.d.ts:114`; `dist/index.js:16-17` uses `shouldRetrySafeUnavailableRequest` (`:81`) for GET/HEAD on `502/503/504` **or** a thrown error.
 - `createBrowserHmrChannel`/`emitServerReady` at `dist/runtime.d.ts:17`/`:25`.
-- `REMIX_NODE_HMR` is injected by the runner itself (`dist/lib/runner.js:17`, `buildChildProcessEnv` at `:887`) — never set it yourself.
+- `REMIX_NODE_HMR` is injected by the runner itself (`dist/lib/runner.js:17`, `buildChildProcessEnv` at `:893`) — never set it yourself.
 - The `fingerprint cannot be used with watch mode` guard is at `@remix-run/assets/dist/lib/asset-server.js:811` (source `src/lib/asset-server.ts:1342`).
 - The browser HMR channel is an **EventSource** at `http://127.0.0.1:<HMR_PORT>/hmr` (`@remix-run/assets/dist/lib/hmr.js:90`; channel default host `127.0.0.1`, port `proxy + 1`), not a WebSocket on the proxy port.
 - `componentHmr` setup-state rewriting lives in `@remix-run/component-hmr/dist/lib/transform.js` (`createHmrImplementationBody` builds the retained setup source at `:780-810`; `rewriteReferences` at `:860`; the former `createSetupSource` helper is gone, at source `8c0f8106`).
@@ -189,6 +189,20 @@ The Bun entry (`server.bun.ts`) does not use `serve()`/`createRequestListener` o
 **Cause:** `node-hmr` coordinates browser updates with an EventSource hosted by the parent on `HMR_PORT` (default proxy port + 1, host `127.0.0.1`). The app's CSP was written for an earlier WebSocket design and only allowed `ws://localhost:44100`, which matches neither the scheme nor the port.
 
 **Fix:** `hmr.ts` passes `HMR_EVENT_PORT` into the child env; `security-headers.ts` adds `http://127.0.0.1:<port>` and `http://localhost:<port>` to `connect-src` only when `REMIX_NODE_HMR === '1'`. Do not allow it in plain dev, and do not restore the retired websocket source. `security-headers.test.ts` covers both the default and a custom event port.
+
+## Browser entry must reload the top frame on `server:update`
+
+`node-hmr` publishes `{ type: 'server:update' }` once a hot server update completes or a restarted child calls `emitServerReady()`. The assets browser HMR client dispatches that event through `import.meta.hot.on('server:update', ...)`; if no module listens, an open page silently keeps stale server-rendered HTML/controller/data output. Browser module updates handled by `componentHmr()` do not cover server-only changes.
+
+Subscribe in the browser entry (`app/assets/entry.tsx`), after the runtime exists:
+
+```ts
+import { registerServerUpdateReload } from './server-update.ts'
+
+registerServerUpdateReload(app, import.meta.hot)
+```
+
+`app/assets/server-update.ts` waits for `app.ready()` before calling `app.frames.top.reload()`, so a restarted server finishes hydrating before the top frame fetches fresh HTML; reload failures are caught and logged instead of becoming unhandled rejections. Guards: `app/assets/server-update.test.ts` (ordering/no-op/error path) and `app/assets.test.ts` (the entry's asset graph includes the compiled helper carrying `server:update` and `frames.top.reload`).
 
 ## Idle browser HMR streams now heartbeat
 

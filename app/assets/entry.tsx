@@ -18,6 +18,7 @@ import {
   invalidateFrameRequests,
   resolveFrameResponse,
 } from './frame-response.browser.tsx'
+import { registerServerUpdateReload } from './server-update.ts'
 
 let app: ReturnType<typeof run>
 app = run({
@@ -116,6 +117,11 @@ window.addEventListener('unhandledrejection', (event) => {
   event.preventDefault()
   void handleFatalError(event.reason)
 })
+
+// Under node-hmr, server changes emit `server:update`; reload the top frame
+// against the newly ready server so SSR output and server-only changes update
+// in place. In plain dev/production `import.meta.hot` is undefined.
+registerServerUpdateReload(app, import.meta.hot)
 
 function isPlainGet(options?: ResolveFrameOptions): boolean {
   return (options?.method ?? 'get').toLowerCase() === 'get' && options?.formData === undefined

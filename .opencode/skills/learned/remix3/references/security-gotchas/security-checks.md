@@ -4,6 +4,7 @@
 
 **Extracted:** 2026-07-09 … 2026-09-17
 **Revalidated:** 2026-11-11 against preview release `v0.20261113.33720-main-5af14d52` / source `5af14d52` — CSP now comes from the vendor `csp()` middleware, not a local implementation.
+**Re-validated (uploads, 2026-12-15):** against `v0.0.20261215-main-8c0f8106` / source `8c0f8106` — the upload parser's storage handler must be selected only for `POST`; see the request-scoped claim section below.
 **Context:** Four request-boundary checks that are easy to get subtly wrong. For CSRF/authz see `security-middleware.md`; IDOR ownership is §"Ownership-Claim Write Bypass During IDOR Fixes" below.
 
 ## CSP-safe inline scripts
@@ -170,7 +171,7 @@ Never let the client name the row in a claim step. The server must pass the serv
 3. In the post-auth controller, claim only `takeUploadedIds()` — ignore `context.formData.get('file')`.
 4. Make `addUploadedId` throw when the scope is missing, so a middleware reorder fails loudly instead of silently producing unclaimable rows.
 
-Remix 3 makes the ordering explicit: `loadAuth()` runs before `formData()`, but route-level `requireAuth()` still runs after it. The handler cannot bind the owner at insert without moving the parser into action middleware; the pre-parse upload guard rejects unauthenticated/cross-origin requests, but ownership is still claimed post-auth.
+Remix 3 makes the ordering explicit: `loadAuth()` runs before `formData()`, but route-level `requireAuth()` still runs after it. The handler cannot bind the owner at insert without moving the parser into action middleware; the pre-parse upload guard rejects unauthenticated/cross-origin requests, but ownership is still claimed post-auth. The guard and parser selection must be **method-scoped**: root middleware runs before route dispatch, so a `PUT`/`PATCH`/`DELETE` multipart request to the upload pathname still executes `uploadFormData()`. Select a parser with a storage `uploadHandler` only for `context.method === 'POST'` (and keep the auth check on that same predicate); otherwise the non-POST request writes a row/file before CSRF or route matching rejects it. App guards: `app/actions/admin/uploads/controller.test.ts` and `app/actions/admin/uploadnew/controller.test.ts` send PUT/PATCH/DELETE multipart bodies and assert no storage.
 
 ## When to Use
 
