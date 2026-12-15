@@ -47,7 +47,7 @@ export function parseServiceClientListState(url: URL): ServiceClientListState {
 }
 
 /** Build the query string for the service page and its frame action paths. */
-export function serviceClientListQuery(
+function serviceClientListQuery(
   state: ServiceClientListState,
   overrides: ServiceClientHrefOverrides = {},
 ): string {

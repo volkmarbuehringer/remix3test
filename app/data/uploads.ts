@@ -7,7 +7,7 @@ import { lockGlobalUploadQuota } from './upload-quota.ts'
 import { envPositiveNumber } from '../config.ts'
 
 /** Hard cap on total BYTEA storage across all users (uploads live in the primary database). */
-export const uploadsTotalQuotaBytes = envPositiveNumber(
+const uploadsTotalQuotaBytes = envPositiveNumber(
   'UPLOADS_TOTAL_QUOTA_BYTES',
   500 * 1024 * 1024,
 )

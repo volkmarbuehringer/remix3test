@@ -17,9 +17,9 @@ export const CLIENT_FORM_KEYS = [
   '_filter',
   '_status',
 ] as const
-export const CLIENT_OPTIONAL_FORM_KEYS = ['role', 'status', 'registered'] as const
-export const CLIENT_ROLES = ['Admin', 'Editor', 'Viewer'] as const
-export const CLIENT_STATUSES = ['Active', 'Inactive'] as const
+const CLIENT_OPTIONAL_FORM_KEYS = ['role', 'status', 'registered'] as const
+const CLIENT_ROLES = ['Admin', 'Editor', 'Viewer'] as const
+const CLIENT_STATUSES = ['Active', 'Inactive'] as const
 
 export type ClientStatus = (typeof CLIENT_STATUSES)[number]
 
