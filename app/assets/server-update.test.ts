@@ -22,19 +22,23 @@ function fakeApp(calls: string[]): ServerUpdateApp {
   } as unknown as ServerUpdateApp
 }
 
+function captureServerUpdateListener(app: ServerUpdateApp): HotListener {
+  let listeners = new Map<string, HotListener>()
+  registerServerUpdateReload(app, {
+    on(event, callback) {
+      listeners.set(event, callback)
+    },
+  })
+
+  let listener = listeners.get('server:update')
+  assert.ok(listener, 'must subscribe to node-hmr server:update events')
+  return listener
+}
+
 describe('registerServerUpdateReload', () => {
   it('waits for app readiness before reloading the top frame', async () => {
     let calls: string[] = []
-    let listeners = new Map<string, HotListener>()
-
-    registerServerUpdateReload(fakeApp(calls), {
-      on(event, callback) {
-        listeners.set(event, callback)
-      },
-    })
-
-    let listener = listeners.get('server:update')
-    assert.ok(listener, 'must subscribe to node-hmr server:update events')
+    let listener = captureServerUpdateListener(fakeApp(calls))
     await listener(undefined)
     assert.deepEqual(calls, ['ready', 'reload'])
   })
@@ -49,7 +53,6 @@ describe('registerServerUpdateReload', () => {
       logged.push(args)
     })
 
-    let listeners = new Map<string, HotListener>()
     let app = {
       async ready() {},
       frames: {
@@ -60,14 +63,7 @@ describe('registerServerUpdateReload', () => {
         },
       },
     } as unknown as ServerUpdateApp
-    registerServerUpdateReload(app, {
-      on(event, callback) {
-        listeners.set(event, callback)
-      },
-    })
-
-    let listener = listeners.get('server:update')
-    assert.ok(listener)
+    let listener = captureServerUpdateListener(app)
     await listener(undefined)
     assert.equal(logged.length, 1, 'a failed HMR reload must be reported')
   })

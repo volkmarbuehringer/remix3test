@@ -229,17 +229,16 @@ export function uploadFormData(): Middleware<{
   let parseUploadNewForm = createUploadFilesParser()
 
   return async (context, next) => {
-    let isUploadPath =
-      context.url.pathname === uploadsActionPath || context.url.pathname === uploadNewActionPath
+    let pathname = context.url.pathname
+    let isUploadPath = pathname === uploadsActionPath || pathname === uploadNewActionPath
     // Only a POST to an upload action may select a parser with a storage
     // `uploadHandler`. The router runs root middleware before dispatch, so a
     // PUT/PATCH/DELETE to the same pathname would otherwise reach storage
     // before CSRF/route matching rejects it. Non-POST methods use the
     // handler-free parser and fall through to the normal 403/405 path.
-    let isUploadAction = context.method === 'POST' && context.url.pathname === uploadsActionPath
-    let isUploadNewAction =
-      context.method === 'POST' && context.url.pathname === uploadNewActionPath
-    let isUploadRequest = isUploadAction || isUploadNewAction
+    let isUploadRequest = context.method === 'POST' && isUploadPath
+    let isUploadAction = isUploadRequest && pathname === uploadsActionPath
+    let isUploadNewAction = isUploadRequest && pathname === uploadNewActionPath
 
     // Fast, pre-allocation rejection for a lying (or merely huge) Content-Length.
     // The parser's maxTotalSize still enforces the real size for chunked bodies.
@@ -257,8 +256,9 @@ export function uploadFormData(): Middleware<{
     // storage or make the parser buffer a large request. Auth runs earlier in
     // the root chain for exactly this guard; route-level requireAuth still
     // owns the normal login redirect.
+    let isMultipart = isMultipartForm(context.request)
     if (
-      isMultipartForm(context.request) &&
+      isMultipart &&
       isUploadRequest &&
       (!hasAuthenticatedUser() || (isUploadNewAction && !hasAuthenticatedAdmin()))
     ) {
@@ -270,40 +270,38 @@ export function uploadFormData(): Middleware<{
 
     // Guard every multipart request to an upload pathname, including non-POST
     // methods, so cross-site provenance can never reach any parser.
-    if (isMultipartForm(context.request) && isUploadPath && !isAllowedUploadOrigin(context)) {
+    if (isMultipart && isUploadPath && !isAllowedUploadOrigin(context)) {
       return new Response('Forbidden', {
         status: 403,
         headers: { 'Cache-Control': 'no-store' },
       })
     }
 
-    let parse = isUploadNewAction
-      ? parseUploadNewForm
-      : isUploadAction
-        ? parseUploadForm
-        : parseForm
+    let parse = parseForm
+    if (isUploadNewAction) {
+      parse = parseUploadNewForm
+    } else if (isUploadAction) {
+      parse = parseUploadForm
+    }
 
     try {
       return await parse(context, next)
     } catch (error) {
-      if (isUploadRequest) {
-        let code = uploadLimitErrorCode(error)
-        if (code != null) {
-          // A file parsed before the offending part was already stored. The DB
-          // route leaves its unclaimed row to retention pruning; the filesystem
-          // route keeps the already-stored entry. Redirect so the banner is
-          // rendered on a GET — the same path the frame reloads after a
-          // submitted form action.
-          let indexUrl = isUploadNewAction ? uploadNewIndexUrl : uploadsIndexUrl
-          return redirect(`${indexUrl}?uploadError=${code}`, 303)
-        }
+      let limitCode = uploadLimitErrorCode(error)
+      if (isUploadRequest && limitCode != null) {
+        // A file parsed before the offending part was already stored. The DB
+        // route leaves its unclaimed row to retention pruning; the filesystem
+        // route keeps the already-stored entry. Redirect so the banner is
+        // rendered on a GET — the same path the frame reloads after a
+        // submitted form action.
+        let indexUrl = isUploadNewAction ? uploadNewIndexUrl : uploadsIndexUrl
+        return redirect(`${indexUrl}?uploadError=${limitCode}`, 303)
       }
       // A limit error on a non-upload form is a client error, not a malformed
       // body. `uploadLimitErrorCode` maps every parser limit error the vendor
       // throws. Guide 11 §"Limit upload size" classifies a file/total size cap
       // as 413, while too many files/parts or an oversized part header is a
       // malformed request (400).
-      let limitCode = uploadLimitErrorCode(error)
       if (limitCode != null) {
         return limitCode === 'file_too_large' || limitCode === 'total_too_large'
           ? payloadTooLargeResponse()
