@@ -163,22 +163,23 @@ The admin `/admin/support-agent` surface mirrors the customer treatment:
   `completeDecisionForm`; see §Scope), `createNativeTurnGuard()`, and
   `normalizeAnswerFields(formData)`.
 - The admin shell's self-relay frame (`app/ui/frame-shell.tsx`) is
-  **non-blocking by default**: a full-document GET ships the fallback
-  ("Inhalt wird geladen…") inline and the resolved fragment in a `<template>`
-  the client runtime swaps in. `FrameShell` takes a `blocking` prop that drops
-  the fallback (the vendor README's "without `fallback`" mode), and
-  `createSidebarLayout` threads a per-render `blockingFrame` option to it:
-  `renderPage(render, activeItem, content, { blockingFrame: true })`. The
-  support-agent index opts in, so its full-document GET inlines the frame
-  content — including the native gate form — and a JS-disabled browser reaches
-  it. Keep the opt-in scoped: a blocking frame must render HTML on every
-  response (AGENTS.md frame invariant), so only opt in for a self-relay page
-  whose frame GET always answers HTML. The lists shell shares `FrameShell` and
-  stays non-blocking. The non-blocking native form is still reachable over the
-  no-JS *transport* (fragment renders it, a form-encoded POST without
-  `X-Sse-Request` answers `303`, the follow-up GET renders the flash).
-  `/chat` has no self-relay frame, so its gate was already JS-disabled
-  reachable.
+  **blocking by default**: a full-document GET awaits the self-relay frame
+  response and inlines its content (no `fallback`, the vendor README's
+  "without `fallback`" mode) so a JS-disabled browser sees the page.
+  `FrameShell` takes a `blocking` prop that drops the fallback when true;
+  `createSidebarLayout` defaults `blockingFrame = true` and threads a
+  per-render override, and `lists-layout.tsx` passes `blocking` explicitly.
+  The support-agent index relies on the blocking default, so its full-document
+  GET inlines the frame content — including the native gate form — and a
+  JS-disabled browser reaches it. Passing `blocking={false}` switches to a
+  non-blocking frame whose resolved fragment arrives in a `<template>` behind
+  `FrameFallback`. Keep any non-blocking opt-in scoped: a blocking frame must
+  render HTML on every response (AGENTS.md frame invariant), so only make a
+  self-relay page non-blocking when its no-JS fallback is acceptable. The
+  non-blocking native form is still reachable over the no-JS *transport*
+  (fragment renders it, a form-encoded POST without `X-Sse-Request` answers
+  `303`, the follow-up GET renders the flash). `/chat` has no self-relay frame,
+  so its gate was already JS-disabled reachable.
 
 ## Scope
 

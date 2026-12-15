@@ -323,7 +323,7 @@ In a multi-step wizard, POST has no query params, so `context.url.searchParams` 
 
 ## Vendor fact (version-pinned)
 
-`@remix-run/data-schema` at preview release `v0.0.20261214-main-8493fd30` / source `8493fd30` (the current install):
+`@remix-run/data-schema` at preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (the current install):
 
 - `src/lib/schema.ts:666` — `export function defaulted<input, output>(...)`
 - `src/lib/schema.ts:671-685` — when the input is `undefined`, `defaulted` resolves the

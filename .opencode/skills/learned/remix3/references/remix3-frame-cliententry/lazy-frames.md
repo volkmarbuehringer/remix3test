@@ -4,11 +4,13 @@
 
 Read this when a Remix 3 page resolves frames for content the user cannot see yet — rows inside collapsed `<details>`, sections below the fold, a pane hidden until a selection exists — or when asked to make frames load lazily. The default remains the runtime's built-in `Frame loading="lazy"` (since #12229). On 2026-12-08 a scoped app-owned `LazyFrame` client entry was reintroduced from `~/remix/demos/lazy-frames` for the recent-activity fan-out (many frames nested inside collapsed disclosures); it is not a general replacement for the built-in.
 
-## Which Frames Are Deferred (verified, pin `8493fd30`)
+## Which Frames Are Deferred (verified, pin `8c0f8106`)
 
 Built-in lazy frames server-render only their fallback and frame metadata; `run()` resolves them when the fallback nears the viewport. The loaded content stays mounted, so scrolling back or reopening a disclosure never refetches.
 
 General rule before adding one: a frame may be deferred only when nothing needs its content before it is on screen. Keep it eager if it is a navigation/form target, if an entry or SSE stream addresses it and expects initial content, if its first paint is the no-JS UI, or if it is a blocking frame with no fallback.
+
+Since #12374 (source `8c0f8106`) the component README states the no-JS contract explicitly: with `renderToStream()`, a non-blocking frame's resolved HTML arrives in a `<template>` and the browser runtime swaps it in, so the fallback stays visible when JavaScript cannot run; render content that must appear without scripts directly in the page or in a blocking frame. **Audit 2026-12-15 at pin `8c0f8106`:** every app non-blocking frame either renders a `FrameFallback`/noscript placeholder (admin dashboard stats/recent-activity cards, chatlog detail pane, appointment-types sidebar panel, agent-events pipeline panel, recent-activity user-detail placeholders), is a hidden preview pane whose interactive content is JS-only (support-agent preview), or has a server-rendered static fallback (support-agent empty state); all essential no-JS content stays direct or in a blocking frame (`FrameShell` defaults `blocking = true`). No app frame required a change.
 
 Verified adoption points:
 
@@ -25,14 +27,14 @@ Must stay eager:
 
 ## Proving a Named Frame Before Deferring It
 
-`createFrame` registers `name` with the runtime's named-frame registry before `hydrateInitial()` can defer the load (`frame.ts:381` in the installed `@remix-run/component`, source `8493fd30`), so `handle.frames.get(name)` resolves while the frame is still pending. Two guards keep that honest:
+`createFrame` registers `name` with the runtime's named-frame registry before `hydrateInitial()` can defer the load (`frame.ts:381` in the installed `@remix-run/component`, source `8c0f8106`), so `handle.frames.get(name)` resolves while the frame is still pending. Two guards keep that honest:
 
 - `app/ui/frame-fallback.test.browser.tsx` covers both fallback states. A hidden lazy frame makes zero requests and offers no retry (a deferred slot is not a stalled one); a visible lazy frame starts loading, shows the retry once it stays pending, and the click reloads the *named* frame (`/deferred`, not the containing `/`) before the response replaces the fallback.
 - The chatlog e2e reloads the document with a remembered selection. `restoreSelection()` runs from the entry's `queueTask` before the lazy frame has loaded and still resolves the handle to reopen the transcript — the app-level check of the same ordering.
 
 `FrameFallback`'s retry wait starts when the slot first intersects the viewport, not when it mounts. That is deliberately a one-shot visibility gate for the retry copy only; it is not a second lazy loader, and it must be removed if the frame runtime ever exposes "load started" to the fallback.
 
-## Built-in `loading="lazy"` behavior (pin `8493fd30`)
+## Built-in `loading="lazy"` behavior (pin `8c0f8106`)
 
 - Eager is the default. `loading="lazy"` requires a fallback that renders at least one DOM element; a text-only or empty fallback logs a warning and loads immediately (the runtime does not insert a placeholder).
 - Lazy loading requires `run()` in the browser: without it the fallback stays and the frame never resolves. With `run()` but no `IntersectionObserver`, it loads immediately. Deferred frames do not delay `app.ready()` or ancestor navigation completion.
