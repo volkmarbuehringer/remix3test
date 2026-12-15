@@ -39,7 +39,15 @@ if (isInside(uploadFilesDirectory, publicDirectory)) {
 /** Filesystem-backed store for the streaming upload route's bytes. */
 export const uploadFiles = createFsFileStorage(uploadFilesDirectory)
 
-function isInside(directory: string, parent: string): boolean {
+/**
+ * Whether `directory` resolves to `parent` itself or a descendant of it.
+ * Compare `..` as a whole path segment: `parent/..uploads` is inside
+ * `parent`, while `parent/../outside` and `parent-secret` are outside.
+ */
+export function isInside(directory: string, parent: string): boolean {
   let relative = path.relative(parent, directory)
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))
+  return (
+    relative === '' ||
+    (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+  )
 }

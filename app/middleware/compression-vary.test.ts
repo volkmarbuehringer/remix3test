@@ -52,6 +52,19 @@ describe('compression Vary header', () => {
     assert.equal(await compressed.text(), 'x'.repeat(2048))
   })
 
+  // remix #12561: a 406 body must quote each supported encoding separately
+  // instead of interpolating the supported-encodings array as one string.
+  it('quotes each supported encoding in the 406 response body', async () => {
+    let compressed = await compressResponse(response('Accept-Encoding'), requestWith('*;q=0'), {
+      encodings: ['gzip', 'deflate'],
+    })
+    assert.equal(compressed.status, 406)
+    assert.equal(
+      await compressed.text(),
+      "Only 'gzip', 'deflate', 'identity' encodings are supported",
+    )
+  })
+
   // #12297 also fixed the identity fallback: an Accept-Encoding that omits
   // identity is not a refusal, so the response stays uncompressed instead of
   // returning 406 when the server supports no matching encoding.

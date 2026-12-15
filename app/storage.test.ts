@@ -4,7 +4,7 @@ import * as path from 'node:path'
 import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 
-import { uploadFiles, uploadFilesDirectory } from './storage.ts'
+import { isInside, uploadFiles, uploadFilesDirectory } from './storage.ts'
 
 /** A File whose body publishes one chunk and then fails like a dropped upload. */
 function interruptedFile(name: string): File {
@@ -90,5 +90,21 @@ describe('staged filesystem uploads', () => {
     } finally {
       await Promise.resolve(uploadFiles.remove(key)).catch(() => {})
     }
+  })
+})
+
+describe('upload storage containment guard', () => {
+  let publicDirectory = path.resolve('srv/app/public')
+
+  it('treats the root and dot-dot-prefixed children as inside', () => {
+    assert.equal(isInside(publicDirectory, publicDirectory), true)
+    assert.equal(isInside(path.join(publicDirectory, '..uploads'), publicDirectory), true)
+    assert.equal(isInside(path.join(publicDirectory, '..dir', 'file.txt'), publicDirectory), true)
+  })
+
+  it('treats parent, traversal, and sibling-prefix paths as outside', () => {
+    assert.equal(isInside(path.dirname(publicDirectory), publicDirectory), false)
+    assert.equal(isInside(path.join(publicDirectory, '..', 'outside.txt'), publicDirectory), false)
+    assert.equal(isInside(`${publicDirectory}-secret`, publicDirectory), false)
   })
 })

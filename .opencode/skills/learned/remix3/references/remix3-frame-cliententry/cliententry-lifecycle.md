@@ -229,7 +229,7 @@ The `reloadComplete` event fires after the frame's active reload settles (`node_
 
 A GET form inside the frame can submit after a debounce (live search). Two separate problems decide whether the user can keep typing:
 
-- **The runtime's post-navigation focus reset moves focus to `document.body`.** Mark the submitted form `data-rmx-reset-focus="manual"` — `resolveFormNavigation` maps it to the Navigation API's `focusReset: 'manual'` (`node_modules/.pnpm/@remix-run+component@*/node_modules/@remix-run/component/src/runtime/navigation.ts`, `normalizeResetBehavior` at `:157`, confirmed at the installed pin 2026-12-15 / `8c0f8106`), so the runtime stops stealing focus after the transition.
+- **The runtime's post-navigation focus reset moves focus to `document.body`.** Mark the submitted form `data-rmx-reset-focus="manual"` — `resolveFormNavigation` maps it to the Navigation API's `focusReset: 'manual'` (`node_modules/.pnpm/@remix-run+component@*/node_modules/@remix-run/component/src/runtime/navigation.ts`, `normalizeResetBehavior` at `:157`, confirmed at the installed pin 2026-12-15 / `a5db4c0b`), so the runtime stops stealing focus after the transition.
 - **A failed navigation keeps focus; successful ones still reset it.** Since #12208 (pin `500bb65e`, `keepFocusAfterFailure` in the same `navigation.ts`), a navigation whose handler throws restores focus to the element that was focused when it started, before the abort settles — the old page stays rendered, so the visitor keeps their place. `data-rmx-reset-focus="manual"` opts out of both the reset and the restore.
 - **The attribute alone is not enough when the field itself is re-rendered.** A frame navigation replaces the fragment's DOM (including the `<input>`), so focus still drops even with `focusReset: 'manual'`; verified on `/admin/uploads`, where the attribute alone left `document.activeElement === body`. Re-focus in `reloadComplete` (the new input exists there), and only when *this* entry initiated the navigation, so an unrelated reload cannot pull focus back. Keep the restore flag in the factory closure and clear it once used.
 
@@ -263,7 +263,7 @@ server's inline errors own validation (see `frame-navigation.md`).
 
 ### `reloadStart` — synchronous pre-reload hook
 
-`reloadComplete` is the *post*-render hook; `reloadStart` is its synchronous counterpart, dispatched at the **top of a direct reload before any content is fetched or rendered** (`.../src/runtime/frame.ts` at preview release `v0.0.20261215-main-8c0f8106`: `startLoad` at `:797` dispatches the direct event through `notifyReloadStart` at `:877` (definition `:766`); inherited reloads start with `startInheritedReload` at `:911`, dispatch at `:944`, and complete through `completeInheritedReload` at `:964` — re-pinned 2026-12-15 in the §06 audit). Use it for work that must still see the outgoing frame state:
+`reloadComplete` is the *post*-render hook; `reloadStart` is its synchronous counterpart, dispatched at the **top of a direct reload before any content is fetched or rendered** (`.../src/runtime/frame.ts` at preview release `v0.0.20261215-main-a5db4c0b`: `startLoad` at `:797` dispatches the direct event through `notifyReloadStart` at `:877` (definition `:766`); inherited reloads start with `startInheritedReload` at `:911`, dispatch at `:944`, and complete through `completeInheritedReload` at `:964` — re-pinned 2026-12-15 in the §06 audit). Use it for work that must still see the outgoing frame state:
 
 - **Flush pending edits before the frame swaps content.** `beforeunload` never fires for a frame navigation, so an edit still inside a debounce window would be lost; a `reloadStart` listener can still attribute it to the outgoing resource from the preserved factory state.
 - **Show real loading feedback for the swap.** Set a `loading` flag in the closure and clear it in the `reloadComplete` handler. A superseded reload finishes aborted without `reloadComplete` (#12183), so a simple boolean self-heals when the newest `reloadStart` sets it again and the active reload completes; use `event.finished` when you need per-request completion.
@@ -369,7 +369,7 @@ prop lets the server render the real layout.
    which forwards to the existing boundary owner's `root.render(element)`
    (`runtime/frame-runtime.ts:260`, inside `clientEntries.render` at `:246-271`;
    since #12429 the client-entry boundary runtime is an optional subsystem on
-   the frame runtime, at source `8c0f8106`). The factory closure
+   the frame runtime, at source `a5db4c0b`). The factory closure
    survives; the render re-runs with the new props. Do not add a
    `reloadComplete` DOM re-read for data that now travels in props.
 4. **Hydration-only values stay out of the first client render.** A server/client

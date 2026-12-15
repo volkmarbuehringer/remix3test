@@ -34,4 +34,18 @@ describe('compression middleware', () => {
     let html = gunzipSync(new Uint8Array(await response.arrayBuffer())).toString('utf8')
     assert.ok(html.includes('<html'), 'the decompressed body should be the login document')
   })
+
+  // remix #12561: exercise the 406 body through the installed compression()
+  // middleware stack, not only compressResponse() in isolation.
+  it('quotes each supported encoding when the client rejects all encodings', async () => {
+    let response = await router.fetch(`${BASE}${routes.auth.login.index.href()}`, {
+      headers: { 'Accept-Encoding': '*;q=0' },
+    })
+
+    assert.equal(response.status, 406)
+    assert.equal(
+      await response.text(),
+      "Only 'br', 'gzip', 'deflate', 'identity' encodings are supported",
+    )
+  })
 })

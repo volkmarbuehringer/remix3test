@@ -31,6 +31,19 @@ const LEARNED_SKILLS_DIR = path.join(OPENCODE_SKILLS_DIR, 'learned')
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /**
+ * Whether `target` resolves to `parent` itself or a descendant of it.
+ * Compare `..` as a whole path segment, not a string prefix, so paths such
+ * as `.opencode/skills/..draft` are still treated as contained.
+ */
+export function isContainedPath(parent: string, target: string): boolean {
+  let relative = path.relative(parent, target)
+  return (
+    relative === '' ||
+    (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+  )
+}
+
+/**
  * Locate the `@remix-run/cli` package in the pnpm store that belongs to the
  * currently installed `remix` build.
  *
@@ -168,9 +181,8 @@ export async function syncSkillFarm(): Promise<{ created: string[]; removed: str
       continue
     }
     let resolved = path.resolve(AGENTS_SKILLS_DIR, target)
-    let rel = path.relative(OPENCODE_SKILLS_DIR, resolved)
     // Only manage symlinks that point into the farmed .opencode/skills tree.
-    if (rel.startsWith('..') || path.isAbsolute(rel)) continue
+    if (!isContainedPath(OPENCODE_SKILLS_DIR, resolved)) continue
     if (!farmTargets.has(entry.name)) {
       await fs.rm(linkPath, { recursive: true, force: true })
       removed.push(entry.name)
