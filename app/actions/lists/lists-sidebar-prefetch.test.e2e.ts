@@ -39,10 +39,11 @@ describe('lists sidebar: frame prefetch', () => {
     assert.ok(createdUserId, 'test user must be created')
     userId = createdUserId
 
-    // Future timestamps put all 20 lists on the first two "recent" pages even
-    // when other users' lists exist. A dedicated customer keeps them out of
-    // the admin-scoped lists suites.
-    let base = Date.now() + 10_000_000
+    // A dedicated customer scopes the sidebar query by user_id, so these 20
+    // lists are the only rows on the first two pages. Keep monotonic timestamps
+    // for deterministic order without future-dating rows into admin-scoped
+    // suites that share this test database.
+    let base = Date.now()
     for (let index = 0; index < 20; index++) {
       await pool.query(
         `INSERT INTO lists (user_id, title, description, list, created_at, updated_at)

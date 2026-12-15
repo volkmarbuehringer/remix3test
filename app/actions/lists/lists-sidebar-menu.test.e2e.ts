@@ -8,6 +8,9 @@ import { pool } from '../../../test/pool.ts'
 import { createAuthCookieWithCsrfForUser } from '../../../test/utils.ts'
 import { MOBILE_VIEWPORT } from '../../../test/responsive.ts'
 
+const SEED_DESCRIPTION = 'seeded for sidebar menu e2e'
+const SIDEBAR_FILTER = 'sidebar menu e2e'
+
 // ---------------------------------------------------------------------------
 // Sidebar row actions (real server-rendered markup + geometry).
 //
@@ -245,6 +248,11 @@ function assertPhoneMenuGeometry(metrics: PageMetrics) {
   }
 }
 
+function listsUrl(loadId: number): string {
+  let params = new URLSearchParams({ load: String(loadId), filter: SIDEBAR_FILTER })
+  return `/lists?${params.toString()}`
+}
+
 describe('lists sidebar row action menu', () => {
   let adminCookie: string
   let adminUserId: number
@@ -266,11 +274,11 @@ describe('lists sidebar row action menu', () => {
   })
 
   async function seedLists() {
-    // Drop copies left by an earlier interrupted run so the duplicate action
-    // assertion is not confused by stale rows with the same title.
+    // Drop rows left by an earlier interrupted run, including copies (which
+    // inherit this description), so stale rows cannot confuse the assertions.
     // Admins copy unowned lists (the copy keeps no user_id), so match by the
-    // unique seeded title instead.
-    await pool.query('DELETE FROM lists WHERE title = $1', ['Sidebar menu open list (Kopie)'])
+    // unique seeded description instead.
+    await pool.query('DELETE FROM lists WHERE description = $1', [SEED_DESCRIPTION])
     let now = Date.now()
     let openItems = JSON.stringify([
       { id: 'sidebar-open-1', label: 'Erledigter Eintrag', done: true },
@@ -280,20 +288,18 @@ describe('lists sidebar row action menu', () => {
 
     let openResult = await pool.query(
       'INSERT INTO lists (user_id, title, description, list, created_at, updated_at) VALUES ($1, $2, $3, $4::jsonb, $5, $5) RETURNING id',
-      [adminUserId, 'Sidebar menu open list', 'seeded for sidebar menu e2e', openItems, now],
+      [adminUserId, 'Sidebar menu open list', SEED_DESCRIPTION, openItems, now],
     )
     let otherResult = await pool.query(
       'INSERT INTO lists (user_id, title, description, list, created_at, updated_at) VALUES ($1, $2, $3, $4::jsonb, $5, $5) RETURNING id',
-      [adminUserId, 'Sidebar menu other list', 'seeded for sidebar menu e2e', otherItems, now - 1],
+      [adminUserId, 'Sidebar menu other list', SEED_DESCRIPTION, otherItems, now - 1],
     )
     openId = Number(openResult.rows[0]!.id as number)
     otherId = Number(otherResult.rows[0]!.id as number)
   }
 
   async function removeLists() {
-    for (let id of [...copiedIds, openId, otherId]) {
-      if (id != null) await pool.query('DELETE FROM lists WHERE id = $1', [id])
-    }
+    await pool.query('DELETE FROM lists WHERE description = $1', [SEED_DESCRIPTION])
     copiedIds = []
   }
 
@@ -306,7 +312,7 @@ describe('lists sidebar row action menu', () => {
         .context()
         .addCookies([{ name: 'session', value: adminCookie.slice(8), url: server.baseUrl }])
       await page.setViewportSize({ width: 1440, height: 900 })
-      await page.goto(`/lists?load=${openId}`)
+      await page.goto(listsUrl(openId))
       await waitForSidebar(page)
 
       assertDesktopOverlayGeometry(await readMetrics(page))
@@ -362,11 +368,10 @@ describe('lists sidebar row action menu', () => {
       await page.locator('[data-confirm-dialog]').waitFor({ state: 'detached', timeout: 5_000 })
 
       // Duplicate submits the overlay's form; the frame navigates to the copy
-      // and the sidebar shows its row. Match the row by title instead of
-      // asserting the row count grows: the sidebar is capped at 15 rows, so
-      // with enough lists the new row replaces the last one and the count stays
-      // the same. The lists client also owns the copy-here listener, so wait for
-      // it again after the frame swap.
+      // and reloads the filtered sidebar with its row. The filter isolates this
+      // suite from other e2e files' rows and future-dated fixtures, so the copy
+      // is on the first page even under concurrency. The lists client also owns
+      // the copy-here listener, so wait for it again after the frame swap.
       await page.locator('[data-lists-ready="true"]').waitFor({ timeout: 15_000 })
       await revealOverlay(page, openId)
       await page.locator(`[data-list-id="${openId}"] [data-list-copy-btn]`).click()
@@ -445,7 +450,7 @@ describe('lists sidebar row action menu', () => {
         .context()
         .addCookies([{ name: 'session', value: adminCookie.slice(8), url: server.baseUrl }])
       await page.setViewportSize(MOBILE_VIEWPORT)
-      await page.goto(`/lists?load=${openId}`)
+      await page.goto(listsUrl(openId))
       await waitForSidebar(page)
 
       // The phone layout hides the sidebar panel behind the "Listen" toggle.
