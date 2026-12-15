@@ -711,6 +711,10 @@ describe('Admin Offerings Controller', () => {
           text.includes('Ungültige Kalenderwoche'),
           `year=${year} week=${week} must be rejected`,
         )
+        assert.ok(
+          text.includes('data-form-error') && text.includes('tabindex="-1"'),
+          'the form-level error banner is a focusable FormErrorFocus fallback',
+        )
       }
     })
 
@@ -764,6 +768,10 @@ describe('Admin Offerings Controller', () => {
               text.includes('aria-describedby="cfg-monday-error"') &&
               text.includes('id="cfg-monday-error"'),
             'the day control must be linked to its error message (guide 09)',
+          )
+          assert.ok(
+            text.includes('data-form-error') && text.includes('tabindex="-1"'),
+            'the form-level error banner is a focusable FormErrorFocus fallback',
           )
 
           let stored = await pool.query(

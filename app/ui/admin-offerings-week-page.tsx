@@ -8,6 +8,7 @@ import { getSelfFrameTarget } from '../utils/frame-target.ts'
 import { input } from './mixins/input.ts'
 import { table } from './mixins/admin-table.ts'
 import { RestfulForm } from './restful-form.tsx'
+import { FormErrorFocus } from './form-error-focus.browser.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { mondayOfWeek } from '../data/offering-configs.ts'
 import { isoWeeksInYear } from '../utils/date-utils.ts'
@@ -63,6 +64,7 @@ export function AdminOfferingsWeekPage(handle: Handle<AdminOfferingsWeekPageProp
           data-rmx-target={getSelfFrameTarget()}
         >
           <GridStateHiddenInputs state={{ offset, sort, order, filter, period, status }} />
+          <FormErrorFocus />
           <div mix={table.panel}>
             <div mix={table.panelHeader}>
               <span mix={table.panelTitle}>Woche hinzufügen</span>
@@ -70,7 +72,7 @@ export function AdminOfferingsWeekPage(handle: Handle<AdminOfferingsWeekPageProp
 
             <div mix={table.panelBody}>
               {formError ? (
-                <p role="alert" mix={table.errorBanner}>
+                <p role="alert" tabIndex={-1} data-form-error mix={table.errorBanner}>
                   {formError}
                 </p>
               ) : null}

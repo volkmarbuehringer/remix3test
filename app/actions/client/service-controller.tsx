@@ -49,6 +49,8 @@ function rethrowIfRequestAborted(context: Pick<AppContext, 'request'>, error: un
 interface RenderOverrides {
   state: ServiceClientListState
   editingId?: number | null
+  /** Preloaded edit row (reused on validation errors instead of re-querying). */
+  editRow?: ServiceClient | null | undefined
   creating?: boolean
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
@@ -116,12 +118,17 @@ async function renderClientsServicePage(
       },
       serviceCallOptions(context),
     )
-    let editRow: ServiceClient | null = null
-    if (editingId !== null && editingId !== undefined) {
-      try {
-        editRow = await getClient(editingId, serviceCallOptions(context))
-      } catch (error) {
-        if (!(error instanceof ClientsServiceError) || error.status !== 404) throw error
+    let editRow: ServiceClient | null
+    if (overrides.editRow !== undefined) {
+      editRow = overrides.editRow
+    } else {
+      editRow = null
+      if (editingId !== null && editingId !== undefined) {
+        try {
+          editRow = await getClient(editingId, serviceCallOptions(context))
+        } catch (error) {
+          if (!(error instanceof ClientsServiceError) || error.status !== 404) throw error
+        }
       }
     }
 
@@ -202,10 +209,10 @@ export default createController(routes.admin.clientsService, {
         return redirect(serviceClientsHref(state), 303)
       }
 
-      let formData = context.formData
-      let formValues = readClientFormValues(formData)
-      let parsed = parseClientForm(formData)
-
+      // Existence comes before parsing (guide 09 §"Parse and save the submitted
+      // form"): a missing row is a not-found PRG even when the body is also
+      // invalid, and the validation re-render reuses the loaded row instead of
+      // querying the service a second time.
       let current: ServiceClient
       try {
         current = await getClient(id, serviceCallOptions(context))
@@ -215,10 +222,15 @@ export default createController(routes.admin.clientsService, {
         return redirect(serviceClientsHref(state), 303)
       }
 
+      let formData = context.formData
+      let formValues = readClientFormValues(formData)
+      let parsed = parseClientForm(formData)
+
       if (!parsed.success) {
         return renderClientsServicePage(context, {
           state,
           editingId: id,
+          editRow: current,
           formValues,
           fieldErrors: issuesToFieldErrors(parsed.issues),
           status: 400,

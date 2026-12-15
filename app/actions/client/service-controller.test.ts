@@ -7,6 +7,7 @@ import { after, before, describe, it } from 'remix/test'
 import { initializeAppDatabase } from '../../db.ts'
 import { router } from '../../test-router.ts'
 import { createAuthCookieWithCsrf } from '../../../test/utils.ts'
+import { readSessionId, sessionStorage } from '../../middleware/session.ts'
 
 const BASE = 'https://remix.run'
 const CLIENTS_SERVICE_PATH = '/admin/clients-service'
@@ -432,6 +433,79 @@ describe('Service-backed client lab controller', () => {
       registered: Date.parse('2026-06-01'),
     })
     assert.equal(clients.find((client) => client.id === 16)?.name, 'Service Updated')
+  })
+
+  it('re-renders an invalid update at 400 with preserved values and reuses the loaded row', async () => {
+    resetClients()
+    let body = new URLSearchParams({
+      _method: 'PUT',
+      name: 'short',
+      email: 'not-an-email',
+      role: 'Admin',
+      status: 'Inactive',
+      registered: '2026-06-01',
+      _csrf: csrfToken!,
+    })
+
+    let response = await router.fetch(`${BASE}${CLIENTS_SERVICE_PATH}/16`, {
+      method: 'POST',
+      body,
+      redirect: 'manual',
+      headers: authHeaders(),
+    })
+
+    assert.equal(response.status, 400, 'validation failure must re-render at 400')
+    let html = await response.text()
+    assert.ok(html.includes('Kunde bearbeiten'), 'the edit panel stays open')
+    assert.ok(html.includes('value="short"'), 'submitted name is preserved')
+    assert.ok(html.includes('value="not-an-email"'), 'submitted email is preserved')
+    assert.ok(html.includes('aria-invalid="true"'), 'the rejected controls are marked')
+    assert.ok(
+      html.includes('Der Name muss mindestens 8 Zeichen enthalten.'),
+      'localized name error is shown',
+    )
+    assert.ok(
+      html.includes('Bitte eine gültige E-Mail-Adresse eingeben.'),
+      'localized email error is shown',
+    )
+    assert.equal(
+      requests.filter((request) => request.method === 'PUT').length,
+      0,
+      'an invalid update must not reach the service',
+    )
+    assert.equal(
+      requests.filter((request) => request.method === 'GET' && request.pathname === '/clients/16')
+        .length,
+      1,
+      'the validation re-render reuses the row loaded before parsing',
+    )
+  })
+
+  it('PRGs a missing row before parsing even when the update body is invalid', async () => {
+    resetClients()
+    let body = new URLSearchParams({
+      _method: 'PUT',
+      name: 'short',
+      email: 'not-an-email',
+      _csrf: csrfToken!,
+    })
+
+    let response = await router.fetch(`${BASE}${CLIENTS_SERVICE_PATH}/99999`, {
+      method: 'POST',
+      body,
+      redirect: 'manual',
+      headers: authHeaders(),
+    })
+
+    assert.equal(response.status, 303, 'a missing row must not look like a validation error')
+    assert.equal(
+      response.headers.get('Location'),
+      '/admin/clients-service?sort=registered&order=desc',
+    )
+    assert.equal(requests.filter((request) => request.method === 'PUT').length, 0)
+    let rawSid = await readSessionId(authCookie!)
+    let session = await sessionStorage.read(rawSid)
+    assert.equal(session.get('error'), 'Kunde nicht gefunden.')
   })
 
   it('deletes a client through the service', async () => {

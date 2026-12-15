@@ -167,20 +167,24 @@ describe('Admin webhook requests', () => {
     assert.ok(html.includes('order=asc'), 'should keep the submitted sort direction')
   })
 
-  it('POST validation error still shows the banner when the row no longer exists', async () => {
+  it('PRGs a missing row before parsing even when the payload is invalid', async () => {
     let id = crypto.randomUUID()
     let body = new URLSearchParams({ _csrf: csrfToken, _method: 'PUT', payload: '{ not json' })
     let response = await router.fetch(BASE + routes.admin.webhookRequests.update.href({ id }), {
       method: 'POST',
       headers: formHeaders(),
       body: body.toString(),
+      redirect: 'manual',
     })
-    assert.equal(response.status, 400)
-    let html = await response.text()
-    assert.ok(
-      html.includes('Ungültiges JSON im Payload.'),
-      'the error banner must render without an edit row',
+    // Guide 09: resolve the row before parsing. A missing row is a not-found
+    // PRG rather than a 400 with no edit panel to render the field error into.
+    assert.equal(response.status, 303)
+    assert.equal(
+      response.headers.get('Location'),
+      routes.admin.webhookRequests.index.href(),
+      'missing row should redirect back to the grid',
     )
+    assert.equal(await readFlash('error'), 'Webhook nicht gefunden.')
   })
 
   it('POST /admin/webhook-requests/create persists a row and redirects to the edit panel', async () => {

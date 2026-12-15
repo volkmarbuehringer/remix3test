@@ -54,7 +54,14 @@ if (!parsed.success) {
 - Keep the app's missing-row convention: grid editors flash + PRG 303; full-page
   records may return 404. Do not let a missing row render a 400 with no form.
 - Fixed in the `resources`, `offerings`, and `appointments` update handlers on
-  2026-12-05; regression tests cover missing row + invalid body.
+  2026-12-05; regression tests cover missing row + invalid body. The
+  `webhook-requests` update (resolve `getWebhookRequest` before
+  `parseWebhookRequestPayload`, flash + PRG missing rows) and the service-backed
+  `/admin/clients-service` update (load `getClient` before parsing and reuse it
+  in the 400 render instead of re-querying) follow the same order since
+  2026-12-15. Admin users passes `toSafeUser(existingUser)` as `editRow` and
+  omits an absent optional `role` from `formValues` so a partial submit cannot
+  fabricate a customer role or raw-row metadata.
 - Audit any handler that still calls `parseSafe` before `findOne`/`fetchEditRow`.
 
 ### Select Fields: Preserve Selection
@@ -271,6 +278,7 @@ was before the frame re-render. Add all three:
 - Render `FormErrorFocus` from `app/ui/form-error-focus.browser.tsx:10` inside the form; it focuses the first `[aria-invalid="true"]` and is a no-op on a clean page. Two refinements found on `/verwaltung/offering-configs` (2026-11-16):
   - A **form-level** error (`formError`) has no invalid field to focus. Mark its banner with `data-form-error` + `tabIndex={-1}` and let `FormErrorFocus` fall back to it, otherwise focus lands on `document.body` after the submit button is replaced.
   - The `ref` that runs the lookup is **not guaranteed to run again** when a frame reload re-renders the panel: the reconciler can reuse the entry's node, so the error markup is rendered but focus is never moved. Repeat the lookup on `handle.frame`'s `reloadComplete` (scheduled from `handle.queueTask`, cleaned up with `handle.signal`). `app/ui/editor-autofocus.browser.tsx` is the counterpart: it must skip autofocus when the form already contains `[aria-invalid="true"]` or `[data-form-error]`, or it steals the focus the error entry just set. Browser tests: `app/ui/editor-autofocus.test.browser.tsx`; e2e: `app/actions/verwaltung/offering-configs-ux.test.e2e.ts` ("shows the form-level error inside the panel and focuses it").
+  - Parity (2026-12-15): the offerings create/edit panels, the offerings week/config panels, and the admin appointments form-level banner also render `FormErrorFocus` (where missing) and mark the banner `data-form-error` + `tabIndex={-1}` so focus never falls to `body`.
 
 ### Shared Utilities: `app/utils/schema-utils.ts`
 

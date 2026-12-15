@@ -8,6 +8,7 @@ import { table } from './mixins/admin-table.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { PendingSubmitButton } from './pending-submit.browser.tsx'
+import { FormErrorFocus } from './form-error-focus.browser.tsx'
 import { routes } from '../routes.ts'
 import { getSelfFrameTarget } from '../utils/frame-target.ts'
 import type { OfferingsResourceOption } from '../data/offerings-queries.ts'
@@ -114,6 +115,7 @@ export function AdminOfferingsConfigPage(handle: Handle<AdminOfferingsConfigPage
         >
           <input type="hidden" name="resource_id" value={String(resourceId)} />
           <GridStateHiddenInputs state={{ offset, sort, order, filter, period, status }} />
+          <FormErrorFocus />
 
           <div mix={table.panel}>
             <div mix={table.panelHeader}>
@@ -122,7 +124,7 @@ export function AdminOfferingsConfigPage(handle: Handle<AdminOfferingsConfigPage
 
             <div mix={table.panelBody}>
               {formError ? (
-                <p role="alert" mix={table.errorBanner}>
+                <p role="alert" tabIndex={-1} data-form-error mix={table.errorBanner}>
                   {formError}
                 </p>
               ) : null}

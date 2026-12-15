@@ -173,7 +173,7 @@ export function AdminAppointmentsForm(handle: Handle<AdminAppointmentsFormProps>
 
             <div mix={table.panelBody}>
               {formError ? (
-                <div mix={formErrorBanner} role="alert">
+                <div mix={formErrorBanner} role="alert" tabIndex={-1} data-form-error>
                   {formError}
                 </div>
               ) : null}

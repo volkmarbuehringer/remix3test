@@ -79,7 +79,7 @@ Keep absence real: delete keys the form did not submit before building `formValu
 - Do **not** rebuild `editRow` from raw values; load the current row.
 - Trigger: a partial/API PUT that omits optional fields and fails another field. Browser forms submit every control, so normal UI submissions are unaffected — but the schema explicitly supports omission.
 - Parse with `parseSafe(schema, formData, { errorMap })` so vendor check messages are localized by `code`; `issuesToFieldErrors()` then only keys them by field. See `validation-and-schema.md` § "Localize Built-In Check Messages by `code`, Not `message`".
-- Reference implementation: `app/actions/client/controller.tsx:207` (`readClientFormValues`) and the partial-PUT test in `app/actions/client/controller.test.ts`.
+- Reference implementation: `app/actions/client/controller.tsx:207` (`readClientFormValues`) and the partial-PUT test in `app/actions/client/controller.test.ts`. Admin users does the same for its optional `role` field and passes the stored `toSafeUser(existingUser)` as `editRow` (2026-12-15; no `buildEditRowFromRaw` rebuild or extra metadata query).
 
 ### Keep an Open Edit/Create Panel Across Grid Navigation
 

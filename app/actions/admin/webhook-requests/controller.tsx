@@ -228,12 +228,20 @@ export const webhookRequests = createController(routes.admin.webhookRequests, {
         return redirectToGrid(context.url)
       }
 
+      // Existence comes before parsing (guide 09 §"Parse and save the submitted
+      // form"): a missing row is a not-found outcome even when the body is also
+      // invalid, and it must not render a 400 page without the edit panel.
+      let existing = await getWebhookRequest(context.db, id)
+      if (!existing) {
+        flashError(context.session, 'Webhook nicht gefunden.')
+        return redirectToGrid(context.url)
+      }
+
       let rawPayload = context.formData.get('payload')
       let parsed = parseWebhookRequestPayload(rawPayload)
       if (!parsed.ok) {
-        let editRow = (await getWebhookRequest(context.db, id)) ?? null
         return renderIndexPage(context, {
-          editRow,
+          editRow: existing,
           formError: parsed.message,
           editingPayload: typeof rawPayload === 'string' ? rawPayload : undefined,
           grid: gridOverridesFromForm(context.formData),

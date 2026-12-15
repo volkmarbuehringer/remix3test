@@ -94,27 +94,19 @@ const userUpdateSchema = f.object({
 // ── Helpers ──
 
 /** Strips sensitive/private fields before passing form values to the UI. Password
- *  is never echoed back into the DOM; grid-state keys are passed as separate props. */
-function userFormValues(raw: Record<string, string>): Record<string, string> {
-  return {
+ *  is never echoed back into the DOM; grid-state keys are passed as separate props.
+ *
+ *  `role` is optional on update: preserve its absence so the select falls back to
+ *  the stored row instead of fabricating a `customer` default (guide 09
+ *  validation re-renders preserve what the user submitted, not invented values). */
+function userFormValues(raw: Record<string, string>, formData?: FormData): Record<string, string> {
+  let values: Record<string, string> = {
     name: raw.name ?? '',
     email: raw.email ?? '',
-    role: raw.role ?? '',
     disabled: raw.disabled ?? '',
   }
-}
-
-function buildEditRowFromRaw(id: number, raw: Record<string, string>): SafeUser {
-  return {
-    id,
-    email: raw.email ?? '',
-    name: raw.name ?? '',
-    role: raw.role === 'admin' ? 'admin' : 'customer',
-    email_verified: 0,
-    disabled_at: raw.disabled === 'true' ? Date.now() : null,
-    created_at: 0,
-    updated_at: 0,
-  }
+  if (!formData || formData.has('role')) values.role = raw.role ?? ''
+  return values
 }
 
 /**
@@ -211,24 +203,13 @@ async function renderUsersError(
     pageKey,
     pageSizeOverride,
   }
-  // The raw edit row is built from the submitted fields (so the form keeps the
-  // user's input), but the metadata line must show persisted values — building
-  // it from the raw row would render 1970 dates and a bogus "unverified" badge.
+  // Callers resolve the stored row and pass it here (guide 09 "Return
+  // validation failures with the form"). Submitted input travels separately in
+  // `formValues`, so the panel metadata stays persisted instead of fabricated
+  // from the raw payload (1970 dates, a bogus "unverified" badge, or a
+  // role/name the partial submit never sent).
   let editRow = opts.editRow ?? null
   let currentUserId = getAdminIdentity(context.auth)?.id ?? null
-  if (editRow) {
-    let stored = (await context.db.findOne(users, { where: { id: editRow.id } })) as
-      | User
-      | undefined
-    if (stored) {
-      editRow = {
-        ...editRow,
-        email_verified: stored.email_verified,
-        created_at: stored.created_at,
-        updated_at: stored.updated_at,
-      }
-    }
-  }
   return renderGridFormError<SafeUser>({
     render: context.render,
     activeItem: 'users',
@@ -499,8 +480,8 @@ export default createController(routes.admin.users, {
 
       if (!parseResult.success) {
         return renderUsersError(context, {
-          editRow: buildEditRowFromRaw(id, rawValues),
-          formValues: userFormValues(rawValues),
+          editRow: toSafeUser(existingUser),
+          formValues: userFormValues(rawValues, formData),
           fieldErrors: issuesToFieldErrors(parseResult.issues),
           offset: gridOffset(rawValues),
           column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
@@ -518,8 +499,8 @@ export default createController(routes.admin.users, {
         })
         if (existing && existing.id !== id) {
           return renderUsersError(context, {
-            editRow: buildEditRowFromRaw(id, rawValues),
-            formValues: userFormValues(rawValues),
+            editRow: toSafeUser(existingUser),
+            formValues: userFormValues(rawValues, formData),
             fieldErrors: { email: 'E-Mail existiert bereits.' },
             offset: gridOffset(rawValues),
             column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
@@ -535,8 +516,8 @@ export default createController(routes.admin.users, {
         let complexityError = validatePasswordComplexity(fields.password)
         if (complexityError) {
           return renderUsersError(context, {
-            editRow: buildEditRowFromRaw(id, rawValues),
-            formValues: userFormValues(rawValues),
+            editRow: toSafeUser(existingUser),
+            formValues: userFormValues(rawValues, formData),
             fieldErrors: { password: complexityError },
             offset: gridOffset(rawValues),
             column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
@@ -558,8 +539,8 @@ export default createController(routes.admin.users, {
               return context.json({ ok: false, error: reason, field: 'disabled' }, { status: 403 })
             }
             return renderUsersError(context, {
-              editRow: buildEditRowFromRaw(id, rawValues),
-              formValues: userFormValues(rawValues),
+              editRow: toSafeUser(existingUser),
+              formValues: userFormValues(rawValues, formData),
               formError: reason,
               offset: gridOffset(rawValues),
               column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),

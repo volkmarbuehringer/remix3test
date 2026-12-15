@@ -8,6 +8,7 @@ import { table } from './mixins/admin-table.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { PendingSubmitButton } from './pending-submit.browser.tsx'
+import { FormErrorFocus } from './form-error-focus.browser.tsx'
 import { IntervalBounds } from './interval-bounds.browser.tsx'
 import { routes } from '../routes.ts'
 import { getSelfFrameTarget } from '../utils/frame-target.ts'
@@ -108,6 +109,7 @@ export function AdminOfferingsEditPage(handle: Handle<AdminOfferingsEditPageProp
         >
           <GridStateHiddenInputs state={{ offset, sort, order, filter, period, status }} />
           <IntervalBounds startId="oe-start" endId="oe-end" />
+          <FormErrorFocus />
 
           <div mix={table.panel}>
             <div mix={table.panelHeader}>
@@ -117,7 +119,7 @@ export function AdminOfferingsEditPage(handle: Handle<AdminOfferingsEditPageProp
 
             <div mix={table.panelBody}>
               {formError ? (
-                <div mix={formErrorBanner} role="alert">
+                <div mix={formErrorBanner} role="alert" tabIndex={-1} data-form-error>
                   {formError}
                 </div>
               ) : null}

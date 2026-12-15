@@ -695,6 +695,53 @@ describe('Admin Users Controller', () => {
       assert.ok(text.includes('bad-email'), 'should preserve the submitted email value')
     })
 
+    it('keeps the stored row role and metadata when a partial update fails validation', async () => {
+      let email = `partial-meta-${Date.now()}@example.com`
+      let id = await createTestUser(email)
+      assert.ok(id, 'test user must be created')
+      let storedName = `Stored Admin ${Date.now()}`
+      await pool.query(`UPDATE users SET role = 'admin', name = $1 WHERE id = $2`, [storedName, id])
+
+      try {
+        // No `role` field: the update schema treats role as optional, so the
+        // re-render must fall back to the stored admin role and persisted
+        // metadata instead of fabricating a customer / unverified / 1970 row.
+        let body = new URLSearchParams({
+          name: storedName,
+          email: 'bad-email',
+          _csrf: adminCsrfToken,
+          _offset: '',
+          _sort: '',
+          _order: '',
+          _filter: '',
+        })
+        let response = await router.fetch(`${BASE}/admin/users/${id}`, {
+          method: 'PUT',
+          headers: {
+            Cookie: adminCookie,
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Csrf-Token': adminCsrfToken,
+          },
+          body: body.toString(),
+        })
+
+        assert.equal(response.status, 400)
+        let html = await response.text()
+        let rolePos = html.indexOf('id="au-role"')
+        assert.ok(rolePos !== -1, 'edit panel should render with the submitted values')
+        let panel = html.slice(html.lastIndexOf('<form', rolePos), html.indexOf('</form>', rolePos))
+        assert.ok(panel.includes('value="bad-email"'), 'the submitted email is preserved')
+        assert.match(panel, /value="admin"[^>]*selected/, 'the stored admin role stays selected')
+        assert.ok(
+          panel.includes('E-Mail-Adresse bestätigt'),
+          'the stored verified state is kept instead of a fabricated badge',
+        )
+        assert.ok(!panel.includes('unbestätigt'), 'no bogus unverified badge is rendered')
+      } finally {
+        await pool.query('DELETE FROM users WHERE id = $1', [id])
+      }
+    })
+
     it('redacts password_hash from audit log details', async () => {
       let id = await createTestUser(`test-audit-${Date.now()}@example.com`)
       if (!id) throw new Error('Failed to create test user for audit test')
