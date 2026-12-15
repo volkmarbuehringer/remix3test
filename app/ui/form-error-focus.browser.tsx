@@ -29,7 +29,7 @@ export const FormErrorFocus = clientEntry(
     // references, global events, and cleanup"); the queued task is a no-op
     // during SSR.
     handle.queueTask(() => {
-      if (typeof document === 'undefined') return
+      if (handle.signal.aborted || typeof document === 'undefined') return
       handle.frame.addEventListener(
         'reloadComplete',
         () => {

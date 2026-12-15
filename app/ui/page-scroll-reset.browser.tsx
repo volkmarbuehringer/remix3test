@@ -72,8 +72,8 @@ export const PageScrollReset = clientEntry(
     let installed = false
 
     return () => {
-      handle.queueTask(() => {
-        if (installed) return
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted || installed) return
         let navigation = navigationApi()
         if (!navigation) return
         installed = true

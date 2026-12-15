@@ -112,6 +112,7 @@ export const MessageCompose = clientEntry(
     // §"DOM references, global events, and cleanup"): setup also runs during
     // SSR, and the queued task is a no-op there.
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       handle.frame.addEventListener(
         'reloadComplete',
         () => {

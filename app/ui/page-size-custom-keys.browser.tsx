@@ -25,6 +25,7 @@ export const PageSizeCustomKeys = clientEntry(
   import.meta.url + '#PageSizeCustomKeys',
   function PageSizeCustomKeysEntry(handle: Handle<PageSizeCustomKeysProps>) {
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       document.addEventListener(
         'keydown',
         (event) => {

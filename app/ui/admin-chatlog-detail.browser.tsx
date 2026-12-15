@@ -181,6 +181,7 @@ async function restoreSelection(handle: Handle): Promise<void> {
   } catch {
     /* the pane keeps its previous content on failure */
   }
+  if (handle.signal.aborted) return
   settleDetailFrame(true)
 }
 
@@ -212,7 +213,7 @@ function settleDetailFrame(contentChanged: boolean): void {
  * `handle.signal` when the entry is disposed, so a parent frame reload cannot
  * leave an observer owned by a dead handle behind.
  */
-function watchPaneSettled(watch: PaneWatch): void {
+function watchPaneSettled(watch: PaneWatch, signal: AbortSignal): void {
   let pane = document.querySelector<HTMLElement>(PANE_SELECTOR)
   if (!pane) return
   // The pane element is recreated by a parent frame reload. An observer left on
@@ -229,6 +230,7 @@ function watchPaneSettled(watch: PaneWatch): void {
     // Frame content is applied through several mutations; judge the settled DOM.
     queueMicrotask(() => {
       settleScheduled = false
+      if (signal.aborted) return
       // The missing/collapse check runs on every batch: a repeated load of the
       // same "not found" fragment produces no DOM change but still has to be
       // noticed. Focus only moves when new content actually landed.
@@ -262,7 +264,7 @@ export const AdminChatlogDetail = clientEntry(
 
       // Focus and missing-thread handling run off the pane DOM, which survives
       // the frame handle being replaced across a parent frame reload.
-      watchPaneSettled(paneWatch)
+      watchPaneSettled(paneWatch, handle.signal)
 
       // ── One delegated click listener per entry ─────────────────────────
       //

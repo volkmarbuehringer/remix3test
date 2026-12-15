@@ -70,7 +70,7 @@ export const ResourceSearchLive = clientEntry(
     // before the replacement entry installs its own (guide 05 §"DOM references,
     // global events, and cleanup").
     handle.queueTask(() => {
-      if (typeof document === 'undefined') return
+      if (handle.signal.aborted || typeof document === 'undefined') return
       document.addEventListener('input', onSearchInput, { signal: handle.signal })
       document.addEventListener('keydown', onSearchKeydown, { signal: handle.signal })
     })
@@ -78,7 +78,10 @@ export const ResourceSearchLive = clientEntry(
     return () => {
       // The card DOM can be replaced without remounting the entry; re-apply the
       // field's current query to the freshly rendered cards.
-      handle.queueTask(applyAllFilters)
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
+        applyAllFilters()
+      })
       return null
     }
   },

@@ -142,12 +142,15 @@ export const MessageExpand = clientEntry(
   import.meta.url + '#MessageExpand',
   function MessageExpand(handle: Handle) {
     handle.queueTask(() => {
-      if (typeof document === 'undefined') return
+      if (handle.signal.aborted || typeof document === 'undefined') return
       document.addEventListener('click', onToggleClick, { capture: true, signal: handle.signal })
     })
 
     return () => {
-      handle.queueTask(scanCells)
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
+        scanCells()
+      })
       return <div mix={css({ display: 'none' })} />
     }
   },

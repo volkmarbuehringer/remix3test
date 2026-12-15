@@ -180,6 +180,7 @@ export const AppointmentGrid = clientEntry(
     // commit, move the "today" highlight to the browser's local day when the
     // two disagree (guide 05: browser-only setup belongs in a queued task).
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       let serverToday = handle.props.data?.todayMs
       if (serverToday === undefined) return
       let now = new Date()
@@ -194,6 +195,7 @@ export const AppointmentGrid = clientEntry(
     // during SSR, and `handle.queueTask` is a no-op there (guide 05
     // §"DOM references, global events, and cleanup").
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       document.addEventListener('pointermove', onTypeDragMove, { signal: handle.signal })
       document.addEventListener('pointerup', onTypeDragEnd, { signal: handle.signal })
       document.addEventListener('pointercancel', onTypeDragCancel, { signal: handle.signal })
@@ -672,7 +674,10 @@ export const AppointmentGrid = clientEntry(
       draftState.start = startMin
       draftState.end = startMin + 15
       void handle.update()
-      handle.queueTask(() => draftInput?.focus())
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
+        draftInput?.focus()
+      })
     }
 
     function cancelDraft() {
@@ -715,10 +720,12 @@ export const AppointmentGrid = clientEntry(
           }),
           signal: handle.signal,
         })
+        if (handle.signal.aborted) return
         if (response.ok || response.status === COLLISION_STATUS || response.status === 403) {
           handleMutationResponse(response, reloadAfterMutation)
         }
       } catch {
+        if (handle.signal.aborted) return
         // silent
       }
     }
@@ -731,7 +738,8 @@ export const AppointmentGrid = clientEntry(
       editingId = appt.id
       syncInteractionState()
       void handle.update()
-      handle.queueTask(() => {
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
         let input = renameInputs.get(appt.id)
         if (input) {
           input.value = appt.title
@@ -776,11 +784,16 @@ export const AppointmentGrid = clientEntry(
           'X-Csrf-Token': csrfToken,
         },
         body: JSON.stringify({ title: newTitle }),
+        signal: handle.signal,
       })
         .then((r) => {
+          if (handle.signal.aborted) return
           if (handleMutationResponse(r, reloadAfterMutation)) return
         })
-        .catch((err) => console.warn('Failed to update appointment title:', err))
+        .catch((err) => {
+          if (handle.signal.aborted) return
+          console.warn('Failed to update appointment title:', err)
+        })
     }
 
     // ── Block pointer dispatch ──
@@ -1066,12 +1079,16 @@ export const AppointmentGrid = clientEntry(
             Accept: 'application/json',
             'X-Csrf-Token': csrfToken,
           },
+          signal: handle.signal,
         })
           .then((r) => {
             if (handle.signal.aborted) return
             if (handleMutationResponse(r, reloadAfterMutation)) return
           })
-          .catch((err) => console.warn('Failed to delete appointment:', err))
+          .catch((err) => {
+            if (handle.signal.aborted) return
+            console.warn('Failed to delete appointment:', err)
+          })
         return
       }
 
@@ -1319,6 +1336,7 @@ export const AppointmentGrid = clientEntry(
           start_min: after.start_min,
           end_min: after.end_min,
         }),
+        signal: handle.signal,
       })
     }
 
@@ -1384,6 +1402,7 @@ export const AppointmentGrid = clientEntry(
           signal: handle.signal,
         })
           .then((r) => {
+            if (handle.signal.aborted) return
             if (handleMutationResponse(r, reloadAfterMutation)) return
             showToast('Fehler beim Erstellen des Termins.')
           })

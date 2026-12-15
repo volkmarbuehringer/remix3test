@@ -65,6 +65,24 @@ afterEach(() => {
 })
 
 describe('IntervalBounds', () => {
+  it('binds the change listener to the ref lifetime signal', () => {
+    mount()
+    let select = start()
+    let original = select.addEventListener.bind(select)
+    let seen: AddEventListenerOptions | boolean | undefined
+    select.addEventListener = ((
+      type: string,
+      listener: EventListenerOrEventListenerObject,
+      options?: boolean | AddEventListenerOptions,
+    ) => {
+      if (type === 'change') seen = options
+      original(type, listener, options)
+    }) as typeof select.addEventListener
+
+    mountEntry()
+
+    assert.ok(seen && typeof seen === 'object' && seen.signal instanceof AbortSignal)
+  })
   it('disables end options at or below the start on mount', () => {
     mount()
     mountEntry()

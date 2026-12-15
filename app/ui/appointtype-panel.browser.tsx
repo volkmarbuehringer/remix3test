@@ -205,12 +205,13 @@ export const AppointTypePanel = clientEntry(
           body: JSON.stringify({ title }),
           signal: handle.signal,
         })
+        if (handle.signal.aborted) return
         if (response.ok) {
           // The save succeeded; a reload failure is a different problem.
           try {
             await handle.frame?.reload()
           } catch {
-            showToast('Fehler beim Aktualisieren.')
+            if (!handle.signal.aborted) showToast('Fehler beim Aktualisieren.')
           }
         } else {
           showToast('Fehler beim Speichern.')
@@ -265,10 +266,14 @@ export const AppointTypePanel = clientEntry(
         signal: handle.signal,
       })
         .then((r) => {
+          if (handle.signal.aborted) return
           if (r.ok) handle.frame?.reload().catch(() => showToast('Fehler beim Aktualisieren.'))
           else showToast('Fehler beim Speichern.')
         })
-        .catch(() => showToast('Fehler beim Speichern.'))
+        .catch(() => {
+          if (handle.signal.aborted) return
+          showToast('Fehler beim Speichern.')
+        })
     }
 
     // ── Context menu handler ──
@@ -293,13 +298,18 @@ export const AppointTypePanel = clientEntry(
                 Accept: 'application/json',
                 'X-Csrf-Token': csrfToken,
               },
+              signal: handle.signal,
             })
               .then((r) => {
+                if (handle.signal.aborted) return
                 if (r.ok)
                   handle.frame?.reload().catch(() => showToast('Fehler beim Aktualisieren.'))
                 else showToast('Fehler beim Löschen.')
               })
-              .catch(() => showToast('Fehler beim Löschen.'))
+              .catch(() => {
+                if (handle.signal.aborted) return
+                showToast('Fehler beim Löschen.')
+              })
           }
           // The shell-owned <ConfirmDelete> beside ToastHost takes over; without
           // it (headless/unit renders) the native prompt keeps the original click flowing.

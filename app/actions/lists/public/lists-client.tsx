@@ -167,6 +167,7 @@ export const ListsClient = clientEntry(
     let pickerError = ''
     let pickerRequestId = 0
     let pickerDebounce: ReturnType<typeof setTimeout> | null = null
+    let pickerSearchController: AbortController | null = null
     let pickerSearchRef: HTMLInputElement | null = null
 
     // Per-row action menu state. On touch/narrow layouts the kebab renders the
@@ -492,7 +493,12 @@ export const ListsClient = clientEntry(
         let ok = false
         let newId: number | null = null
         try {
-          let outcome = await createListRequest(getCsrfHeaders(), { title, description, items })
+          let outcome = await createListRequest(
+            getCsrfHeaders(),
+            { title, description, items },
+            handle.signal,
+          )
+          if (handle.signal.aborted) return false
           if (outcome.status === 'ok') {
             saveError = ''
             newId = outcome.state.id
@@ -505,8 +511,10 @@ export const ListsClient = clientEntry(
               : 'Speichern fehlgeschlagen'
           }
         } catch {
+          if (handle.signal.aborted) return false
           saveError = 'Speichern fehlgeschlagen (Netzwerkfehler)'
         }
+        if (handle.signal.aborted) return false
         saving = false
         if (ok && newId !== null) {
           snapshotClean()
@@ -540,7 +548,13 @@ export const ListsClient = clientEntry(
             // Fall back to sending full if nothing explicitly changed
             partial = { title, description, items }
           }
-          let outcome = await patchListRequest(getCsrfHeaders(), loadedListId, partial)
+          let outcome = await patchListRequest(
+            getCsrfHeaders(),
+            loadedListId,
+            partial,
+            handle.signal,
+          )
+          if (handle.signal.aborted) return false
           if (outcome.status === 'ok') {
             saveError = ''
             let state = outcome.state
@@ -580,8 +594,10 @@ export const ListsClient = clientEntry(
               : 'Speichern fehlgeschlagen'
           }
         } catch {
+          if (handle.signal.aborted) return false
           saveError = 'Speichern fehlgeschlagen (Netzwerkfehler)'
         }
+        if (handle.signal.aborted) return false
         saving = false
         if (ok) {
           snapshotClean()
@@ -693,7 +709,8 @@ export const ListsClient = clientEntry(
     // working. Test the pointer capability rather than trigger visibility,
     // since the kebab now stays visible at every width.
     let focusItemTrigger = (id: string | null) => {
-      handle.queueTask(() => {
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
         if (id) {
           let trigger = document.querySelector<HTMLElement>(
             `[data-item-menu-button="${CSS.escape(id)}"]`,
@@ -721,7 +738,8 @@ export const ListsClient = clientEntry(
     // does not pin the toolbar open next to the row that slid under the
     // pointer.
     let focusItemAction = (id: string, label: 'Nach oben' | 'Nach unten') => {
-      handle.queueTask(() => {
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
         let row = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`)
         let button = row?.querySelector<HTMLButtonElement>(
           `[data-item-actions] button[aria-label="${label}"]`,
@@ -751,7 +769,8 @@ export const ListsClient = clientEntry(
       announce('Tastatur-Hilfe geschlossen')
       let trigger = helpTrigger
       helpTrigger = null
-      handle.queueTask(() => {
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
         if (trigger && trigger.isConnected && trigger.offsetParent !== null) {
           trigger.focus()
           return
@@ -814,12 +833,17 @@ export const ListsClient = clientEntry(
 
     let searchTargets = async (query: string) => {
       let requestId = ++pickerRequestId
+      pickerSearchController?.abort()
+      let controller = new AbortController()
+      pickerSearchController = controller
+      let signal = AbortSignal.any([handle.signal, controller.signal])
       pickerLoading = true
       pickerError = ''
       void handle.update()
-      let outcome = await searchListTargetsRequest(query)
+      let outcome = await searchListTargetsRequest(query, signal)
       // A slower earlier request must never overwrite a newer search.
-      if (requestId !== pickerRequestId) return
+      if (requestId !== pickerRequestId || signal.aborted) return
+      if (pickerSearchController === controller) pickerSearchController = null
       pickerLoading = false
       if (outcome.status === 'ok') {
         // The loaded list is never a valid target (server rejects it too).
@@ -857,6 +881,8 @@ export const ListsClient = clientEntry(
       // Invalidate any in-flight search so its late response cannot reopen the
       // result list after the dialog closed.
       pickerRequestId++
+      pickerSearchController?.abort()
+      pickerSearchController = null
       if (pickerDebounce) {
         clearTimeout(pickerDebounce)
         pickerDebounce = null
@@ -865,7 +891,8 @@ export const ListsClient = clientEntry(
         void handle.update()
         return
       }
-      handle.queueTask(() => {
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
         let trigger = current.trigger
         if (trigger && trigger.isConnected && trigger.offsetParent !== null) {
           trigger.focus()
@@ -905,7 +932,10 @@ export const ListsClient = clientEntry(
       pickerHasMore = false
       pickerError = ''
       pickerLoading = true
-      handle.queueTask(() => pickerSearchRef?.focus())
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
+        pickerSearchRef?.focus()
+      })
       void handle.update()
       void searchTargets('')
     }
@@ -956,12 +986,20 @@ export const ListsClient = clientEntry(
         // Persist pending edits first: the server checks If-Match against the
         // source's `updated_at`, which a pending autosave is about to bump.
         let flushed = await flushNow()
+        if (handle.signal.aborted) return
         if (!flushed) return
         if (loadedListId !== sourceId) {
           copyError = 'Die Liste wurde gewechselt – Aktion abgebrochen'
           return
         }
-        let outcome = await copyItemsRequest(getCsrfHeaders(), sourceId, target.id, itemIds)
+        let outcome = await copyItemsRequest(
+          getCsrfHeaders(),
+          sourceId,
+          target.id,
+          itemIds,
+          handle.signal,
+        )
+        if (handle.signal.aborted) return
         if (outcome.status === 'ok') {
           if (loadedListId !== sourceId) {
             copyError = 'Die Liste wurde gewechselt – Aktion abgebrochen'
@@ -975,7 +1013,10 @@ export const ListsClient = clientEntry(
           )
           // The bulk bar (and its trigger) unmounts with the cleared
           // selection; land keyboard users back in the editor.
-          handle.queueTask(() => newItemRef?.focus())
+          handle.queueTask((signal?: AbortSignal) => {
+            if (handle.signal.aborted || signal?.aborted) return
+            newItemRef?.focus()
+          })
         } else if (outcome.status === 'conflict') {
           conflictState = { show: true, serverState: outcome.state }
         } else if (outcome.status === 'not_found') {
@@ -988,10 +1029,11 @@ export const ListsClient = clientEntry(
             : 'Kopieren fehlgeschlagen'
         }
       } catch {
+        if (handle.signal.aborted) return
         copyError = 'Kopieren fehlgeschlagen (Netzwerkfehler)'
       } finally {
         copyBusy = false
-        void handle.update()
+        if (!handle.signal.aborted) void handle.update()
       }
     }
 
@@ -1003,12 +1045,20 @@ export const ListsClient = clientEntry(
       void handle.update()
       try {
         let flushed = await flushNow()
+        if (handle.signal.aborted) return
         if (!flushed) return
         if (loadedListId !== sourceId) {
           copyError = 'Die Liste wurde gewechselt – Aktion abgebrochen'
           return
         }
-        let outcome = await moveItemsRequest(getCsrfHeaders(), sourceId, target.id, itemIds)
+        let outcome = await moveItemsRequest(
+          getCsrfHeaders(),
+          sourceId,
+          target.id,
+          itemIds,
+          handle.signal,
+        )
+        if (handle.signal.aborted) return
         if (outcome.status === 'ok') {
           // The request may outlive a frame navigation. Never apply list A's
           // response to the editor that now shows list B.
@@ -1027,7 +1077,10 @@ export const ListsClient = clientEntry(
           showTargetNotice(
             `${moved} ${moved === 1 ? 'Element' : 'Elemente'} nach „${targetDisplayLabel(target)}" verschoben`,
           )
-          handle.queueTask(() => newItemRef?.focus())
+          handle.queueTask((signal?: AbortSignal) => {
+            if (handle.signal.aborted || signal?.aborted) return
+            newItemRef?.focus()
+          })
         } else if (outcome.status === 'conflict') {
           conflictState = { show: true, serverState: outcome.state }
         } else if (outcome.status === 'not_found') {
@@ -1040,10 +1093,11 @@ export const ListsClient = clientEntry(
             : 'Verschieben fehlgeschlagen'
         }
       } catch {
+        if (handle.signal.aborted) return
         copyError = 'Verschieben fehlgeschlagen (Netzwerkfehler)'
       } finally {
         copyBusy = false
-        void handle.update()
+        if (!handle.signal.aborted) void handle.update()
       }
     }
 
@@ -1061,12 +1115,20 @@ export const ListsClient = clientEntry(
       void handle.update()
       try {
         let flushed = await flushNow()
+        if (handle.signal.aborted) return
         if (!flushed) return
         if (loadedListId !== sourceId) {
           copyError = 'Die Liste wurde gewechselt – Aktion abgebrochen'
           return
         }
-        let outcome = await moveItemRequest(getCsrfHeaders(), sourceId, target.id, itemId)
+        let outcome = await moveItemRequest(
+          getCsrfHeaders(),
+          sourceId,
+          target.id,
+          itemId,
+          handle.signal,
+        )
+        if (handle.signal.aborted) return
         if (outcome.status === 'ok') {
           if (loadedListId !== sourceId) {
             copyError = 'Die Liste wurde gewechselt – Aktion abgebrochen'
@@ -1092,10 +1154,11 @@ export const ListsClient = clientEntry(
             : 'Verschieben fehlgeschlagen'
         }
       } catch {
+        if (handle.signal.aborted) return
         copyError = 'Verschieben fehlgeschlagen (Netzwerkfehler)'
       } finally {
         copyBusy = false
-        void handle.update()
+        if (!handle.signal.aborted) void handle.update()
       }
     }
 
@@ -1159,12 +1222,14 @@ export const ListsClient = clientEntry(
         void handle.update()
         try {
           let flushed = await flushNow()
+          if (handle.signal.aborted) return
           if (!flushed) return
           if (loadedListId !== sourceId) {
             copyError = 'Die Liste wurde gewechselt – Aktion abgebrochen'
             return
           }
-          let outcome = await mergeListRequest(getCsrfHeaders(), sourceId, targetId)
+          let outcome = await mergeListRequest(getCsrfHeaders(), sourceId, targetId, handle.signal)
+          if (handle.signal.aborted) return
           if (outcome.status === 'ok') {
             // The merge ran against the captured source; only refresh when the
             // editor still shows that list, otherwise the user is elsewhere.
@@ -1184,10 +1249,11 @@ export const ListsClient = clientEntry(
               : 'Kopieren fehlgeschlagen'
           }
         } catch {
+          if (handle.signal.aborted) return
           copyError = 'Kopieren fehlgeschlagen (Netzwerkfehler)'
         } finally {
           copyBusy = false
-          void handle.update()
+          if (!handle.signal.aborted) void handle.update()
         }
       }
       let decision = requestConfirmDecision({
@@ -1197,7 +1263,7 @@ export const ListsClient = clientEntry(
       })
       if (decision) {
         void decision.then((accepted) => {
-          if (accepted) void run()
+          if (accepted && !handle.signal.aborted) void run()
         })
         return
       }
@@ -1208,6 +1274,7 @@ export const ListsClient = clientEntry(
     // §"DOM references, global events, and cleanup"): setup also runs during
     // SSR, and the queued task is a no-op there.
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       document.addEventListener(
         'click',
         (event) => {
@@ -1373,6 +1440,7 @@ export const ListsClient = clientEntry(
     // option: Node tolerates it, but Bun requires a real AbortSignal and throws
     // `TypeError: Type error`.
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       handle.frame.addEventListener('reloadComplete', reloadFromFrame, {
         signal: handle.signal,
       })
@@ -1402,6 +1470,7 @@ export const ListsClient = clientEntry(
     // load. `queueTask` runs after the client commit and is a no-op during SSR.
     if (!initialized) {
       handle.queueTask(() => {
+        if (handle.signal.aborted) return
         reloadFromFrame()
       })
     }
@@ -1537,7 +1606,8 @@ export const ListsClient = clientEntry(
       void handle.update()
       // The insert event has fired by the next commit; drop the marker so the
       // next render does not keep carrying the entrance mixin.
-      handle.queueTask(() => {
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
         enteringItemIds.delete(added.id)
       })
       setTimeout(scrollToBottom, 0)
@@ -1553,7 +1623,10 @@ export const ListsClient = clientEntry(
       if (openItemMenuId !== null) {
         openItemMenuId = null
         void handle.update()
-        handle.queueTask(() => deleteItem(index))
+        handle.queueTask((signal?: AbortSignal) => {
+          if (handle.signal.aborted || signal?.aborted) return
+          deleteItem(index)
+        })
         return
       }
       disarmClear()
@@ -1715,6 +1788,7 @@ export const ListsClient = clientEntry(
       sendKeepalivePatch(getCsrfHeaders(), loadedListId, partial)
     }
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       offline = navigator.onLine === false
       if (offline) void handle.update()
 
@@ -1746,6 +1820,7 @@ export const ListsClient = clientEntry(
     // desktop pinned overlay. A tap on the kebab or inside the action cluster is
     // left to the action handlers, which manage the toggle.
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       document.addEventListener(
         'pointerdown',
         (e) => {

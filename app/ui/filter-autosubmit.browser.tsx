@@ -104,7 +104,7 @@ export const FilterAutoSubmit = clientEntry(
     }
 
     handle.queueTask(() => {
-      if (typeof document === 'undefined') return
+      if (handle.signal.aborted || typeof document === 'undefined') return
 
       // Seed the comparison with the filter currently rendered into the field.
       // Starting at '' made the first clear-to-empty (Backspace, the native

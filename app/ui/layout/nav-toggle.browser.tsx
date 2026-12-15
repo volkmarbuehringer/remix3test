@@ -104,7 +104,8 @@ export const NavToggle = clientEntry(
       // a re-render can replace the open dialog with a closed one, and the old
       // modal is gone so it cannot emit `close`. Re-check after the commit and
       // release the lock there; the marker also has to wait for the listeners.
-      handle.queueTask(() => {
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
         let drawer = getDrawer()
         let btn = document.getElementById('nav-toggle')
         if (unlockScroll && !drawer?.open) cleanup()

@@ -61,7 +61,8 @@ export const CreatePanelScrollLive = clientEntry(
       // Keep DOM reads out of render (guide 04 §"Server and browser work");
       // rendering only discovers the work, the queued task performs it after
       // the commit and is a no-op during SSR.
-      handle.queueTask(() => {
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
         let panel = document.querySelector<HTMLElement>('[data-create-panel]')
         if (!panel) return
 

@@ -136,8 +136,8 @@ export const ListsRowActions = clientEntry(
           // mutates DOM attributes while a menu is open — schedule the update
           // so the focus fallback actually runs after the menu is hidden.
           void handle.update()
-          handle.queueTask(() => {
-            if (!trigger.isConnected) return
+          handle.queueTask((signal?: AbortSignal) => {
+            if (handle.signal.aborted || signal?.aborted || !trigger.isConnected) return
             let active = document.activeElement
             if (active === null || active === document.body || menu.contains(active)) {
               trigger.focus()

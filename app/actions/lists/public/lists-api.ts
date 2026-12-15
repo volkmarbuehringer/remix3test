@@ -32,12 +32,14 @@ type CreateOutcome =
 export async function createListRequest(
   headers: Record<string, string>,
   body: { title: string; description: string; items: ListItem[] },
+  signal?: AbortSignal,
 ): Promise<CreateOutcome> {
   try {
     let response = await fetch(routes.lists.create.href(), {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
+      ...(signal !== undefined ? { signal } : {}),
     })
     if (!response.ok) return { status: 'error', network: false }
     return { status: 'ok', state: toState(await response.json()) }
@@ -55,12 +57,14 @@ export async function patchListRequest(
   headers: Record<string, string>,
   id: number,
   partial: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<PatchOutcome> {
   try {
     let response = await fetch(routes.lists.update.href({ id }), {
       method: 'PATCH',
       headers,
       body: JSON.stringify(partial),
+      ...(signal !== undefined ? { signal } : {}),
     })
     if (response.ok) return { status: 'ok', state: toState(await response.json()) }
     if (response.status === 409)
@@ -83,12 +87,14 @@ export async function copyItemsRequest(
   sourceId: number,
   targetId: number,
   itemIds: string[],
+  signal?: AbortSignal,
 ): Promise<CopyItemsOutcome> {
   try {
     let response = await fetch(routes.lists.copyItems.href({ id: sourceId }), {
       method: 'POST',
       headers,
       body: JSON.stringify({ targetId, itemIds }),
+      ...(signal !== undefined ? { signal } : {}),
     })
     if (response.ok) {
       let data = (await response.json()) as { copied?: unknown }
@@ -125,12 +131,14 @@ export async function moveItemRequest(
   sourceId: number,
   targetId: number,
   itemId: string,
+  signal?: AbortSignal,
 ): Promise<MoveOutcome> {
   try {
     let response = await fetch(routes.lists.move.href({ id: sourceId }), {
       method: 'POST',
       headers,
       body: JSON.stringify({ targetId, itemId }),
+      ...(signal !== undefined ? { signal } : {}),
     })
     if (response.ok) return { status: 'ok', ...toMoveState(await response.json()) }
     if (response.status === 409)
@@ -151,12 +159,14 @@ export async function moveItemsRequest(
   sourceId: number,
   targetId: number,
   itemIds: string[],
+  signal?: AbortSignal,
 ): Promise<MoveItemsOutcome> {
   try {
     let response = await fetch(routes.lists.moveItems.href({ id: sourceId }), {
       method: 'POST',
       headers,
       body: JSON.stringify({ targetId, itemIds }),
+      ...(signal !== undefined ? { signal } : {}),
     })
     if (response.ok) {
       let data = (await response.json()) as { moved?: unknown }
@@ -191,13 +201,17 @@ type ListTargetsOutcome =
 
 /** Session-authenticated target search. Excludes nothing; the caller drops its
  *  own list. Search covers title, description and item labels server-side. */
-export async function searchListTargetsRequest(query: string): Promise<ListTargetsOutcome> {
+export async function searchListTargetsRequest(
+  query: string,
+  signal?: AbortSignal,
+): Promise<ListTargetsOutcome> {
   try {
     let params = new URLSearchParams({ limit: '100' })
     let trimmed = query.trim()
     if (trimmed) params.set('filter', trimmed)
     let response = await fetch(routes.lists.targets.href() + `?${params.toString()}`, {
       headers: { Accept: 'application/json' },
+      ...(signal !== undefined ? { signal } : {}),
     })
     if (!response.ok) return { status: 'error', network: false }
     let data = (await response.json()) as { data?: unknown; hasMore?: unknown }
@@ -233,12 +247,14 @@ export async function mergeListRequest(
   headers: Record<string, string>,
   sourceId: number,
   targetId: number,
+  signal?: AbortSignal,
 ): Promise<MergeOutcome> {
   try {
     let response = await fetch(routes.lists.merge.href({ id: sourceId }), {
       method: 'POST',
       headers,
       body: JSON.stringify({ targetId }),
+      ...(signal !== undefined ? { signal } : {}),
     })
     if (response.ok) return { status: 'ok' }
     if (response.status === 409)

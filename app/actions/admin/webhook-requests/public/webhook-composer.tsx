@@ -116,14 +116,16 @@ export const WebhookComposer = clientEntry(
       void handle.update()
       // The insert event has fired by the next commit; drop the marker so a
       // later render does not keep carrying the entrance mixin.
-      handle.queueTask(() => {
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
         enteringRowIds.delete(row.id)
       })
     }
 
     /** Focus the replacement/neighbour after a removal; the exiting row is retained. */
     function focusRow(id: number | null, focusKeyInput = false) {
-      handle.queueTask(() => {
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
         if (id !== null) {
           let row = document.querySelector<HTMLElement>(`[data-webhook-row="${id}"]`)
           let target = focusKeyInput
@@ -149,7 +151,8 @@ export const WebhookComposer = clientEntry(
         replacement = next
         rows = [next]
         enteringRowIds.add(next.id)
-        handle.queueTask(() => {
+        handle.queueTask((signal?: AbortSignal) => {
+          if (handle.signal.aborted || signal?.aborted) return
           enteringRowIds.delete(next.id)
         })
       }

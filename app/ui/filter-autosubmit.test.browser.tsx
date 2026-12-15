@@ -34,12 +34,14 @@ interface Mounted {
   form: HTMLFormElement
   input: HTMLInputElement
   submits: () => number
+  abort: () => void
+  runQueued: () => void
   dispose: () => void
 }
 
 let mounted: Mounted | null = null
 
-function mount(initialValue = ''): Mounted {
+function mount(initialValue = '', options: { deferQueue?: boolean } = {}): Mounted {
   let host = document.createElement('div')
   host.innerHTML = FIXTURE_HTML
   document.body.appendChild(host)
@@ -55,11 +57,15 @@ function mount(initialValue = ''): Mounted {
   })
 
   let controller = new AbortController()
+  let pendingTask: (() => void) | null = null
   let handle = {
     frame,
     props: { formSelector: FORM_SELECTOR },
     signal: controller.signal,
-    queueTask: (task: () => void) => task(),
+    queueTask: (task: () => void) => {
+      if (options.deferQueue) pendingTask = task
+      else task()
+    },
   } as unknown as Handle<{ formSelector: string }>
 
   let inner = FilterAutoSubmit(handle) as unknown as () => RemixNode
@@ -71,6 +77,12 @@ function mount(initialValue = ''): Mounted {
     form,
     input,
     submits: () => count,
+    abort: () => controller.abort(),
+    runQueued: () => {
+      let task = pendingTask
+      pendingTask = null
+      task?.()
+    },
     dispose: () => {
       controller.abort()
       result.cleanup()
@@ -111,6 +123,17 @@ afterEach(() => {
 })
 
 describe('FilterAutoSubmit', () => {
+  it('leaves the form untouched when its queued setup runs after disposal', () => {
+    mount('alpha', { deferQueue: true })
+    mounted!.abort()
+    mounted!.runQueued()
+
+    assert.equal(
+      mounted!.form.getAttribute('data-filter-autosubmit-ready'),
+      null,
+      'a disposed entry must not mark the form as enhanced',
+    )
+  })
   it('coalesces rapid typing into one submit', (t) => {
     let timers = t.useFakeTimers()
     mount()

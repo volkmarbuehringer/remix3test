@@ -25,6 +25,7 @@ type RecordedCall = {
   method: string
   body: unknown
   headers: Record<string, string>
+  signal?: AbortSignal | undefined
 }
 
 let calls: RecordedCall[] = []
@@ -61,6 +62,7 @@ function stubFetch(status = 200) {
       method: init?.method ?? 'GET',
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
       headers: (init?.headers ?? {}) as Record<string, string>,
+      signal: init?.signal ?? undefined,
     })
     events.push('fetch')
     return new Response(JSON.stringify({}), {
@@ -203,6 +205,7 @@ describe('ListsDrag list merge', () => {
     assert.equal(calls[0]!.method, 'POST')
     assert.deepEqual(calls[0]!.body, { targetId: 2 })
     assert.equal(calls[0]!.headers['If-Match'], '111', 'non-open source keeps its row snapshot')
+    assert.equal(calls[0]!.signal, ac!.signal, 'the request follows the entry lifetime signal')
     assert.equal(reloads, 1, 'a successful merge reloads the frame')
   })
 
@@ -320,5 +323,65 @@ describe('ListsDrag item drop', () => {
       committed[0]!.map((item) => item.id),
       ['b', 'a'],
     )
+  })
+})
+
+describe('ListsDrag lifetime cancellation', () => {
+  it('releases temporary drag wiring when the entry lifetime signal aborts', async () => {
+    setup()
+    let dt = new DataTransfer()
+
+    sidebarRow(1).dispatchEvent(
+      new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }),
+    )
+    ac!.abort()
+    sidebarRow(2).dispatchEvent(
+      new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    assert.equal(confirmCalls, 0, 'a disposed entry must not prompt for a merge')
+    assert.equal(calls.length, 0, 'a disposed entry must not issue a merge request')
+  })
+
+  it('releases the item-drag sidebar wiring when the entry lifetime signal aborts', async () => {
+    items = [{ id: 'i1', label: 'A' }]
+    setup({ items })
+    loadedListId = 1
+    let row = fixture!.querySelector<HTMLElement>('[data-editor-row="0"]')!
+    let dt = new DataTransfer()
+
+    row.dispatchEvent(
+      new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }),
+    )
+    ac!.abort()
+    sidebarRow(2).dispatchEvent(
+      new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    assert.equal(calls.length, 0, 'a disposed entry must not move the item')
+    assert.equal(updates, 0, 'a disposed entry must not update')
+  })
+
+  it('ignores an in-flight merge after the entry is disposed', async () => {
+    setup()
+    loadedListId = 1
+    loadedUpdatedAt = 999
+    let release!: () => void
+    let gate = new Promise<boolean>((resolve) => {
+      release = () => resolve(true)
+    })
+    flushImpl = () => gate
+
+    dragListTo(1, 2)
+    await waitFor(() => events.includes('flush'))
+    ac!.abort()
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    assert.equal(calls.length, 0, 'the merge request must not start after disposal')
+    assert.equal(reloads, 0, 'a disposed entry must not reload the frame')
+    assert.equal(updates, 0, 'a disposed entry must not update')
   })
 })

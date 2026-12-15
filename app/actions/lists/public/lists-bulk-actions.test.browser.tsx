@@ -10,7 +10,12 @@ import type { ListInitialState } from './lists-state.ts'
 // the picker searches /lists/targets, and loading/empty/error/keyboard behavior
 // works without a real server.
 
-type Call = { url: string; method: string; body: Record<string, unknown> | null }
+type Call = {
+  url: string
+  method: string
+  body: Record<string, unknown> | null
+  signal?: AbortSignal | null | undefined
+}
 
 const originalFetch = window.fetch
 let cleanup: (() => void) | null = null
@@ -37,7 +42,7 @@ function stubFetch() {
     let method = init?.method ?? 'GET'
     let body =
       init?.body != null ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null
-    calls.push({ url, method, body })
+    calls.push({ url, method, body, signal: init?.signal })
 
     if (url.startsWith('/lists/targets')) {
       if (targetsDelay) await new Promise((resolve) => setTimeout(resolve, targetsDelay))
@@ -297,6 +302,45 @@ describe('searchable target picker', () => {
       await waitFor(() => container.textContent?.includes('nach „Ziel Liste" verschoben') ?? false),
     )
     assert.equal(container.querySelector('[data-bulk-count]'), null, 'the selection clears')
+  })
+
+  it('aborts a superseded target search when the query changes', async () => {
+    let result = mount([{ id: 'a', label: 'Alpha' }])
+    let container = result.container as HTMLElement
+    assert.ok(await waitFor(() => statusTab(container, 'all') !== null))
+    await selectItem(result, 'a')
+    await openPicker(result, 'In Liste kopieren')
+    assert.ok(await waitFor(() => container.querySelector('[data-target-option="8"]') !== null))
+
+    targetsDelay = 600
+    let search = container.querySelector('[data-target-picker-search]') as HTMLInputElement
+    await result.act(() => {
+      search.value = 'Z'
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    assert.ok(
+      await waitFor(() =>
+        calls.some((call) => call.url.includes('/lists/targets?') && call.url.includes('filter=Z')),
+      ),
+    )
+    let firstSearch = calls.find(
+      (call) => call.url.includes('/lists/targets?') && call.url.includes('filter=Z'),
+    )!
+    assert.ok(firstSearch.signal, 'the search request carries a cancellation signal')
+
+    await result.act(() => {
+      search.value = 'Ziel'
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    assert.ok(
+      await waitFor(() =>
+        calls.some(
+          (call) => call.url.includes('/lists/targets?') && call.url.includes('filter=Ziel'),
+        ),
+      ),
+    )
+    assert.equal(firstSearch.signal?.aborted, true, 'the newer search cancels the older request')
+    assert.ok(await waitFor(() => container.querySelector('[data-target-option="8"]') !== null))
   })
 
   it('shows loading, empty and error states with a retry', async () => {

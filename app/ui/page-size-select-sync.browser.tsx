@@ -19,6 +19,7 @@ export const PageSizeSelectSync = clientEntry(
   import.meta.url + '#PageSizeSelectSync',
   function PageSizeSelectSyncEntry(handle: Handle) {
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       document.addEventListener(
         'change',
         (event) => {

@@ -37,7 +37,7 @@ export const AppointmentsNewStep2Live = clientEntry(
   import.meta.url + '#AppointmentsNewStep2Live',
   function AppointmentsNewStep2LiveEntry(handle: Handle) {
     handle.queueTask(() => {
-      if (typeof document === 'undefined') return
+      if (handle.signal.aborted || typeof document === 'undefined') return
       document.addEventListener(
         'change',
         (event) => {
@@ -54,7 +54,10 @@ export const AppointmentsNewStep2Live = clientEntry(
       // The factory closure survives frame DOM swaps, so re-sync on every render
       // rather than only on first mount — otherwise a post-swap validation error
       // leaves the submit button enabled with no time selected.
-      handle.queueTask(syncCurrentSelection)
+      handle.queueTask((signal?: AbortSignal) => {
+        if (handle.signal.aborted || signal?.aborted) return
+        syncCurrentSelection()
+      })
       return null
     }
   },

@@ -374,6 +374,7 @@ export const UploadDropzone = clientEntry(
     // §"DOM references, global events, and cleanup"): setup also runs during
     // SSR, and the queued task is a no-op there.
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       handle.frame.addEventListener('reloadComplete', init, { signal: handle.signal })
 
       // Safety net: if a file selection lands while this entry is not attached

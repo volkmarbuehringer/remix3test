@@ -157,7 +157,7 @@ export const ListNameEdit = clientEntry(
                 let entry = renameBtn.closest('[data-list-id]') as HTMLElement | null
                 if (entry) startEditing(entry)
               },
-              { capture: true, signal: handle.signal },
+              { capture: true, signal },
             )
 
             // The ref callback's signal is the element lifetime: the mixin

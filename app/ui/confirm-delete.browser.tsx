@@ -155,6 +155,7 @@ export const ConfirmDelete = clientEntry(
     // §"DOM references, global events, and cleanup"): setup also runs during
     // SSR, and the queued task is a no-op there.
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       document.addEventListener(
         'click',
         (event) => {

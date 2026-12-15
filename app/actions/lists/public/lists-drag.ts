@@ -219,6 +219,7 @@ export function createListsDrag(ctx: ListsDragContext): ListsDragController {
   }
 
   let startSidebarDragWiring = () => {
+    if (ctx.signal.aborted) return
     stopSidebarDragWiring()
     let ac = new AbortController()
     window.addEventListener(
@@ -281,13 +282,21 @@ export function createListsDrag(ctx: ListsDragContext): ListsDragController {
 
     // Persist any pending edits first so the reload reads a consistent row.
     let flushed = await ctx.flush()
+    if (ctx.signal.aborted) return
     if (!flushed) {
       ctx.update()
       return
     }
 
     try {
-      let outcome = await moveItemRequest(ctx.getCsrfHeaders(), sourceId, targetId, item.id)
+      let outcome = await moveItemRequest(
+        ctx.getCsrfHeaders(),
+        sourceId,
+        targetId,
+        item.id,
+        ctx.signal,
+      )
+      if (ctx.signal.aborted) return
       if (outcome.status === 'ok') {
         ctx.reloadFrame()
       } else if (outcome.status === 'conflict') {
@@ -308,6 +317,7 @@ export function createListsDrag(ctx: ListsDragContext): ListsDragController {
         ctx.update()
       }
     } catch {
+      if (ctx.signal.aborted) return
       ctx.setSaveError('Verschieben fehlgeschlagen (Netzwerkfehler)')
       ctx.update()
     }
@@ -354,6 +364,7 @@ export function createListsDrag(ctx: ListsDragContext): ListsDragController {
   }
 
   let startListDragWiring = () => {
+    if (ctx.signal.aborted) return
     stopListDragWiring()
     let ac = new AbortController()
     // Clear the highlight when the pointer leaves every sidebar row (e.g. over
@@ -442,6 +453,7 @@ export function createListsDrag(ctx: ListsDragContext): ListsDragController {
       : typeof window !== 'undefined'
         ? window.confirm(message)
         : false
+    if (ctx.signal.aborted) return
     if (!accepted) {
       ctx.update()
       return
@@ -454,6 +466,7 @@ export function createListsDrag(ctx: ListsDragContext): ListsDragController {
       (ctx.getLoadedListId() === sourceId || ctx.getLoadedListId() === targetId)
     ) {
       let flushed = await ctx.flush()
+      if (ctx.signal.aborted) return
       if (!flushed) {
         ctx.update()
         return
@@ -474,7 +487,8 @@ export function createListsDrag(ctx: ListsDragContext): ListsDragController {
     else delete headers['If-Match']
 
     try {
-      let outcome = await mergeListRequest(headers, sourceId, targetId)
+      let outcome = await mergeListRequest(headers, sourceId, targetId, ctx.signal)
+      if (ctx.signal.aborted) return
       if (outcome.status === 'ok') {
         ctx.reloadFrame()
       } else if (outcome.status === 'conflict') {
@@ -511,6 +525,7 @@ export function createListsDrag(ctx: ListsDragContext): ListsDragController {
         ctx.update()
       }
     } catch {
+      if (ctx.signal.aborted) return
       ctx.setSaveError('Zusammenführen fehlgeschlagen (Netzwerkfehler)')
       ctx.update()
     }
@@ -546,9 +561,28 @@ export function createListsDrag(ctx: ListsDragContext): ListsDragController {
   // Register the delegated list-drag listeners once per mount. The body runs
   // once (only the render function re-runs on update), so this lands before any
   // drag; the document guard keeps SSR a no-op.
-  if (typeof document !== 'undefined') {
+  if (typeof document !== 'undefined' && !ctx.signal.aborted) {
     document.addEventListener('dragstart', onDocumentDragStart, { signal: ctx.signal })
     document.addEventListener('dragend', onDocumentDragEnd, { signal: ctx.signal })
+
+    // A drag owns temporary window/row listeners until it finishes; component
+    // removal must release them too, or a frame swap mid-drag leaves them on
+    // detached nodes (guide 05 §"Events with on", §"Async work and
+    // cancellation").
+    ctx.signal.addEventListener(
+      'abort',
+      () => {
+        stopSidebarDragWiring()
+        stopListDragWiring()
+        clearDragOver()
+        clearSidebarHighlight()
+        dragIndex = null
+        dropIndex = null
+        dragKind = null
+        draggedListId = null
+      },
+      { once: true },
+    )
   }
 
   return {

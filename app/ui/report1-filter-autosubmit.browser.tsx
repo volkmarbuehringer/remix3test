@@ -19,6 +19,7 @@ export const Report1FilterAutoSubmit = clientEntry(
   import.meta.url + '#Report1FilterAutoSubmit',
   function Report1FilterAutoSubmit(handle: Handle) {
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       document.addEventListener(
         'change',
         (event) => {

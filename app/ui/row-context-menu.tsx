@@ -67,7 +67,7 @@ export function createRowContextMenu(options: RowContextMenuOptions) {
         <div
           mix={[
             menu.contextTrigger(),
-            ref((el) => {
+            ref((el, signal) => {
               let table = document.querySelector(options.tableSelector)
               if (!table) return
 
@@ -97,11 +97,7 @@ export function createRowContextMenu(options: RowContextMenuOptions) {
                 )
               }
 
-              table.addEventListener('contextmenu', onContextMenu)
-
-              handle.signal.addEventListener('abort', () => {
-                table.removeEventListener('contextmenu', onContextMenu)
-              })
+              table.addEventListener('contextmenu', onContextMenu, { signal })
 
               // Hydration signal for e2e: the clientEntry attaches this listener
               // asynchronously, so tests wait for the attribute before

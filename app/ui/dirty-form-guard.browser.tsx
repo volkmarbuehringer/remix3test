@@ -66,7 +66,7 @@ function serverValue(field: Field): string {
  */
 export const DirtyFormGuard = clientEntry(
   import.meta.url + '#DirtyFormGuard',
-  function DirtyFormGuardEntry(handle: Handle) {
+  function DirtyFormGuardEntry(_handle: Handle) {
     return () => (
       <span
         data-dirty-form-guard="true"
@@ -133,7 +133,7 @@ export const DirtyFormGuard = clientEntry(
                 () => {
                   allowUnloadOnce = false
                 },
-                { capture: true, signal: handle.signal },
+                { capture: true, signal },
               )
             }
 
@@ -227,7 +227,7 @@ export const DirtyFormGuard = clientEntry(
                   if (accepted) replay(nav)
                 })
               },
-              { capture: true, signal: handle.signal },
+              { capture: true, signal },
             )
 
             window.addEventListener(
@@ -241,7 +241,7 @@ export const DirtyFormGuard = clientEntry(
                 event.preventDefault()
                 event.returnValue = ''
               },
-              { signal: handle.signal },
+              { signal },
             )
           }),
         ]}

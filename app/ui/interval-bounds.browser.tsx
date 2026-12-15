@@ -23,7 +23,7 @@ export const IntervalBounds = clientEntry(
         <div
           mix={[
             css({ display: 'none' }),
-            ref((_el) => {
+            ref((_el, signal) => {
               let startEl = document.getElementById(startId) as HTMLSelectElement | null
               let endEl = document.getElementById(endId) as HTMLSelectElement | null
               if (!startEl || !endEl) return
@@ -51,12 +51,8 @@ export const IntervalBounds = clientEntry(
                 }
               }
 
-              start.addEventListener('change', sync)
+              start.addEventListener('change', sync, { signal })
               sync()
-
-              handle.signal.addEventListener('abort', () => {
-                start.removeEventListener('change', sync)
-              })
             }),
           ]}
         />
