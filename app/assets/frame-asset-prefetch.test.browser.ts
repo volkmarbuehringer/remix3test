@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 
-import { clearPrefetchedAssets, prefetchFrameAssets } from './frame-asset-prefetch.browser.ts'
+import {
+  clearPrefetchedAssets,
+  prefetchFrameAssetElements,
+  prefetchFrameAssets,
+} from './frame-asset-prefetch.browser.ts'
 import {
   claimPrefetchedFrame,
   clearPrefetchedFrames,
@@ -11,11 +15,12 @@ import {
 // ---------------------------------------------------------------------------
 // Prefetch asset discovery
 //
-// `run({ prefetch })` replaces the vendor default prefetcher, including its
-// `<link rel="prefetch">` discovery. These tests drive the replacement directly
-// with a real HTML `Response` and assert the hints it would add for a warmed
-// frame. The e2e prefetch test (admin-lists) still proves the runtime calls the
-// warm hook; this suite isolates the HTML parsing and dedupe rules.
+// `run({ prefetch })` delegates to the vendor default prefetcher and supplies the
+// app's `<link rel="prefetch">` discovery through `processFrame`. These tests drive
+// the discovery directly with a real HTML `Response` and through `prefetchFrame`,
+// asserting the hints it would add for a warmed frame. The e2e prefetch test
+// (admin-lists) still proves the runtime calls the warm hook; this suite isolates
+// the HTML parsing, link-only policy, and dedupe rules.
 //
 // Hints are removed on `load`/`error`, and the test server answers fake asset
 // paths with a fast 404. Record insertions with a MutationObserver so the
@@ -100,12 +105,13 @@ afterEach(() => {
 })
 
 describe('frame asset prefetch discovery', () => {
-  it('discovers scripts, styles, module preloads, and declared image/font preloads', async () => {
+  it('discovers links and declared preloads but skips script tags', async () => {
     await warm(`
       <base href="/assets/">
       <script type="module" src="app/assets/entry.js"></script>
       <link rel="stylesheet" href="app/styles/app.css">
       <link rel="modulepreload" href="app/assets/chunk.js">
+      <link rel="preload" as="script" href="app/classic.js">
       <link rel="preload" as="image" href="app/hero.png">
       <link rel="preload" as="font" href="app/font.woff2" crossorigin>
     `)
@@ -119,10 +125,11 @@ describe('frame asset prefetch discovery', () => {
     }
     await waitFor(() => recordedHints().length === 5, 'expected five asset hints')
 
-    let script = findHint('/assets/app/assets/entry.js')
-    assert.ok(script)
-    assert.equal(script.as, 'script')
-    assert.equal(script.crossOrigin, 'anonymous', 'module scripts are fetched as CORS assets')
+    assert.equal(
+      findHint('/assets/app/assets/entry.js'),
+      undefined,
+      'frame navigation never loads <script src> from fetched HTML, so it must not be hinted',
+    )
 
     let style = findHint('/assets/app/styles/app.css')
     assert.ok(style)
@@ -131,6 +138,15 @@ describe('frame asset prefetch discovery', () => {
     let modulepreload = findHint('/assets/app/assets/chunk.js')
     assert.ok(modulepreload)
     assert.equal(modulepreload.as, 'script')
+    assert.equal(
+      modulepreload.crossOrigin,
+      'anonymous',
+      'module preloads are fetched as CORS assets',
+    )
+
+    let scriptPreload = findHint('/assets/app/classic.js')
+    assert.ok(scriptPreload)
+    assert.equal(scriptPreload.as, 'script')
 
     let image = findHint('/assets/app/hero.png')
     assert.ok(image)
@@ -147,11 +163,12 @@ describe('frame asset prefetch discovery', () => {
       <template>
         <link rel="stylesheet" href="/assets/nested.css">
         <template>
-          <script src="/assets/deep.js"></script>
+          <link rel="modulepreload" href="/assets/deep.js">
+          <script src="/assets/ignored.js"></script>
         </template>
       </template>
-      <script src="/assets/repeated.js"></script>
-      <script src="/assets/repeated.js"></script>
+      <link rel="stylesheet" href="/assets/repeated.css">
+      <link rel="stylesheet" href="/assets/repeated.css">
     `)
     if (!supportsPrefetchHints()) {
       assert.equal(
@@ -167,7 +184,12 @@ describe('frame asset prefetch discovery', () => {
       'expected nested template hints',
     )
     assert.equal(
-      recordedHints().filter((hint) => hint.href === new URL('/assets/repeated.js', SOURCE).href)
+      findHint('/assets/ignored.js'),
+      undefined,
+      'scripts stay undiscovered inside nested templates',
+    )
+    assert.equal(
+      recordedHints().filter((hint) => hint.href === new URL('/assets/repeated.css', SOURCE).href)
         .length,
       1,
       'the same asset must not get two hints',
@@ -177,7 +199,7 @@ describe('frame asset prefetch discovery', () => {
   it('skips assets the current document already has', async () => {
     if (!supportsPrefetchHints()) {
       await warm(
-        '<link rel="stylesheet" href="/assets/existing.css"><script src="/assets/new.js"></script>',
+        '<link rel="stylesheet" href="/assets/existing.css"><link rel="modulepreload" href="/assets/new.js">',
       )
       assert.equal(
         recordedHints().length,
@@ -195,7 +217,7 @@ describe('frame asset prefetch discovery', () => {
     try {
       await warm(`
         <link rel="stylesheet" href="/assets/existing.css">
-        <script src="/assets/new.js"></script>
+        <link rel="modulepreload" href="/assets/new.js">
       `)
       await waitFor(() => findHint('/assets/new.js') !== undefined, 'expected the new asset hint')
 
@@ -228,7 +250,7 @@ describe('frame asset prefetch discovery', () => {
   })
 
   it('re-creates a hint dropped by head reconciliation', async () => {
-    let html = '<script src="/assets/reconciled.js"></script>'
+    let html = '<link rel="modulepreload" href="/assets/reconciled.js">'
     await warm(html)
     if (!supportsPrefetchHints()) {
       assert.equal(
@@ -255,6 +277,24 @@ describe('frame asset prefetch discovery', () => {
     )
   })
 
+  it('still hints a script explicitly selected for a custom framework hook', async () => {
+    let template = document.createElement('template')
+    template.innerHTML = '<script type="module" src="/assets/manual.js"></script>'
+    let script = template.content.querySelector('script')
+    assert.ok(script)
+    await prefetchFrameAssetElements([script], SOURCE.href)
+
+    if (!supportsPrefetchHints()) {
+      assert.equal(recordedHints().length, 0)
+      return
+    }
+    await waitFor(() => findHint('/assets/manual.js') !== undefined, 'expected the manual hint')
+    let hint = findHint('/assets/manual.js')
+    assert.ok(hint)
+    assert.equal(hint.as, 'script')
+    assert.equal(hint.crossOrigin, 'anonymous')
+  })
+
   it('ignores non-HTML responses', async () => {
     await prefetchFrameAssets(
       new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json' } }),
@@ -272,10 +312,14 @@ describe('frame asset prefetch discovery', () => {
     })
   })
 
-  it('runs after the runtime prefetch hook warms a frame', async () => {
+  it('runs after the runtime prefetch hook warms a frame and omits script tags', async () => {
     let originalFetch = window.fetch
     window.fetch = (async () =>
-      htmlResponse('<script src="/assets/wired-through-prefetch.js"></script>')) as typeof fetch
+      htmlResponse(`
+        <script type="module" src="/assets/wired-through-prefetch.js"></script>
+        <link rel="modulepreload" href="/assets/wired-module.js">
+        <link rel="stylesheet" href="/assets/wired-style.css">
+      `)) as typeof fetch
 
     try {
       if (!supportsPrefetchHints()) {
@@ -295,13 +339,16 @@ describe('frame asset prefetch discovery', () => {
 
       prefetchFrame('/admin/lists', { target: 'admin-content' })
       await waitFor(
-        () => findHint('/assets/wired-through-prefetch.js') !== undefined,
-        'prefetchFrame must feed the warmed HTML into asset discovery',
+        () =>
+          findHint('/assets/wired-module.js') !== undefined &&
+          findHint('/assets/wired-style.css') !== undefined,
+        'prefetchFrame must feed the warmed links into asset discovery',
       )
 
-      assert.ok(
+      assert.equal(
         findHint('/assets/wired-through-prefetch.js'),
-        'prefetchFrame must feed the warmed HTML into asset discovery',
+        undefined,
+        '#12557: defaultPrefetch omits <script src> elements from context.assets',
       )
     } finally {
       window.fetch = originalFetch

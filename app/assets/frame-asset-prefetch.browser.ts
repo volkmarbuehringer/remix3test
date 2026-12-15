@@ -2,10 +2,12 @@
  * Destination asset discovery for warmed frame HTML.
  *
  * `run({ prefetch })` delegates to `defaultPrefetch`, which parses the warmed HTML
- * inertly and exposes the supported declarations as `context.assets`. This module turns
- * those elements into `<link rel="prefetch">` hints for the destination's JavaScript,
- * CSS, and declared image/font preloads. Without it the app warms the HTML but still
- * pays for every destination asset only when the navigation starts.
+ * inertly and exposes the supported link declarations as `context.assets`. This module
+ * turns those links into `<link rel="prefetch">` hints for the destination's stylesheets,
+ * module preloads, and declared script/image/font preloads. `<script src>` elements are
+ * intentionally omitted (#12557): frame navigation never runs scripts from fetched HTML,
+ * so prefetching them only competes with the assets it does load. Without this module the
+ * app warms the HTML but still pays for every destination asset only when navigation starts.
  *
  * The vendor's own `prefetchReferences()` is deliberately not delegated: its hints live
  * in the internal `pendingPrefetchLinks` set, while this module keeps the app rules that
@@ -17,7 +19,8 @@
  *
  * Discovery rules:
  *
- * - `link[href]`, `script[src]`, and nested `<template>` content
+ * - `link[href]` and nested `<template>` content; `<script src>` is not discovered
+ *   unless a custom hook explicitly selects it from the fragment
  * - honor a `<base href>` in the response
  * - skip assets the current document already has
  * - keep one hint per asset (`href` + `as` + `crossorigin` + `integrity` +
@@ -45,7 +48,8 @@ const pendingAssets = new Map<string, PendingAsset>()
  * Production warming uses {@link prefetchFrameAssetElements} with the vendor
  * prefetcher's already-parsed fragment (`defaultPrefetch`'s `processFrame`), so the
  * HTML is not parsed twice. This response-based entry remains the standalone path
- * (tests and any caller holding only a `Response`).
+ * (tests, the rare non-`ok` fragment, and any caller holding only a `Response`) and
+ * follows the same link-only discovery as the vendor default (#12557).
  */
 export function prefetchFrameAssets(response: Response, sourceUrl: URL): Promise<void> {
   if (typeof document === 'undefined') return Promise.resolve()
@@ -98,9 +102,11 @@ export function frameFragmentBaseUrl(fragment: ParentNode, responseUrl: string):
 }
 
 /**
- * Emits low-priority `<link rel="prefetch">` hints for asset elements discovered in a
- * frame fragment. The vendor `defaultPrefetch` already parsed the HTML and filtered
- * the supported declarations, so production passes its `context.assets` here.
+ * Emits low-priority `<link rel="prefetch">` hints for asset elements selected from a
+ * frame fragment. The vendor `defaultPrefetch` already parsed the HTML and filtered the
+ * default declarations, so production passes its link-only `context.assets` here
+ * (#12557). A custom `processFrame` hook may still pass script elements it deliberately
+ * selects from `context.fragment`.
  */
 export function prefetchFrameAssetElements(
   elements: readonly Element[],
@@ -128,7 +134,9 @@ export function clearPrefetchedAssets(): void {
 
 function collectElements(container: ParentNode): Element[] {
   let elements: Element[] = []
-  for (let element of container.querySelectorAll('link[href], script[src], template')) {
+  // #12557: frame navigation parses fetched HTML inertly and never loads `<script src>`,
+  // so standalone discovery skips scripts just like the vendor default.
+  for (let element of container.querySelectorAll('link[href], template')) {
     if (element.tagName === 'TEMPLATE') {
       let content = (element as HTMLTemplateElement).content
       if (content) elements.push(...collectElements(content))
@@ -142,6 +150,8 @@ function collectElements(container: ParentNode): Element[] {
 function collectActiveAssets(): Set<string> {
   let keys = new Set<string>()
   try {
+    // Existing document scripts still count for dedupe, matching the vendor's
+    // link-plus-script active-asset check.
     for (let element of document.querySelectorAll('link[href], script[src]')) {
       let link = createAssetPrefetch(element, document.baseURI)
       if (link) keys.add(assetKey(link))

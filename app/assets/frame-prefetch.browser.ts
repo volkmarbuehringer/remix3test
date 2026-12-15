@@ -129,7 +129,8 @@ export function prefetchFrame(src: string, options?: PrefetchFrameOptions): void
           if (!response.ok) {
             // `defaultPrefetch` only parses `ok` HTML, but a 4xx validation fragment is
             // still a real navigation target. Keep warming its assets like the previous
-            // app-owned warmer did (rare path; the fragment is parsed once more).
+            // app-owned warmer did (rare path; the fragment is parsed once more and
+            // follows #12557's link-only discovery, so `<script src>` is skipped).
             void prefetchFrameAssets(copy, requestUrl)
           }
         }
@@ -142,6 +143,9 @@ export function prefetchFrame(src: string, options?: PrefetchFrameOptions): void
     processFrame(_prefetchReferences, context) {
       let requestKey = cacheKey(new URL(context.src, document.baseURI), context.target)
       if (!cached.has(requestKey)) return
+      // Since #12557 `context.assets` contains only `<link>` declarations. `<script src>`
+      // elements from fetched HTML are inert and are not hinted unless a custom hook
+      // explicitly selects them from `context.fragment`.
       void prefetchFrameAssetElements(
         context.assets,
         frameFragmentBaseUrl(context.fragment, context.response.url || context.src),
