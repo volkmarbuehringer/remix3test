@@ -44,6 +44,9 @@ export const AppointmentTitleAutocomplete = clientEntry(
   import.meta.url + '#AppointmentTitleAutocomplete',
   function AppointmentTitleAutocomplete(handle: Handle<AppointmentTitleAutocompleteProps>) {
     let query = ''
+    let value = ''
+    /** Previous server-rendered title; changes across frame reloads. */
+    let lastDefaultValue: string | undefined
 
     return () => {
       let {
@@ -57,6 +60,17 @@ export const AppointmentTitleAutocomplete = clientEntry(
         ariaDescribedBy,
         touch,
       } = handle.props
+      // A client entry can survive an in-place frame reload while receiving a
+      // new server defaultValue (e.g. a validation re-render preserving the
+      // submitted title). Keep the autocomplete controlled and resync it from
+      // the fresh props so an uncontrolled Context cannot restore its stale
+      // selection over the server-rendered input (guide 06 §"Name and reload
+      // frames").
+      if (lastDefaultValue === undefined || defaultValue !== lastDefaultValue) {
+        value = defaultValue
+        query = ''
+      }
+      lastDefaultValue = defaultValue
       let normalizedQuery = query.trim().toLocaleLowerCase('de-DE')
       let matches = suggestions
         .filter(
@@ -67,7 +81,7 @@ export const AppointmentTitleAutocomplete = clientEntry(
 
       return (
         <autocomplete.Context
-          defaultValue={defaultValue}
+          value={value}
           announcement={normalizedQuery !== '' && matches.length === 0 ? 'Keine Vorschläge.' : ''}
           autoHighlight
           openOnInputClick
@@ -75,11 +89,11 @@ export const AppointmentTitleAutocomplete = clientEntry(
             query = nextQuery
             void handle.update()
           }}
-          onValueChange={(_value, reason) => {
+          onValueChange={(nextValue, reason) => {
+            value = nextValue
             // A committed option or a clear ends the current filter token; the
             // next open should offer the full list again.
-            if (reason !== 'option-select' && reason !== 'clear') return
-            query = ''
+            if (reason === 'option-select' || reason === 'clear') query = ''
             void handle.update()
           }}
         >

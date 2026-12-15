@@ -33,6 +33,9 @@ let csrfToken: string | null
 let clients: StubClient[] = []
 let nextId = 5000
 let requests: CapturedRequest[] = []
+let holdNextListRequest = false
+let onListRequestStarted: (() => void) | undefined
+let onListRequestAborted: (() => void) | undefined
 
 function resetClients() {
   clients = Array.from({ length: 42 }, (_, index) => {
@@ -48,6 +51,9 @@ function resetClients() {
   })
   nextId = 5000
   requests = []
+  holdNextListRequest = false
+  onListRequestStarted = undefined
+  onListRequestAborted = undefined
 }
 
 async function readJsonBody(request: IncomingMessage): Promise<unknown> {
@@ -91,6 +97,17 @@ function routeServiceRequest(request: IncomingMessage, response: ServerResponse)
     requests.push(captured)
 
     if (request.method === 'GET' && url.pathname === '/clients') {
+      if (holdNextListRequest) {
+        holdNextListRequest = false
+        onListRequestStarted?.()
+        let notifyAborted = () => {
+          if (response.writableEnded) return
+          onListRequestAborted?.()
+        }
+        request.once('aborted', notifyAborted)
+        response.once('close', notifyAborted)
+        return
+      }
       let page = Math.max(1, Number(url.searchParams.get('page') ?? '1'))
       let pageSize = Math.max(1, Number(url.searchParams.get('page_size') ?? '20'))
       let sort = url.searchParams.get('sort') ?? 'id'
@@ -436,6 +453,70 @@ describe('Service-backed client lab controller', () => {
       clients.some((client) => client.id === 17),
       false,
     )
+  })
+
+  it('renders a content-only admin fragment for frame requests', async () => {
+    resetClients()
+    let headers = {
+      ...authHeaders(),
+      'X-Remix-Frame': 'true',
+      'X-Remix-Target': 'admin-content',
+    }
+
+    let index = await router.fetch(`${BASE}${CLIENTS_SERVICE_PATH}`, { headers })
+    assert.equal(index.status, 200)
+    let html = await index.text()
+    assert.doesNotMatch(html, /<html[\s>]/i, 'the list frame must not include a document shell')
+    assert.ok(html.includes('Client-Test (Service)'))
+    assert.ok(html.includes('data-rmx-target="admin-content"'))
+
+    let show = await router.fetch(`${BASE}${CLIENTS_SERVICE_PATH}/16?sort=id&order=asc`, {
+      headers,
+    })
+    assert.equal(show.status, 200)
+    let showHtml = await show.text()
+    assert.doesNotMatch(showHtml, /<html[\s>]/i, 'the action-path resolver must stay a fragment')
+    assert.ok(showHtml.includes('Kunde bearbeiten'), 'PUT/DELETE action-path GET opens the panel')
+  })
+
+  it('forwards a request abort to the upstream service call', async () => {
+    resetClients()
+    let started = Promise.withResolvers<void>()
+    let aborted = Promise.withResolvers<void>()
+    holdNextListRequest = true
+    onListRequestStarted = () => started.resolve()
+    onListRequestAborted = () => aborted.resolve()
+
+    let controller = new AbortController()
+    let reason = new Error('client disconnected')
+    let pending = router.fetch(`${BASE}${CLIENTS_SERVICE_PATH}`, {
+      headers: authHeaders(),
+      signal: controller.signal,
+    })
+    await started.promise
+    controller.abort(reason)
+
+    let outcome = await Promise.race([
+      pending.then(
+        () => ({ status: 'resolved' as const, error: undefined }),
+        (error: unknown) => ({ status: 'rejected' as const, error }),
+      ),
+      new Promise<{ status: 'timeout'; error: undefined }>((resolve) => {
+        setTimeout(() => resolve({ status: 'timeout', error: undefined }), 2_000)
+      }),
+    ])
+    if (outcome.status === 'timeout') {
+      serviceServer.closeAllConnections()
+      assert.fail('the aborted request should settle without waiting for the service timeout')
+    }
+    assert.equal(outcome.status, 'rejected')
+    assert.match(String(outcome.error), /client disconnected/)
+
+    let upstreamAborted = await Promise.race([
+      aborted.promise.then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1_000)),
+    ])
+    assert.equal(upstreamAborted, true, 'the upstream HTTP request must be aborted')
   })
 
   it('renders a service failure without falling back to the database', async () => {

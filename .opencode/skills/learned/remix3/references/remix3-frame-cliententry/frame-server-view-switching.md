@@ -170,9 +170,10 @@ streaming, dropdowns/modals that do not change the URL, or latency-free switches
 A brand-new record in a Remix 3 frame editor has no id, so the common
 "flush on unload" trick cannot work:
 
-- `flushOnUnload` (a `beforeunload` handler using `fetch(..., { keepalive: true })`)
-  bails out immediately when there's no id — there is nothing to PUT to
-  (`lists-client.tsx:1124: if (loadedListId === null) return`).
+- `flushWithKeepalive` (the `beforeunload`/`reloadStart` best-effort handler using
+  `fetch(..., { keepalive: true })`) bails out immediately when there's no id —
+  there is nothing to PUT to (`lists-client.tsx:1782: if (loadedListId === null) return`,
+  re-checked 2026-12-15).
 - Relying on `beforeunload`'s confirm dialog to stop navigation is unreliable for
   Remix 3 `<Frame>` navigations: clicking a `NavLink target={frameTarget}`
   navigates the inner frame, and browsers generally suppress the "leave site?"

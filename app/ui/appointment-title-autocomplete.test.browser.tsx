@@ -89,6 +89,33 @@ describe('AppointmentTitleAutocomplete', () => {
     assert.equal(input().readOnly, false)
   })
 
+  it('adopts a new server defaultValue when a frame reload refreshes props', async () => {
+    let result = mount('Erster Titel')
+    await result.act(() => {})
+
+    // A frame reload keeps the clientEntry instance alive and passes fresh
+    // server props. An uncontrolled autocomplete.Context ignores the new
+    // defaultValue and overwrites the fresh input with its stale value
+    // (guide 06 §"Name and reload frames").
+    result.root.render(
+      <form>
+        <label for="title">Titel</label>
+        <AppointmentTitleAutocomplete
+          id="title"
+          name="title"
+          suggestions={SUGGESTIONS}
+          defaultValue="Zweiter Titel"
+          placeholder="Titel eingeben..."
+          required
+        />
+        <button type="submit">Speichern</button>
+      </form>,
+    )
+    await result.act(() => {})
+
+    assert.equal(input().value, 'Zweiter Titel')
+  })
+
   it('opens on click and filters the provided suggestions as the user types', async () => {
     let result = mount()
     await result.act(() => {})

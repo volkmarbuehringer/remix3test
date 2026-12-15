@@ -27,7 +27,7 @@ Must stay eager:
 
 ## Proving a Named Frame Before Deferring It
 
-`createFrame` registers `name` with the runtime's named-frame registry before `hydrateInitial()` can defer the load (`frame.ts:381` in the installed `@remix-run/component`, source `8c0f8106`), so `handle.frames.get(name)` resolves while the frame is still pending. Two guards keep that honest:
+`createFrame` registers `name` with the runtime's named-frame registry before `hydrateInitial()` can defer the load (`frame.ts:381` createFrame, `:461` `init.registry.register` in the installed `@remix-run/component`, source `8c0f8106`), so `handle.frames.get(name)` resolves while the frame is still pending. Two guards keep that honest:
 
 - `app/ui/frame-fallback.test.browser.tsx` covers both fallback states. A hidden lazy frame makes zero requests and offers no retry (a deferred slot is not a stalled one); a visible lazy frame starts loading, shows the retry once it stays pending, and the click reloads the *named* frame (`/deferred`, not the containing `/`) before the response replaces the fallback.
 - The chatlog e2e reloads the document with a remembered selection. `restoreSelection()` runs from the entry's `queueTask` before the lazy frame has loaded and still resolves the handle to reopen the transcript — the app-level check of the same ordering.

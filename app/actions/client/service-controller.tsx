@@ -34,7 +34,17 @@ import { ServiceClientPage } from './service-page.tsx'
 
 const PAGE_SIZE = 15
 
-type ClientsServiceRenderContext = Pick<AppContext, 'render' | 'session' | 'url'>
+type ClientsServiceRenderContext = Pick<AppContext, 'render' | 'session' | 'url' | 'request'>
+
+/** Forward the frame/document request abort signal to every upstream service call. */
+function serviceCallOptions(context: Pick<AppContext, 'request'>) {
+  return { signal: context.request.signal }
+}
+
+/** A caller disconnect is cancellation, not a service failure to report. */
+function rethrowIfRequestAborted(context: Pick<AppContext, 'request'>, error: unknown): void {
+  if (context.request.signal.aborted) throw error
+}
 
 interface RenderOverrides {
   state: ServiceClientListState
@@ -95,18 +105,21 @@ async function renderClientsServicePage(
       : context.url.searchParams.get('creating') === 'true'
 
   try {
-    let data = await listClients({
-      page: state.page,
-      pageSize: PAGE_SIZE,
-      sort: state.sort,
-      order: state.order,
-      filter: state.filter,
-      status: state.status,
-    })
+    let data = await listClients(
+      {
+        page: state.page,
+        pageSize: PAGE_SIZE,
+        sort: state.sort,
+        order: state.order,
+        filter: state.filter,
+        status: state.status,
+      },
+      serviceCallOptions(context),
+    )
     let editRow: ServiceClient | null = null
     if (editingId !== null && editingId !== undefined) {
       try {
-        editRow = await getClient(editingId)
+        editRow = await getClient(editingId, serviceCallOptions(context))
       } catch (error) {
         if (!(error instanceof ClientsServiceError) || error.status !== 404) throw error
       }
@@ -144,6 +157,7 @@ async function renderClientsServicePage(
       },
     )
   } catch (error) {
+    rethrowIfRequestAborted(context, error)
     return renderServiceUnavailable(context, state, error)
   }
 }
@@ -194,8 +208,9 @@ export default createController(routes.admin.clientsService, {
 
       let current: ServiceClient
       try {
-        current = await getClient(id)
+        current = await getClient(id, serviceCallOptions(context))
       } catch (error) {
+        rethrowIfRequestAborted(context, error)
         flashError(context.session, serviceFailureMessage(error))
         return redirect(serviceClientsHref(state), 303)
       }
@@ -220,8 +235,9 @@ export default createController(routes.admin.clientsService, {
       }
 
       try {
-        await updateClient(id, input)
+        await updateClient(id, input, serviceCallOptions(context))
       } catch (error) {
+        rethrowIfRequestAborted(context, error)
         if (error instanceof ClientsServiceError && error.status === 404) {
           flashError(context.session, 'Kunde nicht gefunden.')
           return redirect(serviceClientsHref(state), 303)
@@ -249,8 +265,9 @@ export default createController(routes.admin.clientsService, {
       }
 
       try {
-        await deleteClient(id)
+        await deleteClient(id, serviceCallOptions(context))
       } catch (error) {
+        rethrowIfRequestAborted(context, error)
         flashError(context.session, serviceFailureMessage(error))
         return redirect(serviceClientsHref(state), 303)
       }
@@ -277,8 +294,9 @@ export default createController(routes.admin.clientsService, {
 
       let current: ServiceClient
       try {
-        current = await getClient(id)
+        current = await getClient(id, serviceCallOptions(context))
       } catch (error) {
+        rethrowIfRequestAborted(context, error)
         flashError(context.session, serviceFailureMessage(error))
         return redirect(serviceClientsHref(state), 303)
       }
@@ -286,14 +304,19 @@ export default createController(routes.admin.clientsService, {
       let newStatus = desiredStatus ?? (current.status === 'Active' ? 'Inactive' : 'Active')
       if (current.status !== newStatus) {
         try {
-          await updateClient(id, {
-            name: current.name,
-            email: current.email,
-            role: current.role,
-            status: newStatus,
-            registered: current.registered,
-          })
+          await updateClient(
+            id,
+            {
+              name: current.name,
+              email: current.email,
+              role: current.role,
+              status: newStatus,
+              registered: current.registered,
+            },
+            serviceCallOptions(context),
+          )
         } catch (error) {
+          rethrowIfRequestAborted(context, error)
           flashError(context.session, serviceFailureMessage(error))
           return redirect(serviceClientsHref(state), 303)
         }
@@ -339,8 +362,9 @@ export default createController(routes.admin.clientsService, {
 
       let created: ServiceClient
       try {
-        created = await createClient(input)
+        created = await createClient(input, serviceCallOptions(context))
       } catch (error) {
+        rethrowIfRequestAborted(context, error)
         return renderClientsServicePage(context, {
           state,
           creating: true,

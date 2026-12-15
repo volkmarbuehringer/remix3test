@@ -65,6 +65,16 @@ export class ClientsServiceError extends Error {
   }
 }
 
+/** Per-call cancellation hook; combines with the service's own timeout. */
+export interface ClientsServiceRequestOptions {
+  signal?: AbortSignal | undefined
+}
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (!signal?.aborted) return
+  throw signal.reason ?? new DOMException('The operation was aborted', 'AbortError')
+}
+
 function serviceBaseUrl(): string {
   return (envString('CLIENT_SERVICE_URL') ?? DEFAULT_BASE_URL).replace(/\/+$/, '')
 }
@@ -122,8 +132,15 @@ function parseClientsPage(value: unknown): ServiceClientsPage {
   }
 }
 
-async function request(path: string, init: RequestInit = {}): Promise<Response> {
+async function request(
+  path: string,
+  init: RequestInit = {},
+  options?: ClientsServiceRequestOptions,
+): Promise<Response> {
   let url = serviceBaseUrl() + path
+  let callerSignal = options?.signal
+  let timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  let signal = callerSignal ? AbortSignal.any([timeout, callerSignal]) : timeout
   let response: Response
 
   try {
@@ -133,31 +150,46 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
         Accept: 'application/json',
         ...(init.headers ?? {}),
       },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal,
     })
   } catch (error) {
+    throwIfAborted(callerSignal)
     throw new ClientsServiceError('Client service is unavailable.', 502, error)
   }
 
   if (!response.ok) {
     let detail = await response.text().catch(() => '')
+    throwIfAborted(callerSignal)
     throw new ClientsServiceError(
       detail.trim() || `Client service responded with ${response.status}.`,
       response.status,
     )
   }
 
+  throwIfAborted(callerSignal)
   return response
 }
 
-export async function listClients(options: {
-  page: number
-  pageSize: number
-  sort: ServiceClientSortField
-  order: ServiceClientSortOrder
-  filter?: string | undefined
-  status?: ServiceClientStatusFilter | undefined
-}): Promise<ServiceClientsPage> {
+async function readJson(response: Response, signal: AbortSignal | undefined): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch (error) {
+    throwIfAborted(signal)
+    throw new ClientsServiceError('Client service returned invalid JSON.', 502, error)
+  }
+}
+
+export async function listClients(
+  options: {
+    page: number
+    pageSize: number
+    sort: ServiceClientSortField
+    order: ServiceClientSortOrder
+    filter?: string | undefined
+    status?: ServiceClientStatusFilter | undefined
+  },
+  requestOptions?: ClientsServiceRequestOptions,
+): Promise<ServiceClientsPage> {
   let params = new URLSearchParams({
     page: String(options.page),
     page_size: String(options.pageSize),
@@ -167,50 +199,56 @@ export async function listClients(options: {
   if (options.filter) params.set('filter', options.filter)
   if (options.status) params.set('status', options.status)
 
-  let response = await request('/clients?' + params.toString())
-  let body: unknown
-  try {
-    body = await response.json()
-  } catch (error) {
-    throw new ClientsServiceError('Client service returned invalid JSON.', 502, error)
-  }
+  let response = await request('/clients?' + params.toString(), {}, requestOptions)
+  let body = await readJson(response, requestOptions?.signal)
   return parseClientsPage(body)
 }
 
-export async function getClient(id: number): Promise<ServiceClient> {
-  let response = await request(`/clients/${encodeURIComponent(String(id))}`)
-  let body: unknown
-  try {
-    body = await response.json()
-  } catch (error) {
-    throw new ClientsServiceError('Client service returned invalid JSON.', 502, error)
-  }
+export async function getClient(
+  id: number,
+  requestOptions?: ClientsServiceRequestOptions,
+): Promise<ServiceClient> {
+  let response = await request(`/clients/${encodeURIComponent(String(id))}`, {}, requestOptions)
+  let body = await readJson(response, requestOptions?.signal)
   return parseClient(body)
 }
 
-export async function createClient(input: ServiceClientInput): Promise<ServiceClient> {
-  let response = await request('/clients', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  })
-  let body: unknown
-  try {
-    body = await response.json()
-  } catch (error) {
-    throw new ClientsServiceError('Client service returned invalid JSON.', 502, error)
-  }
+export async function createClient(
+  input: ServiceClientInput,
+  requestOptions?: ClientsServiceRequestOptions,
+): Promise<ServiceClient> {
+  let response = await request(
+    '/clients',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    },
+    requestOptions,
+  )
+  let body = await readJson(response, requestOptions?.signal)
   return parseClient(body)
 }
 
-export async function updateClient(id: number, input: ServiceClientInput): Promise<void> {
-  await request(`/clients/${encodeURIComponent(String(id))}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  })
+export async function updateClient(
+  id: number,
+  input: ServiceClientInput,
+  requestOptions?: ClientsServiceRequestOptions,
+): Promise<void> {
+  await request(
+    `/clients/${encodeURIComponent(String(id))}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    },
+    requestOptions,
+  )
 }
 
-export async function deleteClient(id: number): Promise<void> {
-  await request(`/clients/${encodeURIComponent(String(id))}`, { method: 'DELETE' })
+export async function deleteClient(
+  id: number,
+  requestOptions?: ClientsServiceRequestOptions,
+): Promise<void> {
+  await request(`/clients/${encodeURIComponent(String(id))}`, { method: 'DELETE' }, requestOptions)
 }

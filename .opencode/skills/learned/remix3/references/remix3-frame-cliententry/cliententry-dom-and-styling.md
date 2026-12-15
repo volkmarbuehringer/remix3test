@@ -68,7 +68,7 @@ The container child-selector approach works for a **two**-button group (first = 
 
 Apply flat square styles **per button** instead. Only the first gets the left radius, only the last the right; middle buttons stay perfectly square. Mark contested borders `!important` (see the cascade pitfall below).
 
-Reference implementation: `app/ui/mixins/segmented.ts:1-80` (`segmentedButton({ isFirst, isLast })`), with the `/admin/lists` icon variant in `app/actions/lists/public/lists-styles.ts:1064-1100` (`iconActionStyle`). Mix order per button: base, then first/last/danger.
+Reference implementation: `app/ui/mixins/segmented.ts` (`segmentedButton({ isFirst, isLast })`, 44 lines, re-checked 2026-12-15), with the `/admin/lists` icon variant in `app/actions/lists/public/lists-styles.ts:1141` (`iconActionStyle`). Mix order per button: base, then first/last/danger.
 
 ### Radius pitfall (double-rounded corners)
 
@@ -125,7 +125,7 @@ The UI stays a single server-rendered table; the entry only mutates the active c
 The server-rendered table needs:
 
 1. **`data-inline-edit`** on editable cells
-2. **`data-row-id`** on each `<tr>` (see `app/actions/client/grid-page.tsx:413`)
+2. **`data-row-id`** on each `<tr>` (see `app/actions/client/grid-page.tsx:312`; re-checked 2026-12-15)
 3. **CSRF token** embedded (e.g. `<script id="grid-state" ...>` or `<meta name="csrf-token">`)
 4. **`tabindex={0}`, `role="button"`, `aria-label`** on editable cells for keyboard access
 5. **Controller** must accept `Content-Type: application/json` bodies for partial updates
@@ -153,7 +153,7 @@ Wrap the interactive element in a `clientEntry` component. Props must be seriali
 
 A `clientEntry` that registers global event listeners (e.g., theme toggle, analytics, keyboard shortcuts) must mount in the **root `<Document>` wrapper**, not `<Layout>`. Pages rendered directly through `<Document>` (standalone landing pages) never mount `<Layout>`, so the `clientEntry` never hydrates and the feature silently breaks.
 
-Mount it once in `app/ui/document.tsx:37` (`Document`), the single root wrapper every page renders — standalone pages skip `<Layout>`, so a `<Layout>` mount silently never hydrates. Remove duplicate mounts; the `clientEntry`'s `initialized` flag prevents double hydration.
+Mount it once in `app/ui/document.tsx` (`Document`, the single root wrapper every page renders — standalone pages skip `<Layout>`, so a `<Layout>` mount silently never hydrates; the shell's persistent entries mount at `:214–216`, re-checked 2026-12-15). Remove duplicate mounts; the `clientEntry`'s `initialized` flag prevents double hydration.
 
 Use when the `on` mixin compiles but the handler doesn't fire (suspect missing `clientEntry`), adding `confirm()` dialogs to admin action buttons, or mounting a global behavior `clientEntry` so it hydrates on every page (Document, not Layout).
 

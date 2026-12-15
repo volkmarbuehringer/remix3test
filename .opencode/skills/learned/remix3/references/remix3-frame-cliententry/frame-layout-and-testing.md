@@ -12,6 +12,8 @@ Frame layout wiring and how to verify frame-rendered output. Read this when the 
 
 For the navigation/forms contract, see `frame-navigation.md`. For the entry lifecycle, see `cliententry-lifecycle.md`.
 
+**Re-validated:** 2026-12-15 at pin `v0.0.20261215-main-8c0f8106` (chapter 06 byte-identical md5 `c52b8f8b82413e447a0bee62c65286cf` across all retained installs; app drift: `AppointmentTitleAutocomplete` uncontrolled `defaultValue` fixed below).
+
 ## Frame Target Registration & Content-Only Panels
 
 **Context:** Moving admin agent routes under `/admin` with a sidebar, embedding a nested "panel" frame that loads other admin pages. Two symptoms appeared in sequence: a duplicate MainNav navbar in the panel, then a duplicate sidebar.
@@ -217,15 +219,20 @@ The `restoreFilterValue` client-side approach still applies when a value must *p
 
 Use when server-rendered form inputs with `defaultValue` inside a Frame don't show the expected value after navigation, filter/search inputs are empty after a Frame reload even though the URL has the correct query parameter, or the frame content updates but `<input>` elements keep their old values.
 
-### `@remix-run/ui/autocomplete` inside a frame-reloaded live-search form (validated 2026-12-14)
+### `@remix-run/ui/autocomplete` inside frame-reloaded content (audited 2026-12-15)
 
-**Context:** A `FilterAutocomplete` client entry can survive an in-place frame
-reload while receiving a new `handle.props.defaultValue` (for example after
-selecting a suggestion or clearing the sidebar search). `autocomplete.Context`
+**Context:** Any `@remix-run/ui/autocomplete` provider mounted inside a
+frame-reloaded region can survive an in-place reload while receiving a new
+`handle.props.defaultValue`. `FilterAutocomplete` hits this after selecting a
+suggestion or clearing the sidebar search; `AppointmentTitleAutocomplete` hits
+it when the admin appointment form or `/appointments/new` step 2 re-renders a
+different server title (2026-12-15 §06 audit). `autocomplete.Context`
 initializes its uncontrolled value once, so it ignores later `defaultValue`
 changes and its render task calls `setInputDomValue(getValue())` with the stale
 selection — overwriting the fresh server-rendered input even though the frame
-HTML contains `value=""`.
+HTML contains `value=""`/the new `value` attribute.
+
+**Fix — keep the provider controlled and resync from server props:**
 
 **Fix — keep the provider controlled and resync from server props:**
 
@@ -268,7 +275,9 @@ return () => {
 - Escape belongs to an open popup. In the debounced keydown handler, skip the clear when `event.defaultPrevented || input.getAttribute('aria-expanded') === 'true'` and cancel the pending timer. With `aria-expanded="false"` and no prevented event, retain clear-and-submit.
 - Keep client-entry props serializable: pass `suggestions: string[]`, and if the sidebar needs a distinct input style add only scalar props such as `id` and `variant: 'grid' | 'sidebar'`; never pass mixins or callbacks across the boundary.
 
-**Test contract:** Assert SSR client-entry props with `/"suggestions":\[[^\]]*"<value>"/`; in `.ts` server tests use `createElement(Component, props)` with `renderToString` (JSX only in `.tsx`). Browser tests use fake timers to prove selection submits once despite the debounce and that Escape with an open popup neither clears nor submits. E2E counts requests with `request.headers()['x-remix-frame'] === 'true'` plus pathname/filter equality, waits `data-filter-autosubmit-ready="true"` before typing and again after a swap, and queries `document` for the portaled `[role="option"]` elements.
+**Second app seam (fixed 2026-12-15):** `app/ui/appointment-title-autocomplete.browser.tsx` used the uncontrolled form (`defaultValue={defaultValue}`) added 2026-12-14; the admin appointment form's row key hid the edit-row switch, but a validation/reload with fresh server props kept the old title. It now uses the same controlled `value` + `lastDefaultValue` resync pattern, and `app/ui/appointment-title-autocomplete.test.browser.tsx` §"adopts a new server defaultValue when a frame reload refreshes props" re-renders the live entry with a new value. Check every new `autocomplete.Context` in a frame for server-prop `defaultValue` changes, not only live-search wrappers.
+
+**Test contract:** Assert SSR client-entry props with `/"suggestions":\[[^\]]*"<value>"/`; in `.ts` server tests use `createElement(Component, props)` with `renderToString` (JSX only in `.tsx`). Browser tests use fake timers to prove selection submits once despite the debounce and that Escape with an open popup neither clears nor submits; for frame-reloaded props, re-render the live test root (or reload a frame) with a different `defaultValue` and assert the input adopts it. E2E counts requests with `request.headers()['x-remix-frame'] === 'true'` plus pathname/filter equality, waits `data-filter-autosubmit-ready="true"` before typing and again after a swap, and queries `document` for the portaled `[role="option"]` elements.
 
 ## Verifying Frame-Rendered HTML in Tests
 
@@ -355,7 +364,7 @@ await page
 
 See `app/actions/appointments-new/appointments-new-frame-nav.test.e2e.ts`. The same reasoning applies to any "wait for URL, then click" sequence in a frame test.
 
-**Validated:** 2026-10-04 and re-checked 2026-12-10 against preview release `v0.0.20261210-main-d0a8767a` / source `d0a8767a`: `hydrateContainer` is at `src/runtime/frame.ts:1789`, its nested `visit(container.childNodes, parent)` hydration pass at `:1798` (frames and client entries are found in one pass since #12403), and `scheduleHydrationMarker(...)` at `:1834` (definition `:1910`). `app/actions/appointments-new/appointments-new-frame-nav.test.e2e.ts` passes in Chromium and Firefox.
+**Validated:** 2026-10-04; re-checked 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106`: `hydrateContainer` is at `src/runtime/frame.ts:1789`, its nested `visit(container.childNodes, parent)` call at `:1798` (function declaration `:1838`; frames and client entries are found in one pass since #12403), and `scheduleHydrationMarker(...)` at `:1834` (definition `:1910`). `app/actions/appointments-new/appointments-new-frame-nav.test.e2e.ts` passes in Chromium and Firefox.
 
 ## Frame-shell page duplicates the top-level Layout's breadcrumb
 
