@@ -250,7 +250,7 @@ Google-Fonts CDN embedding has been ruled unlawful in Germany.
    import { staticFiles } from 'remix/middleware/static'
 
    return createMiddleware(
-     skipAssetsLogger(),
+     requestLogger(),
      securityHeaders(),                       // first: static responses still get hardening headers
      csp({ policy: contentSecurityPolicy, … }), // vendor nonce/policy owner
      compression(),                           // wrap static responses, not the other way round

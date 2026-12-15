@@ -79,7 +79,7 @@ export function renderServerError(): Response {
 }
 
 /**
- * `onError` for `createRequestListener`.
+ * `onError` for the Node boundary (`serve()`/`createRequestListener`).
  *
  * Malformed request targets/authorities are client errors: answer 400 without
  * logging them (the vendor would do the same without an `onError`). Everything
@@ -97,9 +97,9 @@ export function handleServerError(error: unknown): Response {
  * server entrypoints: it stamps the trusted, TCP-derived client IP and lets
  * the request propagate.
  *
- * Error handling is left to the caller — the Node entry wires this into
- * `createRequestListener`'s `onError` (which also suppresses abort errors),
- * while the Bun entry catches the async rejection itself.
+ * Error handling is left to the caller — the Node entry wires `onError` into
+ * `serve()` (which wraps `createRequestListener` and also suppresses abort
+ * errors), while the Bun entry catches the async rejection itself.
  *
  * The caller supplies `clientIp` from its own socket API so the value can
  * never be spoofed via request headers (see `app/utils/request-ip.ts`).

@@ -3,7 +3,7 @@ import { describe, it } from 'remix/test'
 import type { RequestContext } from 'remix/router'
 
 import { router } from '../test-router.ts'
-import { getRequestId, requestId } from './request-id.ts'
+import { RequestId, requestId } from './request-id.ts'
 
 const BASE = 'https://remix.run'
 
@@ -43,20 +43,19 @@ describe('request id middleware', () => {
     assert.notEqual(a.headers.get('X-Request-Id'), b.headers.get('X-Request-Id'))
   })
 
-  it('maps the id to the request object for log correlation', async () => {
+  it('stores the id on the request context for downstream readers', async () => {
     let request = new Request(`${BASE}/anything`)
+    let values = new Map<object, unknown>()
     let context = {
       request,
       url: new URL(request.url),
-      set() {},
+      set(key: object, value: unknown) {
+        values.set(key, value)
+      },
     } as unknown as RequestContext
-    let seen: string | undefined
 
-    await requestId()(context, async () => {
-      seen = getRequestId(request)
-      return new Response('ok')
-    })
+    await requestId()(context, async () => new Response('ok'))
 
-    assert.ok(seen, 'the request→id map is populated for the logger')
+    assert.match(String(values.get(RequestId)), /^[0-9a-f-]{36}$/)
   })
 })

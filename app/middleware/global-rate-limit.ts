@@ -5,6 +5,7 @@ import { html } from 'remix/html-template'
 
 import { createRateLimiter } from '../utils/rate-limiter.ts'
 import { connectionIp } from '../utils/request-ip.ts'
+import { isFastResponse } from '../utils/fast-response.ts'
 import { isTest } from '../config.ts'
 
 /**
@@ -122,8 +123,18 @@ export function globalRateLimit(options?: {
     limiter.set(ip)
 
     let response = await next()
-    let headers = new Headers(response.headers)
     let s = limiter.state(ip)
+    // FastResponse is the Node direct-write wrapper (PDF/metrics). Rebuilding
+    // it here would materialize the body; stamp its headers in place instead.
+    if (isFastResponse(response)) {
+      if (s) {
+        response.headers.set('Ratelimit-Limit', String(maxPerWindow))
+        response.headers.set('Ratelimit-Remaining', String(s.remaining))
+        response.headers.set('Ratelimit-Reset', String(s.reset))
+      }
+      return response
+    }
+    let headers = new Headers(response.headers)
     if (s) {
       headers.set('Ratelimit-Limit', String(maxPerWindow))
       headers.set('Ratelimit-Remaining', String(s.remaining))

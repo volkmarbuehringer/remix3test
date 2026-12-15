@@ -6,8 +6,9 @@ import { isFastResponse } from '../utils/fast-response.ts'
 
 /**
  * Per-request correlation id. Read it with `context.get(RequestId)` or the
- * `context.requestId` property; `getRequestId(request)` is available to code
- * that only has the request (the logger, error hooks).
+ * `context.requestId` property. The value lives on the request context rather
+ * than a Request-keyed map so middleware that replaces `context.request` (for
+ * example `requestTimeout()`) keeps the same id downstream.
  */
 export const RequestId = createContextKey<string>()
 
@@ -19,16 +20,9 @@ export const RequestId = createContextKey<string>()
  */
 const VALID_REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/
 
-const requestIds = new WeakMap<Request, string>()
-
-export function getRequestId(request: Request): string | undefined {
-  return requestIds.get(request)
-}
-
 /**
- * Stamp every request with an id: expose it on the context, add
- * `X-Request-Id` to the response, and keep the request→id map for the logger
- * and error hooks.
+ * Stamp every request with an id: expose it on the context and add
+ * `X-Request-Id` to the response.
  */
 export function requestId(): Middleware<{
   key: typeof RequestId
@@ -39,7 +33,6 @@ export function requestId(): Middleware<{
     let incoming = context.request.headers.get('X-Request-Id')?.trim() ?? ''
     let id = VALID_REQUEST_ID.test(incoming) ? incoming : randomUUID()
 
-    requestIds.set(context.request, id)
     context.set(RequestId, id, { property: 'requestId' })
 
     let response = await next()

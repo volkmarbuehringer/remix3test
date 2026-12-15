@@ -2,8 +2,10 @@ import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 import { createRouter, type RequestContext } from 'remix/router'
 import { csp } from 'remix/middleware/csp'
+import { FastResponse } from 'remix/node-fetch-server'
 
 import { globalRateLimit } from './global-rate-limit.ts'
+import { fastResponse } from '../utils/fast-response.ts'
 import { contentSecurityPolicy } from './security-headers.ts'
 
 // `globalRateLimit()` defaults to `skip: isTest`, so the wired router never
@@ -96,6 +98,19 @@ describe('globalRateLimit middleware', () => {
       body.includes(`<style nonce="${nonce}">`),
       'the inline <style> must carry the request nonce',
     )
+  })
+
+  it('keeps a FastResponse direct-write wrapper and stamps its headers in place', async () => {
+    let limiter = globalRateLimit({ maxPerWindow: 2, windowMs: 60_000, skip: false })
+
+    let response = await limiter(createContext('/metrics'), () =>
+      Promise.resolve(fastResponse('metrics', { headers: { 'Content-Type': 'text/plain' } })),
+    )
+
+    assert.ok(response instanceof FastResponse, 'the direct-write wrapper must not materialize')
+    assert.equal(response.headers.get('Ratelimit-Limit'), '2')
+    assert.equal(response.headers.get('Ratelimit-Remaining'), '1')
+    assert.equal(await response.text(), 'metrics')
   })
 
   it('does not throttle or count /assets/ requests', async () => {

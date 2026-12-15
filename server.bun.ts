@@ -14,6 +14,7 @@ import { createServerHandler, renderServerError } from './app/utils/server-handl
 import { configuredPublicOrigin } from './app/utils/public-origin.ts'
 import { multiInstanceWarning } from './app/utils/multi-instance.ts'
 import { setPendingRequestsSource } from './app/utils/metrics.ts'
+import { startSessionMaintenance, stopSessionMaintenance } from './app/middleware/session.ts'
 
 await initializeAppDatabase()
 if (!isTest) {
@@ -21,6 +22,7 @@ if (!isTest) {
   // workers start.
   await mastra.startWorkers()
 }
+startSessionMaintenance()
 
 const REQUIRED_ENV = ['SESSION_SECRET', 'DATABASE_URL'] as const
 for (let key of REQUIRED_ENV) {
@@ -114,6 +116,7 @@ async function shutdown(reason: string) {
   }
   shuttingDown = true
   console.log(`[shutdown] ${reason}: draining connections`)
+  stopSessionMaintenance()
 
   let timer = setTimeout(() => {
     console.warn('[shutdown] drain timed out; closing remaining connections')

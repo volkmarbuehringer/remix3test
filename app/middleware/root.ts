@@ -36,7 +36,7 @@ import { mailer } from './mailer.ts'
 import { frameRedirects } from './frame-redirect.ts'
 import { viewportClass } from './viewport-class.ts'
 import { adminAreaBoundary } from './admin-area.ts'
-import { getRequestId, requestId } from './request-id.ts'
+import { RequestId, requestId } from './request-id.ts'
 import { isFastResponse } from '../utils/fast-response.ts'
 import { getAuthState } from '../utils/context.ts'
 import { connectionIp, sourceIp } from '../utils/request-ip.ts'
@@ -68,7 +68,7 @@ export function requestLogger(): Middleware<{
     let method = context.request.method
     let path = context.url.pathname
     let isAsset = path.startsWith('/assets/')
-    let currentRequestId = getRequestId(context.request)
+    let currentRequestId = context.get(RequestId)
 
     let log: LoggerFunction = (message) => {
       // App code (CSP reports, webhooks, …) logs structured JSON through

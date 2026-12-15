@@ -3,13 +3,16 @@ import * as assert from 'remix/assert'
 import type { RequestContext } from 'remix/router'
 import { Logger } from 'remix/middleware/logger'
 
+import { RequestId } from './request-id.ts'
 import { requestLogger } from './root.ts'
 
 function context(url: string): RequestContext {
   let log = console.log
+  let values = new Map<object, unknown>([[RequestId, 'test-request-id']])
   return {
-    get: () => log,
-    set(_key: object, value: unknown, opts?: { property?: string }) {
+    get: (key: object) => (key === Logger ? log : values.get(key)),
+    set(key: object, value: unknown, opts?: { property?: string }) {
+      values.set(key, value)
       if (opts?.property === 'logger') {
         log = value as typeof console.log
       }

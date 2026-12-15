@@ -2,7 +2,7 @@ import { Logger } from 'remix/middleware/logger'
 import type { Middleware } from 'remix/router'
 
 import { logEvent } from '../utils/log-event.ts'
-import { getRequestId } from './request-id.ts'
+import { RequestId } from './request-id.ts'
 
 function isApiPath(pathname: string): boolean {
   return pathname === '/api' || pathname.startsWith('/api/')
@@ -35,7 +35,7 @@ export function apiJsonErrors(): Middleware {
         error: error instanceof Error ? error.message : String(error),
       })
 
-      let requestId = getRequestId(context.request)
+      let requestId = context.get(RequestId)
       return Response.json(
         {
           error: 'Internal Server Error',
