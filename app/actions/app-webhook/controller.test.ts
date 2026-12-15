@@ -14,9 +14,16 @@ const BASE = 'https://remix.run'
 let authToken: string
 let cleanupIds: string[] = []
 
+function restoreEnv(key: string, value: string | undefined) {
+  if (value === undefined) delete process.env[key]
+  else process.env[key] = value
+}
+
 describe('App-Webhook controller', () => {
   let hermesServer: ReturnType<typeof createServer>
   let hermesHits = 0
+  let previousCallbackUrl: string | undefined
+  let previousHermesUrl: string | undefined
 
   before(async () => {
     await initializeAppDatabase()
@@ -32,6 +39,8 @@ describe('App-Webhook controller', () => {
     )
     authToken = rawToken
 
+    previousCallbackUrl = process.env.WEBHOOK_CALLBACK_URL
+    previousHermesUrl = process.env.HERMES_URL
     process.env.WEBHOOK_CALLBACK_URL = 'http://127.0.0.1:44100/callback'
 
     await new Promise<void>((resolve) => {
@@ -57,7 +66,8 @@ describe('App-Webhook controller', () => {
     }
     cleanupIds = []
     await pool.query(`DELETE FROM api_tokens WHERE token_hash = $1`, [hashToken(authToken)])
-    delete process.env.WEBHOOK_CALLBACK_URL
+    restoreEnv('WEBHOOK_CALLBACK_URL', previousCallbackUrl)
+    restoreEnv('HERMES_URL', previousHermesUrl)
   })
 
   it('inserts payload, returns id + callbackUrl + payload, and forwards to hermes', async () => {

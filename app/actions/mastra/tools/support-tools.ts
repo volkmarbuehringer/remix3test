@@ -15,6 +15,7 @@ import { generatePdfBuffer } from '../../../utils/pdf-utils.ts'
 import type { TDocumentDefinitions } from 'pdfmake/interfaces.js'
 import { int8, likePattern, queryRow, queryRows } from '../../../data/rows.ts'
 import { parseIsoDateUtc } from '../../../utils/date-utils.ts'
+import { parseId } from '../../../utils/ids.ts'
 
 // ── Raw-read wire schemas ────────────────────────────────────────────
 // node-postgres returns BIGINT (int8) columns as strings, so every epoch
@@ -128,11 +129,11 @@ export const supportTools = {
       })
       .describe('Lookup user result'),
     execute: async ({ query }) => {
-      let isNumeric = /^\d+$/.test(query)
+      let targetId = /^\d+$/.test(query) ? parseId(query) : undefined
       let user = await queryRow(
         db,
-        isNumeric
-          ? sql`SELECT id, email, name, role, email_verified, disabled_at, created_at FROM users WHERE id = ${Number(query)} OR email = ${query} LIMIT 1`
+        targetId !== undefined && targetId > 0
+          ? sql`SELECT id, email, name, role, email_verified, disabled_at, created_at FROM users WHERE id = ${targetId} OR email = ${query} LIMIT 1`
           : sql`SELECT id, email, name, role, email_verified, disabled_at, created_at FROM users WHERE email = ${query} LIMIT 1`,
         userWire,
       )
@@ -364,11 +365,11 @@ export const supportTools = {
       })
       .describe('Look up resource result'),
     execute: async ({ query }) => {
-      let isNumeric = /^\d+$/.test(query)
+      let targetId = /^\d+$/.test(query) ? parseId(query) : undefined
       let r = await queryRow(
         db,
-        isNumeric
-          ? sql`SELECT id, name, description, created_at, updated_at FROM resources WHERE id = ${Number(query)} OR name = ${query} LIMIT 1`
+        targetId !== undefined && targetId > 0
+          ? sql`SELECT id, name, description, created_at, updated_at FROM resources WHERE id = ${targetId} OR name = ${query} LIMIT 1`
           : sql`SELECT id, name, description, created_at, updated_at FROM resources WHERE name = ${query} LIMIT 1`,
         resourceWire,
       )

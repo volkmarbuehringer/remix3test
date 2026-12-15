@@ -8,7 +8,7 @@ export const OFFERING_FORM_KEYS = ['resource_id', 'day', 'start_min', 'end_min']
 
 export const offeringSaveSchema = f.object({
   resource_id: f.field(
-    coerce.number().refine((n) => n > 0 && Number.isFinite(n), 'ist erforderlich.'),
+    coerce.number().refine((n) => Number.isSafeInteger(n) && n > 0, 'ist erforderlich.'),
   ),
   // Round-trip parse, not a shape-only regex: non-calendar dates like
   // 2026-02-31 would otherwise roll over to another day and be saved there.

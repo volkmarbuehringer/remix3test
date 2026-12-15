@@ -29,6 +29,7 @@ interface CapturedRequest {
 }
 
 let serviceServer: ReturnType<typeof createServer>
+let previousServiceUrl: string | undefined
 let authCookie: string | null
 let csrfToken: string | null
 let clients: StubClient[] = []
@@ -201,6 +202,7 @@ describe('Service-backed client lab controller', () => {
     csrfToken = result?.csrfToken ?? null
     assert.ok(authCookie, 'login should set a session cookie for tests')
 
+    previousServiceUrl = process.env.CLIENT_SERVICE_URL
     await new Promise<void>((resolve) => {
       serviceServer = createServer(routeServiceRequest)
       serviceServer.listen(0, '127.0.0.1', () => {
@@ -212,7 +214,8 @@ describe('Service-backed client lab controller', () => {
   })
 
   after(async () => {
-    delete process.env.CLIENT_SERVICE_URL
+    if (previousServiceUrl === undefined) delete process.env.CLIENT_SERVICE_URL
+    else process.env.CLIENT_SERVICE_URL = previousServiceUrl
     await new Promise<void>((resolve, reject) => {
       serviceServer.close((error) => (error ? reject(error) : resolve()))
     })

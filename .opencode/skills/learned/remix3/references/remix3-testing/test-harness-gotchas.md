@@ -3,7 +3,7 @@
 **Source:** consolidated from `remix3-playwright-sse-networkidle-hang`, `chromium-window-location-reload-unforgeable`, `select-change-events`, `static-element-waitfor-content-not-existence`, `mock-http-external-service-dynamic-port`, `playwright-capture-swallowed-exception-stack`, `remix-test-coverage-flag-forwarding`, `home-nav-hydration-e2e-flake`
 
 **Extracted:** 2026-06-23 … 2026-12-12
-**Revalidated:** 2026-11-25 against preview release `v0.0.20261125-main-24311e52` / source `24311e52` (added the unref'd `AbortSignal.timeout()` worker-exit gotcha); previously 2026-11-13 at `v0.20261113.33720-main-5af14d52` / source `5af14d52` (`@remix-run/test` 1.1.0 adds `t.waitFor()` and property/accessor mocking; `mockImplementationOnce(impl, onCall?)` still indexes by absolute call number).
+**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (guide chapter 13 md5 `8af36435…`; `t.mock`/`t.waitFor` API re-checked against `node_modules/remix/src/test/README.md`; WebKit workflow is manual-only after the nightly was disabled); previously 2026-11-25 at `24311e52` (unref'd `AbortSignal.timeout()` worker-exit gotcha) and 2026-11-13 at `5af14d52` (`@remix-run/test` 1.1.0 adds `t.waitFor()` and property/accessor mocking; `mockImplementationOnce(impl, onCall?)` still indexes by absolute call number).
 **Context:** Cross-cutting failures in this app's `remix test` browser/e2e suites. For Remix-specific wiring see `test-suite-isolation.md` and `browser-test-authoring.md`.
 
 ## `networkidle` never settles on SSE pages
@@ -316,7 +316,7 @@ The same npm argument placement explains why `npm test -- <glob>` only filters t
 
 `test:coverage` is also the heaviest run in the repo (~23 min at `--concurrency 2`). On a loaded dev
 machine the vendor's hardcoded 90s browser-progress timeout can fire during the Firefox browser
-phase with `(0/59 files completed)`; that is a harness timeout, not a test failure (run
+phase with `(0/N files completed)`; that is a harness timeout, not a test failure (run
 `npm run test:browser` standalone to confirm). Rerun on a quiet machine/CI. Browser-test coverage is
 collected only for Chromium (`coverageEnabled = e2e.coverage && browserType() === 'chromium'`), so a
 Firefox browser-phase timeout does not skew the report, but it still makes the command exit 1.
@@ -325,7 +325,8 @@ Firefox browser-phase timeout does not skew the report, but it still makes the c
 
 Safari-engine coverage is opt-in: `PLAYWRIGHT_WEBKIT=1` defines the `webkit` project in
 `playwright.config.ts`, and `npm run test:webkit` runs the browser and e2e suites with
-`--project webkit`; `.github/workflows/webkit.yml` runs the same nightly/manual. The
+`--project webkit`; `.github/workflows/webkit.yml` runs the same on manual dispatch only (the
+nightly schedule was disabled after its runner never started a test file). The
 `--project` flag overrides the `remix.json` project allowlist, so an opt-in run does not
 require changing the default project list.
 

@@ -8,7 +8,7 @@ import { requireAuth } from '../../middleware/auth.ts'
 import { routes } from '../../routes.ts'
 import { getCurrentUser } from '../../utils/context.ts'
 import { trimmedText } from '../../utils/schema-utils.ts'
-import { parseOffsetParam } from '../../utils/query-params.ts'
+import { parseLimitParam, parseOffsetParam } from '../../utils/query-params.ts'
 import { listItemSchema } from './list-input.ts'
 import {
   getListById,
@@ -125,7 +125,7 @@ export default createController(routes.lists, {
       let user = getCurrentUser()
       let listUserId = user.role === 'admin' ? undefined : user.id
       let offset = parseOffsetParam(context.url.searchParams.get('offset'))
-      let limit = Math.max(1, Math.min(Number(context.url.searchParams.get('limit')) || 100, 100))
+      let limit = parseLimitParam(context.url.searchParams.get('limit'), 100, 100)
       let filter = context.url.searchParams.get('filter')?.trim() || undefined
 
       let result = await getListSummaries(context.db, { offset, limit, filter }, listUserId)
@@ -172,8 +172,8 @@ export default createController(routes.lists, {
           ...new Set(
             idsRaw
               .split(',')
-              .map(Number)
-              .filter((n) => Number.isFinite(n) && n >= 1),
+              .map((part) => parseId(part))
+              .filter((id): id is number => id !== undefined && id >= 1),
           ),
         ].slice(0, 100)
         let entries = await getListSummariesByIds(context.db, ids, listUserId)
@@ -227,8 +227,8 @@ export default createController(routes.lists, {
       }
 
       if (loadParam) {
-        let listId = Number(loadParam)
-        if (Number.isFinite(listId)) {
+        let listId = parseId(loadParam)
+        if (listId !== undefined && listId > 0) {
           let row = await getListById(context.db, listId, listUserId)
           if (row) {
             activeItem = `list:${listId}` as ListsNavItem

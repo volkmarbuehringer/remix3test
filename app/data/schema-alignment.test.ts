@@ -11,6 +11,7 @@ import {
   clients,
   lists,
   messages,
+  notifications,
   offeringConfigs,
   resources,
   users,
@@ -33,6 +34,7 @@ const tables = [
   appointofferings,
   offeringConfigs,
   apiTokens,
+  notifications,
 ]
 
 interface ColumnRow {

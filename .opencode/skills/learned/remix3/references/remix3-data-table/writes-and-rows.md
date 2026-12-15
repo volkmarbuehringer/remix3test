@@ -65,12 +65,12 @@ In `patchList`, `returning: '*'` removes the trailing `findOne`, but the `If-Mat
 ## Partial Writes vs Table Hooks (`beforeWrite` → `validate`)
 
 **Extracted:** 2026-10-31  
-**Revalidated:** 2026-11-11 against preview release `v0.20261113.33720-main-5af14d52` / source `5af14d52` (`@remix-run/data-table` 1.0.0; `src/lib/database/write-lifecycle.ts:278-318`).  
+**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`@remix-run/data-table` 1.1.0; `src/lib/database/write-lifecycle.ts:271-340`).  
 **Context:** A `table()` definition combines a `beforeWrite` normalizer with a `validate` hook, and callers issue partial updates (`db.update`, PATCH/PUT bodies). Extracted while reviewing guide ch. 8 against `app/data/schema.ts` (`appointments`, `appointofferings`).
 
 ### Problem
 
-`validate` does not receive the caller's payload. The driver runs `beforeWrite`, re-normalizes its returned `{ value }`, and only then calls `validate` with that normalized payload (`@remix-run/data-table` at preview release `v0.0.20261215-main-8c0f8106`, `src/lib/database/write-lifecycle.ts:278-318`; vendor README: `Write order is beforeWrite -> validate ...` and `Write payloads are partial objects`). Hooks are synchronous and cannot read the stored row, so a partial payload is all `validate` sees.
+`validate` does not receive the caller's payload. The driver runs `beforeWrite`, re-normalizes its returned `{ value }`, and only then calls `validate` with that normalized payload (`@remix-run/data-table` at preview release `v0.0.20261215-main-8c0f8106`, `src/lib/database/write-lifecycle.ts:271-340`; vendor README: `Write order is beforeWrite -> validate ...` and `Write payloads are partial objects`). Hooks are synchronous and cannot read the stored row, so a partial payload is all `validate` sees.
 
 Three failure modes:
 
@@ -102,10 +102,48 @@ In `app/data/schema.ts` (`appointofferings`), gate `resource_id`/`day`/`during` 
 
 If a rule must hold for every write regardless of partiality, put it in SQL (CHECK/exclusion) — a synchronous hook cannot see the stored row.
 
+## `afterRead` Hooks Must Guard Projection Rows
+
+**Extracted:** 2026-12-15 (guide ch. 8 re-audit at pin `8c0f8106`)  
+**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (vendor README `node_modules/remix/src/data-table/README.md:319`: "`afterRead` receives the current read shape, which may be partial/projection rows; guard field access accordingly").
+
+### Problem
+
+`afterRead` runs for every loaded row, including rows projected by
+`db.query(table).select('id', 'title')`. The app's `lists.afterRead` and
+`offeringConfigs.afterRead` normalized JSONB columns by assigning them
+unconditionally (`next.list = toListItems(next.list)`, `next.rules = {}`), so a
+projection that omitted the JSON column came back with a fabricated `list: []`
+or `rules: {}` key. The vendor README example guards with `if (!('amount' in
+value)) return { value }`.
+
+### Solution
+
+- Wrap JSON normalization in a presence check before touching the field:
+
+```ts
+afterRead({ value }) {
+  let next = decodeInt8Fields(value, 'created_at', 'updated_at')
+  if ('list' in next) {
+    // unwrap legacy JSONB text and normalize elements
+    next.list = toListItems(next.list)
+  }
+  return { value: next }
+}
+```
+
+- `decodeInt8Fields` is already projection-safe: it only rewrites fields whose
+  value is a string and never adds missing keys. `appointments` /
+  `appointofferings` `afterRead` only assign `during` when
+  `formatDuringRange` returns a defined value, so they are safe too.
+- Regression: `app/data/schema.test.ts` §"afterRead leaves projected rows
+  without the JSON column untouched" (runs inside a rolled-back transaction and
+  asserts the projected row has only the selected keys).
+
 ## Narrow Unknown Columns at One Row Adapter
 
 **Extracted:** 2026-09-04  
-**Revalidated:** 2026-11-11 against preview release `v0.20261113.33720-main-5af14d52` / source `5af14d52` (`@remix-run/data-table` 1.0.0).
+**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`@remix-run/data-table` 1.1.0).
 
 ### Problem
 
@@ -171,6 +209,7 @@ Adjacent gotchas this fixes in the same stroke:
 - A one-sided update of a paired invariant (`start`/`end`, `min`/`max`, `from`/`to`) throws `DataTableConstraintError` from `beforeWrite` or returns a 500.
 - Adding required-field checks to a table whose rows are also partially updated (`db.update`, `updateMany`, PATCH handlers).
 - Reviewing a data-table write path for validation completeness.
+- A `.select(...)` projection comes back with a fabricated JSON column/default from an `afterRead` hook.
 - `db.findMany` / `db.findOne` / `db.create(returnRow)` results won't assign to a concrete UI/props row type without `as unknown as`.
 - Two hand-written row interfaces describe the same entity (data layer vs UI layer) and drift.
 - You want a single, checked boundary where remix/data-table's `unknown` json/bigint columns are narrowed, instead of casts scattered across call sites.

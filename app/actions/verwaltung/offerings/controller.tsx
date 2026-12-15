@@ -28,6 +28,7 @@ import {
 import { getAdminIdentity } from '../../../utils/context.ts'
 
 import { AdminOfferingsPage } from '../../../ui/admin-offerings-page.tsx'
+import { resources } from '../../../data/schema.ts'
 import { getConfig, upsertConfig, generateWeek } from '../../../data/offering-configs.ts'
 import type { OfferingConfig } from '../../../data/offering-configs.ts'
 import { getPageSize, getPageSizeOverride, PAGE_SIZE_KEYS } from '../../../utils/get-page-size.ts'
@@ -264,15 +265,24 @@ type OfferingFormError =
  * the same messages. The exclusion-constraint check can only run after the
  * write — both actions catch it and surface {@link OFFERING_OVERLAP_ERROR}.
  */
-function validateOfferingForm(
+async function validateOfferingForm(
+  db: Database,
   formData: FormData,
-): { ok: true; value: ValidatedOffering } | { ok: false; error: OfferingFormError } {
+): Promise<{ ok: true; value: ValidatedOffering } | { ok: false; error: OfferingFormError }> {
   let result = s.parseSafe(offeringSaveSchema, formData)
   if (!result.success) {
     return { ok: false, error: { fieldErrors: issuesToFieldErrors(result.issues) } }
   }
 
   let { resource_id, day, start_min, end_min } = result.value
+
+  let resource = await db.findOne(resources, { where: { id: resource_id } })
+  if (!resource) {
+    return {
+      ok: false,
+      error: { fieldErrors: { resource_id: 'Ressource nicht gefunden.' } },
+    }
+  }
 
   if (end_min <= start_min) {
     return {
@@ -372,7 +382,7 @@ export default createController(routes.verwaltung.offerings, {
       let formValues = readFormFieldValues(OFFERING_FORM_KEYS, formData)
       let gridValues = gridStateFromFormData(formData)
 
-      let validated = validateOfferingForm(formData)
+      let validated = await validateOfferingForm(context.db, formData)
       if (!validated.ok) {
         let data = await loadOfferingPageData(context, {
           creating: true,
@@ -439,7 +449,7 @@ export default createController(routes.verwaltung.offerings, {
       let formValues = readFormFieldValues(OFFERING_FORM_KEYS, formData)
       let gridValues = gridStateFromFormData(formData)
 
-      let validated = validateOfferingForm(formData)
+      let validated = await validateOfferingForm(context.db, formData)
       if (!validated.ok) {
         let data = await loadOfferingPageData(context, {
           editRow: existing,
@@ -538,7 +548,10 @@ export default createController(routes.verwaltung.offerings, {
       let result = s.parseSafe(
         f.object({
           resource_id: f.field(
-            s.string().refine((v) => /^\d+$/.test(v), 'Ressource ist erforderlich.'),
+            s.string().refine((v) => {
+              let id = parseId(v)
+              return id !== undefined && id > 0
+            }, 'Ressource ist erforderlich.'),
           ),
         }),
         formData,
@@ -560,7 +573,7 @@ export default createController(routes.verwaltung.offerings, {
         return renderOfferingsPage(context, data, { status: 400 })
       }
 
-      let resourceId = parseInt(result.value.resource_id, 10)
+      let resourceId = parseId(result.value.resource_id)!
 
       let rules: Record<string, [number, number]> = {}
       let invalidDayKey: string | undefined

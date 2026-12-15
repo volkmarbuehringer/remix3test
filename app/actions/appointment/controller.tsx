@@ -46,20 +46,26 @@ const appointmentCreateLimiter = createRateLimiter({ windowMs: RATE_LIMIT_MS, pe
 const appointmentUpdateLimiter = createRateLimiter({ windowMs: RATE_LIMIT_MS, perUser: true })
 const appointmentDeleteLimiter = createRateLimiter({ windowMs: RATE_LIMIT_MS, perUser: true })
 
+const wholeNumber = s
+  .number()
+  .refine((value) => Number.isSafeInteger(value), 'Expected a whole number.')
+const minuteOfDay = wholeNumber.pipe(min(0), max(MINUTES_IN_DAY))
+const positiveResourceId = wholeNumber.refine((value) => value > 0, 'Invalid resource ID.')
+
 const appointmentCreateSchema = s.object({
   title: trimmedText().pipe(minLength(1), maxLength(80)),
-  date: s.number(),
-  start_min: s.number().pipe(min(0), max(MINUTES_IN_DAY)),
-  end_min: s.number().pipe(min(0), max(MINUTES_IN_DAY)),
-  resource_id: s.number(),
+  date: wholeNumber,
+  start_min: minuteOfDay,
+  end_min: minuteOfDay,
+  resource_id: positiveResourceId,
 })
 
 const appointmentUpdateSchema = s.object({
   title: s.optional(trimmedText().pipe(minLength(1), maxLength(80))),
-  date: s.optional(s.number()),
-  start_min: s.optional(s.number().pipe(min(0), max(MINUTES_IN_DAY))),
-  end_min: s.optional(s.number().pipe(min(0), max(MINUTES_IN_DAY))),
-  resource_id: s.optional(s.number()),
+  date: s.optional(wholeNumber),
+  start_min: s.optional(minuteOfDay),
+  end_min: s.optional(minuteOfDay),
+  resource_id: s.optional(positiveResourceId),
 })
 
 function getMondayOfWeek(year: number, week: number): number {
@@ -131,23 +137,23 @@ export const appointment = createController(routes.appointment, {
       let weekParam = context.url.searchParams.get('week')
       let resourceIdParam = context.url.searchParams.get('resource_id')
 
-      let parsedYear = yearParam ? parseInt(yearParam, 10) : NaN
-      let parsedWeek = weekParam ? parseInt(weekParam, 10) : NaN
-      let parsedResourceId = resourceIdParam ? parseInt(resourceIdParam, 10) : NaN
+      let parsedYear = parseId(yearParam)
+      let parsedWeek = parseId(weekParam)
+      let parsedResourceId = parseId(resourceIdParam)
 
-      let selectedYear = Number.isNaN(parsedYear) ? clampYear(current.year) : clampYear(parsedYear)
-      let selectedWeek = Number.isNaN(parsedWeek)
-        ? clampWeek(current.week)
-        : clampWeek(parsedWeek, selectedYear)
+      let selectedYear = parsedYear === undefined ? clampYear(current.year) : clampYear(parsedYear)
+      let selectedWeek =
+        parsedWeek === undefined ? clampWeek(current.week) : clampWeek(parsedWeek, selectedYear)
 
       let mondayMs = getMondayOfWeek(selectedYear, selectedWeek)
       let nextMondayMs = mondayMs + 7 * 86_400_000
       let days = weekDates(mondayMs)
 
       let allResources = await listResources(context.db)
-      let selectedResourceId = Number.isNaN(parsedResourceId)
-        ? (allResources[0]?.id ?? 0)
-        : parsedResourceId
+      let selectedResourceId =
+        parsedResourceId !== undefined && parsedResourceId > 0
+          ? parsedResourceId
+          : (allResources[0]?.id ?? 0)
       let appts = await listAppointmentsByWeek(
         context.db,
         mondayMs,
@@ -212,17 +218,33 @@ export const appointment = createController(routes.appointment, {
       }
 
       if (typeof body.typeId === 'number') {
-        if (typeof body.date !== 'number' || typeof body.start_min !== 'number') {
+        let typeId = body.typeId
+        let date = body.date
+        let startMin = body.start_min
+        let resourceId = body.resource_id
+        if (typeof date !== 'number' || typeof startMin !== 'number') {
           return context.json(
             { error: 'date and start_min are required with typeId.' },
             { status: 400 },
           )
         }
-        if (typeof body.resource_id !== 'number') {
+        if (typeof resourceId !== 'number') {
           return context.json({ error: 'resource_id is required.' }, { status: 400 })
         }
+        if (
+          !Number.isSafeInteger(typeId) ||
+          typeId < 1 ||
+          !Number.isSafeInteger(date) ||
+          !Number.isSafeInteger(startMin) ||
+          startMin < 0 ||
+          startMin > MINUTES_IN_DAY - 15 ||
+          !Number.isSafeInteger(resourceId) ||
+          resourceId < 1
+        ) {
+          return context.json({ error: 'Invalid booking parameters.' }, { status: 400 })
+        }
 
-        if (isDateInPast(body.date)) {
+        if (isDateInPast(date)) {
           return context.json(
             {
               error: 'Termine in der Vergangenheit können nicht erstellt oder bearbeitet werden.',
@@ -231,13 +253,7 @@ export const appointment = createController(routes.appointment, {
           )
         }
 
-        let bookable = await isSlotBookable(
-          context.db,
-          body.date,
-          body.resource_id,
-          body.start_min,
-          body.start_min + 15,
-        )
+        let bookable = await isSlotBookable(context.db, date, resourceId, startMin, startMin + 15)
         if (!bookable) {
           return context.json({ error: 'Slot is not bookable.' }, { status: 403 })
         }
@@ -245,12 +261,12 @@ export const appointment = createController(routes.appointment, {
         let now = Date.now()
         try {
           let id = await createAppointmentFromType(context.db, {
-            date: body.date,
-            startMin: body.start_min,
+            date,
+            startMin,
             now,
-            typeId: body.typeId,
+            typeId,
             userId,
-            resourceId: body.resource_id,
+            resourceId,
           })
 
           if (!id) {

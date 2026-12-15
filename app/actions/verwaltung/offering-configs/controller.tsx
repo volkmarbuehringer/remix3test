@@ -363,8 +363,8 @@ async function validateOfferingConfig(
 
   let parsed = result.value
 
-  let resourceId = Number(parsed.resource_id)
-  if (!resourceId || !Number.isFinite(resourceId)) {
+  let resourceId = parseId(parsed.resource_id)
+  if (resourceId === undefined || resourceId < 1) {
     let message = 'Ressource ist erforderlich'
     return {
       ok: false,

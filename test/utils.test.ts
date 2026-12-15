@@ -1,3 +1,6 @@
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+
 import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 
@@ -133,5 +136,31 @@ describe('createCsrfSession', () => {
         'should mention missing CSRF token',
       )
     }
+  })
+})
+
+describe('test discovery hygiene', () => {
+  let PROBE_FILE_PATTERN = /\.test(?:\.browser|\.e2e)?\.tsx?$/
+
+  function findProbeFiles(directory: string): string[] {
+    if (!fs.existsSync(directory)) return []
+    return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+      let fullPath = path.join(directory, entry.name)
+      if (entry.isDirectory()) return findProbeFiles(fullPath)
+      return PROBE_FILE_PATTERN.test(entry.name) ? [fullPath] : []
+    })
+  }
+
+  it('leaves no throwaway test files under tmp/', () => {
+    // `remix.json` intentionally does not exclude `tmp/**` so explicit
+    // chapter-audit probes (`remix test tmp/<probe>.test.ts`) run. The default
+    // discovery globs therefore pick up any leftover probe in the full suite;
+    // delete probes after use instead of letting them join the committed run.
+    let probes = findProbeFiles(path.resolve(import.meta.dirname, '..', 'tmp'))
+    assert.deepEqual(
+      probes,
+      [],
+      `throwaway test probes under tmp/ must be deleted: ${probes.join(', ')}`,
+    )
   })
 })

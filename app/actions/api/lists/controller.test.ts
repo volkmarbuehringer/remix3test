@@ -75,6 +75,15 @@ describe('API Lists controller', () => {
     assert.ok(body.data.length <= 2, 'should respect limit')
   })
 
+  it('GET /api/lists ignores fractional or unsafe limits instead of 500ing', async () => {
+    for (let limit of ['1.5', '1e30', '-1']) {
+      let response = await router.fetch(`${API_URL}?limit=${limit}`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+      })
+      assert.equal(response.status, 200, `limit=${limit} must parse instead of 500ing`)
+    }
+  })
+
   // -----------------------------------------------------------------------
   // POST /api/lists — create
   // -----------------------------------------------------------------------

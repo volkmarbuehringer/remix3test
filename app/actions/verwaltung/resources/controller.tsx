@@ -180,7 +180,7 @@ const resourceSaveSchema = f.object({
   ),
   description: f.field(
     s
-      .defaulted(s.string(), '')
+      .defaulted(trimmedText(), '')
       .refine((v) => v.length >= 8, 'Beschreibung muss mindestens 8 Zeichen lang sein'),
   ),
   capabilities: f.field(s.defaulted(s.string(), '').pipe(maxLength(10000))),

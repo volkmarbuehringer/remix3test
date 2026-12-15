@@ -297,21 +297,24 @@ export const lists = table({
   },
   afterRead({ value }) {
     let next = decodeInt8Fields(value, 'created_at', 'updated_at', 'user_id')
-    // Legacy and hand-serialized rows store the array as JSONB text; a repeated
-    // pre-serialization nests one layer deeper, so unwrap until it is a value.
-    while (typeof next.list === 'string') {
-      try {
-        next.list = JSON.parse(next.list)
-      } catch (error) {
-        log.error('lists.list contained invalid JSON; returning [] for list', next.id, error)
-        next.list = []
-        break
+    // `select(...)` projections may omit `list`; leave them untouched.
+    if ('list' in next) {
+      // Legacy and hand-serialized rows store the array as JSONB text; a repeated
+      // pre-serialization nests one layer deeper, so unwrap until it is a value.
+      while (typeof next.list === 'string') {
+        try {
+          next.list = JSON.parse(next.list)
+        } catch (error) {
+          log.error('lists.list contained invalid JSON; returning [] for list', next.id, error)
+          next.list = []
+          break
+        }
       }
+      // The column is user data: a non-object element is dropped and shape drift
+      // (an object/scalar instead of an array) renders as empty instead of
+      // reaching a caller that iterates it. Shared with lists.ts parseRow.
+      next.list = toListItems(next.list)
     }
-    // The column is user data: a non-object element is dropped and shape drift
-    // (an object/scalar instead of an array) renders as empty instead of
-    // reaching a caller that iterates it. Shared with lists.ts parseRow.
-    next.list = toListItems(next.list)
     return { value: next }
   },
 })
@@ -500,25 +503,28 @@ export const offeringConfigs = table({
   },
   afterRead({ value }) {
     let next = decodeInt8Fields(value, 'created_at', 'updated_at', 'resource_id')
-    // Same nested-unwrap rule as `lists.list`: the rules object may have been
-    // hand-serialized before 3.3.0, possibly more than once.
-    while (typeof next.rules === 'string') {
-      try {
-        next.rules = JSON.parse(next.rules)
-      } catch (error) {
-        log.error(
-          'offering_configs.rules contained invalid JSON; returning {} for config',
-          next.id,
-          error,
-        )
-        next.rules = {}
-        break
+    // `select(...)` projections may omit `rules`; leave them untouched.
+    if ('rules' in next) {
+      // Same nested-unwrap rule as `lists.list`: the rules object may have been
+      // hand-serialized before 3.3.0, possibly more than once.
+      while (typeof next.rules === 'string') {
+        try {
+          next.rules = JSON.parse(next.rules)
+        } catch (error) {
+          log.error(
+            'offering_configs.rules contained invalid JSON; returning {} for config',
+            next.id,
+            error,
+          )
+          next.rules = {}
+          break
+        }
       }
-    }
-    // Rules are a day->range record; a scalar, array, or JSON null from another
-    // writer degrades to {} like the invalid-text case above.
-    if (next.rules == null || typeof next.rules !== 'object' || Array.isArray(next.rules)) {
-      next.rules = {}
+      // Rules are a day->range record; a scalar, array, or JSON null from another
+      // writer degrades to {} like the invalid-text case above.
+      if (next.rules == null || typeof next.rules !== 'object' || Array.isArray(next.rules)) {
+        next.rules = {}
+      }
     }
     return { value: next }
   },
@@ -560,7 +566,7 @@ export const apiTokens = table({
  * raw SQL does not run `beforeWrite`/`afterRead` (guide ch. 8 §"Compose
  * queries and load relations"). Keep the wire decoding there.
  */
-const notifications = table({
+export const notifications = table({
   name: 'notifications',
   primaryKey: ['id'],
   columns: {

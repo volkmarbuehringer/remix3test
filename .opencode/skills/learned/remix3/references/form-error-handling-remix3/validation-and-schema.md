@@ -135,9 +135,33 @@ email: f.field(s.defaulted(trimmedText(), '').pipe(email()))
   characters). Trim email before `email()` so `" user@example.com "` is accepted
   and normalized the same way the table hook normalizes it.
 - Covered in this app: admin user name/email, register name/email, login email,
-  resource name, admin list title, client name/email, appointment title, and
-  lists/api-list title/description. Regression: `app/input-validation.test.ts`.
+  resource name and description (description fixed 2026-12-15: an 8-space value
+  passed `length >= 8` and was saved as `''` after the controller trim), admin
+  list title, client name/email, appointment title, and lists/api-list
+  title/description. Regression: `app/input-validation.test.ts`.
 
+
+### Whole-Number IDs in Form and JSON Schemas
+
+`coerce.number()` accepts any finite number (`1.5`, `1e30`) and `s.number()` does
+the same, so a refine of `n > 0 && Number.isFinite(n)` still lets fractional or
+unsafe integers reach int4/bigint SQL (`invalid input syntax for type integer`).
+The offering, admin-appointment, wizard, and customer JSON appointment schemas
+therefore require `Number.isSafeInteger(n) && n > 0` for `resource_id`/`user_id`
+and `Number.isSafeInteger(v)` for epoch-ms `date` / JSON minute fields.
+
+- `coerce.number()` returns a JS number, but the database parameter is still an
+  int4/bigint; `Number.isFinite` is not a whole-number check.
+- Raw-SQL writers bypass `table()` hooks and SQL type casts still reject
+  fractional values; the schema is the first boundary.
+- A valid integer that references a missing row is still an unhandled FK 500 on
+  raw-SQL inserts. Check existence before writing (`/verwaltung/offerings`,
+  `/verwaltung/appointments`, `/appointments/new` step 2) and return a 400
+  `fieldErrors`/`formError` instead.
+- Query-string equivalents (`?limit=1.5`, `?ids=1e30`, `?load=1.5`,
+  `?week_start=abc`) are covered in `remix3-data-table/queries.md` §"Pagination
+  bounds"; regressions: `app/input-validation.test.ts` (fractional/missing
+  form and JSON ids, whitespace resource description).
 
 ### `coerce.number()` Empty-Select Pitfall
 
@@ -327,14 +351,14 @@ In a multi-step wizard, POST has no query params, so `context.url.searchParams` 
 ## `s.defaulted` Returns Its Default Without Running the Wrapped Schema
 
 **Discovered:** 2026-10-17 — agent-events prompt schema (`85a552c` fix for review on `154acc3`)
-**Revalidated:** 2026-11-11 against preview release `v0.20261113.33720-main-5af14d52` / source `5af14d52` (`@remix-run/data-schema` 1.0.0; `defaulted` at `src/lib/schema.ts:667`).
+**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`@remix-run/data-schema` 1.0.0; `defaulted` still at `src/lib/schema.ts:666`, default fast path `:671-678`).
 
 ## Vendor fact (version-pinned)
 
 `@remix-run/data-schema` at preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (the current install):
 
 - `src/lib/schema.ts:666` — `export function defaulted<input, output>(...)`
-- `src/lib/schema.ts:671-685` — when the input is `undefined`, `defaulted` resolves the
+- `src/lib/schema.ts:671-678` — when the input is `undefined`, `defaulted` resolves the
   default and returns `{ value: resolved }` **immediately, without invoking the wrapped
   schema's `~run`**. Validations (`.refine`, `.check`, `.transform` chains, etc.) built
   into the wrapped schema never execute for the default path.

@@ -8,7 +8,7 @@ import { renderVerwaltungPage } from '../../../ui/verwaltung-layout.tsx'
 import { routes } from '../../../routes.ts'
 import { parseSort } from '../../../utils/sort-params.ts'
 import { parseId } from '../../../utils/ids.ts'
-import { parseOffsetParam } from '../../../utils/query-params.ts'
+import { parseIntegerParam, parseOffsetParam } from '../../../utils/query-params.ts'
 import { getPageSize, getPageSizeOverride, PAGE_SIZE_KEYS } from '../../../utils/get-page-size.ts'
 import type { PageSizeKey } from '../../../utils/get-page-size.ts'
 import { monthNameDE } from '../../../utils/date-utils.ts'
@@ -79,11 +79,15 @@ function parseReport1Query(
   >,
 ): Report1Query {
   let now = new Date()
+  let parsedYear = parseIntegerParam(context.url.searchParams.get('year'))
   let year =
-    overrides?.year ?? (Number(context.url.searchParams.get('year')) || now.getUTCFullYear())
+    overrides?.year ??
+    (parsedYear !== undefined && parsedYear > 0 ? parsedYear : now.getUTCFullYear())
   year = Math.max(2000, Math.min(2100, year))
+  let parsedMonth = parseIntegerParam(context.url.searchParams.get('month'))
   let month =
-    overrides?.month ?? (Number(context.url.searchParams.get('month')) || now.getUTCMonth() + 1)
+    overrides?.month ??
+    (parsedMonth !== undefined && parsedMonth > 0 ? parsedMonth : now.getUTCMonth() + 1)
   month = Math.max(1, Math.min(12, month))
   let selectedUserId = overrides?.selectedUserId
   if (selectedUserId === undefined) {

@@ -42,6 +42,19 @@ describe('untrusted grid inputs', () => {
     })
   }
 
+  function jsonRequest(method: string, path: string, body: unknown): Promise<Response> {
+    return router.fetch(BASE + path, {
+      method,
+      headers: {
+        Cookie: adminCookie,
+        'Content-Type': 'application/json',
+        Origin: BASE,
+        'X-Csrf-Token': csrfToken,
+      },
+      body: JSON.stringify(body),
+    })
+  }
+
   it('renders every grid with an out-of-range offset instead of 500ing', async () => {
     let paths = [
       routes.admin.clients.index.href(),
@@ -187,5 +200,157 @@ describe('untrusted grid inputs', () => {
 
     let destroy = await formPost(routes.admin.uploads.destroyMany.href(), { ids: '1.5' })
     assert.equal(destroy.status, 303, 'a no-op bulk delete still redirects')
+  })
+
+  it('ignores fractional or unsafe list query values instead of 500ing', async () => {
+    for (let path of [
+      '/lists?ids=1.5,1e30',
+      '/lists?load=1.5',
+      '/lists?load=1e30',
+      '/lists/targets?limit=1.5',
+    ]) {
+      let response = await get(path)
+      assert.equal(response.status, 200, `${path} must render, not 500`)
+    }
+  })
+
+  it('ignores invalid wizard and appointment resource query values', async () => {
+    for (let path of [
+      '/appointments/new?creating=true&step=2&resource_id=999999999999999999999&week_start=abc',
+      '/appointments/new?creating=true&step=2&resource_id=1&week_start=999999999999999999999',
+      '/appointment?resource_id=999999999999999999999',
+    ]) {
+      let response = await get(path)
+      assert.equal(response.status, 200, `${path} must render, not 500`)
+    }
+  })
+
+  it('rejects fractional or missing ids on form mutations instead of 500ing', async () => {
+    let dayMs = Date.UTC(2099, 0, 1)
+    let date = new Date(dayMs).toISOString().slice(0, 10)
+    let offeringFields = { day: date, start_min: '480', end_min: '540' }
+
+    let fractionalOffering = await formPost(routes.verwaltung.offerings.index.href(), {
+      ...offeringFields,
+      resource_id: '1.5',
+    })
+    assert.equal(fractionalOffering.status, 400, 'a fractional resource id is a 400')
+
+    let missingOffering = await formPost(routes.verwaltung.offerings.index.href(), {
+      ...offeringFields,
+      resource_id: '999999',
+    })
+    assert.equal(missingOffering.status, 400, 'a missing resource is a 400, not a FK 500')
+
+    let missingUser = await formPost(routes.verwaltung.appointments.index.href(), {
+      resource_id: '1',
+      user_id: '999999',
+      title: 'Probe',
+      date,
+      start_min: '480',
+      end_min: '540',
+    })
+    assert.equal(missingUser.status, 400, 'a missing user is a 400, not a FK 500')
+
+    let fractionalAppointment = await formPost(routes.verwaltung.appointments.index.href(), {
+      resource_id: '1.5',
+      user_id: '1',
+      title: 'Probe',
+      date,
+      start_min: '480',
+      end_min: '540',
+    })
+    assert.equal(fractionalAppointment.status, 400, 'a fractional id is a 400')
+
+    let fractionalConfig = await formPost(routes.verwaltung.offeringConfigs.index.href(), {
+      resource_id: '1.5',
+      monday_enabled: '1',
+      monday_start: '480',
+      monday_end: '600',
+    })
+    assert.equal(fractionalConfig.status, 400, 'a fractional config resource id is a 400')
+
+    let hugeConfig = await formPost('/verwaltung/offerings/config', {
+      resource_id: '999999999999999999999',
+      monday_enabled: '1',
+      monday_start: '480',
+      monday_end: '600',
+    })
+    assert.equal(hugeConfig.status, 400, 'an unsafe config resource id is a 400')
+
+    let fractionalWizard = await formPost(routes.appointmentsNew.index.href(), {
+      step: '2',
+      resource_id: '1.5',
+      title: 'Probe',
+      day_start: `${dayMs}:480`,
+    })
+    assert.equal(fractionalWizard.status, 400, 'a fractional wizard resource id is a 400')
+
+    let hugeDay = await formPost(routes.appointmentsNew.index.href(), {
+      step: '2',
+      resource_id: '1',
+      title: 'Probe',
+      day_start: '999999999999999999999:480',
+    })
+    assert.equal(hugeDay.status, 400, 'an out-of-range wizard day is a 400, not a RangeError')
+
+    let missingWizardResource = await formPost(routes.appointmentsNew.index.href(), {
+      step: '2',
+      resource_id: '999999',
+      title: 'Probe',
+      day_start: `${dayMs}:480`,
+    })
+    assert.equal(
+      missingWizardResource.status,
+      400,
+      'a missing wizard resource is a 400, not a FK 500',
+    )
+  })
+
+  it('rejects fractional or missing ids in JSON appointment mutations', async () => {
+    let dayMs = Date.UTC(2099, 0, 1)
+    let fractionResource = await jsonRequest('POST', '/appointment', {
+      title: 'Probe',
+      date: dayMs,
+      start_min: 480,
+      end_min: 540,
+      resource_id: 1.5,
+    })
+    assert.equal(fractionResource.status, 400, 'a fractional JSON resource id is a 400')
+
+    let fractionalDate = await jsonRequest('POST', '/appointment', {
+      title: 'Probe',
+      date: dayMs + 0.5,
+      start_min: 480,
+      end_min: 540,
+      resource_id: 1,
+    })
+    assert.equal(fractionalDate.status, 400, 'a fractional JSON date is a 400')
+
+    let fractionalMinute = await jsonRequest('POST', '/appointment', {
+      title: 'Probe',
+      date: dayMs,
+      start_min: 480.5,
+      end_min: 540,
+      resource_id: 1,
+    })
+    assert.equal(fractionalMinute.status, 400, 'a fractional JSON start_min is a 400')
+
+    let fractionalTypeId = await jsonRequest('POST', '/appointment', {
+      typeId: 1.5,
+      date: dayMs,
+      start_min: 480,
+      resource_id: 1,
+    })
+    assert.equal(fractionalTypeId.status, 400, 'a fractional JSON typeId is a 400')
+  })
+
+  it('rejects a whitespace-only resource description before trimming', async () => {
+    let response = await formPost(routes.verwaltung.resources.index.href(), {
+      name: 'Valid Resource',
+      description: '        ',
+      capabilities: '',
+    })
+    assert.equal(response.status, 400, 'a whitespace description must not be saved as empty')
   })
 })

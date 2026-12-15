@@ -4,13 +4,19 @@ import { sql } from 'remix/data-table'
 import { z } from 'zod/v4'
 import { queryRow, queryRows } from '../../../data/rows.ts'
 import { INTENTS } from '../intents.ts'
+import { parseId } from '../../../utils/ids.ts'
+
+function parseTargetId(query: string): number | undefined {
+  let targetId = parseId(query)
+  return targetId !== undefined && targetId > 0 ? targetId : undefined
+}
 
 async function resolveTargetUser(
   query: string,
 ): Promise<{ targetUserId: number } | { error: string }> {
   try {
-    let targetId = Number(query)
-    if (!Number.isNaN(targetId) && Number.isInteger(targetId) && targetId > 0) {
+    let targetId = parseTargetId(query)
+    if (targetId !== undefined) {
       let result = await db.exec(sql`SELECT id FROM users WHERE id = ${targetId}`)
       if ((result.rows ?? [])[0]) return { targetUserId: targetId }
       return { error: `User with ID ${targetId} not found` }
@@ -34,8 +40,8 @@ async function resolveTargetUser(
 
 async function resolveResource(query: string): Promise<{ resourceId: number } | { error: string }> {
   try {
-    let targetId = Number(query)
-    if (!Number.isNaN(targetId) && Number.isInteger(targetId) && targetId > 0) {
+    let targetId = parseTargetId(query)
+    if (targetId !== undefined) {
       let result = await db.exec(sql`SELECT id FROM resources WHERE id = ${targetId}`)
       if ((result.rows ?? [])[0]) return { resourceId: targetId }
       return { error: `Resource with ID ${targetId} not found` }
@@ -78,8 +84,8 @@ const ACTIONABLE_INTS: Set<string> = new Set([
 ])
 
 function resolveTargetByPattern(query: string): Record<string, unknown> {
-  let targetId = Number(query)
-  if (!Number.isNaN(targetId) && Number.isInteger(targetId) && targetId > 0) {
+  let targetId = parseTargetId(query)
+  if (targetId !== undefined) {
     return { targetUserId: targetId, targetQuery: query }
   }
   if (query.includes('@')) {

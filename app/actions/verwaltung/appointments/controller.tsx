@@ -16,6 +16,7 @@ import * as s from 'remix/data-schema'
 import { createRateLimiter } from '../../../utils/rate-limiter.ts'
 import { envPositiveNumber } from '../../../config.ts'
 import { appointmentChannel } from '../../../utils/appointments-sse.ts'
+import { resources, users } from '../../../data/schema.ts'
 import { appointmentSaveSchema, APPOINTMENT_FORM_KEYS } from '../../../utils/appointment-schema.ts'
 import { issuesToFieldErrors, readFormFieldValues } from '../../../utils/schema-utils.ts'
 import { parseSort } from '../../../utils/sort-params.ts'
@@ -406,6 +407,29 @@ export default createController(routes.verwaltung.appointments, {
         return renderAppointmentsPage(context, data, { status: 400 })
       }
 
+      let [targetUser, targetResource] = await Promise.all([
+        context.db.findOne(users, { where: { id: user_id } }),
+        context.db.findOne(resources, { where: { id: resource_id } }),
+      ])
+      if (!targetUser) {
+        let data = await loadAppointmentPageData(context, {
+          creating: true,
+          formValues,
+          fieldErrors: { user_id: 'Benutzer nicht gefunden.' },
+          ...gridStateOverrides(gridValues),
+        })
+        return renderAppointmentsPage(context, data, { status: 400 })
+      }
+      if (!targetResource) {
+        let data = await loadAppointmentPageData(context, {
+          creating: true,
+          formValues,
+          fieldErrors: { resource_id: 'Ressource nicht gefunden.' },
+          ...gridStateOverrides(gridValues),
+        })
+        return renderAppointmentsPage(context, data, { status: 400 })
+      }
+
       let trimmedTitle = title.trim()
       let dayMs = new Date(date + 'T00:00:00Z').getTime()
 
@@ -558,6 +582,29 @@ export default createController(routes.verwaltung.appointments, {
           formValues,
           formError: 'muss nach der Startzeit liegen.',
           fieldErrors: { end_min: 'muss nach der Startzeit liegen.' },
+          ...gridStateOverrides(gridValues),
+        })
+        return renderAppointmentsPage(context, data, { status: 400 })
+      }
+
+      let [targetUser, targetResource] = await Promise.all([
+        context.db.findOne(users, { where: { id: user_id } }),
+        context.db.findOne(resources, { where: { id: resource_id } }),
+      ])
+      if (!targetUser) {
+        let data = await loadAppointmentPageData(context, {
+          editRow: existing,
+          formValues,
+          fieldErrors: { user_id: 'Benutzer nicht gefunden.' },
+          ...gridStateOverrides(gridValues),
+        })
+        return renderAppointmentsPage(context, data, { status: 400 })
+      }
+      if (!targetResource) {
+        let data = await loadAppointmentPageData(context, {
+          editRow: existing,
+          formValues,
+          fieldErrors: { resource_id: 'Ressource nicht gefunden.' },
           ...gridStateOverrides(gridValues),
         })
         return renderAppointmentsPage(context, data, { status: 400 })

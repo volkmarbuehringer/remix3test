@@ -2,7 +2,7 @@
 
 **Source:** consolidated from `ddl-migration-dedicated-client` and `data-table-migration-drift-recovery`.
 **Extracted:** 2026-07-17 … 2026-08-18
-**Revalidated:** 2026-11-19 against preview release `v0.0.20261119-main-74f06706` / source `74f06706` (`@remix-run/data-table` 1.1.0).
+**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`@remix-run/data-table` 1.1.0; runner anchors unchanged at `runner.ts:105`/`:110`/`:116-126`, `database.ts:475`).
 **Context:** DDL/migrations in a `remix/data-table` app: the runner's journal/checksums, startup drift/orphan errors, data-repair/backfill migrations and their transactional test, boot and test-time DDL races, and the config-backed pool tradeoff.
 
 ## Current app state (2026-11)
@@ -22,7 +22,7 @@ The retired `db/schema.sql` bootstrap (2026-08 – 2026-10) and the dedicated-`p
 
 The runner journals each applied migration and checksums its SQL. Two startup failures are possible:
 
-1. **Drift** — editing an applied migration's `up.sql` throws `Migration checksum drift detected for "<id>" (journal=<old>, current=<new>)` at `node_modules/.pnpm/@remix-run+data-table@*/node_modules/@remix-run/data-table/src/lib/migrations/runner.ts` (`:118-123`).
+1. **Drift** — editing an applied migration's `up.sql` throws `Migration checksum drift detected for "<id>" (journal=<old>, current=<new>)` at `node_modules/.pnpm/@remix-run+data-table@*/node_modules/@remix-run/data-table/src/lib/migrations/runner.ts` (`:116-126`).
 2. **Orphaned journal entry (worse)** — deleting the migration file does NOT fix #1: the runner throws `Applied migration "<id>_<name>" is missing from current migrations` (`runner.ts:110`) because the `data_table_migrations` row has no matching file. Forward runs hard-error on orphans; only `down` runs ignore them (`runner.ts:105`).
 
 The vendor `remix` skill already says drift is detected (`node_modules/remix/src/data-table/README.md`) and that migrations must be immutable artifacts; this reference covers what to do when it happens.

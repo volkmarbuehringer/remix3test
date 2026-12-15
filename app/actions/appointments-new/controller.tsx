@@ -20,7 +20,11 @@ import { Layout } from '../../ui/layout.tsx'
 import { AppointmentsNewPage } from '../../ui/appointments-new-page.tsx'
 import { parseSort } from '../../utils/sort-params.ts'
 import { parseId } from '../../utils/ids.ts'
-import { parseOffsetParam } from '../../utils/query-params.ts'
+import {
+  parseIntegerParam,
+  parseOffsetParam,
+  parseTimestampParam,
+} from '../../utils/query-params.ts'
 import {
   gridStateToParams,
   gridStateFromFormData,
@@ -199,7 +203,8 @@ async function loadAppointmentsNewPageData(
   let creating = overrides?.creating ?? context.url.searchParams.get('creating') === 'true'
 
   let step =
-    overrides?.step ?? (creating ? Number(context.url.searchParams.get('step')) || 1 : undefined)
+    overrides?.step ??
+    (creating ? (parseIntegerParam(context.url.searchParams.get('step')) === 2 ? 2 : 1) : undefined)
 
   // Resources are needed for step 1 selection and to surface the chosen
   // resource name/description in step 2.
@@ -233,12 +238,17 @@ async function loadAppointmentsNewPageData(
       : false
     r.blocked = !isAdmin && !isWithinHours(apptStartMs, 24) && !isWithinGracePeriod
   }
-  let wizardResourceId =
+  let rawWizardResourceId =
     overrides?.wizardResourceId ?? (context.url.searchParams.get('resource_id') || undefined)
+  let parsedWizardResourceId = parseId(rawWizardResourceId)
+  let wizardResourceId =
+    parsedWizardResourceId !== undefined && parsedWizardResourceId > 0
+      ? String(parsedWizardResourceId)
+      : undefined
   let wizardResourceName: string | undefined
   let wizardResourceDescription: string | undefined
   if (wizardResourceId) {
-    let selected = resources.find((r) => String(r.id) === String(wizardResourceId))
+    let selected = resources.find((r) => String(r.id) === wizardResourceId)
     if (selected) {
       wizardResourceName = selected.name
       wizardResourceDescription = selected.description
@@ -248,20 +258,17 @@ async function loadAppointmentsNewPageData(
     overrides?.weekStart !== undefined
       ? String(overrides.weekStart)
       : context.url.searchParams.get('week_start') || undefined
-  let weekStart = weekStartRaw
-    ? parseInt(weekStartRaw, 10)
-    : creating && step === 2
-      ? getCurrentWeekMonday()
-      : undefined
+  let parsedWeekStart = parseTimestampParam(weekStartRaw)
+  let weekStart = parsedWeekStart ?? (creating && step === 2 ? getCurrentWeekMonday() : undefined)
 
   let daysWithSlots: DayWithSlots[] | undefined
 
-  if (creating && step === 2 && wizardResourceId) {
-    let resourceIdNum = parseInt(wizardResourceId, 10)
+  if (creating && step === 2 && parsedWizardResourceId !== undefined) {
+    let resourceIdNum = parsedWizardResourceId
     let resourceExists = await checkResourceExists(context.db, resourceIdNum)
     if (resourceExists) {
       let baseWeek = weekStart!
-      let explicitlyRequestedWeek = weekStartRaw != null
+      let explicitlyRequestedWeek = parsedWeekStart !== undefined
       // When the user lands on the default (current) week it can already have
       // no bookable slots (e.g. its offerings are in the past). Auto-advance to
       // the nearest week that actually has free slots so the wizard never shows
@@ -441,13 +448,14 @@ export default createController(routes.appointmentsNew, {
         let weekStartValue = formData.get('week_start')
         let weekStartRaw =
           typeof weekStartValue === 'string' && weekStartValue ? weekStartValue : undefined
+        let weekStart = parseTimestampParam(weekStartRaw)
 
         if (!createLimiter.attempt(userId)) {
           let data = await loadAppointmentsNewPageData(context, userId, {
             creating: true,
             step: 2,
             wizardResourceId: resourceIdRaw || undefined,
-            weekStart: weekStartRaw ? parseInt(weekStartRaw, 10) : undefined,
+            weekStart,
             formValues,
             formError: 'Bitte warten Sie, bevor Sie einen weiteren Termin anlegen.',
             ...gridStateOverrides(gridValues),
@@ -461,7 +469,7 @@ export default createController(routes.appointmentsNew, {
             creating: true,
             step: 2,
             wizardResourceId: resourceIdRaw || undefined,
-            weekStart: weekStartRaw ? parseInt(weekStartRaw, 10) : undefined,
+            weekStart,
             formValues,
             fieldErrors: { day_start: 'Bitte wählen Sie eine Uhrzeit aus.' },
             ...gridStateOverrides(gridValues),
@@ -476,21 +484,25 @@ export default createController(routes.appointmentsNew, {
             creating: true,
             step: 2,
             wizardResourceId: resourceIdRaw || undefined,
-            weekStart: weekStartRaw ? parseInt(weekStartRaw, 10) : undefined,
+            weekStart,
             formValues,
             fieldErrors: { day_start: 'Ungültiges Format.' },
             ...gridStateOverrides(gridValues),
           })
           return renderAppointmentsNewPage(context, data, { status: 400 })
         }
-        let dayMs = parseInt(parts[0]!, 10)
-        let startMin = parseInt(parts[1]!, 10)
-        if (!Number.isFinite(dayMs) || !Number.isFinite(startMin)) {
+        let dayMs = parseIntegerParam(parts[0])
+        let startMin = parseIntegerParam(parts[1])
+        if (
+          dayMs === undefined ||
+          startMin === undefined ||
+          Number.isNaN(new Date(dayMs).getTime())
+        ) {
           let data = await loadAppointmentsNewPageData(context, userId, {
             creating: true,
             step: 2,
             wizardResourceId: resourceIdRaw || undefined,
-            weekStart: weekStartRaw ? parseInt(weekStartRaw, 10) : undefined,
+            weekStart,
             formValues,
             fieldErrors: { day_start: 'Ungültiges Format.' },
             ...gridStateOverrides(gridValues),
@@ -515,7 +527,7 @@ export default createController(routes.appointmentsNew, {
             creating: true,
             step: 2,
             wizardResourceId: resourceIdRaw || undefined,
-            weekStart: weekStartRaw ? parseInt(weekStartRaw, 10) : undefined,
+            weekStart,
             formValues,
             fieldErrors,
             ...gridStateOverrides(gridValues),
@@ -524,6 +536,18 @@ export default createController(routes.appointmentsNew, {
         }
 
         let { resource_id, title } = result.value
+        if (!(await checkResourceExists(context.db, resource_id))) {
+          let data = await loadAppointmentsNewPageData(context, userId, {
+            creating: true,
+            step: 2,
+            wizardResourceId: String(resource_id),
+            weekStart,
+            formValues,
+            formError: 'Ressource nicht gefunden.',
+            ...gridStateOverrides(gridValues),
+          })
+          return renderAppointmentsNewPage(context, data, { status: 400 })
+        }
         let end_min = startMin + 60
 
         let appointmentStartMs = dayMs + startMin * 60000
@@ -532,7 +556,7 @@ export default createController(routes.appointmentsNew, {
             creating: true,
             step: 2,
             wizardResourceId: resourceIdRaw || undefined,
-            weekStart: weekStartRaw ? parseInt(weekStartRaw, 10) : undefined,
+            weekStart,
             formValues,
             formError: 'Termine in der Vergangenheit können nicht erstellt oder bearbeitet werden.',
             ...gridStateOverrides(gridValues),
@@ -558,7 +582,7 @@ export default createController(routes.appointmentsNew, {
               creating: true,
               step: 2,
               wizardResourceId: resourceIdRaw || undefined,
-              weekStart: weekStartRaw ? parseInt(weekStartRaw, 10) : undefined,
+              weekStart,
               formValues,
               formError: 'Dieser Zeitraum überschneidet sich mit einem bestehenden Termin.',
               ...gridStateOverrides(gridValues),

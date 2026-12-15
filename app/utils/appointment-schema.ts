@@ -22,9 +22,11 @@ export const APPOINTMENTS_NEW_FORM_KEYS = [
 
 export const appointmentSaveSchema = f.object({
   resource_id: f.field(
-    coerce.number().refine((n) => n > 0 && Number.isFinite(n), 'ist erforderlich.'),
+    coerce.number().refine((n) => Number.isSafeInteger(n) && n > 0, 'ist erforderlich.'),
   ),
-  user_id: f.field(coerce.number().refine((n) => n > 0 && Number.isFinite(n), 'ist erforderlich.')),
+  user_id: f.field(
+    coerce.number().refine((n) => Number.isSafeInteger(n) && n > 0, 'ist erforderlich.'),
+  ),
   // Required: keep the trim/refine chain OUTSIDE `s.defaulted(...)`. A schema
   // wrapped inside returns its default without running those checks, so an
   // omitted field would parse as '' and bypass the required rule.
@@ -53,7 +55,7 @@ export const appointmentSaveSchema = f.object({
 
 export const appointmentsNewSaveSchema = f.object({
   resource_id: f.field(
-    coerce.number().refine((n) => n > 0 && Number.isFinite(n), 'ist erforderlich.'),
+    coerce.number().refine((n) => Number.isSafeInteger(n) && n > 0, 'ist erforderlich.'),
   ),
   title: f.field(
     s.defaulted(

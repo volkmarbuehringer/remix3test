@@ -6,7 +6,7 @@ import { apiTokenAuth, ApiUser } from '../../../middleware/api-token-auth.ts'
 import { requireApiAuth, requireApiUser } from '../../../middleware/api-require-auth.ts'
 import { createRateLimiter } from '../../../utils/rate-limiter.ts'
 import { parseId } from '../../../utils/ids.ts'
-import { parseOffsetParam } from '../../../utils/query-params.ts'
+import { parseLimitParam, parseOffsetParam } from '../../../utils/query-params.ts'
 import { trimmedText } from '../../../utils/schema-utils.ts'
 import { routes } from '../../../routes.ts'
 import { listItemSchema } from '../../lists/list-input.ts'
@@ -59,7 +59,7 @@ export default createController(routes.apiLists, {
   actions: {
     async index(context) {
       let offset = parseOffsetParam(context.url.searchParams.get('offset'))
-      let limit = Math.max(1, Math.min(Number(context.url.searchParams.get('limit')) || 20, 100))
+      let limit = parseLimitParam(context.url.searchParams.get('limit'), 20, 100)
       let filter = context.url.searchParams.get('filter') || undefined
 
       let apiUser = requireApiUser(context)

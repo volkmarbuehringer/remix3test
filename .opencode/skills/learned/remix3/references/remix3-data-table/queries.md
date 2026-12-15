@@ -112,6 +112,8 @@ When `renderGridFormError` loads rows, let its `loadRows` result carry the optio
 
 ### Pagination bounds: safe integers before `LIMIT`/`OFFSET`
 
+**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106`.
+
 `paginate()` and every raw-SQL grid pass their offset to PostgreSQL as a bigint.
 `Number('1e30')` is finite and `Math.floor(Number('1e30'))` is still `1e30`, but
 PostgreSQL rejects it (`invalid input syntax for type bigint`), so a
@@ -123,11 +125,31 @@ PostgreSQL rejects it (`invalid input syntax for type bigint`), so a
   accepted, everything else falls back to `0`/`1`.
 - Use `parseId` for every id-shaped query/form/route param before it reaches SQL;
   `Number.isFinite`/`Math.floor` are not validation.
+- `parseLimitParam(raw, defaultValue, max)` (`app/utils/query-params.ts`) accepts
+  only positive safe integers and clamps to `max`; a fractional `?limit=1.5`
+  otherwise reaches `LIMIT $n` as `2.5` and 500s `/api/lists` and
+  `/lists/targets`.
+- Comma lists and load params still need per-item parsing: `/lists?ids=1.5,1e30`
+  and `/lists?load=1.5` must split/map through `parseId`, not `Number` +
+  `Number.isFinite` (which accepts both fractional and unsafe integers).
+- `parseIntegerParam` (incidental numbers such as report1 `year`/`month`) and
+  `parseTimestampParam` (epoch-ms `week_start` on `/appointments/new`) close the
+  same hole; the timestamp helper also rejects values `new Date(ms)` cannot
+  represent, preventing both SQL bigint errors on `NaN`/`1e21` and
+  `toISOString()` `RangeError`s on forged `day_start` values.
+- Form/JSON ids need the same whole-number guard: `coerce.number()` /
+  `s.number()` accept `1.5`, so id fields refine
+  `Number.isSafeInteger(n) && n > 0`. Raw-SQL writes that rely on foreign keys
+  also need an existence check before the write (`/verwaltung/offerings`,
+  `/verwaltung/appointments`, `/appointments/new` step 2) or a missing row
+  becomes an unhandled FK 500. Fractional JSON appointment fields (`resource_id`,
+  `date`, `start_min`, `end_min`, `typeId`) hit bigint/int4/range casts.
 - `paginate()` clamps `page`/`pageSize` defensively, but the controller boundary
   is still the first line (`gridOffset`, `gridStateOffset`, `?editing=`,
   `?deleting=`, `?user_id=`).
 - Regression: `app/input-validation.test.ts` (real router, every grid plus
-  report1/uploads).
+  report1/uploads/lists/wizard/appointment JSON) and
+  `app/actions/api/lists/controller.test.ts` for the API limit.
 
 ### Single-row relation loading
 
@@ -151,7 +173,7 @@ can use the table API's relation loader:
 ## Safe Raw-SQL Sort + Filter
 
 **Extracted:** 2026-09-05  
-**Revalidated:** 2026-11-12 against preview release `v0.20261113.33720-main-5af14d52` / source `5af14d52` — direction compilation is vendor-covered by `compileOrderByDirection()` (`remix/data-table/sql-helpers`, added upstream in #11838; #12276 added the shared clause compilers `compilePredicate()`/`compileFromClause()`/`compileWhereClause()`/`compileHavingClause()`/`compileGroupByClause()`/`compileOrderByClause()`/`compileLimitOffsetClause()`/`compileReturningClause()` for custom adapters — the app's raw-SQL grids still need only the direction helper).
+**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`compileOrderByDirection` still at `src/lib/sql-helpers.ts:37`) — direction compilation is vendor-covered by `compileOrderByDirection()` (`remix/data-table/sql-helpers`, added upstream in #11838; #12276 added the shared clause compilers `compilePredicate()`/`compileFromClause()`/`compileWhereClause()`/`compileHavingClause()`/`compileGroupByClause()`/`compileOrderByClause()`/`compileLimitOffsetClause()`/`compileReturningClause()` for custom adapters — the app's raw-SQL grids still need only the direction helper).
 
 ### Problem
 A raw-SQL grid (`db.exec` + `queryRows`/`queryRow` + the `sql` tag) has no typed `orderBy`/`where` object, so sort and filter columns come straight from the URL (`?sort=`, `?filter=`). Two hazards:
@@ -236,7 +258,7 @@ let total = await countUploads(db, userId, filter) // uses whereStatement(userId
 ## SQL Array Interpolation and JSON Column Values
 
 **Extracted:** 2026-11-19  
-**Revalidated:** against preview release `v0.0.20261119-main-74f06706` / source `74f06706` (data-table #12332/#12335/#12337, shipped in `remix` 3.3.0).
+**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (the same #12332/#12335/#12337 rules shipped in `remix` 3.3.0).
 
 **Semver warning:** `@remix-run/data-table` shipped both changes in **1.1.0** — array expansion and `column.json()` encoding as *minor* changes, same-copy fragment tracking as a *patch*. The changelog explicitly warns that composed statements "may now return different results or raise driver errors", so treat a data-table minor/patch bump as potentially breaking and diff the changelog, not just the version.
 

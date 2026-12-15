@@ -349,7 +349,7 @@ describe('Admin UploadNew controller (filesystem bytes + DB metadata)', () => {
     }
   })
 
-  it('does not index a file when the staged write is interrupted', async () => {
+  it('does not index a file when the staged write is interrupted', async (t) => {
     let session = await createAuthCookieWithCsrf()
     if (!session) throw new Error('Could not create an admin session')
 
@@ -360,31 +360,27 @@ describe('Admin UploadNew controller (filesystem bytes + DB metadata)', () => {
 
     // The real backend stages the bytes and only publishes them with atomic
     // renames; simulate the write dying mid-stream (disk full, process stop).
-    let originalSet = uploadFiles.set
-    uploadFiles.set = async () => {
+    t.mock.method(uploadFiles, 'set', async () => {
       throw new Error('simulated interrupted upload')
-    }
-    try {
-      let response = await router.fetch(ACTION_URL, {
-        method: 'POST',
-        headers: { Cookie: session.cookie },
-        body: formData,
-      })
+    })
 
-      assert.equal(response.status, 400)
-      let html = await response.text()
-      assert.ok(
-        html.includes('Speichern fehlgeschlagen. Bitte versuchen Sie es erneut.'),
-        'the interrupted write should be reported on the page',
-      )
-      assert.equal(
-        await notFoundOrStored(name),
-        true,
-        'an interrupted write must not be indexed or published',
-      )
-    } finally {
-      uploadFiles.set = originalSet
-    }
+    let response = await router.fetch(ACTION_URL, {
+      method: 'POST',
+      headers: { Cookie: session.cookie },
+      body: formData,
+    })
+
+    assert.equal(response.status, 400)
+    let html = await response.text()
+    assert.ok(
+      html.includes('Speichern fehlgeschlagen. Bitte versuchen Sie es erneut.'),
+      'the interrupted write should be reported on the page',
+    )
+    assert.equal(
+      await notFoundOrStored(name),
+      true,
+      'an interrupted write must not be indexed or published',
+    )
   })
 
   it('removes a file whose bytes do not match its declared type', async () => {

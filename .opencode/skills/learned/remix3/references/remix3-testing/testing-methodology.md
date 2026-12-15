@@ -202,6 +202,26 @@ Classify every e2e test before changing it:
 - The new coverage added during that cleanup was browser/unit only; no new e2e
   tests were added.
 
+### App evidence (2026-12-15)
+
+`docs/e2e-boundary-inventory.md` records 66 e2e files / 70 suites / 356 tests
+(178 per Playwright project), 88 browser files / 141 suites / 1,382 tests, and
+235 server files / 405 suites / 2,602 tests (2,600 pass, 1 skipped, 1 todo)
+after deleting three stale throwaway probes under `tmp/` that default discovery
+had been running (server 236 files / e2e 68 files before cleanup; guarded by
+`test/utils.test.ts` §"test discovery hygiene"). The 20 e2e files added after the 2026-11-12 audit remain
+one-per-integration-boundary: real prefetch/claim HTTP (`admin-nav-prefetch`,
+`lists-sidebar-prefetch`), real post-hydration frame GETs with an external
+stub (`admin-users-filter-autocomplete`, `client-grid-filter-autocomplete`,
+`lists-sidebar-autocomplete`, `verwaltung/offerings-filter-autocomplete`),
+real SSE/frame refreshes (`notifications-live`, `toast-frame-survival`),
+real SSR/pointer/viewport contracts (`grid-floating-actions`,
+`admin-row-actions-overlay`, `offerings-row-menu`, `resources-ux`,
+`offering-configs-ux`, `header-tooltip`, `icon-affordance-labels`,
+`root-error-handling`), and document-shell structure (`overlay-root`,
+`toast-host`, `settings-flash-announcement`, `lists-malformed-payload`).
+Client-state cases stay in `*.test.browser.tsx`.
+
 ## Architecture fitness tests (invariants the type system can't enforce)
 
 **Extracted:** 2026-11-29  
@@ -232,7 +252,7 @@ reload of a saved offering 404'd.
 | `app/layering.test.ts` | `app/data` never imports `ui`/`actions`/`middleware`/`router`; `ui` and `assets` reach action code only through `public/`; `utils` ↛ `ui`; middleware ↛ `actions`/`router` | An inverted dependency that only fails at asset-build time (or creates the `AppContext` cycle) |
 | navigation registry (in `route-contract.test.ts`) | Sidebar label == breadcrumb label for the same href; unique nav ids; label keys are real routes or parent paths | A renamed page whose breadcrumb silently keeps the old wording |
 
-The layering scan covers 460 modules / ~1,840 relative imports in ~30 ms; none of
+The layering scan covers 500 production modules / 2,052 relative imports in ~30 ms; none of
 the three needs a database, though the global test setup still runs.
 
 ### The shape that works here
@@ -295,7 +315,7 @@ A resolver that re-implements `index`'s query parsing drifts silently. Two habit
 
 ## Rendered-HTML Content-Model Conformance (html-validate)
 
-**Applies to:** html-validate 11.16.2 (devDependency), Remix 3 server tests.
+**Applies to:** html-validate 11.29.0 (devDependency), Remix 3 server tests.
 See `.htmlvalidate.json`, `app/html-conformance.test.ts`.
 
 ### Why
