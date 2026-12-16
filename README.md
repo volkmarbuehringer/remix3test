@@ -21,9 +21,11 @@ A full-featured Remix 3 web application — no React, built with Remix UI compon
 
 **In-App Notifications** — A per-user notification inbox that surfaces booking confirmations, reminders, and cancellations inside the app. A bell badge in the main navigation updates live via a per-user Server-Sent Events channel (no page reload), and each user only ever sees their own notifications. Notifications track read-state and link through to the related appointment.
 
+**Command Palette** — `Ctrl/Cmd+K` (or the search button in the header) opens a lazily loaded, role-filtered quick-navigation dialog. The dialog module downloads only on first intent, supports arrow-key navigation and filtering, and restores focus when closed.
+
 **Lists** — User-created JSON-based lists with items, persisted on the server and accessible through REST-like CRUD endpoints. A flexible data store for simple structured content.
 
-**Client Lab** — A frame-based CRUD demo and data grid that showcases Remix's frames architecture. Supports inline editing, sorting, filtering, and pagination — a reference implementation for building data-heavy UIs.
+**Client Lab** — A frame-based CRUD demo and data grid that showcases Remix's frames architecture. Supports inline editing, sorting, filtering, and pagination — a reference implementation for building data-heavy UIs. The edit panel shares one browser/server form schema (`form.Context` + `fd.parseSafe`) and morphs the edited row's ID into the panel badge through a per-row View Transition type.
 
 **UI Gallery** — A development-only living style guide at `/ui` that auto-discovers `*.demo.tsx` (or `.demo.ts` for non-JSX components) files under `app/ui`, server-renders them through the real document shell, theme, asset server, and client-entry runtime, and returns 404 outside development/test. Add a demo by dropping a component-default-export file next to the UI it documents.
 
@@ -196,6 +198,7 @@ Copy `.env.example` to `.env` and configure:
 - `SESSION_SECRET` — Session encryption secret
 - `SESSION_SECRET_PREVIOUS` — optional comma-separated retired session secrets that still verify old cookies during a rotation (they never sign new cookies)
 - `PORT` — Server port (default: 44100)
+- `SIMULATE_LATENCY` — set to `1` in development to delay frame requests and exercise pending/retry UI
 
 ## Testing
 

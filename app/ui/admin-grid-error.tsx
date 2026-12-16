@@ -1,4 +1,5 @@
 import type { RemixNode } from 'remix/component'
+import type { FormSubmission } from 'remix/data-schema/experimental/form'
 
 import { renderAdminPage } from './admin-layout.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
@@ -29,6 +30,8 @@ interface AdminGridErrorPage<Row> extends AdminGridErrorState {
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
+  /** Failed fd form submission for forms enhanced with form.Context. */
+  submission?: FormSubmission | undefined
 }
 
 type RenderFn = Parameters<typeof renderAdminPage>[0]
@@ -50,6 +53,7 @@ export async function renderGridFormError<Row>(opts: {
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
+  submission?: FormSubmission | undefined
   /** Keep a bounded grid page full-height on the error re-render too. */
   fullHeight?: boolean | undefined
   grid: AdminGridErrorState
@@ -69,6 +73,7 @@ export async function renderGridFormError<Row>(opts: {
       formValues: opts.formValues,
       fieldErrors: opts.fieldErrors,
       formError: opts.formError,
+      submission: opts.submission,
       offset: grid.offset,
       sortColumn: grid.sortColumn,
       sortDirection: grid.sortDirection,

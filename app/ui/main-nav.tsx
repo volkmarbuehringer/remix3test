@@ -5,10 +5,12 @@ import { getContext } from 'remix/middleware/async-context'
 import { getCsrfToken } from 'remix/middleware/csrf'
 import { getCurrentUserSafely } from '../utils/context.ts'
 import { routes } from '../routes.ts'
+import { ADMIN_NAV_GROUPS } from './navigation.ts'
 import { MOBILE_ITEMS, navSectionsForRole } from './nav.ts'
 import { NavToggle } from '../ui/layout/nav-toggle.browser.tsx'
 import { NavSessionActions } from './layout/nav-session-actions.browser.tsx'
 import { navCollapseCss } from './layout/nav-actions-styles.ts'
+import { CommandPaletteHost, type CommandPaletteItem } from './command-palette.browser.tsx'
 import { NotificationBell } from './notification-bell.browser.tsx'
 import { ThemeToggle } from './theme-toggle.browser.tsx'
 
@@ -59,6 +61,35 @@ export function MainNav() {
     // mobile collapse of the desktop links, minus anything the mobile items
     // already cover (e.g. the "Neuer Termin" CTA targeting /appointments/new).
     let coveredByMobileItems = new Set(mobileAuthItems.map((it) => it.href))
+    // Role-filtered palette entries. The host receives plain serializable data
+    // and lazily downloads the dialog code on first intent.
+    let paletteItems: CommandPaletteItem[] = []
+    let seenPaletteHrefs = new Set<string>()
+    let addPaletteItem = (label: string, href: string, group: string) => {
+      if (seenPaletteHrefs.has(href)) return
+      seenPaletteHrefs.add(href)
+      paletteItems.push({ label, href, group })
+    }
+    // Register the more specific admin destinations first so `/admin` is
+    // searchable as "Dashboard" instead of being deduped behind the top-level
+    // "Admin" section link.
+    if (user?.role === 'admin') {
+      for (let group of ADMIN_NAV_GROUPS) {
+        for (let item of group.items) {
+          addPaletteItem(item.label, item.route.href(), 'label' in group ? group.label : 'Admin')
+        }
+      }
+    }
+    for (let section of visibleSections) {
+      for (let item of section.items) {
+        addPaletteItem(item.label, item.href, section.label ?? 'Navigation')
+      }
+    }
+    if (user) {
+      for (let item of MOBILE_ITEMS) {
+        if (item.requireAuth) addPaletteItem(item.label, item.href, 'Schnellzugriff')
+      }
+    }
     let extraSectionItems = visibleSections
       .flatMap((section) => section.items)
       .filter((item) => !coveredByMobileItems.has(item.href))
@@ -119,6 +150,7 @@ export function MainNav() {
                   )
                 })}
               </div>
+              <CommandPaletteHost items={paletteItems} />
               {user ? (
                 <>
                   <NotificationBell

@@ -1,5 +1,7 @@
 import type { FrameCommit, ResolveFrameOptions } from 'remix/component'
 
+import { clientEditTransitionType } from '../actions/client/public/client-edit-transition.ts'
+
 import { frames, routes } from '../routes.ts'
 import {
   ADMIN_LISTS_TRANSITION_NAME,
@@ -32,6 +34,8 @@ type ViewTransitionLike = {
   ready: Promise<void>
   finished: Promise<void>
   skipTransition(): void
+  /** Supported by modern engines; absent in older implementations. */
+  types?: Set<string>
 }
 
 type ViewTransitionDocument = Document & {
@@ -65,6 +69,10 @@ export function createAdminListsPanelCommit(
 ): FrameCommit | undefined {
   if (options?.target !== frames.adminContent) return undefined
   if (!options.navigationType || options.navigationType === 'reload') return undefined
+  // Only a navigation that starts on the lists grid/panel can pair its region.
+  // Checking the source URL here also lets the caller choose between this
+  // commit and the client-edit commit before the destination response lands.
+  if (!options.from?.url || !isAdminListsUrl(options.from.url)) return undefined
 
   return async (commitFrame, { to, signal }) => {
     if (!shouldAnimateAdminListsPanel(options, to)) {
@@ -132,6 +140,142 @@ export async function commitFrameWithViewTransition(
     signal.removeEventListener('abort', skip)
     clearTransitionState(token)
   }
+}
+
+/**
+ * Attaches the Client Lab's row ⇄ panel morph only when a navigation opens or
+ * closes one row's edit panel. The destination is inspected inside the commit
+ * callback, so the common admin-content load path pays only a function return.
+ */
+export function createClientEditCommit(options?: ResolveFrameOptions): FrameCommit | undefined {
+  if (options?.target !== frames.adminContent) return undefined
+  if (!options?.navigationType || options.navigationType === 'reload') return undefined
+  let from = options.from?.url
+  if (!from || !isClientListUrl(from)) return undefined
+
+  return async (commitFrame, { to, signal }) => {
+    let id = clientEditTransitionId(from, to)
+    if (id === undefined) {
+      await commitFrame()
+      return
+    }
+    await commitFrameWithTypeTransition(commitFrame, signal, clientEditTransitionType(id))
+  }
+}
+
+/** The row id whose grid cell ⇄ panel badge pair should morph, if any. */
+export function clientEditTransitionId(from: string, to: string): number | undefined {
+  let fromUrl = sameOriginClientListUrl(from)
+  let toUrl = sameOriginClientListUrl(to)
+  if (!fromUrl || !toUrl) return undefined
+
+  let fromId = editingIdOf(fromUrl)
+  let toId = editingIdOf(toUrl)
+  if (fromId === toId) return undefined
+  if (toId !== undefined) return fromId === undefined ? toId : undefined
+  if (fromId !== undefined && !isCreating(toUrl)) return fromId
+  return undefined
+}
+
+function sameOriginClientListUrl(value: string): URL | undefined {
+  try {
+    let url = new URL(value, window.location.href)
+    return url.origin === window.location.origin &&
+      url.pathname === routes.admin.clients.index.href()
+      ? url
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function isClientListUrl(value: string): boolean {
+  return sameOriginClientListUrl(value) !== undefined
+}
+
+function editingIdOf(url: URL): number | undefined {
+  let raw = url.searchParams.get('editing')
+  if (!raw || !/^\d+$/.test(raw)) return undefined
+  let id = Number(raw)
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined
+}
+
+function isCreating(url: URL): boolean {
+  return url.searchParams.get('creating') === 'true'
+}
+
+/**
+ * Runs a frame commit inside a type-scoped View Transition.
+ *
+ * The type is added before the browser captures snapshots, activating only the
+ * matching item's CSS name rule while the root snapshots stay suppressed.
+ * Browsers without transition-type support, reduced-motion users, aborts, and
+ * refused starts all fall back to a plain commit exactly once.
+ */
+export async function commitFrameWithTypeTransition(
+  commitFrame: () => Promise<void>,
+  signal: AbortSignal,
+  type: string,
+): Promise<void> {
+  let viewTransitionDocument = document as ViewTransitionDocument
+  if (
+    typeof viewTransitionDocument.startViewTransition !== 'function' ||
+    !supportsViewTransitionTypes() ||
+    prefersReducedMotion() ||
+    signal.aborted
+  ) {
+    await commitFrame()
+    return
+  }
+
+  let token = {}
+  activeTransition = token
+  document.documentElement.setAttribute('data-frame-transition', '')
+
+  let started = false
+  let transition: ViewTransitionLike
+  try {
+    transition = viewTransitionDocument.startViewTransition(async () => {
+      started = true
+      await commitFrame()
+    })
+  } catch {
+    clearTransitionState(token)
+    if (!started) await commitFrame()
+    return
+  }
+
+  if (!transition.types) {
+    // The feature probe passed but the implementation did not expose types.
+    // Skip the animation; the update callback still commits the frame.
+    transition.skipTransition()
+    void transition.ready.catch(() => {})
+    try {
+      await transition.finished
+    } finally {
+      clearTransitionState(token)
+    }
+    return
+  }
+  transition.types.add(type)
+
+  let skip = () => transition.skipTransition()
+  signal.addEventListener('abort', skip, { once: true })
+  void transition.ready.catch(() => {})
+  try {
+    await transition.finished
+  } finally {
+    signal.removeEventListener('abort', skip)
+    clearTransitionState(token)
+  }
+}
+
+function supportsViewTransitionTypes(): boolean {
+  return (
+    typeof CSS !== 'undefined' &&
+    typeof CSS.supports === 'function' &&
+    CSS.supports('selector(:active-view-transition-type(client-edit-1))')
+  )
 }
 
 function isAdminListsUrl(value: string): boolean {

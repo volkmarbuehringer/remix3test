@@ -1,4 +1,5 @@
 import { createController } from 'remix/router'
+import type { FormSubmission } from 'remix/data-schema/experimental/form'
 import { and, ilike, or, type Database, type SingleTableWhere } from 'remix/data-table'
 import { redirect } from 'remix/response/redirect'
 
@@ -36,9 +37,9 @@ import { issuesToFieldErrors, readFormFieldValues } from '../../utils/schema-uti
 import {
   CLIENT_FORM_KEYS,
   parseClientForm,
+  parseClientFormSubmission,
   parseDate,
   parseDesiredClientStatus,
-  readClientFormValues,
 } from './form.ts'
 import { renderGridFormError, type AdminGridErrorState } from '../../ui/admin-grid-error.tsx'
 import { flashError, flashSuccess } from '../../utils/flash.ts'
@@ -129,6 +130,7 @@ async function renderClientsError(
     formValues?: Record<string, string>
     fieldErrors?: Record<string, string>
     formError?: string
+    submission?: FormSubmission
     offset: number
     column: string
     direction: 'asc' | 'desc'
@@ -179,11 +181,13 @@ async function renderClientsError(
         formValues={page.formValues}
         fieldErrors={page.fieldErrors}
         formError={page.formError}
+        submission={page.submission}
       />
     ),
     formValues: opts.formValues,
     fieldErrors: opts.fieldErrors,
     formError: opts.formError,
+    submission: opts.submission,
     fullHeight: !(opts.editRow || opts.creating),
     grid,
   })
@@ -314,7 +318,7 @@ export default createController(routes.admin.clients, {
         )
       }
 
-      let parsed = parseClientForm(formData)
+      let parsed = parseClientFormSubmission(formData)
 
       if (!parsed.success) {
         let existing = (await db.findOne(clients, { where: { id } })) as Row | null
@@ -330,8 +334,7 @@ export default createController(routes.admin.clients, {
 
         return renderClientsError(context, {
           editRow: existing,
-          formValues: readClientFormValues(formData),
-          fieldErrors: issuesToFieldErrors(parsed.issues),
+          submission: parsed,
           offset: gridOffset(rawValues),
           column: gridSortColumn(rawValues, SORTABLE_FIELDS, 'registered'),
           direction: gridSortDirection(rawValues, 'desc'),

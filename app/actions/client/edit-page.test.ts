@@ -1,169 +1,121 @@
 import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 
-import type { Handle } from 'remix/component'
+import { createElement } from 'remix/component'
+import { renderToString } from 'remix/component/server'
 import { ClientEditPage } from './edit-page.tsx'
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-interface RemixElement {
-  type: string | Function
-  props: Record<string, unknown>
-  key?: unknown
-  $rmx: true
-}
-
-function treeContainsText(node: unknown, text: string): boolean {
-  if (!node) return false
-  if (typeof node === 'string') return node.includes(text)
-  if (typeof node === 'number' || typeof node === 'bigint') {
-    return String(node).includes(text)
-  }
-  if (typeof node === 'object' && node !== null) {
-    let el = node as RemixElement
-    if (el.props?.children) {
-      let children = Array.isArray(el.props.children) ? el.props.children : [el.props.children]
-      for (let child of children) {
-        if (treeContainsText(child, text)) return true
-      }
-    }
-  }
-  return false
-}
-
-function findElementsWithProp(node: unknown, prop: string, value?: unknown): RemixElement[] {
-  let matches: RemixElement[] = []
-  if (!node) return matches
-  if (typeof node === 'object' && node !== null) {
-    let el = node as RemixElement
-    if (prop in el.props && (value === undefined || el.props[prop] === value)) {
-      matches.push(el)
-    }
-    if (el.props?.children) {
-      let children = Array.isArray(el.props.children) ? el.props.children : [el.props.children]
-      for (let child of children) {
-        matches.push(...findElementsWithProp(child, prop, value))
-      }
-    }
-  }
-  return matches
-}
-
-/** True when a <button> is nested inside an <a> — invalid HTML that breaks link semantics. */
-function hasButtonInsideAnchor(node: unknown, insideAnchor = false): boolean {
-  if (!node || typeof node !== 'object') return false
-  if (Array.isArray(node)) {
-    return node.some((child) => hasButtonInsideAnchor(child, insideAnchor))
-  }
-  let el = node as RemixElement
-  if (insideAnchor && el.type === 'button') return true
-  if (!el.props?.children) return false
-  let children = Array.isArray(el.props.children) ? el.props.children : [el.props.children]
-  let nested = insideAnchor || el.type === 'a'
-  return children.some((child) => hasButtonInsideAnchor(child, nested))
-}
-
-// ---------------------------------------------------------------------------
-// Sample data
-// ---------------------------------------------------------------------------
 
 const sampleRow = {
   id: 42,
   name: 'Jane Doe',
   email: 'jane@example.com',
-  role: 'Editor' as const,
-  status: 'Active' as const,
+  role: 'Editor',
+  status: 'Active',
   registered: Date.parse('2026-03-15'),
 }
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
+type ClientEditPageProps = Parameters<typeof ClientEditPage>[0]['props']
 
-function makeHandle<P>(props: P): Handle<P> {
-  return { id: 'test', props } as unknown as Handle<P>
+function renderPage(props: Partial<ClientEditPageProps> = {}): Promise<string> {
+  return renderToString(
+    createElement(ClientEditPage, {
+      row: sampleRow,
+      offset: '0',
+      sort: '',
+      order: 'asc',
+      ...props,
+    } as ClientEditPageProps),
+  )
+}
+
+function inputByName(html: string, name: string): string {
+  let tags = [...html.matchAll(/<input\b[^>]*>/g)].map((match) => match[0])
+  return tags.find((tag) => tag.includes(`name="${name}"`)) ?? ''
 }
 
 describe('ClientEditPage', () => {
-  it('returns a render function', () => {
-    let renderFn = ClientEditPage(
-      makeHandle({ row: sampleRow, offset: '20', sort: 'name', order: 'asc' }),
-    )
-    assert.equal(typeof renderFn, 'function')
+  it('renders the edit form with row data and the shared form bindings', async () => {
+    let html = await renderPage({ offset: '20', sort: 'name', order: 'asc' })
+
+    assert.ok(html.includes('Kunde bearbeiten'), 'should have edit heading')
+    assert.ok(html.includes('#42'), 'should show row ID in badge')
+    assert.ok(html.includes('Speichern'), 'should have submit button')
+    assert.ok(html.includes('Abbrechen'), 'should have cancel link')
+    assert.ok(html.includes('name="name"'), 'should render the name control')
+    assert.ok(html.includes('name="email"'), 'should render the email control')
+    assert.ok(html.includes('name="role"'), 'should render the role select')
+    assert.ok(html.includes('name="status"'), 'should render the status select')
+    assert.ok(html.includes('name="registered"'), 'should render the registration control')
+    assert.ok(html.includes('type="hidden" name="_method" value="PUT"'))
   })
 
-  it('renders the edit form with row data', () => {
-    let renderFn = ClientEditPage(
-      makeHandle({ row: sampleRow, offset: '20', sort: 'name', order: 'asc' }),
-    )
-    let tree = renderFn()
-
-    assert.ok(tree, 'should produce a tree')
-    assert.ok(treeContainsText(tree, 'Kunde bearbeiten'), 'should have edit heading')
-    assert.ok(treeContainsText(tree, '42'), 'should show row ID in badge')
+  it('renders the registration input with the UTC day used by the grid', async () => {
+    let html = await renderPage({
+      row: { ...sampleRow, registered: Date.UTC(2026, 4, 1, 23, 30) },
+    })
+    let input = inputByName(html, 'registered')
+    assert.equal(input.match(/\bvalue="([^"]*)"/)?.[1], '2026-05-01')
   })
 
-  it('renders a save button', () => {
-    let renderFn = ClientEditPage(
-      makeHandle({ row: sampleRow, offset: '0', sort: '', order: 'asc' }),
+  it('restores submitted values and shows field errors in the shared form context', async () => {
+    let html = await renderPage({
+      submission: {
+        values: {
+          name: 'Ed',
+          email: 'ed@example.com',
+          role: 'Admin',
+          status: 'Inactive',
+          registered: '2026-05-01',
+        },
+        errors: {
+          fields: { name: ['Der Name muss mindestens 8 Zeichen enthalten.'] },
+        },
+      },
+    })
+
+    let name = inputByName(html, 'name')
+    assert.ok(name.includes('value="Ed"'), 'should preserve the invalid name')
+    assert.ok(name.includes('aria-invalid="true"'), 'should mark the invalid control')
+    assert.ok(
+      name.includes('aria-describedby="ef-name-hint ') && name.includes('data-form-error-id='),
+      'control should reference both hint and error ids',
     )
-    let tree = renderFn()
-
-    assert.ok(treeContainsText(tree, 'Speichern'), 'should have submit button')
-  })
-
-  it('renders a cancel link back to client list', () => {
-    let renderFn = ClientEditPage(
-      makeHandle({ row: sampleRow, offset: '20', sort: 'name', order: 'asc' }),
-    )
-    let tree = renderFn()
-
-    assert.ok(treeContainsText(tree, 'Abbrechen'), 'should have cancel button')
-  })
-
-  it('renders all form fields (name, email, role, status, registered)', () => {
-    let renderFn = ClientEditPage(
-      makeHandle({ row: sampleRow, offset: '0', sort: '', order: 'asc' }),
-    )
-    let tree = renderFn()
-
-    assert.ok(treeContainsText(tree, 'Name'), 'should show Name label')
-    assert.ok(treeContainsText(tree, 'E-Mail'), 'should show E-Mail label')
-    assert.ok(treeContainsText(tree, 'Rolle'), 'should show Rolle label')
-    assert.ok(treeContainsText(tree, 'Status'), 'should show Status label')
-    assert.ok(treeContainsText(tree, 'Registriert'), 'should show Registriert label')
-  })
-
-  it('renders the registration input with the UTC day used by the grid', () => {
-    let lateMidnightRow = {
-      ...sampleRow,
-      registered: Date.UTC(2026, 4, 1, 23, 30),
-    }
-    let renderFn = ClientEditPage(
-      makeHandle({ row: lateMidnightRow, offset: '0', sort: '', order: 'asc' }),
-    )
-    let tree = renderFn()
-
-    let registeredInputs = findElementsWithProp(tree, 'name', 'registered')
-    assert.equal(registeredInputs.length, 1, 'should render one registration input')
-    assert.equal(
-      registeredInputs[0]?.props.value,
-      '2026-05-01',
-      'the input should show the same UTC day as the grid',
+    assert.ok(html.includes('value="ed@example.com"'), 'should preserve the email value')
+    assert.ok(html.includes('<option value="Admin" selected>'), 'should restore the role')
+    assert.ok(html.includes('<option value="Inactive" selected>'), 'should restore the status')
+    assert.ok(html.includes('value="2026-05-01"'), 'should restore the registration date')
+    assert.ok(
+      html.includes('role="alert"') &&
+        html.includes('Der Name muss mindestens 8 Zeichen enthalten.'),
+      'should render the validation message',
     )
   })
 
-  it('does not nest a button inside the cancel link (invalid HTML)', () => {
-    let renderFn = ClientEditPage(
-      makeHandle({ row: sampleRow, offset: '0', sort: '', order: 'asc' }),
-    )
-    let tree = renderFn()
+  it('keeps row role/status when an invalid submission value has no matching option', async () => {
+    let html = await renderPage({
+      submission: {
+        values: { name: 'Ed', role: 'Owner', status: 'Paused' },
+        errors: {
+          fields: {
+            name: ['Der Name muss mindestens 8 Zeichen enthalten.'],
+            role: ['Ungültige Rolle.'],
+            status: ['Ungültiger Status.'],
+          },
+        },
+      },
+    })
 
-    assert.equal(
-      hasButtonInsideAnchor(tree),
-      false,
+    assert.ok(html.includes('<option value="Editor" selected>'), 'should keep the row role')
+    assert.ok(html.includes('<option value="Active" selected>'), 'should keep the row status')
+  })
+
+  it('does not nest a button inside the cancel link (invalid HTML)', async () => {
+    let html = await renderPage()
+    let anchors = [...html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map((match) => match[0])
+
+    assert.ok(anchors.length > 0, 'expected a cancel link')
+    assert.ok(
+      anchors.every((anchor) => !anchor.includes('<button')),
       'links must not wrap buttons; style the anchor itself',
     )
   })

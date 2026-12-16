@@ -5,7 +5,7 @@ import { routes } from '../routes.ts'
 import { agentPrefillMap } from '../ui/agent-prefill-store.browser.ts'
 import { ErrorCard, actionLinkCss } from './error-card.browser.tsx'
 import { createFrameRequestManager } from './frame-request-manager.browser.ts'
-import { createAdminListsPanelCommit } from './frame-transition.browser.ts'
+import { createAdminListsPanelCommit, createClientEditCommit } from './frame-transition.browser.ts'
 
 const frameRequestController = new AbortController()
 const frameRequestManager = createFrameRequestManager(frameRequestController.signal)
@@ -155,7 +155,7 @@ async function fetchFrameResponse(
   let response: Response
   // The commit override is keyed by the returned response identity; it must be
   // attached before classification returns that same object.
-  let commit = createAdminListsPanelCommit(options)
+  let commit = createAdminListsPanelCommit(options) ?? createClientEditCommit(options)
   try {
     response = await defaultResolveFrame(url.href, options, {
       async fetch(fetchUrl, init) {

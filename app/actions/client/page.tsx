@@ -1,4 +1,5 @@
 import type { Handle } from 'remix/component'
+import type { FormSubmission } from 'remix/data-schema/experimental/form'
 import type { Client } from '../../data/schema.ts'
 import { ClientGridPage } from './grid-page.tsx'
 import { ClientEditPage } from './edit-page.tsx'
@@ -24,6 +25,7 @@ interface ClientPageProps {
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
+  submission?: FormSubmission | undefined
 }
 
 function ClientPage(handle: Handle<ClientPageProps>) {
@@ -45,6 +47,7 @@ function ClientPage(handle: Handle<ClientPageProps>) {
       formValues,
       fieldErrors,
       formError,
+      submission,
     } = handle.props
     let hasSidebar = editRow || creating
 
@@ -91,6 +94,7 @@ function ClientPage(handle: Handle<ClientPageProps>) {
                   status={status ?? ''}
                   formValues={formValues}
                   fieldErrors={fieldErrors}
+                  submission={submission}
                 />
               ) : (
                 <ClientCreatePage

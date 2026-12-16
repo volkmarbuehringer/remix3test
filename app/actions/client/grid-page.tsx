@@ -28,6 +28,7 @@ import { formatUtcDateDE } from '../../utils/date-utils.ts'
 import { ClientsContextMenu } from './public/clients-context-menu.tsx'
 import { AdminRowActionsOverlay } from '../../ui/admin-row-actions-overlay.browser.tsx'
 import { FilterAutocomplete } from '../../ui/filter-autocomplete.browser.tsx'
+import { clientEditItemTransition } from './public/client-edit-transition.ts'
 
 type Row = Client
 
@@ -318,7 +319,14 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                     editingId === row.id ? table.editingRow : undefined,
                   ]}
                 >
-                  <td mix={table.td} title={String(row.id)} data-label="ID">
+                  <td
+                    mix={[
+                      table.td,
+                      editingId === row.id ? undefined : clientEditItemTransition(row.id),
+                    ]}
+                    title={String(row.id)}
+                    data-label="ID"
+                  >
                     {row.id}
                   </td>
                   <td mix={table.td} title={row.name} data-label="Name">

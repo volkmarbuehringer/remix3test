@@ -18,6 +18,7 @@ import { apiJsonErrors } from './api-errors.ts'
 import { requestTimeout } from './request-timeout.ts'
 import { queryAbortScope } from './query-abort.ts'
 import { skipCsrf } from './skip-csrf.ts'
+import { simulateLatency } from './simulate-latency.ts'
 
 import { json } from './json-render.ts'
 import { jsonBody } from './json-body.ts'
@@ -188,6 +189,10 @@ export function createNewappMiddleware(cookie: Cookie, storage: SessionStorage) 
     globalRateLimit({
       maxPerWindow: envPositiveNumberOrUndefined('GLOBAL_RATE_LIMIT_MAX'),
     }),
+    // Opt-in development-only frame latency/failure simulation. Bypasses
+    // assets, uploads, SSE, tests, and production; enable with
+    // SIMULATE_LATENCY=1 to exercise pending and retry UI.
+    simulateLatency(),
     // Opt-in deadline (`REQUEST_TIMEOUT_MS`), off by default. Runs before
     // session/database/body parsing so a slow request is bounded before it can
     // hold those resources; SSE requests are skipped inside the middleware.

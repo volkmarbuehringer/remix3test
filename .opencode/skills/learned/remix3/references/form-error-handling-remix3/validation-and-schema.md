@@ -333,6 +333,19 @@ kind and failed-submission restoration matter.
   Keep the stable `s.parseSafe` path for forms that already have explicit
   `formValues` handling; the experimental export may change in a patch release.
 
+### Shared browser/server forms with `form.Context` (experimental)
+
+**Adopted 2026-12-16** in the Client Lab edit panel (`app/actions/client/public/client-form-schema.ts`, `client-edit-form.tsx`; pin `55862949`). Use this when one schema must drive both browser validation and server decoding; skip it when explicit `formValues` props already cover the need.
+
+- **Keep the canonical `fd.object(...)` schema in `public/`** so server code and the browser `clientEntry` import one object. Paths that still use `formValues` can call `s.parseSafe(schema, formData, { errorMap })`; the `form.Context` path passes the failed `fd.parseSafe(...)` result directly as `submission`.
+- **Browser localization needs descriptor-level `errorMap`.** `form.control()` validates via `validateField(scalar, raw, [field])` (`@remix-run/ui/src/form-context.ts:324`) without server parse options. Set `{ errorMap: clientErrorMap }` on each `fd.text(...)` descriptor; `fd.parseSafe(..., { errorMap })` alone localizes server errors but leaves browser messages in vendor English.
+- **Authored `defaultValue` wins over submission restoration.** `fieldValidity` builds attributes as `{ ...config.attrs, ...props }` (`@remix-run/ui/src/form-control.ts:198`), so `defaultValue={row.name}` overrides `submission.values.name` and failed values look lost. Compute `defaultValue={restored(key, rowValue)}` from `submission?.values`. For `<select>`, validate the restored value against allowed options and fall back to the row value; an invalid/empty submission matches no option and the browser silently selects the first one.
+- **`s.defaulted()` suppresses automatic `required`.** `getConstraints()` checks whether the schema accepts `undefined`; `s.defaulted(...)` accepts it. Author `required`/`minLength`/`maxLength` where native constraints are needed.
+- **Never import `app/ui/restful-form.tsx` from a browser `clientEntry`.** It imports `remix/middleware/async-context` → `node:async_hooks` and CSRF server code. Render a plain `<form method="POST">`, add hidden `_method`, and serialize the SSR token from `tryGetCsrfToken()` into the entry as `csrfToken`.
+- **`exactOptionalPropertyTypes`:** pass `submission` conditionally with `{...(submission !== undefined ? { submission } : {})}`.
+- **Migration seam:** adapt legacy `{ formValues, fieldErrors }` into `{ values: formValues ?? {}, errors: { fields: { key: [message] } } }` so service-backed routes keep working while the direct panel adopts `form.Context`.
+- **Tests:** browser `render()` covers blur/input/server-error feedback; an e2e must wait for a `ref`-set hydration marker (e.g. `data-client-edit-form-ready`) to exercise the real `clientEntry` import/id path.
+
 ### Cross-Field Validation
 
 Cross-field rules (e.g. `endMin > startMin`) remain manual post-parse checks in the controller, matching the timeboxer demo pattern for domain validations that involve multiple fields. Return the 400 re-render with both `formError` and the field error (reference: `app/actions/verwaltung/appointments/controller.tsx:375`).

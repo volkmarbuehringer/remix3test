@@ -20,6 +20,9 @@ Current shape across the chapter-13 audits (2026-11-12 onward):
 - 2026-11-15 §13 re-audit: 46 e2e files / 236 tests (236 pass) and 69 browser files /
   1,130 tests (1,128 pass, 2 skipped). Added cases are chapter re-audit regressions
   (frame targets, lazy frames, listener cleanup); one e2e per boundary is unchanged.
+- 2026-12-16 record-store follow-up: +2 e2e files (`client-edit-form` and
+  `command-palette`) covering real clientEntry hydration for the shared form schema,
+  per-row View Transition types, and lazy dialog module download.
 - 2026-12-15 §13 re-audit: 66 e2e files / 70 suites / 356 tests (178 per project) and
   88 browser files / 141 suites / 1,382 tests. The 20 e2e files added since the
   previous audit (prefetch/claim HTTP, post-hydration frame GETs, SSE refreshes,
@@ -66,6 +69,7 @@ Current shape across the chapter-13 audits (2026-11-12 onward):
 | `app/actions/admin/admin-users-filter-autocomplete.test.e2e.ts`       | Filter autocomplete frame GET inside `admin-content`                        | Frame-targeted GET once + URL/search-state update need the real frame runtime.                                        |
 | `app/actions/client/client-grid-filter-autocomplete.test.e2e.ts`      | Client Lab + service-backed filter autocomplete frame GET                   | Preserves sort/order/status in URL/hidden inputs; external service stub on port 0 exercises the HTTP adapter.         |
 | `app/actions/client/clients-prefetch.test.e2e.ts`                     | Real runtime prefetch/claim HTTP on the clients grid pager                  | Covers the separate `client/grid-page.tsx` pager; `render()` never boots prefetch.                                    |
+| `app/actions/client/client-edit-form.test.e2e.ts`                     | Real clientEntry hydration + frame View Transition type                     | Shared `form.Context` validation and row→panel transition type need the real runtime.                                 |
 | `app/actions/admin/admin-users-pdf.test.e2e.ts`                       | Real PDF download through the frame                                         | Binary response and `Content-Disposition`.                                                                            |
 | `app/actions/admin/chatlog/chatlog-detail-frame.test.e2e.ts`          | Real nested frame selection + lazy frame load                               | Named-frame handle, nested lazy frame, and list scroll retention need the runtime.                                    |
 | `app/actions/admin/fragments/lazy-frames.test.e2e.ts`                 | Real dashboard fragment + frame route requests                              | Built-in lazy frames are vendor-tested; this proves the shipped fragment wiring and close/reopen retention.           |
@@ -116,6 +120,7 @@ Current shape across the chapter-13 audits (2026-11-12 onward):
 | `app/assets/root-error-handling.test.e2e.ts`                          | Unhandled rejection → fatal card in the real runtime                        | Only the shipped root entry binds the browser error takeover.                                                         |
 | `app/middleware/security-headers.test.e2e.ts`                         | Real CSP headers/violations/report delivery                                 | Security boundary.                                                                                                    |
 | `app/ui/document-head-resources.test.e2e.ts`                          | Real client-side navigation head persistence                                | Browser document/navigation behavior.                                                                                 |
+| `app/ui/command-palette.test.e2e.ts`                                  | Lazy dialog module download + real role-filtered keyboard open              | The dynamic import boundary and Ctrl/Cmd+K runtime path only exist in the browser entry.                              |
 | `app/ui/header-tooltip.test.e2e.ts`                                   | Portaled header tooltip paint order, theme tokens, focus                    | `elementFromPoint`/computed stacking need the real shell.                                                             |
 | `app/ui/icon-affordance-labels.test.e2e.ts`                           | Accessible names for icon-only controls across rendered pages               | Audits SSR markup after real navigation including client entries.                                                     |
 | `app/ui/overlay-root.test.e2e.ts`                                     | Shell overlay destination outside the page scroller                         | Real document structure; browser fixture has no shell.                                                                |
