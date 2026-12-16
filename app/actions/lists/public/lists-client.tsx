@@ -4,8 +4,7 @@ import { moveItemInArray, findTypeaheadTarget } from '../../../utils/lists-keybo
 import { routes } from '../../../routes.ts'
 
 import { syncSidebarRow, UNTITLED_LIST_LABEL } from './sidebar-sync.ts'
-import type { ListsDragContext } from './lists-drag.ts'
-import { drag } from './lists-drag-mixin.ts'
+import { ListsDragController, type ListsDragContext } from './lists-drag.ts'
 import {
   type ItemPriority,
   type SortMode,
@@ -1489,10 +1488,10 @@ export const ListsClient = clientEntry(
     }
 
     // Drag-and-drop (item reorder, cross-list item move, list merge) lives in
-    // its own module and is applied to the element-list container through the
-    // browser-only `drag()` mixin (see lists-drag-mixin.ts). These callbacks
-    // bridge it to the editor's state; the object is built once so the mixin's
-    // controller keeps the same stable context on every render.
+    // its own module. The controller is a `Mixable<HTMLElement>`, so it is
+    // passed directly to the element-list container's `mix` prop. These
+    // callbacks bridge it to the editor's state; the controller is built once
+    // so it keeps the same stable context on every render.
     let dragContext: ListsDragContext = {
       getItems: () => items,
       getLoadedListId: () => loadedListId,
@@ -1514,6 +1513,8 @@ export const ListsClient = clientEntry(
       update: () => handle.update(),
       signal: handle.signal,
     }
+
+    let dragController = new ListsDragController(dragContext)
 
     let clearAll = () => {
       openItemMenuId = null
@@ -2089,7 +2090,7 @@ export const ListsClient = clientEntry(
       clearArmed,
       grabbedId,
       openItemMenuId,
-      drag: drag(dragContext),
+      drag: dragController,
       visibleItems,
       showDescription,
       statusColor,

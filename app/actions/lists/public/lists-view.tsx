@@ -1,4 +1,4 @@
-import { type RemixNode, css, on, ref } from 'remix/component'
+import { type Mixable, type RemixNode, css, on, ref } from 'remix/component'
 import { animateEntrance, animateExit } from '@remix-run/ui/animation'
 import * as autocomplete from '@remix-run/ui/autocomplete'
 import { button as buttonBehavior } from '@remix-run/ui/button'
@@ -18,7 +18,6 @@ import { frames, routes } from '../../../routes.ts'
 import button, { buttonLink } from '../../../ui/theme/button.ts'
 import { Glyph } from '../../../ui/theme/glyph/glyph.tsx'
 
-import type { ListsDragMixinDescriptor } from './lists-drag-mixin.ts'
 import type { ListTarget } from './lists-api.ts'
 import { touchOnlyMenuItem } from './lists-touch-menu.ts'
 import {
@@ -208,7 +207,7 @@ export type ListsEditorView = {
   clearArmed: boolean
   grabbedId: string | null
   openItemMenuId: string | null
-  drag: ListsDragMixinDescriptor
+  drag: Mixable<HTMLElement>
 
   visibleItems: () => ListItem[]
   showDescription: () => boolean
@@ -1723,9 +1722,9 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                   scrollbarColor: `${theme.colors.border.strong} ${theme.surface.lvl2}`,
                 }),
                 ref((el) => view.onListRef(el)),
-                // Browser-only `drag()` mixin: binds the delegated
-                // drag-and-drop wiring (row reorder, cross-list move, merge)
-                // to this container; see lists-drag-mixin.ts.
+                // Browser-only `ListsDragController` Mixable: binds the
+                // delegated drag-and-drop wiring (row reorder, cross-list
+                // move, merge) to this container; see lists-drag.ts.
                 view.drag,
               ]}
             >

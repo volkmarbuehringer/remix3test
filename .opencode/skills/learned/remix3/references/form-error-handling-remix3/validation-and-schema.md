@@ -335,7 +335,7 @@ kind and failed-submission restoration matter.
 
 ### Shared browser/server forms with `form.Context` (experimental)
 
-**Adopted 2026-12-16** in the Client Lab edit panel (`app/actions/client/public/client-form-schema.ts`, `client-edit-form.tsx`; pin `55862949`). Use this when one schema must drive both browser validation and server decoding; skip it when explicit `formValues` props already cover the need.
+**Adopted 2026-12-16** in the Client Lab edit panel (`app/actions/client/public/client-form-schema.ts`, `client-edit-form.tsx`; pin `971f531e`). Use this when one schema must drive both browser validation and server decoding; skip it when explicit `formValues` props already cover the need.
 
 - **Keep the canonical `fd.object(...)` schema in `public/`** so server code and the browser `clientEntry` import one object. Paths that still use `formValues` can call `s.parseSafe(schema, formData, { errorMap })`; the `form.Context` path passes the failed `fd.parseSafe(...)` result directly as `submission`.
 - **Browser localization needs descriptor-level `errorMap`.** `form.control()` validates via `validateField(scalar, raw, [field])` (`@remix-run/ui/src/form-context.ts:324`) without server parse options. Set `{ errorMap: clientErrorMap }` on each `fd.text(...)` descriptor; `fd.parseSafe(..., { errorMap })` alone localizes server errors but leaves browser messages in vendor English.
@@ -368,7 +368,7 @@ In a multi-step wizard, POST has no query params, so `context.url.searchParams` 
 
 ## Vendor fact (version-pinned)
 
-`@remix-run/data-schema` at preview release `v0.0.20261216-main-55862949` / source `55862949` (the current install):
+`@remix-run/data-schema` at preview release `v0.0.20261216-main-971f531e` / source `971f531e` (the current install):
 
 - `src/lib/schema.ts:666` — `export function defaulted<input, output>(...)`
 - `src/lib/schema.ts:671-678` — when the input is `undefined`, `defaulted` resolves the

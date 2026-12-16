@@ -1,16 +1,17 @@
 import { describe, it, beforeEach, afterEach } from 'remix/test'
 import * as assert from 'remix/assert'
 
-import { createListsDrag, wireListsDragHost, type ListsDragContext } from './lists-drag.ts'
+import { ListsDragController, wireListsDragHost, type ListsDragContext } from './lists-drag.ts'
 import type { ListItem } from './lists-state.ts'
 
 // ---------------------------------------------------------------------------
 // ListsDrag — the drag-and-drop behavior behind /lists.
 //
 // The controller is driven directly against real DOM fixtures through
-// `wireListsDragHost` — the same delegated wiring the browser-only `drag()`
-// mixin installs on the element-list container in production. Native
-// dragstart/dragover/drop dispatch on a row therefore reaches the same
+// `wireListsDragHost` — the same delegated wiring the browser-only
+// `ListsDragController` Mixable installs on the element-list container in
+// production. Native dragstart/dragover/drop dispatch on a row therefore
+// reaches the same
 // merge/move/reorder handlers the page uses. fetch and window.confirm are
 // stubbed, so this asserts the client half (gesture -> confirmation ->
 // request shape/order -> reload) without a server; the real server round trip
@@ -31,7 +32,7 @@ type RecordedCall = {
 let calls: RecordedCall[] = []
 let fixture: HTMLElement | null = null
 let ac: AbortController | null = null
-let controller: ReturnType<typeof createListsDrag> | null = null
+let controller: ListsDragController | null = null
 let reloads = 0
 let updates = 0
 let committed: ListItem[][] = []
@@ -117,9 +118,9 @@ function setup(options: { items?: ListItem[] } = {}) {
     },
     signal: ac.signal,
   }
-  controller = createListsDrag(ctx)
-  // Bind the delegated wiring to the container, exactly as the drag() mixin
-  // does on insert.
+  controller = new ListsDragController(ctx)
+  // Bind the delegated wiring to the container, exactly as the
+  // ListsDragController host mixin does on insert.
   wireListsDragHost(listRef!, controller, ac.signal)
 }
 

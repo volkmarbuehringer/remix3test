@@ -1,9 +1,9 @@
 import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 
+import { toMixin, type Mixable } from 'remix/component'
+
 import { renderListsEditor, type ListsEditorView } from './lists-view.tsx'
-import { drag } from './lists-drag-mixin.ts'
-import type { ListsDragContext } from './lists-drag.ts'
 import type { ListItem } from './lists-state.ts'
 
 // ---------------------------------------------------------------------------
@@ -37,6 +37,12 @@ type Counts = {
   visibleItems: number
   activeItemId: number
   reorderLocked: number
+}
+
+const inertDrag: Mixable<HTMLElement> = {
+  [toMixin]() {
+    return null
+  },
 }
 
 function renderWithSpy(items: ListItem[]): Counts {
@@ -84,10 +90,9 @@ function renderWithSpy(items: ListItem[]): Counts {
     clearArmed: false,
     grabbedId: null,
     openItemMenuId: null,
-    // The drag wiring is a browser-only mixin descriptor. The JSX is only
-    // built here (never mounted), so the context is never invoked; the cast
-    // just satisfies the descriptor's factory argument.
-    drag: drag({} as ListsDragContext),
+    // The drag controller is a Mixable that the JSX only builds (never
+    // mounts), so an inert object satisfies the prop type.
+    drag: inertDrag,
     visibleItems: () => {
       counts.visibleItems++
       return items

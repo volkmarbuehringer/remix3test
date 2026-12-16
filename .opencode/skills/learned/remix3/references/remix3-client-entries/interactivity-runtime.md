@@ -3,7 +3,7 @@
 **Source:** Installed guide `node_modules/remix/guides/05-interactivity.md` (remix 3.4.0; the guide text is unchanged since 3.2.0); §section refs in the text below are to that file. App seams re-checked against `app/` on 2026-12-15 (lists drag lifetime, ref-signal listeners, queueTask guards, client fetch cancellation).
 
 **Extracted:** 2026-09-26
-**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`@remix-run/component` 1.4.0; all 15 installed guides byte-identical across retained installs `7b157437`/`8493fd30`/`8c0f8106`; chapter 05 md5 `2e35e465…`). Chapter 05 last changed at source `eaa28493` (#12509 guide correction pass; `rmx:navigation` / `NavigationEvent` pending guidance remains from `a5cc1ea2` #12306). Prior re-pin anchors: 2026-11-17 source `9cbc5144` (`@remix-run/component` 1.2.0; `renderComponent` `:1432-1453`), 2026-11-19 source `9e4da4d3` (`renderComponent` `:1441-1462`); current source anchors recorded below.
+**Revalidated:** 2026-12-16 against preview release `v0.0.20261216-main-971f531e` / source `971f531e` (`@remix-run/component` 1.4.0; #12567 `toMixin`/`Mixable` now adopted by `ListsDragController`; all 15 installed guides byte-identical across retained installs `7b157437`/`8493fd30`/`8c0f8106`; chapter 05 md5 `2e35e465…`). Chapter 05 last changed at source `eaa28493` (#12509 guide correction pass; `rmx:navigation` / `NavigationEvent` pending guidance remains from `a5cc1ea2` #12306). Prior re-pin anchors: 2026-11-17 source `9cbc5144` (`@remix-run/component` 1.2.0; `renderComponent` `:1432-1453`), 2026-11-19 source `9e4da4d3` (`renderComponent` `:1441-1462`); current source anchors recorded below.
 
 **Context:** Wiring browser interactivity in a Remix 3 `clientEntry`: a client-only root, the `run()` runtime lifecycle, custom event mixins, cancellation granularity, optimistic/pending ownership, `navigate`/`link`/`attrs`, list keys and input ownership, enhanced form submission, and the listener lifetime rules for `document`/`window`/`ref`. This reference points at the guide and records only the app-specific seams and disambiguations the guide cannot know.
 
@@ -26,7 +26,7 @@ The guide covers the runtime and mixin APIs completely, but this app has its own
 **Custom event mixin — `createMixin` + `handle.element` (guide §"When to create a custom event mixin")**
 
 - Build the interaction from low-level events in setup scope, then dispatch one semantic typed event (`LongPressEvent extends Event` with `{ bubbles: true }`) that consumers attach with `on(...)`. `handle.addEventListener("insert"|"remove", ...)` is the **mixin handle's** own lifecycle events (not a DOM `addEventListener`): `insert` supplies `event.node`, `remove` is the cancel hook. The mixin returns `<handle.element mix={[...]} />`. Augment `HTMLElementEventMap` in a `declare global` block so the consumer's `on(longPressType, ...)` is typed, and namespace the name (`app:longpress`) to avoid collisions (§"When to create a custom event mixin").
-- App seam: `app/actions/lists/public/lists-drag-mixin.ts` uses `createMixin<HTMLElement, [ListsDragContext]>(..., { ssr: false })` and returns `handle.element` for its delegated drag behavior; `app/ui/theme/upstream-button.ts` uses the same API for its host-type attribute default. No custom DOM *mixin* events are dispatched outside tests, which dispatch native `submit`/`input` (e.g. `app/assets/streams/streams.test.browser.tsx:91`); follow those two sites and the guide rather than inventing a new mixin event layer (`remix3 § UI > Client Entries` → `references/remix3-client-entries/interactivity-runtime.md`). App-level imperative bridges are a separate mechanism: document `CustomEvent`s (`app:confirm-request` in `app/ui/confirm-delete.browser.tsx`, `app:toast-request` in `app/ui/toast.ts`) consumed by a shell host; see `references/remix3-client-entries/shell-overlay-portal.md`.
+- App seam: `app/actions/lists/public/lists-drag-mixin.ts` defines the browser-only `listsDragHost = createMixin<HTMLElement, [ListsDragController]>(..., { ssr: false })` descriptor returned by `ListsDragController[toMixin]()` in `lists-drag.ts`; since #12567 the stateful controller itself is the `Mixable<HTMLElement>` passed to the list container's `mix` prop; `app/ui/theme/upstream-button.ts` uses the same API for its host-type attribute default. No custom DOM *mixin* events are dispatched outside tests, which dispatch native `submit`/`input` (e.g. `app/assets/streams/streams.test.browser.tsx:91`); follow those two sites and the guide rather than inventing a new mixin event layer (`remix3 § UI > Client Entries` → `references/remix3-client-entries/interactivity-runtime.md`). App-level imperative bridges are a separate mechanism: document `CustomEvent`s (`app:confirm-request` in `app/ui/confirm-delete.browser.tsx`, `app:toast-request` in `app/ui/toast.ts`) consumed by a shell host; see `references/remix3-client-entries/shell-overlay-portal.md`.
 
 **Listener lifetime — `handle.signal` and the `ref` signal (guide §"Events with on", §"DOM references, global events, and cleanup")**
 
@@ -47,11 +47,11 @@ The guide covers the runtime and mixin APIs completely, but this app has its own
 - App seam (second pass): `createAgentEventsStreamController` now takes the entry's lifetime `signal` (`AgentEventsControllerOptions.signal`, passed from `agent-events-stream.tsx`) and aborts the in-flight SSE stream on disposal, matching `support-agent-controller`/`customer-chat-controller`. Regression: `agent-events-controller.test.ts` §"cancels an in-flight stream when the entry lifetime signal aborts".
 - App seam (2026-12-15 §05 re-audit): the lists client request helpers (`app/actions/lists/public/lists-api.ts`) now accept an optional `AbortSignal` and forward it to every `fetch`; `lists-client.tsx` passes `handle.signal` into create/patch/copy/move/merge requests, checks `handle.signal.aborted` after every awaited step before mutating state or updating, and gives the target-picker search a per-query `AbortController` combined with `handle.signal` via `AbortSignal.any` (superseding search aborts the older fetch; regression in `app/actions/lists/public/lists-bulk-actions.test.browser.tsx` §"aborts a superseded target search when the query changes"). `lists-drag.ts` passes `ctx.signal` into move/merge requests and re-checks it after each await; `app/ui/appointment-grid.browser.tsx` (title PATCH, block DELETE, drag save PATCH, draft POST) and `app/ui/appointtype-panel.browser.tsx` (create/rename/delete) pass `handle.signal` and check `handle.signal.aborted` before acting on responses. Regression: `lists-drag.test.browser.ts` §"ignores an in-flight merge after the entry is disposed".
 
-- **Render-queued `handle.queueTask` guidance (#12375 at source `55862949`):** a task queued from render receives a task `AbortSignal` that aborts on the next render or removal, so it fits post-commit DOM work and short tasks a newer render should supersede. For slower async work keyed by a prop, such as `fetch()`, keep an `AbortController` in setup scope and abort it when the prop changes or `handle.signal` aborts so unrelated parent renders don't cancel it (catch errors inside the task). App audit (2026-12-15): all `app/` `handle.queueTask` uses are synchronous post-commit DOM/focus/listener setup; no render-queued async fetch keyed by props was found. The same pass added `if (handle.signal.aborted) return` to setup tasks (and task-signal/handle-signal checks to render-queued DOM tasks such as `nav-toggle`, `appointments-new-create`, `appointments-new-resource-search`, `appointments-new-step2`, `message-expand`, `page-scroll-reset`, `webhook-composer`, `appointment-grid`, and `lists-row-actions`).
+- **Render-queued `handle.queueTask` guidance (#12375 at source `971f531e`):** a task queued from render receives a task `AbortSignal` that aborts on the next render or removal, so it fits post-commit DOM work and short tasks a newer render should supersede. For slower async work keyed by a prop, such as `fetch()`, keep an `AbortController` in setup scope and abort it when the prop changes or `handle.signal` aborts so unrelated parent renders don't cancel it (catch errors inside the task). App audit (2026-12-15): all `app/` `handle.queueTask` uses are synchronous post-commit DOM/focus/listener setup; no render-queued async fetch keyed by props was found. The same pass added `if (handle.signal.aborted) return` to setup tasks (and task-signal/handle-signal checks to render-queued DOM tasks such as `nav-toggle`, `appointments-new-create`, `appointments-new-resource-search`, `appointments-new-step2`, `message-expand`, `page-scroll-reset`, `webhook-composer`, `appointment-grid`, and `lists-row-actions`).
 
 **Committed-DOM barrier for async browser APIs (guide §"State, updates, and post-render tasks")**
 
-- `handle.update()`'s promise resolves **after the DOM commit**, not when the render is scheduled. `update()` queues a resolver in the component task list; `renderComponent` drains it through `scheduler.enqueueTasks(tasks)` *after* `diffVNodes`, and the scheduler flushes that queue in the post-commit phase (`@remix-run/component` source `55862949`: `runtime/vdom.ts:180-207` (`#doUpdate`, the `update()` resolver), `runtime/vdom.ts:2483-2519` (`renderComponent`, with `scheduler.enqueueTasks(tasks)` at `:2518`), `runtime/vdom.ts` `flush()` at `:736`, `createScheduler` at `:661`; #12314 folded the former `scheduler.ts` into `vdom.ts`, and #12429/#12435 folded `reconcile.ts` and `component.ts`'s runtime helpers into `vdom.ts`). `await handle.update()` is therefore a supported "the DOM now reflects this state" barrier — call it from an event handler or the update callback, never during setup/render.
+- `handle.update()`'s promise resolves **after the DOM commit**, not when the render is scheduled. `update()` queues a resolver in the component task list; `renderComponent` drains it through `scheduler.enqueueTasks(tasks)` *after* `diffVNodes`, and the scheduler flushes that queue in the post-commit phase (`@remix-run/component` source `971f531e`: `runtime/vdom.ts:180-207` (`#doUpdate`, the `update()` resolver), `runtime/vdom.ts:2483-2519` (`renderComponent`, with `scheduler.enqueueTasks(tasks)` at `:2518`), `runtime/vdom.ts` `flush()` at `:736`, `createScheduler` at `:661`; #12314 folded the former `scheduler.ts` into `vdom.ts`, and #12429/#12435 folded `reconcile.ts` and `component.ts`'s runtime helpers into `vdom.ts`). `await handle.update()` is therefore a supported "the DOM now reflects this state" barrier — call it from an event handler or the update callback, never during setup/render.
 - Use it when an async browser API takes a callback and snapshots the DOM after that callback settles, where `queueTask` cannot help because fire-and-forget tasks have no awaitable completion: `document.startViewTransition(async () => { items = next; await handle.update() })`. The transition captures the **new** state only after the promise resolves; `startViewTransition(() => { items = next; void handle.update() })` returns before the render flushes and the new snapshot misses the change.
 - Testing corollary: a View Transition's snapshot overlay suspends hover hit-testing until it clears, so a `:hover`-driven visibility assertion can read empty mid-transition even though the settled state is correct. Wait for the observable settled state (or `transition.finished`), never a fixed timeout. The `/lists` row-toolbar e2e hit exactly this after the reorder gained a transition.
 - App seam: `app/actions/lists/public/lists-view-transition.ts` — row names applied before the old snapshot, re-applied after the update resolves for re-created nodes, cleared on `finished`, with feature/reduced-motion/instant fallbacks. Frame swaps have no equivalent pre-commit hook; see `remix3-frame-cliententry/references/frame-navigation.md` § Same-Document View Transitions Around Frame Reloads.
@@ -110,12 +110,12 @@ When asked to review the app against guide 05 (interactivity), or after a Remix 
 
 - Guide: `node_modules/remix/guides/05-interactivity.md` — `run()` lifecycle (§"Booting the browser runtime with run"), `createRoot` (§"Mount client-only UI with createRoot"), `handle.update()` signal (§"State, updates, and post-render tasks"), list keys (§"State, updates, and post-render tasks"), controlled/uncontrolled inputs (§"Controlled and uncontrolled inputs"), `mix`/`attrs` (§"Composing behavior with mix"), `on()` and listener cleanup (§"Events with on", §"DOM references, global events, and cleanup"), cancellation table (§"Async work and cancellation"), client navigation + `link`/`navigate` (§"Client navigation"), enhanced forms (§"Enhancing forms with fetch and navigation"), optimistic UI (§"Pending and optimistic UI"), custom event mixin (§"When to create a custom event mixin").
 - `node_modules/remix/src/component/README.md` — `remix/component` API overview and mixin list.
-- `node_modules/.pnpm/@remix-run+component@*/node_modules/@remix-run/component/src/runtime/{component,reconcile,vdom}.ts` — `update()` resolver and post-commit task drain at source `55862949`.
+- `node_modules/.pnpm/@remix-run+component@*/node_modules/@remix-run/component/src/runtime/{component,reconcile,vdom}.ts` — `update()` resolver and post-commit task drain at source `971f531e`.
 - App seams: `app/assets/entry.tsx`, `app/assets/error-card.browser.tsx`, `app/ui/appointment-sidebar.tsx`, `app/actions/lists/public/lists-sidebar-keyboard.tsx`, `app/actions/lists/public/lists-search.tsx`, `app/actions/lists/public/lists-client.tsx`, `app/actions/lists/public/lists-view-transition.ts`, `app/ui/dirty-form-guard.browser.tsx`, `app/ui/appointments-new-resource-search.browser.tsx`, `app/ui/appointments-new-step2.browser.tsx`, `app/ui/message-expand.browser.tsx`, `app/ui/admin-chatlog-detail.browser.tsx`, `app/assets/streams/public/{agent-events,support-agent,customer-chat}-stream.tsx`.
 
 ## Browser-only behavior mixin: per-element `ref()` wiring → delegated `createMixin(type, { ssr: false })`
 
-**Source:** lists drag-and-drop extraction (session 2026-10-16, commit `868aa6c`). Re-checked 2026-11-23 at remix 3.3.0 / `@remix-run/component` 1.3.0: `createMixin(type, { ssr: false })` still skips server setup and render, and the vendor `on()` lifecycle below is unchanged.
+**Source:** lists drag-and-drop extraction (session 2026-10-16, commit `868aa6c`); #12567 `toMixin` adoption (2026-12-16, source `971f531e`). Re-checked 2026-11-23 at remix 3.3.0 / `@remix-run/component` 1.3.0: `createMixin(type, { ssr: false })` still skips server setup and render, and the vendor `on()` lifecycle below is unchanged.
 
 `app/actions/lists/public/lists-view.tsx` wired drag-and-drop with two kinds of `ref()` mixins: per-row listeners (dragstart/dragover/drop/dragend on every `[role="listitem"]`, each re-created on every render) and a container `ref` mixing drag handlers with unrelated hover/focus wiring. The behavior contributes no server HTML, which is exactly the browser-only-mixin shape.
 
@@ -133,18 +133,20 @@ When asked to review the app against guide 05 (interactivity), or after a Remix 
   (`event.node`), and rebind when a *different* node is inserted (a replaced
   host takes its old listeners with it). Listener teardown is owned by the
   scope signal plus the `remove` event.
-- **Stateful setup + per-render args:** the setup returns a runner that receives
-  the factory args on every render. Create the controller/behavior once
-  (`controller ??= createListsDrag(ctx)`) on the first runner call; later calls
-  are no-ops for setup but must still return `handle.element` (preserve props).
-  Document the contract: the client passes the **same stable context object**
-  every render (built once in the component body, outside the render function).
+- **Stateful setup + per-render args:** `ListsDragController implements
+  Mixable<HTMLElement>` owns the transient drag state and returns
+  `listsDragHost(this)` from `[toMixin]()`. `ListsClient` constructs it once in
+  setup (outside render) and passes it directly as `view.drag:
+  Mixable<HTMLElement>`; the host mixin's runner receives the controller as its
+  factory argument, wires it on `insert`, and rebinds with a per-binding
+  `AbortController` if the node or controller changes. There is no lazy
+  controller creation inside the mixin.
 - **Generics must be explicit:** TS fails to infer factory args from a variadic
   tuple inside the setup's returned runner — annotate
-  `createMixin<HTMLElement, [ListsDragContext]>(...)` (omit trailing generics
+  `createMixin<HTMLElement, [ListsDragController]>(...)` (omit trailing generics
   that equal their defaults, or oxlint `no-unnecessary-type-arguments` fires).
-  Export `type ListsDragMixinDescriptor = ReturnType<typeof drag>` for the view
-  model instead of restating the descriptor shape.
+  The view model types the prop as `Mixable<HTMLElement>` instead of restating a
+  descriptor shape.
 
 ### Delegation changed the handler contract — `currentTarget` is the container
 
@@ -173,9 +175,9 @@ Phase semantics to preserve when converting container listeners:
 
 ### Test harness drives the production wiring
 
-`wireListsDragHost(host, controller, signal)` is exported from the controller
-module (`lists-drag.ts`) and used by both the mixin and
-`lists-drag.test.browser.ts`. The browser test binds it to its fixture
+`wireListsDragHost(host, controller, signal)` is defined in `lists-drag-mixin.ts`,
+re-exported from the controller module (`lists-drag.ts`), and used by both the
+mixin and `lists-drag.test.browser.ts`. The browser test binds it to its fixture
 container and dispatches native `DragEvent`s — rows need `role="listitem"` +
 `data-index` in the fixture, and the intra-list reorder test dispatches
 dragover/drop on the container itself (no `[role="listitem"]` under the
@@ -184,8 +186,8 @@ directly must not also attach their own row listeners — that would double-fire
 through delegation.
 
 Render-only tests (e.g. `lists-render-complexity.test.browser.tsx` builds JSX
-without mounting) satisfy a descriptor field with the real factory:
-`drag({} as ListsDragContext)` — the context is never invoked.
+without mounting) satisfy the `Mixable<HTMLElement>` prop with an inert object
+whose `[toMixin]()` returns `null`.
 
 ## Firefox: only one import map is honored
 
@@ -193,7 +195,7 @@ without mounting) satisfy a descriptor field with the real factory:
 
 Firefox allows **one** `<script type="importmap">` per document; any additional import maps are ignored (console warning: "Multiple import maps are not allowed."). Chromium merges multiple import maps.
 
-The component runtime renders the initial document's combined map via the `<ImportMap>` component, but for **deferred client entries** discovered in a frame response it appends a **second** `data-rmx-import-map` script (`appendImportMapScript`: `@remix-run/component/src/runtime/frame.ts:3155` calls it, defined at `:3240`; #12314 folded `import-map-manager.ts` into `frame.ts`; re-pinned at source `55862949`). The second map holds the deltas for those client entries' dependencies (e.g. `lists-keyboard`, `button`, `drop-zone`, `sidebar-sync`).
+The component runtime renders the initial document's combined map via the `<ImportMap>` component, but for **deferred client entries** discovered in a frame response it appends a **second** `data-rmx-import-map` script (`appendImportMapScript`: `@remix-run/component/src/runtime/frame.ts:3155` calls it, defined at `:3240`; #12314 folded `import-map-manager.ts` into `frame.ts`; re-pinned at source `971f531e`). The second map holds the deltas for those client entries' dependencies (e.g. `lists-keyboard`, `button`, `drop-zone`, `sidebar-sync`).
 
 In Firefox the second map is ignored, so the affected client entries cannot resolve their bare-specifier imports. Symptoms:
 
