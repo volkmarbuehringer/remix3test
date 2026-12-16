@@ -1,27 +1,17 @@
 import { createFetchProxy } from 'remix/fetch-proxy'
-import { run } from 'remix/node-hmr'
+import { createHmrReadyFetch, run } from 'remix/node-hmr'
 import { serve, type FetchServer } from 'remix/node-fetch-server'
 
+import { HMR_READY_TIMEOUT_MS, configuredPort } from './hmr-config.ts'
 import { createHmrFetch } from './hmr-ready.ts'
 
-const readyTimeoutMs = 30_000
-
-function configuredPort(name: string, value: string | undefined, fallback: number): number {
-  if (value === undefined) return fallback
-  let port = Number.parseInt(value, 10)
-  if (!Number.isInteger(port) || port < 0 || port > 65_535) {
-    throw new TypeError(`Invalid ${name} port: ${value}`)
-  }
-  return port
-}
+const readyTimeoutMs = HMR_READY_TIMEOUT_MS
 
 const hmrProxyPort = configuredPort('PORT', process.env.PORT, 44100)
-const hmrEventPort = configuredPort('HMR_PORT', process.env.HMR_PORT, hmrProxyPort + 1)
-const appPort = configuredPort('APP_PORT', process.env.APP_PORT, hmrEventPort + 1)
+const appPort = configuredPort('APP_PORT', process.env.APP_PORT, hmrProxyPort + 1)
 
 let shuttingDown = false
 let hmrProxyServer: FetchServer | undefined
-let hmrEventServer: FetchServer | undefined
 let hmrRunner: ReturnType<typeof run> | undefined
 
 process.on('SIGINT', () => {
@@ -40,38 +30,25 @@ try {
     port: hmrProxyPort,
     hostname: '127.0.0.1',
     fetch(request) {
+      // Serve the same-origin EventSource directly from the runner so streams
+      // attach before the child is ready and without a second loopback port.
+      let eventResponse = hmrRunner?.fetch?.(request)
+      if (eventResponse) return eventResponse
       if (!hmrProxyFetch) return new Response(null, { status: 503 })
       return hmrProxyFetch(request)
     },
   })
 
-  hmrEventServer = await serve({
-    port: hmrEventPort,
-    hostname: '127.0.0.1',
-    fetch(request) {
-      let response = hmrRunner?.fetch?.(request)
-      if (!response) return new Response(null, { status: 404 })
-      response.headers.set('Access-Control-Allow-Origin', '*')
-      return response
-    },
-  })
-
   if (!shuttingDown) {
-    let eventPort = hmrEventServer.port
     hmrRunner = run('server.ts', {
       env: {
         ...process.env,
         PORT: String(appPort),
         HMR_PROXY_PORT: String(hmrProxyServer.port),
-        HMR_EVENT_PORT: String(eventPort),
         HOST: '127.0.0.1',
       },
       nodeArgs: ['--import', 'remix/node-tsx', '--import', 'remix/component-hmr/node'],
-      browserHmrChannel: {
-        mode: 'fetch',
-        pathname: '/hmr',
-        publicUrl: `http://127.0.0.1:${eventPort}/hmr`,
-      },
+      browserHmrChannel: 'fetch',
     })
 
     // `createHmrReadyFetch()` waits for `runner.ready()` without a bound. The
@@ -80,7 +57,7 @@ try {
     let proxyFetch = createFetchProxy(`http://127.0.0.1:${appPort}`, {
       xForwardedHeaders: true,
     })
-    hmrProxyFetch = createHmrFetch(hmrRunner, proxyFetch, { readyTimeoutMs })
+    hmrProxyFetch = createHmrFetch(createHmrReadyFetch, hmrRunner, proxyFetch, { readyTimeoutMs })
   }
 } catch (error) {
   console.error(`Failed to start HMR on http://127.0.0.1:${hmrProxyPort}:`, error)
@@ -92,7 +69,7 @@ async function shutdown(exitCode = 0) {
   shuttingDown = true
 
   try {
-    await Promise.allSettled([hmrProxyServer?.stop(true), hmrEventServer?.stop(true)])
+    await hmrProxyServer?.stop(true)
     await hmrRunner?.close()
   } finally {
     process.exit(exitCode)

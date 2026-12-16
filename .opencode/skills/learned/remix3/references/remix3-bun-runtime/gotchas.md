@@ -2,7 +2,7 @@
 
 **Source:** consolidated from `remix3-bun-runtime` notes (entrypoint, MIME, pnpm shim, runner, SSR signal, TS scoping, validation)
 
-**Extracted:** 2026-09-19; last vendor re-check 2026-12-08; re-pinned 2026-12-08 at preview release `v0.0.20261210-main-d0a8767a` / source `d0a8767a` (Bun 1.4.5)
+**Extracted:** 2026-09-19; Bun HMR section added 2026-12-16 at preview release `v0.0.20261216-main-55862949` / source `55862949` (Bun 1.4.5); previous vendor re-check 2026-12-08 at `v0.0.20261210-main-d0a8767a` / source `d0a8767a`
 **Context:** Running this app under Bun (`server.bun.ts`, `test:bun`) and the Node/Bun divergences that don't show up in the Node suite.
 
 ## Entrypoint shares the router and handler
@@ -25,6 +25,10 @@ const server = Bun.serve({
 ```
 
 `server.requestIP()` is the TCP socket address, so `X-Client-Ip` stays unspoofable (see `security-gotchas` → `references/security-gotchas/two-tier-ip-trust-model.md`). Bun auto-loads `.env` — no `--env-file` flag.
+
+## Bun HMR (`npm run hmr:bun`)
+
+`hmr.bun.ts` runs under Bun and supervises `server.bun.ts` via `@remix-run/bun-hmr` (do not pass `--hot`/`--watch` in `bunArgs`; the runner rejects them). It uses `serve()` from `remix/node-fetch-server` for the loopback proxy, `browserHmrChannel: 'fetch'` to host `/__remix_hmr` same-origin, and `transforms: ['remix/component-hmr/bun-hmr']` for server component HMR. `run()` injects `REMIX_BUN_HMR=1` into the child; `app/assets.ts` branches on `REMIX_NODE_HMR` vs `REMIX_BUN_HMR` to import `remix/node-hmr/runtime` or `remix/bun-hmr/runtime`, and `server.bun.ts` emits `emitServerReady()` after `Bun.serve()` and shuts down on IPC `disconnect`. `Bun.serve()` has no `trustProxy`, so `server.bun.ts` calls `rewriteTrustedProxyOrigin()` (`app/utils/hmr-proxy-origin.ts`, guarded by its test) to rebuild the request URL from `X-Forwarded-Proto`/`X-Forwarded-Host` set by `createFetchProxy({ xForwardedHeaders: true })`; without it same-origin CSRF/redirect checks see the child port instead of the proxy port. The child logs the proxy port via `HMR_PROXY_PORT`. `hmr-shutdown.test.ts` and `hmr-startup.test.ts` spawn `hmr.bun.ts` when `bun` is installed (skipped otherwise; under `test:bun` `process.execPath` is Bun).
 
 ## `FastResponse` must be materialized at the Bun boundary
 

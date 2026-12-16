@@ -85,7 +85,7 @@ The map in [§ Architecture](#architecture) is the maintained tree; this section
 - **`app/ui/` is the view layer.** The document shell (`document.tsx`), layouts (`sidebar-layout.tsx`, `admin-layout.tsx`, `verwaltung-layout.tsx`), page components — **including those only one route imports** — theme tokens (`theme/`), `css()` mixins (`mixins/`) and the overlay/toast shell. Route directories hold controllers, not pages; `app/actions/client/` is the Client Lab showcase and keeps its own `*-page.tsx` modules. [`app/page-placement.test.ts`](./app/page-placement.test.ts) enforces the rule.
 - **Cross-action imports need a documented seam.** An action is a feature, not a public API: a controller reaches another action's code only through `app/actions/mastra/`, `agent-events/intents.ts`, `chat/run-store.ts`, `lists/list-input.ts`, or as a thin re-export of the route map. [`app/layering.test.ts`](./app/layering.test.ts) carries the seam table.
 - **Tests sit next to the code they cover.** `*.test.ts` is the server suite, `*.test.browser.tsx` drives components/frames through `render()`/`run()`, `*.test.e2e.ts` covers the real browser boundaries listed in [`docs/e2e-boundary-inventory.md`](./docs/e2e-boundary-inventory.md).
-- **Entry points at the repo root.** `server.ts` (Node) and `server.bun.ts` (Bun) share `app/utils/server-handler.ts`; `hmr.ts` is the dev HMR proxy.
+- **Entry points at the repo root.** `server.ts` (Node) and `server.bun.ts` (Bun) share `app/utils/server-handler.ts`; `hmr.ts` (Node) and `hmr.bun.ts` (Bun) are the dev HMR proxies.
 
 ## Commands
 
@@ -99,6 +99,8 @@ npm run typecheck
 | Command               | Description                                     |
 | --------------------- | ----------------------------------------------- |
 | `npm run dev`         | Start dev server with file watching             |
+| `npm run hmr`         | Start Node dev HMR proxy on port 44100          |
+| `npm run hmr:bun`     | Start Bun dev HMR proxy on port 44100           |
 | `npm run start`       | Start production server on port 44100           |
 | `npm run test`        | Run Playwright E2E and server integration tests |
 | `npm run typecheck`   | Type-check the project (`tsc --noEmit`)         |

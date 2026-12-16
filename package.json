@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "NODE_ENV=development node --env-file-if-exists=.env --watch --watch-path=app --import remix/node-tsx server.ts",
     "hmr": "NODE_ENV=development node --env-file-if-exists=.env --import remix/node-tsx hmr.ts",
+    "hmr:bun": "NODE_ENV=development bun hmr.bun.ts",
     "start": "NODE_ENV=production node --env-file-if-exists=.env --import remix/node-tsx server.ts",
     "dev:bun": "NODE_ENV=development bun --watch server.bun.ts",
     "start:bun": "NODE_ENV=production bun server.bun.ts",

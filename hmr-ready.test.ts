@@ -1,6 +1,6 @@
 import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
-import type { NodeHmrRunner } from 'remix/node-hmr'
+import { createHmrReadyFetch, type NodeHmrRunner } from 'remix/node-hmr'
 
 import { createHmrFetch, readyWithTimeout } from './hmr-ready.ts'
 
@@ -22,9 +22,9 @@ describe('HMR ready fetch wrapper', () => {
       return new Response('app')
     }
 
-    let response = await createHmrFetch(neverReady, fetch, { readyTimeoutMs: 10 })(
-      new Request('http://x/'),
-    )
+    let response = await createHmrFetch(createHmrReadyFetch, neverReady, fetch, {
+      readyTimeoutMs: 10,
+    })(new Request('http://x/'))
 
     assert.equal(response.status, 503)
     assert.ok((await response.text()).includes('HMR server is starting'))
@@ -47,9 +47,9 @@ describe('HMR ready fetch wrapper', () => {
       return new Response('unavailable', { status: 503 })
     }
 
-    let response = await createHmrFetch(live, fetch, { readyTimeoutMs: 100 })(
-      new Request('http://x/', { method: 'POST', body: 'payload' }),
-    )
+    let response = await createHmrFetch(createHmrReadyFetch, live, fetch, {
+      readyTimeoutMs: 100,
+    })(new Request('http://x/', { method: 'POST', body: 'payload' }))
 
     assert.equal(response.status, 503)
     assert.equal(calls, 1, 'a POST must not be replayed by the safe-retry default')
@@ -71,9 +71,9 @@ describe('HMR ready fetch wrapper', () => {
       return new Response('unavailable', { status: 503 })
     }
 
-    let response = await createHmrFetch(live, fetch, { readyTimeoutMs: 100 })(
-      new Request('http://x/'),
-    )
+    let response = await createHmrFetch(createHmrReadyFetch, live, fetch, {
+      readyTimeoutMs: 100,
+    })(new Request('http://x/'))
 
     assert.equal(response.status, 503)
     assert.equal(calls, 2, 'a safe GET is replayed once across the generation change')

@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import * as net from 'node:net'
 import * as path from 'node:path'
@@ -10,6 +10,12 @@ const ROOT = path.resolve(import.meta.dirname)
 // hmr.ts is a Node dev script: `remix/node-tsx` imports `module.registerHooks`,
 // which Bun does not implement, so spawning it under Bun cannot reach the setup.
 const isBun = typeof (process.versions as { bun?: string }).bun === 'string'
+
+function findBun(): string | undefined {
+  if (isBun) return process.execPath
+  let probe = spawnSync('bun', ['--version'], { stdio: 'ignore' })
+  return probe.status === 0 ? 'bun' : undefined
+}
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -60,20 +66,18 @@ async function assertPortCanBind(port: number, label: string): Promise<void> {
   }
 }
 
-// Guards #12543 (fetch-mode browser HMR event server), #12558 (serve()/async
-// shutdown in the template), and #12559 (node-hmr child exits on graceful
-// shutdown): the proxy must report/use its actual ephemeral port, serve the app
-// through it, and release every listener on SIGTERM.
+// Guards #12543 (same-origin fetch-mode browser HMR stream), #12558
+// (serve()/async shutdown in the template), and #12559 (node-hmr child exits
+// on graceful shutdown): the proxy must report/use its actual ephemeral port,
+// serve both the app and `/__remix_hmr` through it, and release every listener
+// on SIGTERM.
 describe('HMR graceful shutdown', () => {
   it(
-    'serves through an ephemeral proxy port and exits cleanly on SIGTERM',
+    'serves the app and same-origin HMR stream through an ephemeral proxy port and exits cleanly on SIGTERM',
     { skip: isBun ? 'hmr.ts requires the Node loader hooks, not Bun' : false },
     async () => {
-      let [hmrEventPort, appPort] = await reserveFreePorts(2)
-      assert.ok(
-        hmrEventPort !== undefined && appPort !== undefined,
-        'expected two reserved free ports',
-      )
+      let [appPort] = await reserveFreePorts(1)
+      assert.ok(appPort !== undefined, 'expected one reserved free port')
       let child = spawn(
         process.execPath,
         ['--import', 'remix/node-tsx', path.join(ROOT, 'hmr.ts')],
@@ -82,7 +86,6 @@ describe('HMR graceful shutdown', () => {
           env: {
             ...process.env,
             PORT: '0',
-            HMR_PORT: String(hmrEventPort),
             APP_PORT: String(appPort),
             NODE_ENV: 'test',
           },
@@ -123,10 +126,10 @@ describe('HMR graceful shutdown', () => {
         assert.equal(response.status, 200)
         await response.body?.cancel()
 
-        let eventResponse = await fetch(`http://127.0.0.1:${hmrEventPort}/hmr`)
+        let eventResponse = await fetch(`http://127.0.0.1:${proxyPort}/__remix_hmr`)
         assert.equal(eventResponse.status, 200)
         assert.equal(eventResponse.headers.get('Content-Type'), 'text/event-stream; charset=utf-8')
-        assert.equal(eventResponse.headers.get('Access-Control-Allow-Origin'), '*')
+        assert.equal(eventResponse.headers.get('Access-Control-Allow-Origin'), null)
         await eventResponse.body?.cancel()
 
         child.kill('SIGTERM')
@@ -139,8 +142,93 @@ describe('HMR graceful shutdown', () => {
         )
 
         await assertPortCanBind(proxyPort, 'HMR proxy')
-        await assertPortCanBind(hmrEventPort, 'HMR event')
         await assertPortCanBind(appPort, 'app server')
+      } finally {
+        if (child.exitCode === null && child.signalCode === null) {
+          if (process.platform === 'win32') {
+            child.kill('SIGKILL')
+          } else if (child.pid !== undefined) {
+            try {
+              process.kill(-child.pid, 'SIGKILL')
+            } catch {
+              // Already gone.
+            }
+          }
+          await closed
+        }
+      }
+    },
+  )
+
+  it(
+    'serves the Bun HMR proxy and same-origin stream, then exits cleanly on SIGTERM',
+    { skip: findBun() === undefined ? 'bun is not installed' : false },
+    async () => {
+      let bun = findBun()
+      assert.ok(bun, 'expected a Bun executable')
+      let [appPort] = await reserveFreePorts(1)
+      assert.ok(appPort !== undefined, 'expected one reserved free port')
+      let child = spawn(bun, [path.join(ROOT, 'hmr.bun.ts')], {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          PORT: '0',
+          APP_PORT: String(appPort),
+          NODE_ENV: 'test',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: process.platform !== 'win32',
+        timeout: 30_000,
+        killSignal: 'SIGKILL',
+      })
+
+      let output = ''
+      child.stdout?.setEncoding('utf8')
+      child.stderr?.setEncoding('utf8')
+      child.stdout?.on('data', (chunk: string) => {
+        output += chunk
+      })
+      child.stderr?.on('data', (chunk: string) => {
+        output += chunk
+      })
+
+      let closed = once(child, 'close') as Promise<[number | null, NodeJS.Signals | null]>
+
+      try {
+        let proxyPort: number | undefined
+        let deadline = Date.now() + 20_000
+        while (Date.now() < deadline) {
+          let match = /Server listening on http:\/\/127\.0\.0\.1:(\d+)/.exec(output)
+          if (match) {
+            proxyPort = Number(match[1])
+            break
+          }
+          await delay(100)
+        }
+
+        assert.ok(proxyPort && proxyPort > 0, `bun hmr did not report a proxy port:\n${output}`)
+
+        let response = await fetch(`http://127.0.0.1:${proxyPort}/health`)
+        assert.equal(response.status, 200)
+        await response.body?.cancel()
+
+        let eventResponse = await fetch(`http://127.0.0.1:${proxyPort}/__remix_hmr`)
+        assert.equal(eventResponse.status, 200)
+        assert.equal(eventResponse.headers.get('Content-Type'), 'text/event-stream; charset=utf-8')
+        assert.equal(eventResponse.headers.get('Access-Control-Allow-Origin'), null)
+        await eventResponse.body?.cancel()
+
+        child.kill('SIGTERM')
+        let [code, signal] = await closed
+        assert.equal(signal, null, 'hmr.bun.ts must exit on its own, not by the test timeout')
+        assert.equal(code, 0)
+        assert.ok(
+          !output.includes('Failed to start Bun HMR'),
+          `hmr.bun.ts reported a startup failure:\n${output}`,
+        )
+
+        await assertPortCanBind(proxyPort, 'Bun HMR proxy')
+        await assertPortCanBind(appPort, 'Bun app server')
       } finally {
         if (child.exitCode === null && child.signalCode === null) {
           if (process.platform === 'win32') {

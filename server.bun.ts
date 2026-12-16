@@ -10,6 +10,7 @@ import { initializeAppDatabase, closeAppDatabase } from './app/db.ts'
 import { mastra } from './app/actions/mastra/index.ts'
 import { isTest } from './app/config.ts'
 import { toBunCompatibleResponse } from './app/utils/bun-response.ts'
+import { rewriteTrustedProxyOrigin } from './app/utils/hmr-proxy-origin.ts'
 import { createServerHandler, renderServerError } from './app/utils/server-handler.ts'
 import { configuredPublicOrigin } from './app/utils/public-origin.ts'
 import { multiInstanceWarning } from './app/utils/multi-instance.ts'
@@ -35,6 +36,10 @@ const router = createNewappRouter()
 const handleRequest = createServerHandler(router)
 
 const port = process.env.PORT ? Number.parseInt(process.env.PORT, 10) : 44100
+const hmrProxyPort = process.env.HMR_PROXY_PORT
+  ? Number.parseInt(process.env.HMR_PROXY_PORT, 10)
+  : null
+const isHmr = process.env.REMIX_BUN_HMR === '1'
 const isProduction = process.env.NODE_ENV === 'production'
 
 const multiInstance = multiInstanceWarning()
@@ -82,7 +87,8 @@ const server = Bun.serve({
     // requestIP() is the TCP socket address, so X-Client-Ip stays unspoofable
     // (mirrors the Node entry's serve() client.address).
     let clientIp = runtime.requestIP(request)?.address ?? ''
-    return handleRequest(request, clientIp).then(toBunCompatibleResponse, (error) => {
+    let trustedRequest = rewriteTrustedProxyOrigin(request, isHmr)
+    return handleRequest(trustedRequest, clientIp).then(toBunCompatibleResponse, (error) => {
       if (!(request.signal.aborted && error === request.signal.reason)) {
         console.error(error)
       }
@@ -92,8 +98,18 @@ const server = Bun.serve({
 })
 setPendingRequestsSource(() => server.pendingRequests)
 
+if (isHmr) {
+  import('remix/bun-hmr/runtime')
+    .then((bunHmr) => bunHmr.emitServerReady())
+    .catch((error) => console.error('Failed to emit server-ready signal', error))
+}
 console.log(
-  'Server listening on ' + (isProduction ? 'https' : 'http') + '://' + hostname + ':' + server.port,
+  'Server listening on ' +
+    (isProduction ? 'https' : 'http') +
+    '://' +
+    hostname +
+    ':' +
+    (hmrProxyPort ?? server.port),
 )
 if (!isProduction) {
   console.log('')
@@ -153,3 +169,7 @@ async function shutdown(reason: string) {
 
 process.on('SIGINT', () => void shutdown('SIGINT'))
 process.on('SIGTERM', () => void shutdown('SIGTERM'))
+
+if (isHmr) {
+  process.on('disconnect', () => void shutdown('disconnect'))
+}

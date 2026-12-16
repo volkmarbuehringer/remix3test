@@ -1,4 +1,15 @@
-import { createHmrReadyFetch, type NodeHmrRunner } from 'remix/node-hmr'
+/** Worker runner shape shared by `remix/node-hmr` and `remix/bun-hmr`. */
+export interface HmrRunner {
+  close(): Promise<void>
+  readonly generation: number
+  ready(): Promise<void>
+}
+
+/** Wraps a fetch handler so requests wait for the current HMR generation to be ready. */
+export type CreateReadyFetch = (
+  runner: HmrRunner,
+  fetch: (request: Request) => Response | Promise<Response>,
+) => (request: Request) => Promise<Response>
 
 /**
  * Bounds `createHmrReadyFetch()`'s unbounded `runner.ready()` wait so a restart
@@ -18,7 +29,7 @@ export interface HmrFetchOptions {
   readyTimeoutMs: number
 }
 
-export function readyWithTimeout(runner: NodeHmrRunner, timeoutMs: number): Promise<void> {
+export function readyWithTimeout(runner: HmrRunner, timeoutMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
     let timer = setTimeout(() => reject(new HmrReadyTimeoutError()), timeoutMs)
     runner.ready().then(
@@ -35,7 +46,7 @@ export function readyWithTimeout(runner: NodeHmrRunner, timeoutMs: number): Prom
 }
 
 /** Wraps a runner so `ready()` rejects after `timeoutMs` instead of waiting forever. */
-export function withReadyTimeout(runner: NodeHmrRunner, timeoutMs: number): NodeHmrRunner {
+export function withReadyTimeout(runner: HmrRunner, timeoutMs: number): HmrRunner {
   return {
     get generation() {
       return runner.generation
@@ -46,11 +57,12 @@ export function withReadyTimeout(runner: NodeHmrRunner, timeoutMs: number): Node
 }
 
 export function createHmrFetch(
-  runner: NodeHmrRunner,
+  createReadyFetch: CreateReadyFetch,
+  runner: HmrRunner,
   fetch: (request: Request) => Response | Promise<Response>,
   options: HmrFetchOptions,
 ): (request: Request) => Promise<Response> {
-  let fetchWhenReady = createHmrReadyFetch(withReadyTimeout(runner, options.readyTimeoutMs), fetch)
+  let fetchWhenReady = createReadyFetch(withReadyTimeout(runner, options.readyTimeoutMs), fetch)
 
   return async (request) => {
     try {

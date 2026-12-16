@@ -4,7 +4,9 @@ import { componentHmr } from 'remix/component-hmr/assets'
 
 import { envBool, isDevelopment, nodeEnv } from './config.ts'
 
-const isHmr = isDevelopment && envBool('REMIX_NODE_HMR')
+const isNodeHmr = isDevelopment && envBool('REMIX_NODE_HMR')
+const isBunHmr = isDevelopment && envBool('REMIX_BUN_HMR')
+const isHmr = isNodeHmr || isBunHmr
 
 const config = await loadConfig(import.meta.dirname)
 if (config.assets === undefined) {
@@ -17,7 +19,12 @@ export const assetServer = createAssetServer({
   ...(isHmr
     ? {
         hmr: {
-          channel: async () => (await import('remix/node-hmr/runtime')).createBrowserHmrChannel(),
+          channel: async () => {
+            if (isBunHmr) {
+              return (await import('remix/bun-hmr/runtime')).createBrowserHmrChannel()
+            }
+            return (await import('remix/node-hmr/runtime')).createBrowserHmrChannel()
+          },
           // HMR appends import-map deltas for updated modules; browsers without
           // native multiple-import-map support need the same polyfill the app
           // entry uses for client-entry preloads.
