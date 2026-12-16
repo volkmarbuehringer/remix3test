@@ -203,11 +203,14 @@ export type ListsEditorView = {
   pickerHasMore: boolean
   pickerLoading: boolean
   pickerError: string
+  /** Browser-only search-input binding owned by the target-picker controller. */
+  pickerInput: Mixable<HTMLInputElement>
   helpOpen: boolean
   clearArmed: boolean
   grabbedId: string | null
   openItemMenuId: string | null
   drag: Mixable<HTMLElement>
+  itemMenu: Mixable<HTMLElement>
 
   visibleItems: () => ListItem[]
   showDescription: () => boolean
@@ -289,7 +292,6 @@ export type ListsEditorView = {
   onListRef: (el: HTMLDivElement | null) => void
   onCopyFormRef: (el: HTMLFormElement | null) => void
   onCopyCsrfRef: (el: HTMLInputElement | null) => void
-  onPickerSearchRef: (el: HTMLInputElement | null) => void
   onLiveRegion: (el: HTMLElement | null) => void
 }
 
@@ -452,7 +454,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
     handlePickerKeyDown,
     toggleHelp,
     closeHelp,
-    onPickerSearchRef,
+    pickerInput,
     toggleSelected,
     toggleDone,
     startEditing,
@@ -1521,7 +1523,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                     autoFocus
                     mix={[
                       targetPickerSearchStyle,
-                      ref((el) => onPickerSearchRef(el as HTMLInputElement | null)),
+                      pickerInput,
                       on('input', (event) => setPickerQuery(event.currentTarget.value)),
                     ]}
                   />
@@ -1726,6 +1728,9 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                 // delegated drag-and-drop wiring (row reorder, cross-list
                 // move, merge) to this container; see lists-drag.ts.
                 view.drag,
+                // Browser-only `ListsItemMenuController` Mixable: binds the
+                // row menu's outside-pointer/Escape listeners to this container.
+                view.itemMenu,
               ]}
             >
               {vis.map((item, index) => {

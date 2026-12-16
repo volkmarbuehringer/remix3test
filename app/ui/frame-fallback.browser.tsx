@@ -1,4 +1,13 @@
-import { clientEntry, css, on, ref, type Handle } from 'remix/component'
+import {
+  clientEntry,
+  css,
+  on,
+  ref,
+  toMixin,
+  type Handle,
+  type MixInput,
+  type Mixable,
+} from 'remix/component'
 import { theme } from './theme/theme.ts'
 
 type FrameFallbackProps = {
@@ -8,6 +17,85 @@ type FrameFallbackProps = {
   name?: string
   /** How long to show the plain loading state before offering a retry. */
   retryAfterMs?: number
+}
+
+/**
+ * Stateful retry behavior for a deferred frame fallback.
+ *
+ * The controller is constructed once in `FrameFallback` setup and passed
+ * directly to the host `<div>` as a `Mixable<HTMLElement>`. Observer and timer
+ * setup live behind the browser-only `ref` descriptor; the constructor and
+ * `[toMixin]()` stay free of DOM globals so SSR setup remains safe.
+ */
+class FrameFallbackController implements Mixable<HTMLElement> {
+  readonly #handle: Handle<FrameFallbackProps>
+  #showRetry = false
+  #started = false
+  #retryTimer: ReturnType<typeof setTimeout> | undefined
+
+  constructor(handle: Handle<FrameFallbackProps>) {
+    this.#handle = handle
+  }
+
+  get showRetry(): boolean {
+    return this.#showRetry
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return [fallbackCss, ref<HTMLElement>(this.#bindHost)]
+  }
+
+  retry(): void {
+    let { name } = this.#handle.props
+    let frame = name ? this.#handle.frames.get(name) : undefined
+    let target = frame ?? this.#handle.frame
+    target.reload().catch(() => window.location.reload())
+  }
+
+  readonly #bindHost = (rootElement: HTMLElement, signal: AbortSignal): void => {
+    if (this.#started || this.#showRetry) return
+    this.#started = true
+
+    let observer: IntersectionObserver | undefined
+
+    let startTimer = () => {
+      if (this.#retryTimer !== undefined) return
+      let delay = this.#handle.props.retryAfterMs ?? 10_000
+      this.#retryTimer = setTimeout(() => {
+        this.#retryTimer = undefined
+        this.#showRetry = true
+        void this.#handle.update()
+      }, delay)
+    }
+
+    // Without an observer (no run(), old browser, test harness) keep the
+    // previous behavior: the fallback is presumed to be in view.
+    if (typeof IntersectionObserver === 'undefined') {
+      startTimer()
+    } else {
+      observer = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        observer?.disconnect()
+        observer = undefined
+        startTimer()
+      })
+      observer.observe(rootElement)
+    }
+
+    signal.addEventListener(
+      'abort',
+      () => {
+        observer?.disconnect()
+        observer = undefined
+        if (this.#retryTimer !== undefined) {
+          clearTimeout(this.#retryTimer)
+          this.#retryTimer = undefined
+        }
+        this.#started = false
+      },
+      { once: true },
+    )
+  }
 }
 
 /**
@@ -31,78 +119,18 @@ type FrameFallbackProps = {
 export const FrameFallback = clientEntry(
   import.meta.url + '#FrameFallback',
   function FrameFallbackEntry(handle: Handle<FrameFallbackProps>) {
-    let showRetry = false
-    let timerStarted = false
-    let rootElement: HTMLElement | undefined
-    let retryTimer: ReturnType<typeof setTimeout> | undefined
-    let observer: IntersectionObserver | undefined
-
-    handle.queueTask(() => {
-      if (handle.signal.aborted || timerStarted) return
-      timerStarted = true
-
-      let startTimer = () => {
-        if (retryTimer !== undefined) return
-        let delay = handle.props.retryAfterMs ?? 10_000
-        retryTimer = setTimeout(() => {
-          showRetry = true
-          void handle.update()
-        }, delay)
-      }
-
-      // Without an observer (no run(), old browser, test harness) keep the
-      // previous behavior: the fallback is presumed to be in view.
-      if (typeof IntersectionObserver === 'undefined' || !rootElement) {
-        startTimer()
-      } else {
-        observer = new IntersectionObserver((entries) => {
-          if (!entries.some((entry) => entry.isIntersecting)) return
-          observer?.disconnect()
-          observer = undefined
-          startTimer()
-        })
-        observer.observe(rootElement)
-      }
-
-      handle.signal.addEventListener(
-        'abort',
-        () => {
-          observer?.disconnect()
-          observer = undefined
-          if (retryTimer !== undefined) clearTimeout(retryTimer)
-          retryTimer = undefined
-        },
-        { once: true },
-      )
-    })
+    let controller = new FrameFallbackController(handle)
 
     return () => (
-      <div
-        mix={[
-          fallbackCss,
-          ref((node) => {
-            rootElement = node
-          }),
-        ]}
-      >
+      <div mix={controller}>
         <span mix={labelCss}>{handle.props.label}</span>
         <noscript>Diese Ansicht benötigt JavaScript.</noscript>
-        {showRetry ? (
+        {controller.showRetry ? (
           <span mix={retryRowCss}>
             <span role="status" aria-live="polite">
               Das dauert länger als erwartet.
             </span>
-            <button
-              type="button"
-              mix={[
-                retryButtonCss,
-                on('click', () => {
-                  let frame = handle.props.name ? handle.frames.get(handle.props.name) : undefined
-                  let target = frame ?? handle.frame
-                  target.reload().catch(() => window.location.reload())
-                }),
-              ]}
-            >
+            <button type="button" mix={[retryButtonCss, on('click', () => controller.retry())]}>
               Erneut laden
             </button>
           </span>

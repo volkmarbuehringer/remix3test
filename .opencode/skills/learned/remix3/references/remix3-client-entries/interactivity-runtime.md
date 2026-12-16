@@ -3,7 +3,7 @@
 **Source:** Installed guide `node_modules/remix/guides/05-interactivity.md` (remix 3.4.0; the guide text is unchanged since 3.2.0); §section refs in the text below are to that file. App seams re-checked against `app/` on 2026-12-15 (lists drag lifetime, ref-signal listeners, queueTask guards, client fetch cancellation).
 
 **Extracted:** 2026-09-26
-**Revalidated:** 2026-12-16 against preview release `v0.0.20261216-main-971f531e` / source `971f531e` (`@remix-run/component` 1.4.0; #12567 `toMixin`/`Mixable` now adopted by `ListsDragController`; all 15 installed guides byte-identical across retained installs `7b157437`/`8493fd30`/`8c0f8106`; chapter 05 md5 `2e35e465…`). Chapter 05 last changed at source `eaa28493` (#12509 guide correction pass; `rmx:navigation` / `NavigationEvent` pending guidance remains from `a5cc1ea2` #12306). Prior re-pin anchors: 2026-11-17 source `9cbc5144` (`@remix-run/component` 1.2.0; `renderComponent` `:1432-1453`), 2026-11-19 source `9e4da4d3` (`renderComponent` `:1441-1462`); current source anchors recorded below.
+**Revalidated:** 2026-12-16 against preview release `v0.0.20261216-main-971f531e` / source `971f531e` (`@remix-run/component` 1.4.0; #12567 `toMixin`/`Mixable` now used by `ListsDragController`, `LazyFrame`, `FrameFallback`, `ToastHost`, and the Lists picker/menu controllers; all 15 installed guides byte-identical across retained installs `7b157437`/`8493fd30`/`8c0f8106`; chapter 05 md5 `2e35e465…`). Chapter 05 last changed at source `eaa28493` (#12509 guide correction pass; `rmx:navigation` / `NavigationEvent` pending guidance remains from `a5cc1ea2` #12306). Prior re-pin anchors: 2026-11-17 source `9cbc5144` (`@remix-run/component` 1.2.0; `renderComponent` `:1432-1453`), 2026-11-19 source `9e4da4d3` (`renderComponent` `:1441-1462`); current source anchors recorded below.
 
 **Context:** Wiring browser interactivity in a Remix 3 `clientEntry`: a client-only root, the `run()` runtime lifecycle, custom event mixins, cancellation granularity, optimistic/pending ownership, `navigate`/`link`/`attrs`, list keys and input ownership, enhanced form submission, and the listener lifetime rules for `document`/`window`/`ref`. This reference points at the guide and records only the app-specific seams and disambiguations the guide cannot know.
 
@@ -188,6 +188,67 @@ through delegation.
 Render-only tests (e.g. `lists-render-complexity.test.browser.tsx` builds JSX
 without mounting) satisfy the `Mixable<HTMLElement>` prop with an inert object
 whose `[toMixin]()` returns `null`.
+
+### Stateful controller with built-in `ref`/`css` descriptors
+
+**Source:** `app/ui/lazy-frame.browser.tsx`, `app/ui/frame-fallback.browser.tsx`,
+`app/ui/toast-host.browser.tsx`, and
+`app/actions/lists/public/{lists-target-picker,lists-item-menu}.ts`
+(session 2026-12-16, source `971f531e`).
+
+When the host behavior only needs built-in mixins, skip a custom `createMixin`
+wrapper and implement `Mixable<Node>` directly:
+
+```ts
+import { ref, toMixin, type MixInput, type Mixable } from 'remix/component'
+
+class FrameFallbackController implements Mixable<HTMLElement> {
+  readonly #handle: Handle<FrameFallbackProps>
+  #observer: IntersectionObserver | undefined
+
+  constructor(handle: Handle<FrameFallbackProps>) {
+    this.#handle = handle // SSR-safe: no window/document/IntersectionObserver
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return [fallbackCss, ref<HTMLElement>(this.#bindHost)]
+  }
+
+  readonly #bindHost = (node: HTMLElement, signal: AbortSignal) => {
+    this.#observer = new IntersectionObserver(...)
+    this.#observer.observe(node)
+    signal.addEventListener('abort', () => this.#observer?.disconnect(), { once: true })
+  }
+}
+
+// setup: let controller = new FrameFallbackController(handle)
+// render: <div mix={controller}>...</div>
+```
+
+- `toMixin` is a value import; `Mixable` and `MixInput` are types. Importing only
+  the types leaves `[toMixin]` unresolved (`TS2304: Cannot find name 'toMixin'`).
+- Construct the controller once in component setup and pass it directly as
+  `mix={controller}`. `[toMixin]()` runs on every render, so return built-in or
+  cached module-scope descriptors and a stable bound callback. Never call
+  `createMixin()` inside `[toMixin]()` — a new factory identity makes the runtime
+  tear down and rebuild the mixin slot on every update.
+- Keep constructors and `[toMixin]()` SSR-safe. Built-in `ref` is `{ ssr: false }`;
+  put observers, timers, and document/element listeners inside its callback and
+  own their lifetime with the ref `signal` (`handle.signal` remains the
+  entry-lifetime signal). If a host can be replaced while the entry survives,
+  reset one-shot guards in the abort handler so the new host re-arms.
+- Keep render state on the controller (`get requested()`, `get toasts()`), mutate
+  it from browser callbacks, and call `void handle.update()`. Do not derive
+  render state by querying the DOM.
+- One `Mixable` maps to one host's `mix` prop. Split multi-host behavior:
+  `ListsTargetPickerController implements Mixable<HTMLInputElement>` binds the
+  dialog search input, while `ListsItemMenuController implements
+  Mixable<HTMLElement>` binds document listeners through the list container.
+- Type view-model fields as `Mixable<HTMLElement>` / `Mixable<HTMLInputElement>`.
+  Render-only tests satisfy them with inert objects whose `[toMixin]()` returns
+  `null`.
+- Keep stateless `createMixin()` factories and plain one-shot `ref()` callbacks
+  as-is; use `Mixable` when one object owns both state/methods and host wiring.
 
 ## Firefox: only one import map is honored
 

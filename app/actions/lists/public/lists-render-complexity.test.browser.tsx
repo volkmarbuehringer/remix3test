@@ -45,6 +45,12 @@ const inertDrag: Mixable<HTMLElement> = {
   },
 }
 
+const inertInput: Mixable<HTMLInputElement> = {
+  [toMixin]() {
+    return null
+  },
+}
+
 function renderWithSpy(items: ListItem[]): Counts {
   let counts: Counts = { visibleItems: 0, activeItemId: 0, reorderLocked: 0 }
   let noop = () => {}
@@ -86,13 +92,15 @@ function renderWithSpy(items: ListItem[]): Counts {
     pickerHasMore: false,
     pickerLoading: false,
     pickerError: '',
+    pickerInput: inertInput,
     helpOpen: false,
     clearArmed: false,
     grabbedId: null,
     openItemMenuId: null,
-    // The drag controller is a Mixable that the JSX only builds (never
-    // mounts), so an inert object satisfies the prop type.
+    // The drag and item-menu controllers are Mixables that the JSX only builds
+    // (never mounts), so inert objects satisfy the prop types.
     drag: inertDrag,
+    itemMenu: inertDrag,
     visibleItems: () => {
       counts.visibleItems++
       return items
@@ -179,7 +187,6 @@ function renderWithSpy(items: ListItem[]): Counts {
     onListRef: noop,
     onCopyFormRef: noop,
     onCopyCsrfRef: noop,
-    onPickerSearchRef: noop,
     onLiveRegion: noop,
   }
 

@@ -3,7 +3,10 @@ import {
   clientEntry,
   css,
   ref,
+  toMixin,
   type Handle,
+  type MixInput,
+  type Mixable,
   type RemixElement,
   type RemixNode,
 } from 'remix/component'
@@ -26,6 +29,77 @@ type IntersectionObserverPool = {
 }
 
 const defaultRootMargin = '320px 0px'
+const activeRootMargin = '0px 0px 0px 0px'
+
+// Cache the built-in descriptor at module scope so the conditional pause style
+// reuses a stable descriptor across renders.
+const pausedAnimationsStyle = css({
+  '& *, & *::before, & *::after': {
+    animationPlayState: 'paused !important',
+  },
+})
+
+/**
+ * Stateful LazyFrame behavior. Holds the render-visible deferral state and
+ * wires the pooled observers through the host's `mix` prop.
+ *
+ * The controller is constructed once in `LazyFrame` setup and passed directly
+ * to the host `<div>` as a `Mixable<HTMLElement>`. It deliberately avoids DOM
+ * globals in its constructor and `[toMixin]()` so setup and SSR rendering stay
+ * safe; all observer work happens through the browser-only `ref` descriptor.
+ */
+class LazyFrameController implements Mixable<HTMLElement> {
+  readonly #handle: Handle<LazyFrameProps>
+  #requested = false
+  #active = false
+
+  constructor(handle: Handle<LazyFrameProps>) {
+    this.#handle = handle
+  }
+
+  get requested(): boolean {
+    return this.#requested
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return [
+      ref<HTMLElement>(this.#observeHost),
+      this.#handle.props.pauseAnimationsWhenInactive && !this.#active && pausedAnimationsStyle,
+    ]
+  }
+
+  // The built-in `ref` descriptor type is module-scoped; reusing this callback
+  // also keeps its arguments stable across renders.
+  readonly #observeHost = (node: HTMLElement, signal: AbortSignal): void => {
+    let stopLoading = observeIntersection(
+      node,
+      signal,
+      (entry) => {
+        if (!entry.isIntersecting) return
+
+        stopLoading()
+        this.#requested = true
+        void this.#handle.update()
+      },
+      this.#handle.props.rootMargin ?? defaultRootMargin,
+    )
+
+    if (this.#handle.props.pauseAnimationsWhenInactive) {
+      observeIntersection(
+        node,
+        signal,
+        (entry) => {
+          let nextActive = entry.isIntersecting
+          if (this.#active === nextActive) return
+
+          this.#active = nextActive
+          void this.#handle.update()
+        },
+        activeRootMargin,
+      )
+    }
+  }
+}
 
 /**
  * Defers mounting a Frame until its stable host approaches the viewport.
@@ -46,54 +120,11 @@ const defaultRootMargin = '320px 0px'
 export const LazyFrame = clientEntry(
   import.meta.url,
   function LazyFrame(handle: Handle<LazyFrameProps>) {
-    let requested = false
-    let active = false
-
-    let observe = ref((node, signal) => {
-      let stopLoading = observeIntersection(
-        node,
-        signal,
-        (entry) => {
-          if (!entry.isIntersecting) return
-
-          stopLoading()
-          requested = true
-          void handle.update()
-        },
-        handle.props.rootMargin ?? defaultRootMargin,
-      )
-
-      if (handle.props.pauseAnimationsWhenInactive) {
-        observeIntersection(
-          node,
-          signal,
-          (entry) => {
-            let nextActive = entry.isIntersecting
-            if (active === nextActive) return
-
-            active = nextActive
-            void handle.update()
-          },
-          '0px 0px 0px 0px',
-        )
-      }
-    })
+    let controller = new LazyFrameController(handle)
 
     return () => (
-      <div
-        data-lazy-frame=""
-        mix={[
-          observe,
-          handle.props.pauseAnimationsWhenInactive &&
-            !active &&
-            css({
-              '& *, & *::before, & *::after': {
-                animationPlayState: 'paused !important',
-              },
-            }),
-        ]}
-      >
-        {requested ? (
+      <div data-lazy-frame="" mix={controller}>
+        {controller.requested ? (
           <Frame
             src={handle.props.src}
             {...(handle.props.name !== undefined ? { name: handle.props.name } : {})}

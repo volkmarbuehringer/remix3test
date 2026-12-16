@@ -5,6 +5,8 @@ import { routes } from '../../../routes.ts'
 
 import { syncSidebarRow, UNTITLED_LIST_LABEL } from './sidebar-sync.ts'
 import { ListsDragController, type ListsDragContext } from './lists-drag.ts'
+import { ListsTargetPickerController } from './lists-target-picker.ts'
+import { ListsItemMenuController } from './lists-item-menu.ts'
 import {
   type ItemPriority,
   type SortMode,
@@ -42,7 +44,6 @@ import {
   moveItemRequest,
   moveItemsRequest,
   patchListRequest,
-  searchListTargetsRequest,
   sendKeepalivePatch,
   type ListTarget,
 } from './lists-api.ts'
@@ -146,34 +147,29 @@ export const ListsClient = clientEntry(
     let copyNotice = ''
     let copyNoticeTimer: ReturnType<typeof setTimeout> | null = null
 
-    // Searchable target picker. The candidate lists come from the server
-    // (/lists/targets), not from the 15-row sidebar page, so a target stays
-    // reachable on any page and while a search narrows the sidebar.
-    type PickerPurpose = 'copy' | 'move'
-    type PickerState = {
-      purpose: PickerPurpose
-      itemIds: string[]
-      /** Set for a single-row move so closing can refocus that row. */
-      singleItemId: string | null
-      /** Row (bulk) or menu trigger to refocus when the dialog closes. */
-      trigger: HTMLElement | null
-    }
-    let picker: PickerState | null = null
-    let pickerQuery = ''
-    let pickerResults: ListTarget[] = []
-    let pickerHasMore = false
-    let pickerLoading = false
-    let pickerError = ''
-    let pickerRequestId = 0
-    let pickerDebounce: ReturnType<typeof setTimeout> | null = null
-    let pickerSearchController: AbortController | null = null
-    let pickerSearchRef: HTMLInputElement | null = null
+    // Searchable target picker state lives in ListsTargetPickerController,
+    // which owns its debounced search, focus handling, and input binding.
 
-    // Per-row action menu state. On touch/narrow layouts the kebab renders the
-    // menu inline below the row so the element-list scroller cannot clip it;
-    // on desktop the same state pins the floating action cluster beside the
-    // kebab and CSS hides the inline duplicate.
-    let openItemMenuId: string | null = null
+    // Per-row action menu state lives in ListsItemMenuController, which also
+    // binds the menu's document-level dismissal/focus listeners to the list
+    // container.
+
+    let itemMenu = new ListsItemMenuController({
+      focusNewItem: () => {
+        newItemRef?.focus()
+      },
+      queueTask: (task) => handle.queueTask(task),
+      update: () => {
+        void handle.update()
+      },
+      signal: handle.signal,
+    })
+
+    let closeItemMenu = () => itemMenu.close()
+    let toggleItemMenu = (id: string) => itemMenu.toggle(id)
+    let focusItemTrigger = (id: string | null) => itemMenu.focusItemTrigger(id)
+    let focusItemAction = (id: string, label: 'Nach oben' | 'Nach unten') =>
+      itemMenu.focusItemAction(id, label)
 
     // Keyboard-help sheet (the "?" trigger). Focus managed like the picker.
     let helpOpen = false
@@ -292,7 +288,7 @@ export const ListsClient = clientEntry(
       clearFilter()
       statusFilter = 'all'
       hideDone = false
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       announce('Filter zurückgesetzt')
       void handle.update()
     }
@@ -302,14 +298,14 @@ export const ListsClient = clientEntry(
       // "Erledigt" is an explicit request to see completed rows; the hide-done
       // shortcut must not silently turn that tab into an empty view.
       if (status === 'done') hideDone = false
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       announce(`Status: ${statusFilterLabel(status)}`)
       void handle.update()
     }
     let setHideDone = (value: boolean) => {
       disarmClear()
       hideDone = value
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       announce(value ? 'Erledigte ausgeblendet' : 'Erledigte eingeblendet')
       void handle.update()
     }
@@ -318,7 +314,7 @@ export const ListsClient = clientEntry(
       sortMode = mode
       shuffleOrder = null
       if (mode === 'manual') reverseView = false
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       syncSortSelect()
       announce(
         mode === 'manual'
@@ -339,7 +335,7 @@ export const ListsClient = clientEntry(
       sortMode = 'manual'
       shuffleOrder = shuffleItems(items).map((item) => item.id)
       reverseView = false
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       syncSortSelect()
       announce('Ansicht gemischt (nicht gespeichert)')
       void handle.update()
@@ -442,7 +438,7 @@ export const ListsClient = clientEntry(
       descriptionMode = 'auto'
       loadedListId = null
       loadedUpdatedAt = null
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       clearSelection()
       saveStatus = 'saved'
       saveError = ''
@@ -690,67 +686,6 @@ export const ListsClient = clientEntry(
       selectedItemIds = new Set()
     }
 
-    let closeItemMenu = () => {
-      if (openItemMenuId === null) return
-      openItemMenuId = null
-      void handle.update()
-    }
-
-    let toggleItemMenu = (id: string) => {
-      openItemMenuId = openItemMenuId === id ? null : id
-      void handle.update()
-    }
-
-    // Move focus back to the row that owned the menu after it closes, or to a
-    // neighbouring row after a delete. On touch the kebab is the control the
-    // menu was opened from and the row itself is a poor focus target; on a
-    // pointer device the row is better because it keeps the arrow-key flow
-    // working. Test the pointer capability rather than trigger visibility,
-    // since the kebab now stays visible at every width.
-    let focusItemTrigger = (id: string | null) => {
-      handle.queueTask((signal?: AbortSignal) => {
-        if (handle.signal.aborted || signal?.aborted) return
-        if (id) {
-          let trigger = document.querySelector<HTMLElement>(
-            `[data-item-menu-button="${CSS.escape(id)}"]`,
-          )
-          let touchPointer = window.matchMedia('(hover: none)').matches
-          if (touchPointer && trigger && trigger.offsetParent !== null) {
-            trigger.focus()
-            return
-          }
-          let row = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`)
-          if (row) {
-            row.focus()
-            return
-          }
-        }
-        newItemRef?.focus()
-      })
-    }
-
-    // Re-focus the same ↑/↓ button in the moved row. Reordering re-inserts the
-    // row DOM node (up) or leaves it in place (down), and moving a focused
-    // node detaches/blurs it; restoring the button keeps repeated Enter/click
-    // moves on the same row and stops keyboard users landing on <body>. The
-    // cluster's reveal is focus-visible-gated, so this mouse-restored focus
-    // does not pin the toolbar open next to the row that slid under the
-    // pointer.
-    let focusItemAction = (id: string, label: 'Nach oben' | 'Nach unten') => {
-      handle.queueTask((signal?: AbortSignal) => {
-        if (handle.signal.aborted || signal?.aborted) return
-        let row = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`)
-        let button = row?.querySelector<HTMLButtonElement>(
-          `[data-item-actions] button[aria-label="${label}"]`,
-        )
-        if (button && !button.disabled) {
-          button.focus()
-          return
-        }
-        row?.focus()
-      })
-    }
-
     // Keyboard shortcut sheet. The visible list lives in lists-view; the live
     // region announcement keeps the pre-existing screen-reader affordance.
     let openHelp = (trigger: HTMLElement | null) => {
@@ -828,148 +763,6 @@ export const ListsClient = clientEntry(
         doneCount: state.items.filter((item) => item.done === true).length,
         updatedAt: state.updated_at,
       })
-    }
-
-    let searchTargets = async (query: string) => {
-      let requestId = ++pickerRequestId
-      pickerSearchController?.abort()
-      let controller = new AbortController()
-      pickerSearchController = controller
-      let signal = AbortSignal.any([handle.signal, controller.signal])
-      pickerLoading = true
-      pickerError = ''
-      void handle.update()
-      let outcome = await searchListTargetsRequest(query, signal)
-      // A slower earlier request must never overwrite a newer search.
-      if (requestId !== pickerRequestId || signal.aborted) return
-      if (pickerSearchController === controller) pickerSearchController = null
-      pickerLoading = false
-      if (outcome.status === 'ok') {
-        // The loaded list is never a valid target (server rejects it too).
-        pickerResults = outcome.targets.filter((target) => target.id !== loadedListId)
-        pickerHasMore = outcome.hasMore
-      } else {
-        pickerResults = []
-        pickerHasMore = false
-        pickerError = outcome.network
-          ? 'Listen konnten nicht geladen werden (Netzwerkfehler).'
-          : 'Listen konnten nicht geladen werden.'
-      }
-      void handle.update()
-    }
-
-    let setPickerQuery = (value: string) => {
-      pickerQuery = value
-      if (pickerDebounce) clearTimeout(pickerDebounce)
-      pickerDebounce = setTimeout(() => {
-        pickerDebounce = null
-        void searchTargets(pickerQuery)
-      }, 250)
-      void handle.update()
-    }
-
-    let closeTargetPicker = (restoreFocus = true) => {
-      let current = picker
-      if (!current) return
-      picker = null
-      pickerQuery = ''
-      pickerResults = []
-      pickerHasMore = false
-      pickerLoading = false
-      pickerError = ''
-      // Invalidate any in-flight search so its late response cannot reopen the
-      // result list after the dialog closed.
-      pickerRequestId++
-      pickerSearchController?.abort()
-      pickerSearchController = null
-      if (pickerDebounce) {
-        clearTimeout(pickerDebounce)
-        pickerDebounce = null
-      }
-      if (!restoreFocus) {
-        void handle.update()
-        return
-      }
-      handle.queueTask((signal?: AbortSignal) => {
-        if (handle.signal.aborted || signal?.aborted) return
-        let trigger = current.trigger
-        if (trigger && trigger.isConnected && trigger.offsetParent !== null) {
-          trigger.focus()
-          return
-        }
-        if (current.singleItemId) {
-          let row = document.querySelector<HTMLElement>(
-            `[data-item-id="${CSS.escape(current.singleItemId)}"]`,
-          )
-          row?.focus()
-        }
-      })
-      // queueTask is drained by the next component update, so schedule it
-      // after queueing (otherwise the task can be left waiting forever).
-      void handle.update()
-    }
-
-    let openTargetPicker = (
-      purpose: 'copy' | 'move',
-      itemIds: string[],
-      trigger: HTMLElement | null,
-      singleItemId: string | null = null,
-    ) => {
-      if (loadedListId === null) {
-        copyError = 'Bitte zuerst eine Liste öffnen'
-        void handle.update()
-        return
-      }
-      if (itemIds.length === 0) {
-        copyError = 'Keine Elemente ausgewählt'
-        void handle.update()
-        return
-      }
-      picker = { purpose, itemIds, trigger, singleItemId }
-      pickerQuery = ''
-      pickerResults = []
-      pickerHasMore = false
-      pickerError = ''
-      pickerLoading = true
-      handle.queueTask((signal?: AbortSignal) => {
-        if (handle.signal.aborted || signal?.aborted) return
-        pickerSearchRef?.focus()
-      })
-      void handle.update()
-      void searchTargets('')
-    }
-
-    let selectPickerTarget = (target: ListTarget) => {
-      let current = picker
-      if (!current) return
-      closeTargetPicker(true)
-      if (current.purpose === 'copy') {
-        void copyItemsToTarget(target, current.itemIds)
-      } else if (current.singleItemId) {
-        void moveSingleItemToTarget(current.singleItemId, target)
-      } else {
-        void moveItemsToTarget(target, current.itemIds)
-      }
-    }
-
-    let handlePickerKeyDown = (event: KeyboardEvent) => {
-      if (!picker) return
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-      let buttons = Array.from(
-        document.querySelectorAll<HTMLButtonElement>('[data-target-option]'),
-      ).filter((button) => button.offsetParent !== null)
-      if (buttons.length === 0) return
-      event.preventDefault()
-      let index = buttons.indexOf(document.activeElement as HTMLButtonElement)
-      let next =
-        event.key === 'ArrowDown'
-          ? index < 0
-            ? 0
-            : Math.min(buttons.length - 1, index + 1)
-          : index < 0
-            ? buttons.length - 1
-            : Math.max(0, index - 1)
-      buttons[next]?.focus()
     }
 
     let copyItemsToTarget = async (target: ListTarget, itemIds: string[]) => {
@@ -1161,6 +954,21 @@ export const ListsClient = clientEntry(
       }
     }
 
+    let targetPicker = new ListsTargetPickerController({
+      getLoadedListId: () => loadedListId,
+      setError: (message) => {
+        copyError = message
+      },
+      copyItems: (target, itemIds) => copyItemsToTarget(target, itemIds),
+      moveItem: (itemId, target) => moveSingleItemToTarget(itemId, target),
+      moveItems: (target, itemIds) => moveItemsToTarget(target, itemIds),
+      queueTask: (task) => handle.queueTask(task),
+      update: () => {
+        void handle.update()
+      },
+      signal: handle.signal,
+    })
+
     let setDoneSelected = (done: boolean) => {
       if (selectedItemIds.size === 0) return
       // A bulk update is a mutation like any other: drop a previously armed
@@ -1180,7 +988,7 @@ export const ListsClient = clientEntry(
 
     let openBulkPicker = (purpose: 'copy' | 'move', trigger: HTMLElement | null) => {
       let itemIds = items.filter((item) => selectedItemIds.has(item.id)).map((item) => item.id)
-      openTargetPicker(purpose, itemIds, trigger)
+      targetPicker.open(purpose, itemIds, trigger)
     }
 
     let openItemMovePicker = (itemId: string, trigger: HTMLElement | null) => {
@@ -1189,7 +997,7 @@ export const ListsClient = clientEntry(
         trigger && trigger.isConnected
           ? trigger
           : document.querySelector<HTMLElement>(`[data-item-menu-button="${CSS.escape(itemId)}"]`)
-      openTargetPicker('move', [itemId], focusTarget, itemId)
+      targetPicker.open('move', [itemId], focusTarget, itemId)
     }
 
     // Sidebar menu action: copy every item of the open list into the clicked
@@ -1324,9 +1132,9 @@ export const ListsClient = clientEntry(
         autosaveTimer = null
       }
       resetUndoState()
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       helpOpen = false
-      picker = null
+      targetPicker.clear()
       clearSelection()
       items = parseItemsFingerprint(cleanItemsJSON)
       title = cleanTitle
@@ -1348,9 +1156,9 @@ export const ListsClient = clientEntry(
       descriptionMode = 'auto'
       loadedListId = state.id
       loadedUpdatedAt = state.updated_at
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       helpOpen = false
-      picker = null
+      targetPicker.clear()
       resetUndoState()
       clearSelection()
       snapshotClean()
@@ -1400,7 +1208,7 @@ export const ListsClient = clientEntry(
         descriptionMode = 'auto'
         loadedListId = null
         loadedUpdatedAt = null
-        openItemMenuId = null
+        itemMenu.openItemMenuId = null
         resetUndoState()
         clearSelection()
         saveStatus = 'dirty'
@@ -1419,7 +1227,7 @@ export const ListsClient = clientEntry(
       descriptionMode = 'auto'
       loadedListId = null
       loadedUpdatedAt = null
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       resetUndoState()
       clearSelection()
       saveStatus = 'saved'
@@ -1454,7 +1262,7 @@ export const ListsClient = clientEntry(
       // where the edit can still be attributed to the right row.
       function beginFrameReload() {
         flushWithKeepalive()
-        openItemMenuId = null
+        itemMenu.openItemMenuId = null
         // Real loading feedback for the frame swap (list switch, sidebar search,
         // pagination). reloadFromFrame clears it on reloadComplete.
         loadingList = true
@@ -1517,7 +1325,7 @@ export const ListsClient = clientEntry(
     let dragController = new ListsDragController(dragContext)
 
     let clearAll = () => {
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       if (!clearArmed) {
         clearArmed = true
         if (clearArmTimer) clearTimeout(clearArmTimer)
@@ -1537,7 +1345,7 @@ export const ListsClient = clientEntry(
     // the same undo banner as the other deletions. It is only enabled while at
     // least one item is completed.
     let clearDone = () => {
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       disarmClear()
       let result = clearDoneItems(items)
       if (result.removedIds.length === 0) return
@@ -1557,7 +1365,7 @@ export const ListsClient = clientEntry(
     // one row is selected; clearing the selection afterwards keeps the bulk bar
     // from lingering over rows that no longer exist.
     let deleteSelected = () => {
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       disarmClear()
       if (selectedItemIds.size === 0) return
       let result = removeItemsByIds(items, selectedItemIds)
@@ -1621,8 +1429,8 @@ export const ListsClient = clientEntry(
       // exiting keyed node is retained as-is, so deleting in the same render
       // would animate the still-open menu along with the row. `closeItemMenu`
       // is intentionally not called by the delete buttons for this reason.
-      if (openItemMenuId !== null) {
-        openItemMenuId = null
+      if (itemMenu.openItemMenuId !== null) {
+        itemMenu.openItemMenuId = null
         void handle.update()
         handle.queueTask((signal?: AbortSignal) => {
           if (handle.signal.aborted || signal?.aborted) return
@@ -1700,7 +1508,7 @@ export const ListsClient = clientEntry(
     let moveDown = (index: number) => moveVisibleStep(index, 1)
 
     let startEditing = (index: number) => {
-      openItemMenuId = null
+      itemMenu.openItemMenuId = null
       editingIndex = index
       let item = items[index]!
       editText = item.label
@@ -1811,46 +1619,6 @@ export const ListsClient = clientEntry(
           offline = false
           void handle.update()
           if (saveError || isDirty()) retrySave()
-        },
-        { signal: handle.signal },
-      )
-    })
-
-    // The row menu is not a menu-primitive surface, so it needs its own
-    // outside-pointer dismissal. This covers both the inline touch menu and the
-    // desktop pinned overlay. A tap on the kebab or inside the action cluster is
-    // left to the action handlers, which manage the toggle.
-    handle.queueTask(() => {
-      if (handle.signal.aborted) return
-      document.addEventListener(
-        'pointerdown',
-        (e) => {
-          let target = e.target as Node | null
-          if (openItemMenuId !== null && target instanceof Element) {
-            if (
-              !target.closest('[data-item-menu]') &&
-              !target.closest('[data-item-actions]') &&
-              !target.closest('[data-item-menu-button]')
-            ) {
-              openItemMenuId = null
-              void handle.update()
-            }
-          }
-        },
-        { signal: handle.signal },
-      )
-
-      document.addEventListener(
-        'keydown',
-        (e) => {
-          if (e.key !== 'Escape') return
-          // The row menu is the topmost transient surface: close it first and
-          // return focus to the kebab that opened it.
-          if (openItemMenuId === null) return
-          let id = openItemMenuId
-          openItemMenuId = null
-          void handle.update()
-          focusItemTrigger(id)
         },
         { signal: handle.signal },
       )
@@ -2080,17 +1848,18 @@ export const ListsClient = clientEntry(
       copyBusy,
       copyError,
       copyNotice,
-      picker,
-      pickerQuery,
-      pickerResults,
-      pickerHasMore,
-      pickerLoading,
-      pickerError,
+      picker: targetPicker.picker,
+      pickerQuery: targetPicker.query,
+      pickerResults: targetPicker.results,
+      pickerHasMore: targetPicker.hasMore,
+      pickerLoading: targetPicker.loading,
+      pickerError: targetPicker.error,
       helpOpen,
       clearArmed,
       grabbedId,
-      openItemMenuId,
+      openItemMenuId: itemMenu.openItemMenuId,
       drag: dragController,
+      itemMenu,
       visibleItems,
       showDescription,
       statusColor,
@@ -2127,15 +1896,13 @@ export const ListsClient = clientEntry(
       setDoneSelected,
       openBulkPicker,
       openItemMovePicker,
-      selectPickerTarget,
-      closeTargetPicker,
-      setPickerQuery,
-      handlePickerKeyDown,
+      selectPickerTarget: (target) => targetPicker.select(target),
+      closeTargetPicker: (restoreFocus) => targetPicker.close(restoreFocus),
+      setPickerQuery: (value) => targetPicker.setQuery(value),
+      handlePickerKeyDown: (event) => targetPicker.handleKeyDown(event),
+      pickerInput: targetPicker,
       toggleHelp,
       closeHelp,
-      onPickerSearchRef: (el) => {
-        pickerSearchRef = el
-      },
       clearSelectionAndError: () => {
         clearSelection()
         copyError = ''
@@ -2174,12 +1941,12 @@ export const ListsClient = clientEntry(
       },
       setListFilter: (value) => {
         listFilter = value
-        openItemMenuId = null
+        itemMenu.openItemMenuId = null
         void handle.update()
       },
       clearListFilter: () => {
         listFilter = ''
-        openItemMenuId = null
+        itemMenu.openItemMenuId = null
         if (filterInputRef) filterInputRef.value = ''
         void handle.update()
       },
@@ -2188,7 +1955,7 @@ export const ListsClient = clientEntry(
       // clearListFilter). Announced because the click moves focus context.
       applyTagFilter: (tag: string) => {
         listFilter = tag
-        openItemMenuId = null
+        itemMenu.openItemMenuId = null
         if (filterInputRef) filterInputRef.value = tag
         announce(`Nach Tag „${tag}" gefiltert`)
         void handle.update()

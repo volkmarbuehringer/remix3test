@@ -1,4 +1,12 @@
-import { clientEntry, css, ref, type Handle } from 'remix/component'
+import {
+  clientEntry,
+  css,
+  ref,
+  toMixin,
+  type Handle,
+  type MixInput,
+  type Mixable,
+} from 'remix/component'
 
 import { theme } from './theme/theme.ts'
 import { OverlayPortal } from './overlay-root.tsx'
@@ -16,6 +24,122 @@ interface ToastItem extends ToastRequest {
   displayTimer: ReturnType<typeof setTimeout> | null
   exitTimer: ReturnType<typeof setTimeout> | null
   entranceFrame: number | null
+}
+
+/**
+ * Stateful toast stack and document-event wiring.
+ *
+ * Constructed once in `ToastHost` setup and passed directly to the hidden host
+ * as a `Mixable<HTMLElement>`. Per-toast timers/RAF work is owned here; all DOM
+ * access stays behind the browser-only `ref` descriptor or inside event and
+ * timer callbacks.
+ */
+class ToastHostController implements Mixable<HTMLElement> {
+  readonly #handle: Handle
+  #toasts: ToastItem[] = []
+  #nextId = 0
+
+  constructor(handle: Handle) {
+    this.#handle = handle
+    this.#handle.signal.addEventListener('abort', () => this.#clearAll(), { once: true })
+  }
+
+  get toasts(): readonly ToastItem[] {
+    return this.#toasts
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return [hostMarkerStyle, ref<HTMLElement>(this.#bindHost)]
+  }
+
+  #isLive(toast: ToastItem): boolean {
+    return this.#toasts.includes(toast)
+  }
+
+  /** Clear only this toast's scheduled work, never another toast's. */
+  #clearScheduled(toast: ToastItem): void {
+    if (toast.displayTimer !== null) {
+      clearTimeout(toast.displayTimer)
+      toast.displayTimer = null
+    }
+    if (toast.exitTimer !== null) {
+      clearTimeout(toast.exitTimer)
+      toast.exitTimer = null
+    }
+    if (toast.entranceFrame !== null) {
+      cancelAnimationFrame(toast.entranceFrame)
+      toast.entranceFrame = null
+    }
+  }
+
+  #dropToast(toast: ToastItem): void {
+    this.#clearScheduled(toast)
+    this.#toasts = this.#toasts.filter((item) => item.id !== toast.id)
+  }
+
+  #startExit(toast: ToastItem): void {
+    if (toast.leaving || !this.#isLive(toast)) return
+    toast.leaving = true
+    void this.#handle.update()
+    toast.exitTimer = setTimeout(() => {
+      toast.exitTimer = null
+      if (!this.#isLive(toast)) return
+      this.#toasts = this.#toasts.filter((item) => item.id !== toast.id)
+      void this.#handle.update()
+    }, TOAST_FADE_DURATION)
+  }
+
+  #clearAll(): void {
+    for (let toast of this.#toasts) this.#clearScheduled(toast)
+    this.#toasts = []
+  }
+
+  readonly #bindHost = (element: HTMLElement, signal: AbortSignal): void => {
+    if (typeof document === 'undefined') return
+    document.addEventListener(TOAST_EVENT, this.#onToast, { signal })
+    element.setAttribute('data-toast-host-ready', 'true')
+  }
+
+  readonly #onToast = (event: Event): void => {
+    let detail = (event as CustomEvent<ToastRequest | undefined>).detail
+    if (!detail?.message) return
+
+    let toast: ToastItem = {
+      id: ++this.#nextId,
+      message: detail.message,
+      tone: detail.tone === 'success' ? 'success' : 'error',
+      visible: false,
+      leaving: false,
+      displayTimer: null,
+      exitTimer: null,
+      entranceFrame: null,
+    }
+    this.#toasts.push(toast)
+
+    // Bound the stack at the newest messages. Dropped toasts disappear
+    // immediately and their timers/frame cannot update the DOM later.
+    if (this.#toasts.length > MAX_TOASTS) {
+      for (let dropped of this.#toasts.slice(0, this.#toasts.length - MAX_TOASTS)) {
+        this.#dropToast(dropped)
+      }
+    }
+    void this.#handle.update()
+
+    // Commit the hidden first frame before flipping to visible, so the
+    // opacity/transform transition actually runs (the old imperative toast
+    // used the same requestAnimationFrame step).
+    toast.entranceFrame = requestAnimationFrame(() => {
+      toast.entranceFrame = null
+      if (toast.leaving || !this.#isLive(toast)) return
+      toast.visible = true
+      void this.#handle.update()
+    })
+
+    toast.displayTimer = setTimeout(() => {
+      toast.displayTimer = null
+      this.#startExit(toast)
+    }, TOAST_DURATION)
+  }
 }
 
 /**
@@ -92,107 +216,15 @@ const toneStyles = {
 export const ToastHost = clientEntry(
   import.meta.url + '#ToastHost',
   function ToastHost(handle: Handle) {
-    let toasts: ToastItem[] = []
-    let nextId = 0
-
-    function isLive(toast: ToastItem) {
-      return toasts.includes(toast)
-    }
-
-    /** Clear only this toast's scheduled work, never another toast's. */
-    function clearScheduled(toast: ToastItem) {
-      if (toast.displayTimer !== null) {
-        clearTimeout(toast.displayTimer)
-        toast.displayTimer = null
-      }
-      if (toast.exitTimer !== null) {
-        clearTimeout(toast.exitTimer)
-        toast.exitTimer = null
-      }
-      if (toast.entranceFrame !== null) {
-        cancelAnimationFrame(toast.entranceFrame)
-        toast.entranceFrame = null
-      }
-    }
-
-    function dropToast(toast: ToastItem) {
-      clearScheduled(toast)
-      toasts = toasts.filter((item) => item.id !== toast.id)
-    }
-
-    function startExit(toast: ToastItem) {
-      if (toast.leaving || !isLive(toast)) return
-      toast.leaving = true
-      void handle.update()
-      toast.exitTimer = setTimeout(() => {
-        toast.exitTimer = null
-        if (!isLive(toast)) return
-        toasts = toasts.filter((item) => item.id !== toast.id)
-        void handle.update()
-      }, TOAST_FADE_DURATION)
-    }
-
-    function onToast(event: Event) {
-      let detail = (event as CustomEvent<ToastRequest | undefined>).detail
-      if (!detail?.message) return
-
-      let toast: ToastItem = {
-        id: ++nextId,
-        message: detail.message,
-        tone: detail.tone === 'success' ? 'success' : 'error',
-        visible: false,
-        leaving: false,
-        displayTimer: null,
-        exitTimer: null,
-        entranceFrame: null,
-      }
-      toasts.push(toast)
-
-      // Bound the stack at the newest messages. Dropped toasts disappear
-      // immediately and their timers/frame cannot update the DOM later.
-      if (toasts.length > MAX_TOASTS) {
-        for (let dropped of toasts.slice(0, toasts.length - MAX_TOASTS)) dropToast(dropped)
-      }
-      void handle.update()
-
-      // Commit the hidden first frame before flipping to visible, so the
-      // opacity/transform transition actually runs (the old imperative toast
-      // used the same requestAnimationFrame step).
-      toast.entranceFrame = requestAnimationFrame(() => {
-        toast.entranceFrame = null
-        if (toast.leaving || !isLive(toast)) return
-        toast.visible = true
-        void handle.update()
-      })
-
-      toast.displayTimer = setTimeout(() => {
-        toast.displayTimer = null
-        startExit(toast)
-      }, TOAST_DURATION)
-    }
-
-    handle.signal.addEventListener('abort', () => {
-      for (let toast of toasts) clearScheduled(toast)
-      toasts = []
-    })
+    let controller = new ToastHostController(handle)
 
     return () => (
       <>
-        <div
-          data-toast-host=""
-          mix={[
-            hostMarkerStyle,
-            ref((element, signal) => {
-              if (typeof document === 'undefined') return
-              document.addEventListener(TOAST_EVENT, onToast, { signal })
-              element.setAttribute('data-toast-host-ready', 'true')
-            }),
-          ]}
-        />
-        {toasts.length > 0 ? (
+        <div data-toast-host="" mix={controller} />
+        {controller.toasts.length > 0 ? (
           <OverlayPortal>
             <div id="__toast-root" mix={viewportStyle}>
-              {toasts.map((toast) => (
+              {controller.toasts.map((toast) => (
                 <div
                   key={toast.id}
                   data-toast-type={toast.tone}
