@@ -21,8 +21,13 @@ import { prefersReducedMotion } from '../utils/motion.ts'
 
 const COOKIE_META = 'path=/; max-age=31536000; SameSite=Lax'
 
+type ViewTransitionLike = {
+  ready?: Promise<unknown>
+  finished?: Promise<unknown>
+}
+
 type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => void) => unknown
+  startViewTransition?: (update: () => void) => ViewTransitionLike | undefined
 }
 
 function applyTheme(): void {
@@ -61,7 +66,12 @@ function toggleTheme(): void {
     applyTheme()
   }
   try {
-    viewTransitionDocument.startViewTransition(update)
+    let transition = viewTransitionDocument.startViewTransition(update)
+    // A newer transition skips the previous one and rejects its `ready` (and
+    // `finished` when aborted) promises. No caller awaits them here, so absorb
+    // the rejections instead of surfacing an unhandled AbortError.
+    void transition?.ready?.catch(() => {})
+    void transition?.finished?.catch(() => {})
   } catch {
     // If the platform refuses to start (hidden document, racing transition),
     // the setter must still run exactly once.

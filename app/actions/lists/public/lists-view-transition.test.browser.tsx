@@ -16,6 +16,7 @@ import { applyListReorder } from './lists-view-transition.ts'
 // ---------------------------------------------------------------------------
 
 type ViewTransitionLike = {
+  ready?: Promise<void>
   finished: Promise<void>
 }
 
@@ -317,6 +318,39 @@ describe('applyListReorder', () => {
 
     second.resolve()
     await second.promise
+    await Promise.resolve()
+    assert.deepEqual(transitionNames(container), ['', '', ''])
+  })
+
+  it('absorbs ready rejections from skipped transitions', async (t) => {
+    let rejections: unknown[] = []
+    let onRejection = (event: PromiseRejectionEvent) => {
+      event.preventDefault()
+      rejections.push(event.reason)
+    }
+    window.addEventListener('unhandledrejection', onRejection)
+    t.after(() => window.removeEventListener('unhandledrejection', onRejection))
+    let updates: Array<() => void | Promise<void>> = []
+    let finished = deferred()
+    let abort = new DOMException('Transition was skipped', 'AbortError')
+    installViewTransition((update) => {
+      updates.push(update)
+      return { ready: Promise.reject(abort), finished: finished.promise }
+    })
+    let container = mountRows()
+
+    applyListReorder(container, () => {})
+    await updates[0]!()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    assert.deepEqual(rejections, [], 'a skipped transition must not leak unhandled rejections')
+    assert.deepEqual(
+      transitionNames(container),
+      ['list-item-a', 'list-item-b', 'list-item-c'],
+      'names stay until the transition finishes',
+    )
+    finished.resolve()
+    await finished.promise
     await Promise.resolve()
     assert.deepEqual(transitionNames(container), ['', '', ''])
   })

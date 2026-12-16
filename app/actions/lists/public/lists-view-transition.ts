@@ -17,6 +17,7 @@ import { prefersReducedMotion } from '../../../utils/motion.ts'
  */
 
 type ViewTransitionLike = {
+  ready?: Promise<unknown>
   finished: Promise<void>
 }
 
@@ -90,6 +91,9 @@ export function applyListReorder(
     return
   }
 
+  // A skipped (superseded) transition rejects `ready`; no caller awaits it, so
+  // absorb the rejection while `finished` still drives name cleanup.
+  void transition.ready?.catch(() => {})
   let token = {}
   currentTransition.set(container, token)
   let cleanup = () => {

@@ -161,6 +161,32 @@ describe('ThemeToggle', () => {
     assert.equal(localStorage.getItem('theme'), 'dark')
   })
 
+  it('absorbs a skipped transition rejection when toggled mid-transition', async (t) => {
+    resetThemeState()
+    let rejections: unknown[] = []
+    let onRejection = (event: PromiseRejectionEvent) => {
+      event.preventDefault()
+      rejections.push(event.reason)
+    }
+    window.addEventListener('unhandledrejection', onRejection)
+    t.after(() => window.removeEventListener('unhandledrejection', onRejection))
+    let abort = new DOMException('Transition was skipped', 'AbortError')
+    installViewTransition((update) => {
+      update()
+      return {
+        ready: Promise.reject(abort),
+        finished: Promise.reject(abort),
+      }
+    })
+    let btn = mountToggle()
+
+    btn.click()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    assert.deepEqual(rejections, [], 'a skipped transition must not leak unhandled rejections')
+    assert.equal(document.documentElement.getAttribute('data-theme'), 'dark')
+  })
+
   it('switches back to light: explicit light attribute, storage and cookie say light', () => {
     resetThemeState()
     installViewTransition(undefined)
