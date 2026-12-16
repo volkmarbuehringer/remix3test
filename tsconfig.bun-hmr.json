@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Route Bun's automatic JSX runtime import through the bun-hmr loader so
+    // `Fragment` has one identity shared with the server renderer. See
+    // `scripts/bun-hmr-jsx/jsx-runtime.ts`.
+    "jsxImportSource": "./scripts/bun-hmr-jsx"
+  }
+}

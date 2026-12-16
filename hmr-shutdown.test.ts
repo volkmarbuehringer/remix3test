@@ -212,6 +212,15 @@ describe('HMR graceful shutdown', () => {
         assert.equal(response.status, 200)
         await response.body?.cancel()
 
+        // Bun's automatic JSX import must resolve through the same HMR module
+        // graph as the server renderer; otherwise root fragments (e.g. MainNav)
+        // vanish and the page renders with no navbar.
+        let page = await fetch(`http://127.0.0.1:${proxyPort}/`)
+        assert.equal(page.status, 200)
+        let html = await page.text()
+        assert.ok(html.includes('<header'), 'renders the MainNav header on the home page')
+        assert.ok(html.includes('Anmelden'), 'renders the MainNav login action')
+
         let eventResponse = await fetch(`http://127.0.0.1:${proxyPort}/__remix_hmr`)
         assert.equal(eventResponse.status, 200)
         assert.equal(eventResponse.headers.get('Content-Type'), 'text/event-stream; charset=utf-8')

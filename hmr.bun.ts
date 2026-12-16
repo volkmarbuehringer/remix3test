@@ -1,3 +1,5 @@
+import * as path from 'node:path'
+
 import { createFetchProxy } from 'remix/fetch-proxy'
 import { createHmrReadyFetch, run } from 'remix/bun-hmr'
 import { serve, type FetchServer } from 'remix/node-fetch-server'
@@ -48,6 +50,10 @@ try {
         HOST: '127.0.0.1',
       },
       transforms: ['remix/component-hmr/bun-hmr'],
+      // The automatic JSX import is injected after the bun-hmr source
+      // transform; route it through a loader-aware shim so Fragment identity
+      // matches the server renderer (see scripts/bun-hmr-jsx/jsx-runtime.ts).
+      bunArgs: ['--tsconfig-override', path.join(import.meta.dirname, 'tsconfig.bun-hmr.json')],
       browserHmrChannel: 'fetch',
     })
 
