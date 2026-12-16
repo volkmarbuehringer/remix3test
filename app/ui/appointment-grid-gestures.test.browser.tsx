@@ -22,6 +22,7 @@ import {
 } from './appointment-grid-types.ts'
 import { AppointmentGrid } from './appointment-grid.browser.tsx'
 import { interactionState } from './appointment-interaction-state.ts'
+import { getTypeDragState, setTypeDragState } from '../utils/appointtype-drag.ts'
 import {
   createFixtureData,
   embedFixtureData,
@@ -763,5 +764,57 @@ describe('Gesture listener lifetime', () => {
       false,
       'disposal must release the shared interaction flag so SSE reloads resume',
     )
+  })
+})
+
+describe('Type-drag grid wiring', () => {
+  let cleanup: (() => void) | undefined
+
+  afterEach(() => {
+    cleanup?.()
+    cleanup = undefined
+    setTypeDragState(null)
+    removeFixtureData()
+  })
+
+  it('renders and clears type-drag preview through the grid body mix ref', async (t) => {
+    let result = render(<AppointmentGrid data={createFixtureData()} />)
+    cleanup = result.cleanup
+    await t.waitFor(
+      () => {
+        assert.ok(
+          result.container.querySelector('[data-block-id="1"]'),
+          'the appointment grid block',
+        )
+      },
+      { timeout: 3000 },
+    )
+
+    let block = result.container.querySelector<HTMLElement>('[data-block-id="1"]')
+    assert.ok(block, 'appointment block must render')
+    let dayColumn = block.parentElement
+    let gridBody = dayColumn?.parentElement
+    assert.ok(dayColumn && gridBody, 'grid body and day column must render')
+
+    let childrenBefore = dayColumn.children.length
+    let rect = gridBody.getBoundingClientRect()
+    let clientX = rect.left + 44 + 10
+    let clientY = rect.top + 160
+
+    setTypeDragState({ active: true, typeId: 42, title: 'Workshop' })
+    await result.act(() => {
+      document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX, clientY }))
+    })
+    assert.equal(
+      dayColumn.children.length,
+      childrenBefore + 1,
+      'pointermove should render the type-drag ghost through the bound ref listener',
+    )
+
+    await result.act(() => {
+      document.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }))
+    })
+    assert.equal(dayColumn.children.length, childrenBefore, 'pointercancel should clear the ghost')
+    assert.equal(getTypeDragState(), null, 'pointercancel should reset shared type-drag state')
   })
 })

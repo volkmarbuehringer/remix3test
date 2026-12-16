@@ -1,4 +1,13 @@
-import { clientEntry, css, on, ref, type Handle } from 'remix/component'
+import {
+  clientEntry,
+  css,
+  on,
+  ref,
+  toMixin,
+  type Handle,
+  type MixInput,
+  type Mixable,
+} from 'remix/component'
 import { spring } from '@remix-run/ui/animation'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 
@@ -94,31 +103,1203 @@ type AppointmentGridProps = {
   data?: AppData
 }
 
+type AppointmentGridOfferingRange = {
+  startMin: number
+  endMin: number
+}
+
+/**
+ * Stable context shared by the grid controllers. Every render-derived value is
+ * reached through a getter so a frame reload that refreshes `handle.props.data`
+ * while the client entry survives is observed by event handlers without
+ * rebuilding any controller.
+ */
+type AppointmentGridControllerContext = {
+  currentData: () => AppData
+  getVisibleDays: () => AppData['days']
+  getOfferingRange: () => AppointmentGridOfferingRange
+  getAppointmentHref: () => string
+  getAppointmentTypesHref: () => string
+  getSelectedResourceId: () => number
+  getCsrfToken: () => string
+  reloadAfterMutation: () => void
+  update: () => Promise<AbortSignal>
+  queueTask: (task: (signal: AbortSignal) => void) => void
+  syncInteractionState: () => void
+  signal: AbortSignal
+}
+
+type AppointmentGridGestureContext = AppointmentGridControllerContext & {
+  isDraftActive: () => boolean
+  isEditing: () => boolean
+  requestEdit: (appointment: AppointmentLayoutBlock) => void
+}
+
+type AppointmentTypeDragContext = AppointmentGridControllerContext & {
+  isGestureActive: () => boolean
+  isDraftActive: () => boolean
+  isEditing: () => boolean
+  measureGrid: () => GridMeasurement | null
+}
+
+type AppointmentDraftEditContext = AppointmentGridControllerContext & {
+  isGestureActive: () => boolean
+  cancelSettleAnimation: () => void
+}
+
+type TypeDragPreview = {
+  date: number
+  startMinute: number
+  dayIdx: number
+}
+
+type DraftState = {
+  active: boolean
+  dayIdx: number
+  start: number
+  end: number
+}
+
+/**
+ * Owns drag/resize gesture state, hit testing, placement previews, velocity
+ * sampling, spring settlement, and the gesture's temporary window listeners.
+ *
+ * The controller itself is passed to the grid body's `mix` prop. Its
+ * browser-only `ref` descriptor captures the live grid body; all other
+ * browser work happens from pointer/event callbacks after a gesture starts.
+ */
+export class AppointmentGridGestureController implements Mixable<HTMLElement> {
+  readonly #ctx: AppointmentGridGestureContext
+  #preview: LayoutResult | null = null
+  #dragState: DragState | null = null
+  #resizeState: ResizeState | null = null
+  #activeGesture: GestureKind | null = null
+  #gestureWindowEvents: AbortController | null = null
+  #gridBodyElement: HTMLElement | null = null
+  #draggedBlockOffset = { x: 0, y: 0 }
+  #dragVelocity = { x: 0, y: 0 }
+  #lastOffsetSample = { x: 0, y: 0, t: 0 }
+  #isOverTrashcan = false
+  #isOverTypesPanel = false
+  #settleAnimation: Animation | null = null
+  #lastClick = { time: 0, blockId: -1 }
+  #sidebarColElement: HTMLElement | null = null
+  #sidebarElement: HTMLElement | null = null
+  #trashcanElement: HTMLElement | null = null
+
+  constructor(ctx: AppointmentGridGestureContext) {
+    this.#ctx = ctx
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return ref<HTMLElement>(this.#bindGridBody)
+  }
+
+  get activeGesture(): GestureKind | null {
+    return this.#activeGesture
+  }
+
+  get dragState(): DragState | null {
+    return this.#dragState
+  }
+
+  get resizeState(): ResizeState | null {
+    return this.#resizeState
+  }
+
+  get preview(): LayoutResult | null {
+    return this.#preview
+  }
+
+  get draggedBlockOffset(): Readonly<{ x: number; y: number }> {
+    return this.#draggedBlockOffset
+  }
+
+  get isOverTrashcan(): boolean {
+    return this.#isOverTrashcan
+  }
+
+  get isOverTypesPanel(): boolean {
+    return this.#isOverTypesPanel
+  }
+
+  get isGestureActive(): boolean {
+    return this.#activeGesture !== null
+  }
+
+  readonly #bindGridBody = (element: HTMLElement, signal: AbortSignal): void => {
+    this.#gridBodyElement = element
+    signal.addEventListener(
+      'abort',
+      () => {
+        if (this.#gridBodyElement === element) this.#gridBodyElement = null
+      },
+      { once: true },
+    )
+  }
+
+  readonly registerTrashcanElement = (element: Element | null): void => {
+    if (element instanceof HTMLElement) this.#trashcanElement = element
+  }
+
+  measureGrid(): GridMeasurement | null {
+    let element = this.#gridBodyElement
+    if (!element) return null
+    let rect = element.getBoundingClientRect()
+    let numDays = this.#ctx.getVisibleDays().length || 1
+    return {
+      dayWidth: Math.max(1, (rect.width - LABEL_WIDTH) / numDays),
+      labelWidth: LABEL_WIDTH,
+      left: rect.left,
+      rowHeight: SLOT_HEIGHT,
+      top: rect.top,
+    }
+  }
+
+  handleBlockPointerDown(appt: AppointmentLayoutBlock, event: PointerEvent): void {
+    // Ignore if gesture active, draft active, editing, or right-click
+    if (
+      this.#activeGesture ||
+      this.#ctx.isDraftActive() ||
+      this.#ctx.isEditing() ||
+      event.button !== 0
+    )
+      return
+    // Ignore if target is an input or button
+    if (
+      event.target instanceof HTMLInputElement ||
+      event.target instanceof HTMLTextAreaElement ||
+      event.target instanceof HTMLButtonElement
+    )
+      return
+
+    // Foreign blocks are read-only for non-admin users
+    let data = this.#ctx.currentData()
+    if (!data.isAdmin && data.currentUserId > 0 && appt.user_id !== data.currentUserId) return
+
+    // Detect double-click via timing (preventDefault kills native dblclick)
+    let now = Date.now()
+    if (now - this.#lastClick.time < 350 && this.#lastClick.blockId === appt.id) {
+      this.#lastClick.time = 0
+      this.#ctx.requestEdit(appt)
+      return
+    }
+    this.#lastClick.time = now
+    this.#lastClick.blockId = appt.id
+
+    event.preventDefault()
+    this.#startDrag(appt, event)
+  }
+
+  startResize(appt: AppointmentLayoutBlock, edge: 'start' | 'end', event: PointerEvent): void {
+    if (this.#activeGesture || !this.#gridBodyElement) return
+    this.cancelSettleAnimation()
+    try {
+      let grid = this.measureGrid()
+      if (!grid) return
+      let data = this.#ctx.currentData()
+      let offeringRange = this.#ctx.getOfferingRange()
+
+      this.#resizeState = {
+        active: true,
+        blockId: appt.id,
+        edge,
+        grid,
+        moved: false,
+        offsetY:
+          event.clientY -
+          (grid.top +
+            (((edge === 'end' ? appt.end_min : appt.start_min) - offeringRange.startMin) / 60) *
+              grid.rowHeight),
+        originalBlock: copyAppt(appt),
+        originalBlocks: data.appointments.map(copyAppt),
+        pointerId: event.pointerId,
+        startY: event.clientY,
+      }
+      this.#activeGesture = 'resize'
+      this.#ctx.syncInteractionState()
+      this.#bindWindowEvents()
+    } catch (e) {
+      console.error('[AppointmentGrid] startResize error:', e)
+      this.#cancelResize()
+      return
+    }
+    void this.#ctx.update()
+  }
+
+  cancelSettleAnimation(): void {
+    this.#settleAnimation?.cancel()
+    this.#settleAnimation = null
+  }
+
+  dispose(): void {
+    this.#unbindWindowEvents()
+    this.cancelSettleAnimation()
+    this.#dragState = null
+    this.#resizeState = null
+    this.#preview = null
+    this.#activeGesture = null
+    this.#isOverTrashcan = false
+    this.#isOverTypesPanel = false
+    this.#draggedBlockOffset.x = 0
+    this.#draggedBlockOffset.y = 0
+    this.#sidebarColElement = null
+    this.#sidebarElement = null
+    setPanelDropActive(false)
+  }
+
+  #startDrag(appt: AppointmentLayoutBlock, event: PointerEvent): void {
+    if (!this.#gridBodyElement) return
+    this.cancelSettleAnimation()
+
+    let grid = this.measureGrid()
+    if (!grid) return
+    let data = this.#ctx.currentData()
+    let visibleDays = this.#ctx.getVisibleDays()
+    let offeringRange = this.#ctx.getOfferingRange()
+    let dayIdx = visibleDays.findIndex((d) => d.date === appt.date)
+    if (dayIdx === -1) dayIdx = 0
+
+    let blockLeft = grid.left + grid.labelWidth + dayIdx * grid.dayWidth
+    let blockTop = grid.top + ((appt.start_min - offeringRange.startMin) / 60) * grid.rowHeight
+
+    this.#dragState = {
+      active: true,
+      blockId: appt.id,
+      grid,
+      moved: false,
+      offsetX: event.clientX - blockLeft,
+      offsetY: event.clientY - blockTop,
+      originalBlocks: data.appointments.map(copyAppt),
+      placement: { date: appt.date, startMinute: appt.start_min },
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+    }
+    this.#activeGesture = 'drag'
+    this.#ctx.syncInteractionState()
+    // Reset release-velocity sampling for this gesture.
+    this.#dragVelocity = { x: 0, y: 0 }
+    this.#lastOffsetSample = {
+      x: this.#draggedBlockOffset.x,
+      y: this.#draggedBlockOffset.y,
+      t: performance.now(),
+    }
+    this.#bindWindowEvents()
+    void this.#ctx.update()
+  }
+
+  #moveDrag(event: PointerEvent): void {
+    let dragState = this.#dragState
+    if (!dragState || dragState.pointerId !== event.pointerId) return
+
+    let distance = Math.hypot(event.clientX - dragState.startX, event.clientY - dragState.startY)
+    if (!dragState.moved && distance < DRAG_THRESHOLD) return
+
+    dragState.moved = true
+    event.preventDefault()
+
+    // Check if pointer is over the trashcan zone
+    if (this.#trashcanElement) {
+      let rect = this.#trashcanElement.getBoundingClientRect()
+      let overTrashcan =
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom
+      if (overTrashcan !== this.#isOverTrashcan) {
+        this.#isOverTrashcan = overTrashcan
+        if (this.#preview) this.#preview = null
+        void this.#ctx.update()
+      }
+    }
+
+    // Check if pointer is over the left column below the sidebar (types panel area)
+    if (!this.#sidebarColElement) {
+      this.#sidebarColElement = document.querySelector<HTMLElement>('[data-sidebar-col]')
+    }
+    if (!this.#sidebarElement) {
+      this.#sidebarElement = document.querySelector<HTMLElement>('[data-appointment-sidebar]')
+    }
+    if (this.#sidebarColElement && this.#sidebarElement) {
+      let colRect = this.#sidebarColElement.getBoundingClientRect()
+      let sidebarRect = this.#sidebarElement.getBoundingClientRect()
+      let overPanel =
+        event.clientX >= colRect.left &&
+        event.clientX <= colRect.right &&
+        event.clientY > sidebarRect.bottom &&
+        event.clientY <= colRect.bottom
+      if (overPanel !== this.#isOverTypesPanel) {
+        this.#isOverTypesPanel = overPanel
+        setPanelDropActive(overPanel)
+        if (this.#preview) this.#preview = null
+        void this.#ctx.update()
+      }
+    }
+
+    let visibleDays = this.#ctx.getVisibleDays()
+
+    // When over trashcan or types panel, skip placement preview.
+    // Still update draggedBlockOffset so the block tracks the cursor visually.
+    if (this.#isOverTrashcan || this.#isOverTypesPanel) {
+      if (this.#isOverTypesPanel) {
+        let currentDrag = this.#dragState!
+        let snappedDay = visibleDays.findIndex((d) => d.date === currentDrag.placement.date)
+        if (snappedDay === -1) snappedDay = 0
+        let snappedBlockLeft =
+          currentDrag.grid.left +
+          currentDrag.grid.labelWidth +
+          snappedDay * currentDrag.grid.dayWidth
+        let snappedBlockTop =
+          currentDrag.grid.top +
+          (currentDrag.placement.startMinute / 60) * currentDrag.grid.rowHeight
+        this.#draggedBlockOffset.x = event.clientX - currentDrag.offsetX - snappedBlockLeft
+        this.#draggedBlockOffset.y = event.clientY - currentDrag.offsetY - snappedBlockTop
+        this.#recordDragVelocity(this.#draggedBlockOffset.x, this.#draggedBlockOffset.y)
+        void this.#ctx.update()
+      }
+      return
+    }
+
+    let offeringRange = this.#ctx.getOfferingRange()
+    let nextPlacement = this.#pointerToPlacement(event, dragState.grid, visibleDays)
+    if (!nextPlacement) return
+
+    // Compute visual offset for sub-cell snapping
+    let snappedDay = visibleDays.findIndex((d) => d.date === nextPlacement.date)
+    if (snappedDay === -1) snappedDay = 0
+    let snappedBlockLeft =
+      dragState.grid.left + dragState.grid.labelWidth + snappedDay * dragState.grid.dayWidth
+    let snappedBlockTop =
+      dragState.grid.top + (nextPlacement.startMinute / 60) * dragState.grid.rowHeight
+    this.#draggedBlockOffset.x = event.clientX - dragState.offsetX - snappedBlockLeft
+    this.#draggedBlockOffset.y = event.clientY - dragState.offsetY - snappedBlockTop
+    this.#recordDragVelocity(this.#draggedBlockOffset.x, this.#draggedBlockOffset.y)
+
+    // Check if placement actually changed
+    if (
+      nextPlacement.date === dragState.placement.date &&
+      nextPlacement.startMinute === dragState.placement.startMinute
+    ) {
+      void this.#ctx.update()
+      return
+    }
+
+    try {
+      let nextPreview = previewMoveBlock(
+        dragState.originalBlocks,
+        dragState.blockId,
+        nextPlacement,
+        { minimumMinute: offeringRange.startMin, dayMinutes: offeringRange.endMin },
+      )
+
+      if (nextPreview.unresolved) {
+        void this.#ctx.update()
+        return
+      }
+
+      dragState.placement = nextPlacement
+      this.#preview = nextPreview
+      void this.#ctx.update()
+    } catch {
+      this.#cancelDrag()
+    }
+  }
+
+  #recordDragVelocity(x: number, y: number): void {
+    let now = performance.now()
+    let dt = now - this.#lastOffsetSample.t
+    if (dt < 8) return
+    this.#dragVelocity.x = (x - this.#lastOffsetSample.x) / dt
+    this.#dragVelocity.y = (y - this.#lastOffsetSample.y) / dt
+    this.#lastOffsetSample = { x, y, t: now }
+  }
+
+  /**
+   * Spring velocity (progress units per second, clamped to ±20 like the
+   * guide's drag-release demo) along the offset axis with the larger
+   * distance. The spring runs from the drop offset toward 0, so a shrinking
+   * offset means positive velocity.
+   */
+  #settleVelocity(fromX: number, fromY: number): number {
+    let useX = Math.abs(fromX) >= Math.abs(fromY)
+    let distance = Math.max(useX ? Math.abs(fromX) : Math.abs(fromY), 1)
+    let velocity = useX ? this.#dragVelocity.x : this.#dragVelocity.y
+    return clamp((-velocity * 1000) / distance, -20, 20)
+  }
+
+  /**
+   * Animate a dropped block from its last drag offset into its committed
+   * slot with a spring. WAAPI overrides the inline transform during play;
+   * the rendered inline value is already `none`, so the block rests in its
+   * slot when the animation ends. Degradation is graceful: if a refresh
+   * rebuilds the node mid-animation, the block just appears in place.
+   */
+  #startSettleAnimation(blockId: number): void {
+    this.cancelSettleAnimation()
+    if (prefersReducedMotion()) return
+    let fromX = this.#draggedBlockOffset.x
+    let fromY = this.#draggedBlockOffset.y
+    if (fromX === 0 && fromY === 0) return
+    let node = this.#gridBodyElement?.querySelector<HTMLElement>(`[data-block-id="${blockId}"]`)
+    if (!node) return
+    let animation = node.animate(
+      [
+        { transform: `translate(${fromX.toFixed(1)}px, ${fromY.toFixed(1)}px)` },
+        { transform: 'none' },
+      ],
+      { ...spring('snappy', { velocity: this.#settleVelocity(fromX, fromY) }) },
+    )
+    this.#settleAnimation = animation
+    animation.finished
+      .catch(() => {})
+      .finally(() => {
+        if (this.#settleAnimation === animation) this.#settleAnimation = null
+      })
+  }
+
+  #cancelDrag(): void {
+    this.#unbindWindowEvents()
+    if (this.#dragState?.blockId) this.#startSettleAnimation(this.#dragState.blockId)
+    this.#draggedBlockOffset.x = 0
+    this.#draggedBlockOffset.y = 0
+    this.#preview = null
+    this.#dragState = null
+    this.#activeGesture = null
+    this.#isOverTrashcan = false
+    this.#isOverTypesPanel = false
+    setPanelDropActive(false)
+    this.#sidebarColElement = null
+    this.#sidebarElement = null
+    this.#ctx.syncInteractionState()
+    void this.#ctx.update()
+  }
+
+  async #endDrag(event: PointerEvent): Promise<void> {
+    let dragState = this.#dragState
+    if (!dragState || dragState.pointerId !== event.pointerId) return
+
+    this.#unbindWindowEvents()
+
+    let blockId = dragState.blockId
+    let wasMoved = dragState.moved
+    let wasOverTrashcan = this.#isOverTrashcan
+    let wasOverTypesPanel = this.#isOverTypesPanel
+    // Capture title before dragState is nulled (used in types panel drop)
+    let draggedTitle = dragState.originalBlocks.find((b) => b.id === blockId)?.title
+
+    // Settle the block into its committed slot — except on trashcan or
+    // types-panel drops, where the block is deleted or replaced.
+    if (!(wasOverTrashcan || wasOverTypesPanel)) this.#startSettleAnimation(blockId)
+    this.#draggedBlockOffset.x = 0
+    this.#draggedBlockOffset.y = 0
+    this.#dragState = null
+    this.#isOverTrashcan = false
+    this.#isOverTypesPanel = false
+    setPanelDropActive(false)
+
+    // Drop on trashcan → delete appointment
+    if (wasOverTrashcan && blockId) {
+      this.#activeGesture = null
+      this.#ctx.syncInteractionState()
+      let csrfToken = this.#ctx.getCsrfToken()
+      this.#preview = null
+      void this.#ctx.update()
+      fetch(`${this.#ctx.getAppointmentHref()}/${blockId}`, {
+        method: 'DELETE',
+        headers: {
+          Accept: 'application/json',
+          'X-Csrf-Token': csrfToken,
+        },
+        signal: this.#ctx.signal,
+      })
+        .then((r) => {
+          if (this.#ctx.signal.aborted) return
+          if (handleMutationResponse(r, this.#ctx.reloadAfterMutation)) return
+        })
+        .catch((err) => {
+          if (this.#ctx.signal.aborted) return
+          console.warn('Failed to delete appointment:', err)
+        })
+      return
+    }
+
+    // Drop on types panel → create type from appointment title
+    if (wasOverTypesPanel && blockId && draggedTitle) {
+      this.#activeGesture = null
+      this.#ctx.syncInteractionState()
+      let csrfToken = this.#ctx.getCsrfToken()
+      this.#preview = null
+      void this.#ctx.update()
+      fetch(this.#ctx.getAppointmentTypesHref(), {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-Csrf-Token': csrfToken,
+        },
+        body: JSON.stringify({ title: draggedTitle }),
+        signal: this.#ctx.signal,
+      })
+        .then((r) => {
+          if (this.#ctx.signal.aborted) return
+          if (r.ok) this.#ctx.reloadAfterMutation()
+          else showToast('Fehler beim Erstellen des Typs.')
+        })
+        .catch((err) => {
+          if (err instanceof DOMException && err.name === 'AbortError') return
+          if (this.#ctx.signal.aborted) return
+          showToast('Fehler beim Erstellen des Typs.')
+        })
+      return
+    }
+
+    let finalPreview = wasMoved && this.#preview && !this.#preview.unresolved ? this.#preview : null
+
+    if (finalPreview) {
+      event.preventDefault()
+      // Save ALL changed blocks from solver result — wait for all PATCHes before reload
+      let saves: Promise<Response>[] = []
+      let csrfToken = this.#ctx.getCsrfToken()
+      for (let change of finalPreview.changes) {
+        if ((change.kind === 'moved' || change.kind === 'resized') && change.after) {
+          saves.push(this.#saveBlockPosition(change.id, change.after, csrfToken))
+        }
+      }
+      this.#preview = null
+      void this.#ctx.update()
+      if (saves.length > 0) {
+        let results = await Promise.allSettled(saves)
+        // The entry may have been disposed while the PATCHes were in flight.
+        if (this.#ctx.signal.aborted) return
+        this.#activeGesture = null
+        this.#ctx.syncInteractionState()
+        handleBatchMutationResponses(results, this.#ctx.reloadAfterMutation)
+      } else {
+        this.#activeGesture = null
+        this.#ctx.syncInteractionState()
+      }
+      return
+    }
+
+    if (this.#preview) {
+      this.#activeGesture = null
+      this.#ctx.syncInteractionState()
+      this.#preview = null
+      void this.#ctx.update()
+      return
+    }
+
+    this.#activeGesture = null
+    this.#ctx.syncInteractionState()
+    void this.#ctx.update()
+  }
+
+  #moveResize(event: PointerEvent): void {
+    let resizeState = this.#resizeState
+    if (!resizeState || resizeState.pointerId !== event.pointerId) return
+
+    let distance = Math.abs(event.clientY - resizeState.startY)
+    if (!resizeState.moved && distance < DRAG_THRESHOLD) return
+
+    resizeState.moved = true
+    event.preventDefault()
+
+    try {
+      let edgeMinute = this.#pointerToResizeMinute(event, resizeState)
+      let offeringRange = this.#ctx.getOfferingRange()
+      let nextPreview = previewResizeBlockTime(
+        resizeState.originalBlocks,
+        resizeState.blockId,
+        { edge: resizeState.edge, minute: edgeMinute },
+        { minimumMinute: offeringRange.startMin, dayMinutes: offeringRange.endMin },
+      )
+
+      if (nextPreview.unresolved) return
+
+      this.#preview = nextPreview
+      void this.#ctx.update()
+    } catch {
+      this.#cancelResize()
+    }
+  }
+
+  #cancelResize(): void {
+    this.#unbindWindowEvents()
+    this.#preview = null
+    this.#resizeState = null
+    this.#activeGesture = null
+    this.#ctx.syncInteractionState()
+    void this.#ctx.update()
+  }
+
+  async #endResize(event: PointerEvent): Promise<void> {
+    let resizeState = this.#resizeState
+    if (!resizeState || resizeState.pointerId !== event.pointerId) return
+
+    this.#unbindWindowEvents()
+    let finalPreview =
+      resizeState.moved && this.#preview && !this.#preview.unresolved ? this.#preview : null
+    this.#resizeState = null
+
+    if (finalPreview) {
+      event.preventDefault()
+      let saves: Promise<Response>[] = []
+      let csrfToken = this.#ctx.getCsrfToken()
+      for (let change of finalPreview.changes) {
+        if ((change.kind === 'resized' || change.kind === 'moved') && change.after) {
+          saves.push(this.#saveBlockPosition(change.id, change.after, csrfToken))
+        }
+      }
+      this.#preview = null
+      void this.#ctx.update()
+      if (saves.length > 0) {
+        let results = await Promise.allSettled(saves)
+        // The entry may have been disposed while the PATCHes were in flight.
+        if (this.#ctx.signal.aborted) return
+        this.#activeGesture = null
+        this.#ctx.syncInteractionState()
+        handleBatchMutationResponses(results, this.#ctx.reloadAfterMutation)
+      } else {
+        this.#activeGesture = null
+        this.#ctx.syncInteractionState()
+      }
+      return
+    }
+
+    if (this.#preview) {
+      this.#activeGesture = null
+      this.#ctx.syncInteractionState()
+      this.#preview = null
+      void this.#ctx.update()
+      return
+    }
+
+    this.#activeGesture = null
+    this.#ctx.syncInteractionState()
+    void this.#ctx.update()
+  }
+
+  // ── Window event binding ──
+
+  #bindWindowEvents(): void {
+    // One controller per gesture: the listeners end with the gesture and are
+    // also aborted from `handle.signal` when the entry is disposed.
+    this.#unbindWindowEvents()
+    let events = new AbortController()
+    this.#gestureWindowEvents = events
+    window.addEventListener('pointermove', this.#onWindowPointerMove, { signal: events.signal })
+    window.addEventListener('pointerup', this.#onWindowPointerEnd, { signal: events.signal })
+    window.addEventListener('pointercancel', this.#onWindowPointerCancel, {
+      signal: events.signal,
+    })
+  }
+
+  #unbindWindowEvents(): void {
+    this.#gestureWindowEvents?.abort()
+    this.#gestureWindowEvents = null
+  }
+
+  readonly #onWindowPointerMove = (event: PointerEvent): void => {
+    if (this.#activeGesture === 'drag') {
+      this.#moveDrag(event)
+    } else if (this.#activeGesture === 'resize') {
+      this.#moveResize(event)
+    }
+  }
+
+  readonly #onWindowPointerEnd = (event: PointerEvent): void => {
+    if (this.#activeGesture === 'drag') {
+      void this.#endDrag(event)
+    } else if (this.#activeGesture === 'resize') {
+      void this.#endResize(event)
+    }
+  }
+
+  readonly #onWindowPointerCancel = (): void => {
+    // pointercancel = system interrupted gesture — revert, don't save
+    if (this.#activeGesture === 'drag') {
+      this.#cancelDrag()
+    } else if (this.#activeGesture === 'resize') {
+      this.#cancelResize()
+    }
+  }
+
+  // ── Save ──
+
+  #saveBlockPosition(
+    id: number,
+    after: AppointmentLayoutBlock,
+    csrfToken: string,
+  ): Promise<Response> {
+    return fetch(`${this.#ctx.getAppointmentHref()}/${id}`, {
+      method: 'PATCH',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-Csrf-Token': csrfToken,
+      },
+      body: JSON.stringify({
+        date: after.date,
+        start_min: after.start_min,
+        end_min: after.end_min,
+      }),
+      signal: this.#ctx.signal,
+    })
+  }
+
+  // ── Pointer helpers ──
+
+  #pointerToPlacement(
+    event: PointerEvent,
+    grid: GridMeasurement,
+    days: AppData['days'],
+  ): { date: number; startMinute: number } | null {
+    let blockLeft = event.clientX - (this.#dragState?.offsetX ?? 0)
+    let blockTop = event.clientY - (this.#dragState?.offsetY ?? 0)
+
+    let rawDay = (blockLeft - grid.left - grid.labelWidth) / grid.dayWidth
+    let dayIdx = clamp(Math.round(rawDay), 0, days.length - 1)
+    let date = days[dayIdx]?.date
+    if (!date) return null
+
+    let offeringRange = this.#ctx.getOfferingRange()
+    // Grid rows begin at currentOfferingStartMin, so add the offset
+    let rawMinute = ((blockTop - grid.top) / grid.rowHeight) * 60 + offeringRange.startMin
+    let snappedMinute = Math.round(rawMinute / 15) * 15
+    let startMinute = clamp(snappedMinute, offeringRange.startMin, offeringRange.endMin - 15)
+
+    return { date, startMinute }
+  }
+
+  #pointerToResizeMinute(event: PointerEvent, state: ResizeState): number {
+    let edgeY = event.clientY - state.offsetY
+    let offeringRange = this.#ctx.getOfferingRange()
+    // Grid rows begin at currentOfferingStartMin, so add the offset
+    let rawMinute = ((edgeY - state.grid.top) / state.grid.rowHeight) * 60 + offeringRange.startMin
+    let snapped = Math.round(rawMinute / 15) * 15
+
+    if (state.edge === 'start') {
+      return clamp(snapped, offeringRange.startMin, state.originalBlock.end_min - 15)
+    }
+    return clamp(snapped, state.originalBlock.start_min + 15, offeringRange.endMin)
+  }
+}
+
+/**
+ * Owns type-drag preview state, document pointer listeners, grid snapping,
+ * and the appointment POST/error handling for drops from the types panel.
+ *
+ * The controller is passed directly to the grid body's `mix` prop; its
+ * browser-only `ref` installs the entry-lifetime document listeners once via
+ * `handle.signal`, so disposal/cancellation removes them without ever touching
+ * `document` during setup or `[toMixin]()`.
+ */
+export class AppointmentTypeDragController implements Mixable<HTMLElement> {
+  readonly #ctx: AppointmentTypeDragContext
+  #typeDragPreview: TypeDragPreview | null = null
+  #documentEvents: AbortController | null = null
+
+  constructor(ctx: AppointmentTypeDragContext) {
+    this.#ctx = ctx
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return ref<HTMLElement>(this.#bindHost)
+  }
+
+  get typeDragPreview(): TypeDragPreview | null {
+    return this.#typeDragPreview
+  }
+
+  dispose(): void {
+    this.#unbindDocumentEvents()
+    this.#typeDragPreview = null
+    if (getTypeDragState()) setTypeDragState(null)
+    setPanelDropActive(false)
+  }
+
+  readonly #bindHost = (_host: HTMLElement, hostSignal: AbortSignal): void => {
+    this.#unbindDocumentEvents()
+    if (this.#ctx.signal.aborted || hostSignal.aborted) return
+
+    // Document-level type drag listeners belong to the host binding but must
+    // also stop on entry disposal (handle.signal), matching the previous
+    // entry-lifetime listeners.
+    let events = new AbortController()
+    this.#documentEvents = events
+    let abort = () => events.abort()
+    hostSignal.addEventListener('abort', abort, { once: true })
+    this.#ctx.signal.addEventListener('abort', abort, { once: true })
+    events.signal.addEventListener(
+      'abort',
+      () => {
+        hostSignal.removeEventListener('abort', abort)
+        this.#ctx.signal.removeEventListener('abort', abort)
+        if (this.#documentEvents === events) this.#documentEvents = null
+      },
+      { once: true },
+    )
+
+    document.addEventListener('pointermove', this.#onDocumentPointerMove, {
+      signal: events.signal,
+    })
+    document.addEventListener('pointerup', this.#onDocumentPointerUp, {
+      signal: events.signal,
+    })
+    document.addEventListener('pointercancel', this.#onDocumentPointerCancel, {
+      signal: events.signal,
+    })
+  }
+
+  #unbindDocumentEvents(): void {
+    this.#documentEvents?.abort()
+    this.#documentEvents = null
+  }
+
+  readonly #onDocumentPointerMove = (event: PointerEvent): void => {
+    // Never preview while a drag/resize gesture, draft, or rename edit is active.
+    if (this.#ctx.isGestureActive() || this.#ctx.isDraftActive() || this.#ctx.isEditing()) return
+    let state = getTypeDragState()
+    if (!state?.active) return
+    let grid = this.#ctx.measureGrid()
+    if (!grid) return
+    let visibleDays = this.#ctx.getVisibleDays()
+    let offeringRange = this.#ctx.getOfferingRange()
+
+    // Compute snapped grid position (cursor point, no offset since not dragging a block)
+    let rawDay = (event.clientX - grid.left - grid.labelWidth) / grid.dayWidth
+    let dayIdx = clamp(Math.round(rawDay), 0, visibleDays.length - 1)
+    let date = visibleDays[dayIdx]?.date
+    if (!date) {
+      this.#clearTypeDragPreview()
+      return
+    }
+
+    let rawMinute = ((event.clientY - grid.top) / grid.rowHeight) * 60 + offeringRange.startMin
+    let startMinute = clamp(
+      Math.round(rawMinute / 15) * 15,
+      offeringRange.startMin,
+      offeringRange.endMin - 15,
+    )
+
+    if (
+      this.#typeDragPreview &&
+      this.#typeDragPreview.date === date &&
+      this.#typeDragPreview.startMinute === startMinute
+    )
+      return
+
+    this.#typeDragPreview = { date, startMinute, dayIdx }
+    void this.#ctx.update()
+  }
+
+  readonly #onDocumentPointerUp = (_event: PointerEvent): void => {
+    let state = getTypeDragState()
+    if (!state?.active) return
+
+    let typePreview = this.#typeDragPreview
+    this.#clearTypeDragPreview()
+
+    if (typePreview) {
+      let csrfToken = this.#ctx.getCsrfToken()
+      fetch(this.#ctx.getAppointmentHref(), {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-Csrf-Token': csrfToken,
+        },
+        body: JSON.stringify({
+          typeId: state.typeId,
+          date: typePreview.date,
+          start_min: typePreview.startMinute,
+          resource_id: this.#ctx.getSelectedResourceId(),
+        }),
+        signal: this.#ctx.signal,
+      })
+        .then((r) => {
+          if (this.#ctx.signal.aborted) return
+          if (handleMutationResponse(r, this.#ctx.reloadAfterMutation)) return
+          showToast('Fehler beim Erstellen des Termins.')
+        })
+        .catch((err) => {
+          if (err instanceof DOMException && err.name === 'AbortError') return
+          if (this.#ctx.signal.aborted) return
+          showToast('Fehler beim Erstellen des Termins.')
+        })
+    }
+
+    setTypeDragState(null)
+  }
+
+  readonly #onDocumentPointerCancel = (): void => {
+    this.#clearTypeDragPreview()
+    if (getTypeDragState()) setTypeDragState(null)
+  }
+
+  #clearTypeDragPreview(): void {
+    if (this.#typeDragPreview) {
+      this.#typeDragPreview = null
+      void this.#ctx.update()
+    }
+  }
+}
+
+/**
+ * Owns appointment draft/rename state, input registration, focus queues, and
+ * the create/rename fetch mutations.
+ *
+ * The controller is passed directly to the grid body's `mix` prop. Input
+ * registration uses stable controller callbacks so built-in `ref` descriptors
+ * keep their identity across renders; no custom mixin factory is created while
+ * rendering.
+ */
+export class AppointmentDraftEditController implements Mixable<HTMLElement> {
+  readonly #ctx: AppointmentDraftEditContext
+  #draftInput: HTMLTextAreaElement | null = null
+  #renameInputs = new Map<number, HTMLTextAreaElement>()
+  #renameInputSignals = new Map<number, AbortSignal>()
+  #renameInputRefs = new Map<number, (element: Element, signal: AbortSignal) => void>()
+  #draftState: DraftState = { active: false, dayIdx: 0, start: 0, end: 60 }
+  #editingId: number | null = null
+
+  constructor(ctx: AppointmentDraftEditContext) {
+    this.#ctx = ctx
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return ref<HTMLElement>(this.#bindHost)
+  }
+
+  get draftState(): DraftState {
+    return this.#draftState
+  }
+
+  get editingId(): number | null {
+    return this.#editingId
+  }
+
+  get isDraftActive(): boolean {
+    return this.#draftState.active
+  }
+
+  get isEditing(): boolean {
+    return this.#editingId !== null
+  }
+
+  get isInteractionActive(): boolean {
+    return this.#draftState.active || this.#editingId !== null
+  }
+
+  readonly #bindHost = (_host: HTMLElement, signal: AbortSignal): void => {
+    signal.addEventListener(
+      'abort',
+      () => {
+        this.#draftInput = null
+        this.#renameInputs.clear()
+        this.#renameInputSignals.clear()
+      },
+      { once: true },
+    )
+  }
+
+  readonly registerDraftInput = (element: Element, signal: AbortSignal): void => {
+    if (!(element instanceof HTMLTextAreaElement)) return
+    this.#draftInput = element
+    signal.addEventListener(
+      'abort',
+      () => {
+        if (this.#draftInput === element) this.#draftInput = null
+      },
+      { once: true },
+    )
+  }
+
+  /**
+   * Return one stable ref callback per appointment row. A row's hidden
+   * textarea can be re-bound when conditional mix entries shift its descriptor
+   * index; caching the callback avoids rebuilding a per-row mixin type while
+   * still replacing the registered node on each insertion.
+   */
+  getRenameInputRef(id: number): (element: Element, signal: AbortSignal) => void {
+    let callback = this.#renameInputRefs.get(id)
+    if (callback) return callback
+    callback = (element: Element, signal: AbortSignal): void => {
+      if (!(element instanceof HTMLTextAreaElement)) return
+      this.#renameInputs.set(id, element)
+      this.#renameInputSignals.set(id, signal)
+      signal.addEventListener(
+        'abort',
+        () => {
+          if (this.#renameInputSignals.get(id) !== signal) return
+          this.#renameInputSignals.delete(id)
+          if (this.#renameInputs.get(id) === element) this.#renameInputs.delete(id)
+        },
+        { once: true },
+      )
+    }
+    this.#renameInputRefs.set(id, callback)
+    return callback
+  }
+
+  startDraft(dayIdx: number, startMin: number): void {
+    if (this.#draftState.active || this.#ctx.isGestureActive()) return
+    this.#draftState.active = true
+    this.#ctx.syncInteractionState()
+    this.#draftState.dayIdx = dayIdx
+    this.#draftState.start = startMin
+    this.#draftState.end = startMin + 15
+    void this.#ctx.update()
+    this.#ctx.queueTask((signal) => {
+      if (this.#ctx.signal.aborted || signal.aborted) return
+      this.#draftInput?.focus()
+    })
+  }
+
+  cancelDraft(): void {
+    this.#draftState.active = false
+    this.#ctx.syncInteractionState()
+    void this.#ctx.update()
+  }
+
+  async commitDraft(): Promise<void> {
+    if (!this.#draftState.active) return
+    let title = (this.#draftInput?.value ?? '').trim()
+    if (!title) {
+      this.cancelDraft()
+      return
+    }
+
+    let date = this.#ctx.getVisibleDays()[this.#draftState.dayIdx]?.date ?? 0
+    let start = this.#draftState.start
+    let end = this.#draftState.end
+    let resourceId = this.#ctx.getSelectedResourceId()
+
+    this.#draftState.active = false
+    this.#ctx.syncInteractionState()
+    void this.#ctx.update()
+
+    try {
+      let response = await fetch(this.#ctx.getAppointmentHref(), {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-Csrf-Token': this.#ctx.getCsrfToken(),
+        },
+        body: JSON.stringify({
+          title,
+          date,
+          start_min: start,
+          end_min: end,
+          resource_id: resourceId,
+        }),
+        signal: this.#ctx.signal,
+      })
+      if (this.#ctx.signal.aborted) return
+      if (response.ok || response.status === COLLISION_STATUS || response.status === 403) {
+        handleMutationResponse(response, this.#ctx.reloadAfterMutation)
+      }
+    } catch {
+      if (this.#ctx.signal.aborted) return
+      // silent
+    }
+  }
+
+  startEdit(appt: { id: number; title: string }): void {
+    if (this.#editingId !== null || this.#ctx.isGestureActive()) return
+    this.#ctx.cancelSettleAnimation()
+    this.#editingId = appt.id
+    this.#ctx.syncInteractionState()
+    void this.#ctx.update()
+    this.#ctx.queueTask((signal) => {
+      if (this.#ctx.signal.aborted || signal.aborted) return
+      let input = this.#renameInputs.get(appt.id)
+      if (input) {
+        input.value = appt.title
+        input.focus()
+        input.select()
+      }
+    })
+  }
+
+  cancelEdit(): void {
+    this.#editingId = null
+    this.#ctx.syncInteractionState()
+    void this.#ctx.update()
+  }
+
+  commitEdit(appt: { id: number; title: string }): void {
+    if (this.#editingId !== appt.id) return
+
+    let newTitle = this.#getEditValue(appt.id)
+    if (!newTitle || newTitle === appt.title) {
+      this.#editingId = null
+      this.#ctx.syncInteractionState()
+      void this.#ctx.update()
+      return
+    }
+
+    let id = appt.id
+    let csrfToken = this.#ctx.getCsrfToken()
+    this.#editingId = null
+    this.#ctx.syncInteractionState()
+    void this.#ctx.update()
+
+    fetch(`${this.#ctx.getAppointmentHref()}/${id}`, {
+      method: 'PATCH',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-Csrf-Token': csrfToken,
+      },
+      body: JSON.stringify({ title: newTitle }),
+      signal: this.#ctx.signal,
+    })
+      .then((r) => {
+        if (this.#ctx.signal.aborted) return
+        if (handleMutationResponse(r, this.#ctx.reloadAfterMutation)) return
+      })
+      .catch((err) => {
+        if (this.#ctx.signal.aborted) return
+        console.warn('Failed to update appointment title:', err)
+      })
+  }
+
+  dispose(): void {
+    this.#draftState.active = false
+    this.#editingId = null
+    this.#draftInput = null
+    this.#renameInputs.clear()
+    this.#renameInputSignals.clear()
+    this.#renameInputRefs.clear()
+  }
+
+  #getEditValue(apptId: number): string {
+    let input = this.#renameInputs.get(apptId)
+    return input ? input.value.trim() : ''
+  }
+}
+
 export const AppointmentGrid = clientEntry(
   import.meta.url + '#AppointmentGrid',
   function AppointmentGrid(handle: Handle<AppointmentGridProps>) {
-    let draftInput: HTMLTextAreaElement | null = null
-    let renameInputs = new Map<number, HTMLTextAreaElement>()
-
-    let draftState: {
-      active: boolean
-      dayIdx: number
-      start: number
-      end: number
-    } = { active: false, dayIdx: 0, start: 0, end: 60 }
-
-    let editingId: number | null = null
     let hoveredBlockId: number | null = null
-    let lastClick = { time: 0, blockId: -1 }
+    // Corrected to the browser's local calendar day after the first commit.
+    let localTodayMs: number | null = null
 
-    // Drag and resize state
-    let preview: LayoutResult | null = null
-    let dragState: DragState | null = null
-    let resizeState: ResizeState | null = null
-    let activeGesture: GestureKind | null = null
-    // Window listeners for the gesture in progress. They must not outlive the
-    // gesture or the entry (guide 05 §"Async work and cancellation").
-    let gestureWindowEvents: AbortController | null = null
+    // Route hrefs (updated from data each render)
+    let apptHref = ''
+    let apptTypesHref = ''
+
+    // Current visible days (computed from offerings) — updated each render
+    let currentVisibleDays: AppData['days'] = []
+    // Offering time range for positioning calculations — the grid rows start
+    // at currentOfferingStartMin, so all absolute pixel positions must be
+    // relative to this offset rather than absolute midnight.
+    let currentOfferingStartMin = 0
+    let currentOfferingEndMin = 1440
 
     /**
      * Grid data for the current render. Props are the server-rendered source;
@@ -137,44 +1318,56 @@ export const AppointmentGrid = clientEntry(
       handle.frame.reload().catch(() => window.location.reload())
     }
 
-    // Sync interaction state for SSE subscriber
-    function syncInteractionState() {
-      interactionState.active = activeGesture !== null || editingId !== null || draftState.active
+    let gestureController!: AppointmentGridGestureController
+    let typeDragController!: AppointmentTypeDragController
+    let draftEditController!: AppointmentDraftEditController
+
+    // Sync interaction state for SSE subscriber. Each controller only updates
+    // its own state and calls this after a transition; the flag is derived from
+    // all three interaction sources so partial state cannot overwrite it.
+    function syncInteractionState(): void {
+      interactionState.active =
+        gestureController.isGestureActive || draftEditController.isInteractionActive
     }
-    let gridBodyElement: HTMLElement | null = null
-    let draggedBlockOffset = { x: 0, y: 0 }
-    // Release-velocity samples for the drop settle animation (guides.remix.run/
-    // animation drag-release pattern): rate of change of the dragged block
-    // offset in px/ms. Sampled at ≥8ms intervals so pointer-event jitter
-    // between coalesced moves doesn't produce wild velocities.
-    let dragVelocity = { x: 0, y: 0 }
-    let lastOffsetSample = { x: 0, y: 0, t: 0 }
-    let isOverTrashcan = false
-    let isOverTypesPanel = false
-    // In-flight drop settle animation. A new drag must cancel it; otherwise
-    // WAAPI keeps controlling the block's transform while the drag writes the
-    // inline transform (guide 07 §"Interruptible interactions").
-    let settleAnimation: Animation | null = null
-    // Corrected to the browser's local calendar day after the first commit.
-    let localTodayMs: number | null = null
-    let sidebarColElement: HTMLElement | null = null
-    let sidebarElement: HTMLElement | null = null
-    let trashcanElement: HTMLElement | null = null
 
-    // Type-drag state (from appointtype panel drop)
-    let typeDragPreview: { date: number; startMinute: number; dayIdx: number } | null = null
+    let baseContext: AppointmentGridControllerContext = {
+      currentData,
+      getVisibleDays: () => currentVisibleDays,
+      getOfferingRange: () => ({
+        startMin: currentOfferingStartMin,
+        endMin: currentOfferingEndMin,
+      }),
+      getAppointmentHref: () => apptHref,
+      getAppointmentTypesHref: () => apptTypesHref,
+      getSelectedResourceId: () => currentData().selectedResourceId,
+      getCsrfToken: () => currentData().csrfToken,
+      reloadAfterMutation,
+      update: () => handle.update(),
+      queueTask: (task) => handle.queueTask(task),
+      syncInteractionState,
+      signal: handle.signal,
+    }
 
-    // Route hrefs (updated from data each render)
-    let apptHref = ''
-    let apptTypesHref = ''
-
-    // Current visible days (computed from offerings) — updated each render
-    let currentVisibleDays: AppData['days'] = []
-    // Offering time range for positioning calculations — the grid rows start
-    // at currentOfferingStartMin, so all absolute pixel positions must be
-    // relative to this offset rather than absolute midnight.
-    let currentOfferingStartMin = 0
-    let currentOfferingEndMin = 1440
+    // Construct every controller once; the render function below only reads
+    // state and invokes these stable instances.
+    gestureController = new AppointmentGridGestureController({
+      ...baseContext,
+      isDraftActive: () => draftEditController.isDraftActive,
+      isEditing: () => draftEditController.isEditing,
+      requestEdit: (appointment) => draftEditController.startEdit(appointment),
+    })
+    draftEditController = new AppointmentDraftEditController({
+      ...baseContext,
+      isGestureActive: () => gestureController.isGestureActive,
+      cancelSettleAnimation: () => gestureController.cancelSettleAnimation(),
+    })
+    typeDragController = new AppointmentTypeDragController({
+      ...baseContext,
+      isGestureActive: () => gestureController.isGestureActive,
+      isDraftActive: () => draftEditController.isDraftActive,
+      isEditing: () => draftEditController.isEditing,
+      measureGrid: () => gestureController.measureGrid(),
+    })
 
     // The server renders its UTC day (props) so hydration matches; after the
     // commit, move the "today" highlight to the browser's local day when the
@@ -190,30 +1383,19 @@ export const AppointmentGrid = clientEntry(
       void handle.update()
     })
 
-    // Always-active listeners for type-drag from types panel (client-side only).
-    // Register after the client commit, not during setup: setup also runs
-    // during SSR, and `handle.queueTask` is a no-op there (guide 05
-    // §"DOM references, global events, and cleanup").
+    // Entry-lifetime cleanup. A frame reload disposes the entry mid-gesture
+    // without a pointerup, so release gesture listeners and all transient
+    // state or the SSE subscriber would never reload the grid again (guide 05
+    // §"Async work and cancellation").
     handle.queueTask(() => {
       if (handle.signal.aborted) return
-      document.addEventListener('pointermove', onTypeDragMove, { signal: handle.signal })
-      document.addEventListener('pointerup', onTypeDragEnd, { signal: handle.signal })
-      document.addEventListener('pointercancel', onTypeDragCancel, { signal: handle.signal })
-
-      // A frame reload disposes the entry mid-gesture without a pointerup.
-      // Unbind the gesture's window listeners and release the shared
-      // interaction flag, or the SSE subscriber would never reload the grid
-      // again (guide 05 §"Async work and cancellation").
       handle.signal.addEventListener(
         'abort',
         () => {
-          unbindWindowEvents()
-          dragState = null
-          resizeState = null
-          preview = null
-          activeGesture = null
-          draftState.active = false
-          interactionState.active = false
+          gestureController.dispose()
+          draftEditController.dispose()
+          typeDragController.dispose()
+          syncInteractionState()
         },
         { once: true },
       )
@@ -223,7 +1405,6 @@ export const AppointmentGrid = clientEntry(
       let data = currentData()
       let days = data.days
       let offerings = data.offerings ?? []
-      let csrfToken = data.csrfToken
       apptHref = data.appointmentHref ?? ''
       apptTypesHref = data.appointmentTypesHref ?? ''
 
@@ -245,10 +1426,10 @@ export const AppointmentGrid = clientEntry(
       // Only rows with at least one bookable slot on any day are rendered.
       // Exclude the currently-dragged/resized block for self-exclusion.
       let excludeApptId =
-        activeGesture === 'drag'
-          ? dragState?.blockId
-          : activeGesture === 'resize'
-            ? resizeState?.blockId
+        gestureController.activeGesture === 'drag'
+          ? gestureController.dragState?.blockId
+          : gestureController.activeGesture === 'resize'
+            ? gestureController.resizeState?.blockId
             : undefined
       let bookableAppts =
         excludeApptId !== undefined
@@ -265,6 +1446,12 @@ export const AppointmentGrid = clientEntry(
       currentVisibleDays = visibleDays
       currentOfferingStartMin = offeringRange.startMin
       currentOfferingEndMin = offeringRange.endMin
+
+      let dragState = gestureController.dragState
+      let resizeState = gestureController.resizeState
+      let preview = gestureController.preview
+      let draftState = draftEditController.draftState
+      let typeDragPreview = typeDragController.typeDragPreview
 
       // Use preview blocks if available, otherwise original appointments
       let sourceBlocks: AppointmentLayoutBlock[] = preview?.blocks ?? data.appointments
@@ -312,10 +1499,8 @@ export const AppointmentGrid = clientEntry(
                 mix={[
                   trashcanZoneStyle,
                   isDragging ? trashcanVisibleStyle : undefined,
-                  isOverTrashcan ? trashcanHoverStyle : undefined,
-                  ref((el) => {
-                    if (el) trashcanElement = el
-                  }),
+                  gestureController.isOverTrashcan ? trashcanHoverStyle : undefined,
+                  ref(gestureController.registerTrashcanElement),
                 ]}
               >
                 <Glyph name="trash" width={18} height={18} />
@@ -336,9 +1521,9 @@ export const AppointmentGrid = clientEntry(
             mix={[
               gridBodyStyle,
               css({ gridTemplateColumns: gridTemplateCols }),
-              ref((el) => {
-                if (el) gridBodyElement = el
-              }),
+              gestureController,
+              typeDragController,
+              draftEditController,
             ]}
           >
             <div mix={timeColumnStyle}>
@@ -379,14 +1564,16 @@ export const AppointmentGrid = clientEntry(
                         mix={[
                           isHour ? hourLineStyle : subHourLineStyle,
                           bookable ? undefined : nonOfferingSlotStyle,
-                          bookable ? on('click', () => startDraft(dayIdx, minute)) : undefined,
+                          bookable
+                            ? on('click', () => draftEditController.startDraft(dayIdx, minute))
+                            : undefined,
                         ]}
                       />
                     )
                   })}
 
                   {groups[dayIdx]!.map((appt) => {
-                    let isEditing = editingId === appt.id
+                    let isEditing = draftEditController.editingId === appt.id
                     let isForeign = data.currentUserId > 0 && appt.user_id !== data.currentUserId
                     let isCurrentUser =
                       data.currentUserId > 0 && appt.user_id === data.currentUserId
@@ -413,9 +1600,11 @@ export const AppointmentGrid = clientEntry(
                           isBlockDragging ? draggingBlockStyle : undefined,
                           isHovered ? hoveredBlockStyle : undefined,
                           isEditing ? editingBlockStyle : undefined,
-                          on('pointerdown', (e) => handleBlockPointerDown(appt, e)),
+                          on('pointerdown', (e) =>
+                            gestureController.handleBlockPointerDown(appt, e),
+                          ),
                           on('mouseenter', () => {
-                            if (activeGesture) return
+                            if (gestureController.activeGesture) return
                             if (isRestrictedBlock) return
                             hoveredBlockId = appt.id
                             void handle.update()
@@ -432,7 +1621,7 @@ export const AppointmentGrid = clientEntry(
                           ref((el) => {
                             if (!(el instanceof HTMLElement)) return
                             el.style.transform = isBlockDragging
-                              ? `translate(${draggedBlockOffset.x.toFixed(1)}px, ${draggedBlockOffset.y.toFixed(1)}px)`
+                              ? `translate(${gestureController.draggedBlockOffset.x.toFixed(1)}px, ${gestureController.draggedBlockOffset.y.toFixed(1)}px)`
                               : ''
                           }),
                         ]}
@@ -463,27 +1652,21 @@ export const AppointmentGrid = clientEntry(
                           mix={[
                             inputStyle,
                             isEditing ? undefined : hiddenStyle,
-                            ref((el) => {
-                              if (el) {
-                                renameInputs.set(appt.id, el)
-                              } else {
-                                renameInputs.delete(appt.id)
-                              }
-                            }),
+                            ref(draftEditController.getRenameInputRef(appt.id)),
                             on('keydown', (e) => {
                               if (e.key === 'Escape') {
-                                cancelEdit()
+                                draftEditController.cancelEdit()
                                 return
                               }
                               if (e.key === 'Enter') {
                                 if (e.shiftKey) {
                                   e.preventDefault()
-                                  commitEdit(appt, csrfToken)
+                                  draftEditController.commitEdit(appt)
                                 }
                                 return
                               }
                             }),
-                            on('blur', () => cancelEdit()),
+                            on('blur', () => draftEditController.cancelEdit()),
                           ]}
                         />
                         {isEditing ? (
@@ -495,7 +1678,7 @@ export const AppointmentGrid = clientEntry(
                                 draftSaveButtonStyle,
                                 on('pointerdown', (e) => {
                                   e.preventDefault()
-                                  commitEdit(appt, csrfToken)
+                                  draftEditController.commitEdit(appt)
                                 }),
                               ]}
                             >
@@ -508,7 +1691,7 @@ export const AppointmentGrid = clientEntry(
                                 draftCancelButtonStyle,
                                 on('pointerdown', (e) => {
                                   e.preventDefault()
-                                  cancelEdit()
+                                  draftEditController.cancelEdit()
                                 }),
                               ]}
                             >
@@ -530,7 +1713,7 @@ export const AppointmentGrid = clientEntry(
                                 on('pointerdown', (e) => {
                                   e.preventDefault()
                                   e.stopPropagation()
-                                  startResize(appt, 'start', e)
+                                  gestureController.startResize(appt, 'start', e)
                                 }),
                               ]}
                             />
@@ -545,7 +1728,7 @@ export const AppointmentGrid = clientEntry(
                                 on('pointerdown', (e) => {
                                   e.preventDefault()
                                   e.stopPropagation()
-                                  startResize(appt, 'end', e)
+                                  gestureController.startResize(appt, 'end', e)
                                 }),
                               ]}
                             />
@@ -584,8 +1767,10 @@ export const AppointmentGrid = clientEntry(
                       mix={[
                         typeDragGhostStyle,
                         ref((el) => {
-                          if (!(el instanceof HTMLElement) || !typeDragPreview) return
-                          el.style.top = `${((typeDragPreview.startMinute - currentOfferingStartMin) / 60) * SLOT_HEIGHT}px`
+                          if (!(el instanceof HTMLElement)) return
+                          let currentPreview = typeDragController.typeDragPreview
+                          if (!currentPreview) return
+                          el.style.top = `${((currentPreview.startMinute - currentOfferingStartMin) / 60) * SLOT_HEIGHT}px`
                           el.style.height = `${Math.max(20, (15 / 60) * SLOT_HEIGHT)}px`
                         }),
                       ]}
@@ -610,20 +1795,18 @@ export const AppointmentGrid = clientEntry(
                         placeholder="Titel"
                         mix={[
                           inputStyle,
-                          ref((el) => {
-                            if (el instanceof HTMLTextAreaElement) draftInput = el
-                          }),
+                          ref(draftEditController.registerDraftInput),
                           on('keydown', (e) => {
                             if (e.key === 'Escape') {
-                              cancelDraft()
+                              draftEditController.cancelDraft()
                               return
                             }
                             if (e.key === 'Enter' && e.shiftKey) {
                               e.preventDefault()
-                              void commitDraft(csrfToken)
+                              void draftEditController.commitDraft()
                             }
                           }),
-                          on('blur', () => cancelDraft()),
+                          on('blur', () => draftEditController.cancelDraft()),
                         ]}
                       />
                       <div mix={draftButtonsStyle}>
@@ -634,7 +1817,7 @@ export const AppointmentGrid = clientEntry(
                             draftSaveButtonStyle,
                             on('pointerdown', (e) => {
                               e.preventDefault()
-                              void commitDraft(csrfToken)
+                              void draftEditController.commitDraft()
                             }),
                           ]}
                         >
@@ -647,7 +1830,7 @@ export const AppointmentGrid = clientEntry(
                             draftCancelButtonStyle,
                             on('pointerdown', (e) => {
                               e.preventDefault()
-                              cancelDraft()
+                              draftEditController.cancelDraft()
                             }),
                           ]}
                         >
@@ -662,819 +1845,6 @@ export const AppointmentGrid = clientEntry(
           </div>
         </div>
       )
-    }
-
-    // ── Draft handlers ──
-
-    function startDraft(dayIdx: number, startMin: number) {
-      if (draftState.active || activeGesture) return
-      draftState.active = true
-      syncInteractionState()
-      draftState.dayIdx = dayIdx
-      draftState.start = startMin
-      draftState.end = startMin + 15
-      void handle.update()
-      handle.queueTask((signal?: AbortSignal) => {
-        if (handle.signal.aborted || signal?.aborted) return
-        draftInput?.focus()
-      })
-    }
-
-    function cancelDraft() {
-      draftState.active = false
-      syncInteractionState()
-      void handle.update()
-    }
-
-    async function commitDraft(csrfToken: string) {
-      if (!draftState.active) return
-      let title = (draftInput?.value ?? '').trim()
-      if (!title) {
-        cancelDraft()
-        return
-      }
-
-      let date = currentVisibleDays[draftState.dayIdx]?.date ?? 0
-      let start = draftState.start
-      let end = draftState.end
-      let resourceId = currentData().selectedResourceId
-
-      draftState.active = false
-      syncInteractionState()
-      void handle.update()
-
-      try {
-        let response = await fetch(apptHref, {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            'X-Csrf-Token': csrfToken,
-          },
-          body: JSON.stringify({
-            title,
-            date,
-            start_min: start,
-            end_min: end,
-            resource_id: resourceId,
-          }),
-          signal: handle.signal,
-        })
-        if (handle.signal.aborted) return
-        if (response.ok || response.status === COLLISION_STATUS || response.status === 403) {
-          handleMutationResponse(response, reloadAfterMutation)
-        }
-      } catch {
-        if (handle.signal.aborted) return
-        // silent
-      }
-    }
-
-    // ── Edit handlers ──
-
-    function startEdit(appt: { id: number; title: string }) {
-      if (editingId !== null || activeGesture) return
-      cancelSettleAnimation()
-      editingId = appt.id
-      syncInteractionState()
-      void handle.update()
-      handle.queueTask((signal?: AbortSignal) => {
-        if (handle.signal.aborted || signal?.aborted) return
-        let input = renameInputs.get(appt.id)
-        if (input) {
-          input.value = appt.title
-          input.focus()
-          input.select()
-        }
-      })
-    }
-
-    function cancelEdit() {
-      editingId = null
-      syncInteractionState()
-      void handle.update()
-    }
-
-    function getEditValue(apptId: number): string {
-      let input = renameInputs.get(apptId)
-      return input ? input.value.trim() : ''
-    }
-
-    function commitEdit(appt: { id: number; title: string }, csrfToken: string) {
-      if (editingId !== appt.id) return
-
-      let newTitle = getEditValue(appt.id)
-      if (!newTitle || newTitle === appt.title) {
-        editingId = null
-        syncInteractionState()
-        void handle.update()
-        return
-      }
-
-      let id = appt.id
-      editingId = null
-      syncInteractionState()
-      void handle.update()
-
-      fetch(`${apptHref}/${id}`, {
-        method: 'PATCH',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          'X-Csrf-Token': csrfToken,
-        },
-        body: JSON.stringify({ title: newTitle }),
-        signal: handle.signal,
-      })
-        .then((r) => {
-          if (handle.signal.aborted) return
-          if (handleMutationResponse(r, reloadAfterMutation)) return
-        })
-        .catch((err) => {
-          if (handle.signal.aborted) return
-          console.warn('Failed to update appointment title:', err)
-        })
-    }
-
-    // ── Block pointer dispatch ──
-
-    function handleBlockPointerDown(appt: AppointmentLayoutBlock, event: PointerEvent) {
-      // Ignore if gesture active, draft active, editing, or right-click
-      if (activeGesture || draftState.active || editingId !== null || event.button !== 0) return
-      // Ignore if target is an input or button
-      if (
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement ||
-        event.target instanceof HTMLButtonElement
-      )
-        return
-
-      // Foreign blocks are read-only for non-admin users
-      let data = currentData()
-      if (!data.isAdmin && data.currentUserId > 0 && appt.user_id !== data.currentUserId) return
-
-      // Detect double-click via timing (preventDefault kills native dblclick)
-      let now = Date.now()
-      if (now - lastClick.time < 350 && lastClick.blockId === appt.id) {
-        lastClick.time = 0
-        startEdit(appt)
-        return
-      }
-      lastClick.time = now
-      lastClick.blockId = appt.id
-
-      event.preventDefault()
-      startDrag(appt, event)
-    }
-
-    // ── Drag handlers ──
-
-    function startDrag(appt: AppointmentLayoutBlock, event: PointerEvent) {
-      if (!gridBodyElement) return
-      cancelSettleAnimation()
-
-      let grid = measureGrid(gridBodyElement)
-      let data = currentData()
-      let dayIdx = currentVisibleDays.findIndex((d) => d.date === appt.date)
-      if (dayIdx === -1) dayIdx = 0
-
-      let blockLeft = grid.left + grid.labelWidth + dayIdx * grid.dayWidth
-      let blockTop = grid.top + ((appt.start_min - currentOfferingStartMin) / 60) * grid.rowHeight
-
-      dragState = {
-        active: true,
-        blockId: appt.id,
-        grid,
-        moved: false,
-        offsetX: event.clientX - blockLeft,
-        offsetY: event.clientY - blockTop,
-        originalBlocks: data.appointments.map(copyAppt),
-        placement: { date: appt.date, startMinute: appt.start_min },
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-      }
-      activeGesture = 'drag'
-      syncInteractionState()
-      // Reset release-velocity sampling for this gesture.
-      dragVelocity = { x: 0, y: 0 }
-      lastOffsetSample = { x: draggedBlockOffset.x, y: draggedBlockOffset.y, t: performance.now() }
-      bindWindowEvents()
-      void handle.update()
-    }
-
-    function moveDrag(event: PointerEvent) {
-      if (!dragState || dragState.pointerId !== event.pointerId) return
-
-      let distance = Math.hypot(event.clientX - dragState.startX, event.clientY - dragState.startY)
-      if (!dragState.moved && distance < DRAG_THRESHOLD) return
-
-      dragState.moved = true
-      event.preventDefault()
-
-      // Check if pointer is over the trashcan zone
-      if (trashcanElement) {
-        let rect = trashcanElement.getBoundingClientRect()
-        let overTrashcan =
-          event.clientX >= rect.left &&
-          event.clientX <= rect.right &&
-          event.clientY >= rect.top &&
-          event.clientY <= rect.bottom
-        if (overTrashcan !== isOverTrashcan) {
-          isOverTrashcan = overTrashcan
-          if (preview) preview = null
-          void handle.update()
-        }
-      }
-
-      // Check if pointer is over the left column below the sidebar (types panel area)
-      if (!sidebarColElement) {
-        sidebarColElement = document.querySelector<HTMLElement>('[data-sidebar-col]')
-      }
-      if (!sidebarElement) {
-        sidebarElement = document.querySelector<HTMLElement>('[data-appointment-sidebar]')
-      }
-      if (sidebarColElement && sidebarElement) {
-        let colRect = sidebarColElement.getBoundingClientRect()
-        let sidebarRect = sidebarElement.getBoundingClientRect()
-        let overPanel =
-          event.clientX >= colRect.left &&
-          event.clientX <= colRect.right &&
-          event.clientY > sidebarRect.bottom &&
-          event.clientY <= colRect.bottom
-        if (overPanel !== isOverTypesPanel) {
-          isOverTypesPanel = overPanel
-          setPanelDropActive(overPanel)
-          if (preview) preview = null
-          void handle.update()
-        }
-      }
-
-      // When over trashcan or types panel, skip placement preview.
-      // Still update draggedBlockOffset so the block tracks the cursor visually.
-      if (isOverTrashcan || isOverTypesPanel) {
-        if (isOverTypesPanel) {
-          let gs = dragState!
-          let snappedDay = currentVisibleDays.findIndex((d) => d.date === gs.placement.date)
-          if (snappedDay === -1) snappedDay = 0
-          let snappedBlockLeft = gs.grid.left + gs.grid.labelWidth + snappedDay * gs.grid.dayWidth
-          let snappedBlockTop = gs.grid.top + (gs.placement.startMinute / 60) * gs.grid.rowHeight
-          draggedBlockOffset.x = event.clientX - gs.offsetX - snappedBlockLeft
-          draggedBlockOffset.y = event.clientY - gs.offsetY - snappedBlockTop
-          recordDragVelocity(draggedBlockOffset.x, draggedBlockOffset.y)
-          void handle.update()
-        }
-        return
-      }
-
-      let nextPlacement = pointerToPlacement(event, dragState.grid, currentVisibleDays)
-      if (!nextPlacement) return
-
-      // Compute visual offset for sub-cell snapping
-      let snappedDay = currentVisibleDays.findIndex((d) => d.date === nextPlacement.date)
-      if (snappedDay === -1) snappedDay = 0
-      let snappedBlockLeft =
-        dragState.grid.left + dragState.grid.labelWidth + snappedDay * dragState.grid.dayWidth
-      let snappedBlockTop =
-        dragState.grid.top + (nextPlacement.startMinute / 60) * dragState.grid.rowHeight
-      draggedBlockOffset.x = event.clientX - dragState.offsetX - snappedBlockLeft
-      draggedBlockOffset.y = event.clientY - dragState.offsetY - snappedBlockTop
-      recordDragVelocity(draggedBlockOffset.x, draggedBlockOffset.y)
-
-      // Check if placement actually changed
-      if (
-        nextPlacement.date === dragState.placement.date &&
-        nextPlacement.startMinute === dragState.placement.startMinute
-      ) {
-        void handle.update()
-        return
-      }
-
-      try {
-        let nextPreview = previewMoveBlock(
-          dragState.originalBlocks,
-          dragState.blockId,
-          nextPlacement,
-          { minimumMinute: currentOfferingStartMin, dayMinutes: currentOfferingEndMin },
-        )
-
-        if (nextPreview.unresolved) {
-          void handle.update()
-          return
-        }
-
-        dragState.placement = nextPlacement
-        preview = nextPreview
-        void handle.update()
-      } catch {
-        cancelDrag()
-      }
-    }
-
-    function recordDragVelocity(x: number, y: number) {
-      let now = performance.now()
-      let dt = now - lastOffsetSample.t
-      if (dt < 8) return
-      dragVelocity.x = (x - lastOffsetSample.x) / dt
-      dragVelocity.y = (y - lastOffsetSample.y) / dt
-      lastOffsetSample = { x, y, t: now }
-    }
-
-    /**
-     * Spring velocity (progress units per second, clamped to ±20 like the
-     * guide's drag-release demo) along the offset axis with the larger
-     * distance. The spring runs from the drop offset toward 0, so a shrinking
-     * offset means positive velocity.
-     */
-    function settleVelocity(fromX: number, fromY: number): number {
-      let useX = Math.abs(fromX) >= Math.abs(fromY)
-      let distance = Math.max(useX ? Math.abs(fromX) : Math.abs(fromY), 1)
-      let velocity = useX ? dragVelocity.x : dragVelocity.y
-      return clamp((-velocity * 1000) / distance, -20, 20)
-    }
-
-    /**
-     * Animate a dropped block from its last drag offset into its committed
-     * slot with a spring. WAAPI overrides the inline transform during play;
-     * the rendered inline value is already `none`, so the block rests in its
-     * slot when the animation ends. Degradation is graceful: if a refresh
-     * rebuilds the node mid-animation, the block just appears in place.
-     */
-    function startSettleAnimation(blockId: number) {
-      cancelSettleAnimation()
-      if (prefersReducedMotion()) return
-      let fromX = draggedBlockOffset.x
-      let fromY = draggedBlockOffset.y
-      if (fromX === 0 && fromY === 0) return
-      let node = gridBodyElement?.querySelector<HTMLElement>(`[data-block-id="${blockId}"]`)
-      if (!node) return
-      let animation = node.animate(
-        [
-          { transform: `translate(${fromX.toFixed(1)}px, ${fromY.toFixed(1)}px)` },
-          { transform: 'none' },
-        ],
-        { ...spring('snappy', { velocity: settleVelocity(fromX, fromY) }) },
-      )
-      settleAnimation = animation
-      animation.finished
-        .catch(() => {})
-        .finally(() => {
-          if (settleAnimation === animation) settleAnimation = null
-        })
-    }
-
-    function cancelSettleAnimation() {
-      settleAnimation?.cancel()
-      settleAnimation = null
-    }
-
-    function cancelDrag() {
-      unbindWindowEvents()
-      if (dragState?.blockId) startSettleAnimation(dragState.blockId)
-      draggedBlockOffset.x = 0
-      draggedBlockOffset.y = 0
-      preview = null
-      dragState = null
-      activeGesture = null
-      isOverTrashcan = false
-      isOverTypesPanel = false
-      setPanelDropActive(false)
-      sidebarColElement = null
-      sidebarElement = null
-      void handle.update()
-    }
-
-    async function endDrag(event: PointerEvent) {
-      if (!dragState || dragState.pointerId !== event.pointerId) return
-
-      unbindWindowEvents()
-
-      let blockId = dragState.blockId
-      let wasMoved = dragState.moved
-      let wasOverTrashcan = isOverTrashcan
-      let wasOverTypesPanel = isOverTypesPanel
-      // Capture title before dragState is nulled (used in types panel drop)
-      let draggedTitle = dragState.originalBlocks.find((b) => b.id === blockId)?.title
-
-      // Settle the block into its committed slot — except on trashcan or
-      // types-panel drops, where the block is deleted or replaced.
-      if (!(wasOverTrashcan || wasOverTypesPanel)) startSettleAnimation(blockId)
-      draggedBlockOffset.x = 0
-      draggedBlockOffset.y = 0
-      dragState = null
-      isOverTrashcan = false
-      isOverTypesPanel = false
-      setPanelDropActive(false)
-
-      // Drop on trashcan → delete appointment
-      if (wasOverTrashcan && blockId) {
-        activeGesture = null
-        syncInteractionState()
-        let csrfToken = currentData().csrfToken
-        preview = null
-        void handle.update()
-        fetch(`${apptHref}/${blockId}`, {
-          method: 'DELETE',
-          headers: {
-            Accept: 'application/json',
-            'X-Csrf-Token': csrfToken,
-          },
-          signal: handle.signal,
-        })
-          .then((r) => {
-            if (handle.signal.aborted) return
-            if (handleMutationResponse(r, reloadAfterMutation)) return
-          })
-          .catch((err) => {
-            if (handle.signal.aborted) return
-            console.warn('Failed to delete appointment:', err)
-          })
-        return
-      }
-
-      // Drop on types panel → create type from appointment title
-      if (wasOverTypesPanel && blockId && draggedTitle) {
-        let csrfToken = currentData().csrfToken
-        preview = null
-        void handle.update()
-        fetch(apptTypesHref, {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            'X-Csrf-Token': csrfToken,
-          },
-          body: JSON.stringify({ title: draggedTitle }),
-          signal: handle.signal,
-        })
-          .then((r) => {
-            if (r.ok) reloadAfterMutation()
-            else showToast('Fehler beim Erstellen des Typs.')
-          })
-          .catch((err) => {
-            if (err instanceof DOMException && err.name === 'AbortError') return
-            showToast('Fehler beim Erstellen des Typs.')
-          })
-        return
-      }
-
-      let finalPreview = wasMoved && preview && !preview.unresolved ? preview : null
-
-      if (finalPreview) {
-        event.preventDefault()
-        // Save ALL changed blocks from solver result — wait for all PATCHes before reload
-        let saves: Promise<Response>[] = []
-        let csrfToken = currentData().csrfToken
-        for (let change of finalPreview.changes) {
-          if ((change.kind === 'moved' || change.kind === 'resized') && change.after) {
-            saves.push(saveBlockPosition(change.id, change.after, csrfToken))
-          }
-        }
-        preview = null
-        void handle.update()
-        if (saves.length > 0) {
-          let results = await Promise.allSettled(saves)
-          // The entry may have been disposed while the PATCHes were in flight.
-          if (handle.signal.aborted) return
-          activeGesture = null
-          syncInteractionState()
-          handleBatchMutationResponses(results, reloadAfterMutation)
-        } else {
-          activeGesture = null
-          syncInteractionState()
-        }
-        return
-      }
-
-      if (preview) {
-        activeGesture = null
-        syncInteractionState()
-        preview = null
-        void handle.update()
-        return
-      }
-
-      activeGesture = null
-      syncInteractionState()
-      void handle.update()
-    }
-
-    // ── Resize handlers ──
-
-    function startResize(appt: AppointmentLayoutBlock, edge: 'start' | 'end', event: PointerEvent) {
-      if (activeGesture || !gridBodyElement) return
-      cancelSettleAnimation()
-      try {
-        let grid = measureGrid(gridBodyElement)
-        let data = currentData()
-
-        resizeState = {
-          active: true,
-          blockId: appt.id,
-          edge,
-          grid,
-          moved: false,
-          offsetY:
-            event.clientY -
-            (grid.top +
-              (((edge === 'end' ? appt.end_min : appt.start_min) - currentOfferingStartMin) / 60) *
-                grid.rowHeight),
-          originalBlock: copyAppt(appt),
-          originalBlocks: data.appointments.map(copyAppt),
-          pointerId: event.pointerId,
-          startY: event.clientY,
-        }
-        activeGesture = 'resize'
-        syncInteractionState()
-        bindWindowEvents()
-      } catch (e) {
-        console.error('[AppointmentGrid] startResize error:', e)
-        cancelResize()
-        return
-      }
-      void handle.update()
-    }
-
-    function moveResize(event: PointerEvent) {
-      if (!resizeState || resizeState.pointerId !== event.pointerId) return
-
-      let distance = Math.abs(event.clientY - resizeState.startY)
-      if (!resizeState.moved && distance < DRAG_THRESHOLD) return
-
-      resizeState.moved = true
-      event.preventDefault()
-
-      try {
-        let edgeMinute = pointerToResizeMinute(event, resizeState)
-        let nextPreview = previewResizeBlockTime(
-          resizeState.originalBlocks,
-          resizeState.blockId,
-          { edge: resizeState.edge, minute: edgeMinute },
-          { minimumMinute: currentOfferingStartMin, dayMinutes: currentOfferingEndMin },
-        )
-
-        if (nextPreview.unresolved) return
-
-        preview = nextPreview
-        void handle.update()
-      } catch {
-        cancelResize()
-      }
-    }
-
-    function cancelResize() {
-      unbindWindowEvents()
-      preview = null
-      resizeState = null
-      activeGesture = null
-      syncInteractionState()
-      void handle.update()
-    }
-
-    async function endResize(event: PointerEvent) {
-      if (!resizeState || resizeState.pointerId !== event.pointerId) return
-
-      unbindWindowEvents()
-      let finalPreview = resizeState.moved && preview && !preview.unresolved ? preview : null
-      resizeState = null
-
-      if (finalPreview) {
-        event.preventDefault()
-        let saves: Promise<Response>[] = []
-        let csrfToken = currentData().csrfToken
-        for (let change of finalPreview.changes) {
-          if ((change.kind === 'resized' || change.kind === 'moved') && change.after) {
-            saves.push(saveBlockPosition(change.id, change.after, csrfToken))
-          }
-        }
-        preview = null
-        void handle.update()
-        if (saves.length > 0) {
-          let results = await Promise.allSettled(saves)
-          // The entry may have been disposed while the PATCHes were in flight.
-          if (handle.signal.aborted) return
-          activeGesture = null
-          syncInteractionState()
-          handleBatchMutationResponses(results, reloadAfterMutation)
-        } else {
-          activeGesture = null
-          syncInteractionState()
-        }
-        return
-      }
-
-      if (preview) {
-        activeGesture = null
-        syncInteractionState()
-        preview = null
-        void handle.update()
-        return
-      }
-
-      void handle.update()
-    }
-
-    // ── Window event binding ──
-
-    function bindWindowEvents() {
-      // One controller per gesture: the listeners end with the gesture and are
-      // also aborted from `handle.signal` when the entry is disposed.
-      unbindWindowEvents()
-      let events = new AbortController()
-      gestureWindowEvents = events
-      window.addEventListener('pointermove', onWindowPointerMove, { signal: events.signal })
-      window.addEventListener('pointerup', onWindowPointerEnd, { signal: events.signal })
-      window.addEventListener('pointercancel', onWindowPointerCancel, { signal: events.signal })
-    }
-
-    function unbindWindowEvents() {
-      gestureWindowEvents?.abort()
-      gestureWindowEvents = null
-    }
-
-    function onWindowPointerMove(event: PointerEvent) {
-      if (activeGesture === 'drag') {
-        moveDrag(event)
-      } else if (activeGesture === 'resize') {
-        moveResize(event)
-      }
-    }
-
-    function onWindowPointerEnd(event: PointerEvent) {
-      if (activeGesture === 'drag') {
-        void endDrag(event)
-      } else if (activeGesture === 'resize') {
-        void endResize(event)
-      }
-    }
-
-    function onWindowPointerCancel(_event: PointerEvent) {
-      // pointercancel = system interrupted gesture — revert, don't save
-      if (activeGesture === 'drag') {
-        cancelDrag()
-      } else if (activeGesture === 'resize') {
-        cancelResize()
-      }
-    }
-
-    // ── Save ──
-
-    function saveBlockPosition(
-      id: number,
-      after: AppointmentLayoutBlock,
-      csrfToken: string,
-    ): Promise<Response> {
-      return fetch(`${apptHref}/${id}`, {
-        method: 'PATCH',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          'X-Csrf-Token': csrfToken,
-        },
-        body: JSON.stringify({
-          date: after.date,
-          start_min: after.start_min,
-          end_min: after.end_min,
-        }),
-        signal: handle.signal,
-      })
-    }
-
-    // ── Type-drag handlers (from appointtype panel) ──
-
-    function onTypeDragMove(event: PointerEvent) {
-      let state = getTypeDragState()
-      if (activeGesture || draftState.active || editingId !== null) return
-      if (!state?.active || !gridBodyElement) return
-
-      let grid = measureGrid(gridBodyElement)
-
-      // Compute snapped grid position (cursor point, no offset since not dragging a block)
-      let rawDay = (event.clientX - grid.left - grid.labelWidth) / grid.dayWidth
-      let dayIdx = clamp(Math.round(rawDay), 0, currentVisibleDays.length - 1)
-      let date = currentVisibleDays[dayIdx]?.date
-      if (!date) {
-        clearTypeDragPreview()
-        return
-      }
-
-      let rawMinute = ((event.clientY - grid.top) / grid.rowHeight) * 60 + currentOfferingStartMin
-      let startMinute = clamp(
-        Math.round(rawMinute / 15) * 15,
-        currentOfferingStartMin,
-        currentOfferingEndMin - 15,
-      )
-
-      if (
-        typeDragPreview &&
-        typeDragPreview.date === date &&
-        typeDragPreview.startMinute === startMinute
-      )
-        return
-
-      typeDragPreview = { date, startMinute, dayIdx }
-      void handle.update()
-    }
-
-    function onTypeDragEnd(_event: PointerEvent) {
-      let state = getTypeDragState()
-      if (!state?.active) return
-
-      let typePreview = typeDragPreview
-      clearTypeDragPreview()
-
-      if (typePreview) {
-        let data = currentData()
-        let csrfToken = data.csrfToken
-        fetch(apptHref, {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            'X-Csrf-Token': csrfToken,
-          },
-          body: JSON.stringify({
-            typeId: state.typeId,
-            date: typePreview.date,
-            start_min: typePreview.startMinute,
-            resource_id: data.selectedResourceId,
-          }),
-          signal: handle.signal,
-        })
-          .then((r) => {
-            if (handle.signal.aborted) return
-            if (handleMutationResponse(r, reloadAfterMutation)) return
-            showToast('Fehler beim Erstellen des Termins.')
-          })
-          .catch((err) => {
-            if (err instanceof DOMException && err.name === 'AbortError') return
-            showToast('Fehler beim Erstellen des Termins.')
-          })
-      }
-
-      setTypeDragState(null)
-    }
-
-    function onTypeDragCancel() {
-      clearTypeDragPreview()
-      if (getTypeDragState()) setTypeDragState(null)
-    }
-
-    function clearTypeDragPreview() {
-      if (typeDragPreview) {
-        typeDragPreview = null
-        void handle.update()
-      }
-    }
-
-    // ── Grid measurement ──
-
-    function measureGrid(element: HTMLElement): GridMeasurement {
-      let rect = element.getBoundingClientRect()
-      let numDays = currentVisibleDays.length || 1
-      return {
-        dayWidth: Math.max(1, (rect.width - LABEL_WIDTH) / numDays),
-        labelWidth: LABEL_WIDTH,
-        left: rect.left,
-        rowHeight: SLOT_HEIGHT,
-        top: rect.top,
-      }
-    }
-
-    // ── Pointer helpers ──
-
-    function pointerToPlacement(
-      event: PointerEvent,
-      grid: GridMeasurement,
-      days: AppData['days'],
-    ): { date: number; startMinute: number } | null {
-      let blockLeft = event.clientX - (dragState?.offsetX ?? 0)
-      let blockTop = event.clientY - (dragState?.offsetY ?? 0)
-
-      let rawDay = (blockLeft - grid.left - grid.labelWidth) / grid.dayWidth
-      let dayIdx = clamp(Math.round(rawDay), 0, days.length - 1)
-      let date = days[dayIdx]?.date
-      if (!date) return null
-
-      // Grid rows begin at currentOfferingStartMin, so add the offset
-      let rawMinute = ((blockTop - grid.top) / grid.rowHeight) * 60 + currentOfferingStartMin
-      let snappedMinute = Math.round(rawMinute / 15) * 15
-      let startMinute = clamp(snappedMinute, currentOfferingStartMin, currentOfferingEndMin - 15)
-
-      return { date, startMinute }
-    }
-
-    function pointerToResizeMinute(event: PointerEvent, state: ResizeState): number {
-      let edgeY = event.clientY - state.offsetY
-      // Grid rows begin at currentOfferingStartMin, so add the offset
-      let rawMinute =
-        ((edgeY - state.grid.top) / state.grid.rowHeight) * 60 + currentOfferingStartMin
-      let snapped = Math.round(rawMinute / 15) * 15
-
-      if (state.edge === 'start') {
-        return clamp(snapped, currentOfferingStartMin, state.originalBlock.end_min - 15)
-      }
-      return clamp(snapped, state.originalBlock.start_min + 15, currentOfferingEndMin)
     }
   },
 )

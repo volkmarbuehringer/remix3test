@@ -250,6 +250,52 @@ class FrameFallbackController implements Mixable<HTMLElement> {
 - Keep stateless `createMixin()` factories and plain one-shot `ref()` callbacks
   as-is; use `Mixable` when one object owns both state/methods and host wiring.
 
+### Multi-controller composition on one client-entry host
+
+**Source:** `app/ui/appointment-grid.browser.tsx` (session 2026-12-16)
+**Context:** One large `clientEntry` owned gesture, type-drag, and draft/rename
+state plus DOM wiring. Split into `AppointmentGridGestureController`,
+`AppointmentTypeDragController`, and `AppointmentDraftEditController`, each
+implementing `Mixable<HTMLElement>` and mounted on the grid body.
+
+- **Compose multiple `Mixable`s in one host's `mix` array.** A host may accept
+  `mix={[gridBodyStyle, css({...}), gestureController, typeDragController,
+  draftEditController]}`; each controller's `[toMixin]()` returns its own
+  built-in `ref<HTMLElement>(boundCallback)` descriptor. Keep one controller
+  mapped to one host.
+- **Thread a stable context object built once in setup.** Give controllers
+  getters for all render-derived values (`currentData` using
+  `handle.props.data ?? readData()`, visible days, offering range, appointment
+  hrefs, selected resource, CSRF token) plus `update`, `queueTask`, `signal`,
+  and coordination callbacks. A frame reload re-runs render while preserving
+  setup, so controllers must never snapshot `handle.props` or render-computed
+  ranges in their constructors.
+- **Derive shared flags; do not let controllers overwrite them independently.**
+  Keep a component-owned callback such as
+  `syncInteractionState = () => { interactionState.active =
+  gestureController.isGestureActive || draftEditController.isInteractionActive }`.
+  Each controller calls it after every state transition that can change the
+  flag. On entry disposal, dispose/clear every controller first, then call
+  `syncInteractionState()` once.
+- **Tie document listeners installed from a host-bound ref to both lifetimes.**
+  If a controller's `[toMixin]()` ref installs `document`/`window` listeners,
+  own them with an `AbortController` connected to both the ref `signal` (host
+  replacement rebinds cleanly) and `handle.signal` (entry disposal removes
+  them). Keep entry-only frame work directly on `handle.signal`.
+- **Do not pass unbound prototype methods to `ref(...)` / `on(...)`.** A
+  callback like `ref(controller.registerDraftInput)` loses `this` when the
+  runtime invokes it and silently breaks input registration/focus. Use bound
+  arrow fields (`readonly registerDraftInput = (el, signal) => { ... }`) for
+  callbacks passed directly. Cache per-row callbacks (`getRenameInputRef(id)`)
+  rather than rebuilding a mixin type per render; keep render-state-dependent
+  inline style `ref`s inline.
+- **Prove the real mix path.** Direct-render tests only prove handlers if the
+  listener actually attaches through `[toMixin]()`/`ref`. Add a small component
+  test that renders the entry and drives the document/window event; for this
+  refactor `appointment-grid-gestures.test.browser.tsx` §"Type-drag grid wiring"
+  verifies pointermove preview and pointercancel cleanup through the grid-body
+  `mix` array.
+
 ### Hidden-host imperative enhancers → stateful `Mixable` controllers
 
 **Source:** 2026-12-16 conversion of `lists-search`, `lists-sidebar-keyboard`,
