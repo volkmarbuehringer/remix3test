@@ -31,7 +31,7 @@ The guide covers the runtime and mixin APIs completely, but this app has its own
 **Listener lifetime — `handle.signal` and the `ref` signal (guide §"Events with on", §"DOM references, global events, and cleanup")**
 
 - Listeners on `window`, `document`, or a media query belong to the component, not to the page: register them after the client commit (`handle.queueTask` in setup scope) with `{ signal: handle.signal }`; a hidden host marker may instead register its document listeners in `ref` and set a `data-*-ready` attribute after attaching (`app/ui/toast-host.browser.tsx`), so the ref signal owns their lifetime. Element-owned listeners go through `ref((node, signal) => …)` and use the ref's `signal`, which aborts when that node is removed. A module-scoped "registered once" flag is not a substitute: it keeps a listener alive after the entry that owns it is disposed, and any closure over `handle` then points at a dead runtime. The ref signal is also the right home for a pending timer/listener batch owned by that node.
-- App seam (revalidated 2026-11-14, guard updated 2026-11-24, extended 2026-12-14 §04): `app/ui/report1-filter-autosubmit.browser.tsx` is the reference pattern (setup `handle.queueTask`, document listener with `handle.signal`). Fixed in the earlier audit: `app/ui/appointments-new-resource-search.browser.tsx`, `app/ui/appointments-new-step2.browser.tsx`, `app/ui/message-expand.browser.tsx`, and `app/ui/admin-chatlog-detail.browser.tsx` no longer use module-scoped once-guards; their document listeners are installed after commit with `handle.signal`, and the chatlog pane's `MutationObserver` is per entry and disconnected from `handle.signal`. `app/ui/dirty-form-guard.browser.tsx` is the deferred-navigation guard (per-form `AbortController`, frame-swap re-bind, one-shot replay/unload flags); see `references/remix3-client-entries/dirty-navigation-guard.md`. `app/actions/lists/public/lists-search.tsx` / `lists-sidebar-keyboard.tsx` abort their element listeners and pending debounce from the ref signal. The 2026-12-14 §04 re-audit moved the remaining direct browser work behind `handle.queueTask`: `app/actions/lists/public/lists-search.tsx` registers its frame `reloadComplete` listener in setup `queueTask` (replacing the `typeof document` setup guard), `app/actions/lists/public/lists-client.tsx` reads `navigator.onLine` in the existing queued browser task, `app/ui/appointments-scroll-lock.browser.tsx` locks/registers `popstate` in a queued task instead of render, and `app/ui/overlay-root.tsx` resolves the overlay destination in a queued task instead of reading `document` during render. Regression tests: the disconnect cases in `appointments-new-resource-search.test.browser.tsx`, `appointments-new-step2.test.browser.tsx`, `message-expand.test.browser.tsx`, `admin-chatlog-detail.test.browser.tsx`, `dirty-form-guard.test.browser.tsx`, `lists-search.test.browser.tsx`, `lists-sidebar-keyboard.test.browser.tsx`, `appointments-scroll-lock.test.ts`, and `overlay-root.test.browser.tsx`; the deferred-navigation replay is covered end-to-end in `app/actions/admin/lists/lists-ux.test.e2e.ts`.
+- App seam (revalidated 2026-11-14, guard updated 2026-11-24, extended 2026-12-14 §04): `app/ui/report1-filter-autosubmit.browser.tsx` is the reference pattern (setup `handle.queueTask`, document listener with `handle.signal`). Fixed in the earlier audit: `app/ui/appointments-new-resource-search.browser.tsx`, `app/ui/appointments-new-step2.browser.tsx`, `app/ui/message-expand.browser.tsx`, and `app/ui/admin-chatlog-detail.browser.tsx` no longer use module-scoped once-guards; their document listeners are installed after commit with `handle.signal` (the non-Mixable entries remain that way), and the chatlog pane's `MutationObserver` is per entry and disconnected from `handle.signal`. The 2026-12-16 Mixable hidden-host conversion moved `admin-chatlog-detail`'s host-bound delegated click listener to the ref signal; its sessionStorage/`?detail=` restore and pane `MutationObserver` remain on `handle.signal`. `app/ui/dirty-form-guard.browser.tsx` is the deferred-navigation guard (per-form `AbortController`, frame-swap re-bind, one-shot replay/unload flags); see `references/remix3-client-entries/dirty-navigation-guard.md`. `app/actions/lists/public/lists-search.tsx` / `lists-sidebar-keyboard.tsx` abort their element listeners and pending debounce from the ref signal. The 2026-12-14 §04 re-audit moved the remaining direct browser work behind `handle.queueTask`: `app/actions/lists/public/lists-search.tsx` registers its frame `reloadComplete` listener in setup `queueTask` (replacing the `typeof document` setup guard), `app/actions/lists/public/lists-client.tsx` reads `navigator.onLine` in the existing queued browser task, `app/ui/appointments-scroll-lock.browser.tsx` locks/registers `popstate` in a queued task instead of render, and `app/ui/overlay-root.tsx` resolves the overlay destination in a queued task instead of reading `document` during render. Regression tests: the disconnect cases in `appointments-new-resource-search.test.browser.tsx`, `appointments-new-step2.test.browser.tsx`, `message-expand.test.browser.tsx`, `admin-chatlog-detail.test.browser.tsx`, `dirty-form-guard.test.browser.tsx`, `lists-search.test.browser.tsx`, `lists-sidebar-keyboard.test.browser.tsx`, `appointments-scroll-lock.test.ts`, and `overlay-root.test.browser.tsx`; the deferred-navigation replay is covered end-to-end in `app/actions/admin/lists/lists-ux.test.e2e.ts`.
 - The guide's `KeyedList` interval cleanup (#12193) is the same rule for component-lifetime timers: add the `handle.signal` abort listener directly after starting the timer. `app/assets/streams/public/support-agent-stream.tsx:220-247` (retry countdown) already does this.
 - A setup `handle.queueTask()` callback still runs when the component is removed. Vendor `remove()` drains queued tasks with an aborted task signal, but a callback declared with no parameters ignores it, so its body must begin with `if (handle.signal.aborted) return` before allocating an `EventSource`, `MutationObserver`, `IntersectionObserver`, timer, or page-level listener. Use `handle.signal` for the resource's long-lived listener and cleanup lifetime; do not attach long-lived work to the queued task's signal, which can abort on a re-render. If setup acquires a global side effect, register a `handle.signal` abort cleanup that releases it.
 - App seam (2026-12-02; pin refreshed to `d0a8767a` on 2026-12-05): added the guard and signal-bound EventSource listeners in `app/ui/connection-indicator.browser.tsx`, `app/ui/notification-bell.browser.tsx`, and `app/actions/notifications/public/notifications-live.tsx`; guarded observer/timer setup in `app/ui/frame-fallback.browser.tsx`, `app/ui/flash-announcer.browser.tsx`, `app/ui/grid-status-announcer.browser.tsx`, and `app/ui/admin-chatlog-detail.browser.tsx`; and made `app/ui/layout/nav-toggle.browser.tsx` release the scroll lock from a `handle.signal` abort listener. Regression guards: `app/assets/streams/streams.test.browser.tsx`, `app/ui/notification-bell.test.browser.tsx`, and `app/ui/layout/nav-toggle.test.browser.tsx` disposal cases.
@@ -249,6 +249,64 @@ class FrameFallbackController implements Mixable<HTMLElement> {
   `null`.
 - Keep stateless `createMixin()` factories and plain one-shot `ref()` callbacks
   as-is; use `Mixable` when one object owns both state/methods and host wiring.
+
+### Hidden-host imperative enhancers → stateful `Mixable` controllers
+
+**Source:** 2026-12-16 conversion of `lists-search`, `lists-sidebar-keyboard`,
+`lists-row-actions`, `admin-row-actions-overlay`,
+`admin-uploads-{dropzone,bulk-delete,bulk-download}`, and
+`admin-chatlog-detail` (source `971f531e`).
+
+When an existing `clientEntry` renders a hidden host and imperatively wires
+server-rendered frame DOM, keep the same hidden host/SSR markup and move the
+closure state and wiring into one controller:
+
+1. Cache the hidden `css({ display: 'none' })` descriptor at module scope and
+   return `[hiddenHostStyle, ref<HTMLElement>(this.#bindHost)]` from
+   `[toMixin]()`. The host stays `<div mix={controller} />` (preserve any
+   existing `data-*` attributes); `ref` is `{ ssr: false }`, so SSR output is
+   unchanged.
+2. Construct the controller once in `clientEntry` setup and pass it directly as
+   `mix={controller}`. Keep `window`/`document`/observer access in the ref
+   callback or a queued task — never in the constructor or `[toMixin]()`.
+3. Split listener lifetimes:
+   - Host/element/document listeners and per-wiring `AbortController` batches
+     belong to the **ref signal** in `#bindHost`. A hidden host can be
+     re-inserted; the ref re-runs and stale batches must abort with the old
+     node.
+   - Entry/frame-lifetime work (`reloadComplete`, async frame reloads,
+     observers that outlive host reuse) uses `handle.signal`.
+4. **Do not register `reloadComplete` inside `ref`.** A hidden host can be
+   re-inserted while the entry stays alive, so adding the listener from `ref`
+   stacks duplicates until disposal. Register once from setup via guarded
+   `handle.queueTask(() => { if (handle.signal.aborted || registered) return;
+   frame.addEventListener('reloadComplete', init, { signal: handle.signal }) })`,
+   with a controller guard if the setup helper can be called more than once.
+   `lists-search` already used this shape; `lists-sidebar-keyboard` and
+   `lists-row-actions` moved their ref-registered listeners there.
+5. For frame-replaced server forms (uploads), keep one **rebindable attachment**
+   `AbortController` per `init()`. Resolve all required nodes *before* aborting
+   the previous attachment (a transient init must not tear down live listeners),
+   abort it on the next `init()` and on disposal (both `handle.signal` and the
+   ref signal), and keep per-attachment form/document listeners on that
+   rebindable signal. Keep intentional cross-frame module state such as
+   `pendingFiles` at module scope.
+6. In this repo's no-semicolon style, do not place a computed `[toMixin]()`
+   member immediately after a bare class field such as
+   `#open: OpenActions | null = null`; the parser reads `null[toMixin]()` and
+   fails with `TS1005 ';' expected`. Put the constructor/another member first or
+   add an explicit semicolon.
+
+App seams (2026-12-16):
+`app/actions/lists/public/{lists-search,lists-sidebar-keyboard,lists-row-actions}.tsx`,
+`app/ui/admin-row-actions-overlay.browser.tsx`,
+`app/actions/admin/public/admin-uploads-{dropzone,bulk-delete,bulk-download}.tsx`,
+and `app/ui/admin-chatlog-detail.browser.tsx`.
+
+Regression coverage: browser suites for lists search/keyboard/row actions,
+uploads dropzone/bulk actions, and chatlog detail; e2e suites for admin row
+actions, uploads bulk delete/download/dropzone, chatlog detail frame, and lists
+sidebar autocomplete/menu.
 
 ## Firefox: only one import map is honored
 

@@ -232,6 +232,11 @@ Keep document-level delegation, but remove the module-scoped guard:
   `handle` / `handle.frame` points at a disposed runtime.
 - For a split case (`dirty-form-guard`), form-owned listeners use the `ref`
   signal and `document` / `window` listeners use `handle.signal`.
+- When the enhancer is wrapped in a `Mixable` hidden-host controller, host-bound
+  document/element listeners belong in the ref callback with the ref signal;
+  keep `reloadComplete` registration and long-lived frame async work on
+  `handle.signal`. See `interactivity-runtime.md` § "Hidden-host imperative
+  enhancers → stateful `Mixable` controllers".
 - Regression: after `cleanup()`, an input/click must be inert.
 
 See `interactivity-runtime.md` § "Listener lifetime" for the signal-selection
