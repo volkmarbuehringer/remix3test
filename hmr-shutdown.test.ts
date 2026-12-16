@@ -60,9 +60,10 @@ async function assertPortCanBind(port: number, label: string): Promise<void> {
   }
 }
 
-// Guards #12558 (serve()/async shutdown in the template) and #12559 (node-hmr
-// child exits on graceful shutdown): the proxy must report/use its actual
-// ephemeral port, serve the app through it, and release every listener on SIGTERM.
+// Guards #12543 (fetch-mode browser HMR event server), #12558 (serve()/async
+// shutdown in the template), and #12559 (node-hmr child exits on graceful
+// shutdown): the proxy must report/use its actual ephemeral port, serve the app
+// through it, and release every listener on SIGTERM.
 describe('HMR graceful shutdown', () => {
   it(
     'serves through an ephemeral proxy port and exits cleanly on SIGTERM',
@@ -121,6 +122,12 @@ describe('HMR graceful shutdown', () => {
         let response = await fetch(`http://127.0.0.1:${proxyPort}/health`)
         assert.equal(response.status, 200)
         await response.body?.cancel()
+
+        let eventResponse = await fetch(`http://127.0.0.1:${hmrEventPort}/hmr`)
+        assert.equal(eventResponse.status, 200)
+        assert.equal(eventResponse.headers.get('Content-Type'), 'text/event-stream; charset=utf-8')
+        assert.equal(eventResponse.headers.get('Access-Control-Allow-Origin'), '*')
+        await eventResponse.body?.cancel()
 
         child.kill('SIGTERM')
         let [code, signal] = await closed

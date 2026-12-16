@@ -3,18 +3,19 @@
 **Source:** `remix3-hmr-dev-server`
 
 **Extracted:** 2026-08-10
-**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (#12558 moves the proxy to `serve()` with async shutdown; #12559 makes the node-hmr child exit on graceful shutdown via `process.channel?.unref()` and the signal-listener check; #12472 moves the proxy `listen()` before the child spawn; #12471 adds the 30 s SSE heartbeat; the 2026-11-13 findings below were checked against `v0.20261113.33720-main-5af14d52` / source `5af14d52`: `@remix-run/node-hmr` 1.0.0, `@remix-run/assets` and `@remix-run/component-hmr` from that release; `hmr.ts` delegates to `createHmrReadyFetch()`; #12290 fixes nested-closure forward references).
+**Revalidated:** 2026-12-16 against preview release `v0.0.20261216-main-55862949` / source `55862949` (#12543 adds fetch-mode browser HMR via `runner.fetch(request)` and `publicUrl`, and both the CLI template and app own their `hmrEventServer`; #12558 moves the proxy to `serve()` with async shutdown; #12559 makes the node-hmr child exit on graceful shutdown via `process.channel?.unref()` and the signal-listener check; #12472 moves the proxy `listen()` before the child spawn; #12471 adds the 30 s SSE heartbeat; the 2026-11-13 findings below were checked against `v0.20261113.33720-main-5af14d52` / source `5af14d52`: `@remix-run/node-hmr` 1.0.0, `@remix-run/assets` and `@remix-run/component-hmr` from that release; `hmr.ts` delegates to `createHmrReadyFetch()`; #12290 fixes nested-closure forward references).
 **Context:** This app adopted the opt-in HMR dev server from `@remix-run/node-hmr` + `@remix-run/component-hmr`. `npm run hmr` runs `hmr.ts`, which spawns `server.ts` as a child behind a readiness-gated loopback proxy (proxy :44100, SSE :44101, child :44102). These are the app-specific pitfalls hit while wiring and smoke-testing it; re-grep the installed `@remix-run/node-hmr` / `@remix-run/assets` before trusting a line number after a bump.
 
-## Current API anchors (release `v0.0.20261215-main-9e2ac05c`)
+## Current API anchors (release `v0.0.20261216-main-55862949`)
 
-- `run(entry, options)` at `@remix-run/node-hmr/dist/index.d.ts:126`; `RunOptions` at `:4` with `browserHmrChannel` at `:9`, plus `cwd`/`entryArgs`/`env`/`nodeArgs`/`watch`.
-- `createHmrReadyFetch(runner, fetch, options)` at `dist/index.d.ts:114`; `dist/index.js:16-17` uses `shouldRetrySafeUnavailableRequest` (`:81`) for GET/HEAD on `502/503/504` **or** a thrown error.
+- `run(entry, options)` overloads at `@remix-run/node-hmr/dist/index.d.ts:160-167`; `RunOptions` at `:4` with `browserHmrChannel` at `:11`, plus `cwd`/`entryArgs`/`env`/`nodeArgs`/`watch`; fetch mode narrows the result to include required `fetch(request)` (`:160-166`), and `NodeHmrRunner.fetch?` is present only when the runner owns HTTP endpoints.
+- `createHmrReadyFetch(runner, fetch, options)` at `dist/index.d.ts:148`; `dist/index.js:16-17` uses `shouldRetrySafeUnavailableRequest` (`:78`) for GET/HEAD on `502/503/504` **or** a thrown error.
 - `createBrowserHmrChannel`/`emitServerReady` at `dist/runtime.d.ts:17`/`:25`.
-- `REMIX_NODE_HMR` is injected by the runner itself (`dist/lib/runner.js:17`, `buildChildProcessEnv` at `:893`) — never set it yourself.
+- `browserHmrChannel` modes: server (default; standalone internal server, default host `127.0.0.1`/path `/hmr`, or custom `port`/`host`/`pathname`) or fetch (`mode: 'fetch'`, default pathname `/__remix_hmr`, served through `runner.fetch(request)`; `createBrowserHmrFetchChannel` at `dist/lib/runner.js:867`, default pathname `dist/lib/browser-events.js:4`). `publicUrl` overrides the advertised EventSource URL/path in either mode; `register.ts` accepts a leading-`/` path or HTTP URL.
+- `REMIX_NODE_HMR` is injected by the runner itself (`dist/lib/runner.js:17`, `buildChildProcessEnv` at `:1063`) — never set it yourself.
 - The `fingerprint cannot be used with watch mode` guard is at `@remix-run/assets/dist/lib/asset-server.js:811` (source `src/lib/asset-server.ts:1342`).
-- The browser HMR channel is an **EventSource** at `http://127.0.0.1:<HMR_PORT>/hmr` (`@remix-run/assets/dist/lib/hmr.js:90`; channel default host `127.0.0.1`, port `proxy + 1`), not a WebSocket on the proxy port.
-- `componentHmr` setup-state rewriting lives in `@remix-run/component-hmr/dist/lib/transform.js` (`createHmrImplementationBody` builds the retained setup source at `:780-810`; `rewriteReferences` at `:860`; the former `createSetupSource` helper is gone, at source `9e2ac05c`).
+- The browser HMR channel is an **EventSource** at `http://127.0.0.1:<HMR_PORT>/hmr` (`@remix-run/assets/dist/lib/hmr.js:90`; channel default host `127.0.0.1`, port `proxy + 1`), not a WebSocket on the proxy port. The app runs fetch mode on its own `hmrEventServer` at `/hmr`, so the EventSource URL stays `http://127.0.0.1:<hmrEventServer.port>/hmr`.
+- `componentHmr` setup-state rewriting lives in `@remix-run/component-hmr/dist/lib/transform.js` (`createHmrImplementation` at `:777` builds the retained setup source; `rewriteReferences` at `:860`; arrow-function components/client entries are supported since #12570, and the former `createSetupSource` helper is gone, at source `55862949`).
 
 ## Problem
 
@@ -69,22 +70,27 @@ hmrRunner = run('server.ts', {
     ...process.env,
     PORT: String(appPort),
     HMR_PROXY_PORT: String(hmrProxyServer.port),
-    HMR_EVENT_PORT: String(hmrEventPort),
+    HMR_EVENT_PORT: String(hmrEventServer.port),
     HOST: '127.0.0.1',
   },
   nodeArgs: ['--import', 'remix/node-tsx', '--import', 'remix/component-hmr/node'],
-  browserHmrChannel: { port: hmrEventPort },
+  browserHmrChannel: {
+    mode: 'fetch',
+    pathname: '/hmr',
+    publicUrl: `http://127.0.0.1:${hmrEventServer.port}/hmr`,
+  },
 })
 ```
 
-The assignment runs after `await serve(...)` returns in §2a. `HMR_PROXY_PORT` uses `hmrProxyServer.port` so an ephemeral `PORT=0` reports the actual bound port to the child. The app uses `remix/component-hmr/node` directly; the pre-`9e2ac05c` local no-source-map hook is retired (§6).
+The assignment runs after `await serve(...)` returns in §2a. `HMR_PROXY_PORT` uses `hmrProxyServer.port` so an ephemeral `PORT=0` reports the actual bound port to the child. The app uses `remix/component-hmr/node` directly; the pre-`55862949` local no-source-map hook is retired (§6).
 
-### 2a. Listen before spawning the child (#12472, #12558)
+### 2a. Listen before spawning the child (#12472, #12558, #12543)
 
-Since `9345dc17` the CLI template listens on the proxy port, awaits `listening`, and only then calls `run()`. Since #12558 both the template and the app use `serve()` from `remix/node-fetch-server`, which returns a `FetchServer` after `listen` and exposes the bound `.port`; the app keeps its custom pieces (`configuredPort`, `HMR_EVENT_PORT`, `HOST: '127.0.0.1'`, and the `createHmrFetch` timeout wrapper):
+Since `9345dc17` the CLI template listens on the proxy port, awaits `listening`, and only then calls `run()`. Since #12558 both the template and the app use `serve()` from `remix/node-fetch-server`, which returns a `FetchServer` after `listen` and exposes the bound `.port`; since #12543 they also own the `hmrEventServer` and pass fetch mode (default server mode still exists, but the template avoids it so event port/CORS/shutdown are explicit). The app keeps its custom pieces (`configuredPort`, `HMR_EVENT_PORT`, `HOST: '127.0.0.1'`, and the `createHmrFetch` timeout wrapper):
 
 ```ts
 let hmrProxyServer: FetchServer | undefined
+let hmrEventServer: FetchServer | undefined
 let hmrRunner: ReturnType<typeof run> | undefined
 process.on('SIGINT', () => { void shutdown() })
 process.on('SIGTERM', () => { void shutdown() })
@@ -98,8 +104,27 @@ try {
       return hmrProxyFetch(request)
     },
   })
+  hmrEventServer = await serve({
+    port: hmrEventPort,
+    hostname: '127.0.0.1',
+    fetch(request) {
+      let response = hmrRunner?.fetch?.(request)
+      if (!response) return new Response(null, { status: 404 })
+      response.headers.set('Access-Control-Allow-Origin', '*')
+      return response
+    },
+  })
   if (!shuttingDown) {
-    hmrRunner = run('server.ts', { /* child env, nodeArgs, browserHmrChannel */ })
+    let eventPort = hmrEventServer.port
+    hmrRunner = run('server.ts', {
+      env: { /* child env, including HMR_EVENT_PORT: String(eventPort) */ },
+      nodeArgs: ['--import', 'remix/node-tsx', '--import', 'remix/component-hmr/node'],
+      browserHmrChannel: {
+        mode: 'fetch',
+        pathname: '/hmr',
+        publicUrl: `http://127.0.0.1:${eventPort}/hmr`,
+      },
+    })
     hmrProxyFetch = createHmrFetch(
       hmrRunner,
       createFetchProxy(`http://127.0.0.1:${appPort}`, { xForwardedHeaders: true }),
@@ -114,7 +139,7 @@ async function shutdown(exitCode = 0) {
   if (shuttingDown) return
   shuttingDown = true
   try {
-    await hmrProxyServer?.stop(true)
+    await Promise.allSettled([hmrProxyServer?.stop(true), hmrEventServer?.stop(true)])
     await hmrRunner?.close()
   } finally {
     process.exit(exitCode)
@@ -122,9 +147,9 @@ async function shutdown(exitCode = 0) {
 }
 ```
 
-An occupied proxy port fails with one `EADDRINUSE` error and exits 1 before a child exists, instead of an unhandled `error` event plus a child `EPIPE`. `hmrProxyServer`/`hmrRunner` are optional during shutdown, and the catch's `await shutdown(1)` preserves the nonzero exit code. Do not move `run()` back to module top level; `await serve(...)` is the gate. `hmr-startup.test.ts` spawns the real `hmr.ts` against a busy ephemeral port and asserts the single-error, exit-1, no-child contract; `hmr-shutdown.test.ts` spawns it with `PORT=0`, parses the reported ephemeral proxy port, fetches `/health` through it, sends `SIGTERM`, and asserts exit 0 plus all three ports bindable. Both skip under `npm run test:bun`, where `remix/node-tsx` cannot register Node's loader hooks.
+An occupied proxy port fails with one `EADDRINUSE` error and exits 1 before a child exists, instead of an unhandled `error` event plus a child `EPIPE`. `hmrProxyServer`/`hmrEventServer`/`hmrRunner` are optional during shutdown, and the catch's `await shutdown(1)` preserves the nonzero exit code. Do not move `run()` back to module top level; `await serve(...)` is the gate. `hmr-startup.test.ts` spawns the real `hmr.ts` against a busy ephemeral port and asserts the single-error, exit-1, no-child contract; `hmr-shutdown.test.ts` spawns it with `PORT=0`, parses the reported ephemeral proxy port, fetches `/health` through it, fetches `/hmr` on the event port and asserts SSE content type plus `Access-Control-Allow-Origin: *`, sends `SIGTERM`, and asserts exit 0 plus all three ports bindable. Both skip under `npm run test:bun`, where `remix/node-tsx` cannot register Node's loader hooks.
 
-**Re-audit on every bump that moves `@remix-run/cli`:** diff `node_modules/.pnpm/@remix-run+cli@*/node_modules/@remix-run/cli/template/hmr.ts` against this app's `hmr.ts`. The app's copy is a deliberate fork (custom `configuredPort`, `HMR_EVENT_PORT`/`HOST`, `createHmrFetch` timeout), so template fixes never install automatically; #12472 and #12558 are the current examples (#12558 moved both template and app proxy to `serve()` + async `shutdown()`; the app also adopted it inline). #12559 fixes the node-hmr child's graceful-shutdown hang via `process.channel?.unref()` (Node refs the IPC channel on the first `'message'` listener) plus the signal-listener check before `process.exit()`, which lets `hmrRunner.close()` finish on SIGINT/SIGTERM.
+**Re-audit on every bump that moves `@remix-run/cli`:** diff `node_modules/.pnpm/@remix-run+cli@*/node_modules/@remix-run/cli/template/hmr.ts` against this app's `hmr.ts`. The app's copy is a deliberate fork (custom `configuredPort`, `HMR_EVENT_PORT`/`HOST`, `createHmrFetch` timeout), so template fixes never install automatically; #12543, #12472, and #12558 are the current examples (#12543 moved both template and app to fetch-mode browser HMR with an app-owned `hmrEventServer` at `/hmr`; #12558 moved the proxy to `serve()` + async `shutdown()`). #12559 fixes the node-hmr child's graceful-shutdown hang via `process.channel?.unref()` (Node refs the IPC channel on the first `'message'` listener) plus the signal-listener check before `process.exit()`, which lets `hmrRunner.close()` finish on SIGINT/SIGTERM.
 
 ### 3. Readiness timeout → 503 instead of hanging, `hmr.ts`
 
@@ -210,7 +235,7 @@ Since #12471 (source `0bf53f10`) the parent's browser HMR EventSource writes an 
 
 ## `component-hmr/node` source maps — no local hook
 
-The pre-`9e2ac05c` app-owned `component-hmr-server.ts` no-source-map hook is retired; `@remix-run/component-hmr` 1.0.3 at that pin precomputes source-map positions and costs ~0.3 s across all app modules, so `hmr.ts` uses `remix/component-hmr/node`. Do not reintroduce a local hook unless the vendor mapper regresses.
+The pre-`55862949` app-owned `component-hmr-server.ts` no-source-map hook is retired; `@remix-run/component-hmr` 1.0.3 at that pin precomputes source-map positions and costs ~0.3 s across all app modules, so `hmr.ts` uses `remix/component-hmr/node`. Do not reintroduce a local hook unless the vendor mapper regresses.
 
 ## Smoke-Testing the HMR Loop
 
