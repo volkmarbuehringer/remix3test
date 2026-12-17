@@ -1,4 +1,12 @@
-import { clientEntry, type Handle } from 'remix/component'
+import {
+  clientEntry,
+  css,
+  ref,
+  toMixin,
+  type Handle,
+  type MixInput,
+  type Mixable,
+} from 'remix/component'
 
 function normalize(value: string): string {
   return value.trim().toLocaleLowerCase('de-DE')
@@ -58,31 +66,55 @@ function applyAllFilters(): void {
   })
 }
 
+const hiddenHostStyle = css({ display: 'none' })
+
+/**
+ * Stateful controller for the resource-card search enhancer.
+ *
+ * Constructed once in `ResourceSearchLive` setup and mounted on the hidden
+ * host. Document-level listeners are scoped to the host's browser-only `ref`
+ * signal, while the per-render filter pass stays queued after commit.
+ */
+class ResourceSearchLiveController implements Mixable<HTMLElement> {
+  readonly #handle: Handle
+
+  constructor(handle: Handle) {
+    this.#handle = handle
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return [hiddenHostStyle, ref<HTMLElement>(this.#bindHost)]
+  }
+
+  queueApplyFilters(): void {
+    // The card DOM can be replaced without remounting the entry; re-apply the
+    // field's current query to the freshly rendered cards after commit.
+    this.#handle.queueTask((signal?: AbortSignal) => {
+      if (this.#handle.signal.aborted || signal?.aborted) return
+      applyAllFilters()
+    })
+  }
+
+  readonly #bindHost = (_element: HTMLElement, signal: AbortSignal): void => {
+    if (typeof document === 'undefined') return
+    // Delegated on `document`, because frame navigation replaces the <input>
+    // node. The ref signal removes these listeners with the hidden host.
+    document.addEventListener('input', onSearchInput, { signal })
+    document.addEventListener('keydown', onSearchKeydown, { signal })
+  }
+}
+
 // Live-filters the resource cards in wizard step 1. The list stays fully
 // rendered without JS: filtering only ever hides cards, never reveals hidden
 // ones, so the no-script fallback is the unfiltered list.
 export const ResourceSearchLive = clientEntry(
   import.meta.url + '#ResourceSearchLive',
   function ResourceSearchLiveEntry(handle: Handle) {
-    // Delegated on `document`, because frame navigation replaces the <input>
-    // node. Schedule the browser-only setup after the client commit and bind it
-    // to `handle.signal`, so a frame swap removes the old entry's listeners
-    // before the replacement entry installs its own (guide 05 §"DOM references,
-    // global events, and cleanup").
-    handle.queueTask(() => {
-      if (handle.signal.aborted || typeof document === 'undefined') return
-      document.addEventListener('input', onSearchInput, { signal: handle.signal })
-      document.addEventListener('keydown', onSearchKeydown, { signal: handle.signal })
-    })
+    let controller = new ResourceSearchLiveController(handle)
 
     return () => {
-      // The card DOM can be replaced without remounting the entry; re-apply the
-      // field's current query to the freshly rendered cards.
-      handle.queueTask((signal?: AbortSignal) => {
-        if (handle.signal.aborted || signal?.aborted) return
-        applyAllFilters()
-      })
-      return null
+      controller.queueApplyFilters()
+      return <div mix={controller} />
     }
   },
 )

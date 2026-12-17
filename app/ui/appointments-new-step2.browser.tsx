@@ -1,4 +1,12 @@
-import { clientEntry, type Handle } from 'remix/component'
+import {
+  clientEntry,
+  css,
+  ref,
+  toMixin,
+  type Handle,
+  type MixInput,
+  type Mixable,
+} from 'remix/component'
 import { formatSlotRangeDE } from '../utils/date-utils.ts'
 
 function syncSelection(form: HTMLFormElement): void {
@@ -33,32 +41,57 @@ function syncCurrentSelection(): void {
   if (form instanceof HTMLFormElement) syncSelection(form)
 }
 
+const hiddenHostStyle = css({ display: 'none' })
+
+/**
+ * Stateful controller for the wizard step-2 slot feedback enhancer.
+ *
+ * Constructed once in `AppointmentsNewStep2Live` setup and mounted on the
+ * hidden host. The delegated change listener is scoped to the host's
+ * browser-only `ref` signal; the post-render sync stays queued after commit.
+ */
+class AppointmentsNewStep2LiveController implements Mixable<HTMLElement> {
+  readonly #handle: Handle
+
+  constructor(handle: Handle) {
+    this.#handle = handle
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return [hiddenHostStyle, ref<HTMLElement>(this.#bindHost)]
+  }
+
+  queueSync(): void {
+    // The frame DOM survives reconciliation, so re-sync on every render rather
+    // than only on first mount — otherwise a post-swap validation error leaves
+    // the submit button enabled with no time selected.
+    this.#handle.queueTask((signal?: AbortSignal) => {
+      if (this.#handle.signal.aborted || signal?.aborted) return
+      syncCurrentSelection()
+    })
+  }
+
+  readonly #bindHost = (_element: HTMLElement, signal: AbortSignal): void => {
+    if (typeof document === 'undefined') return
+    document.addEventListener('change', this.#onChange, { signal })
+  }
+
+  readonly #onChange = (event: Event): void => {
+    let target = event.target
+    if (!(target instanceof HTMLElement)) return
+    let form = target.closest('[data-wizard-form]')
+    if (form instanceof HTMLFormElement) syncSelection(form)
+  }
+}
+
 export const AppointmentsNewStep2Live = clientEntry(
   import.meta.url + '#AppointmentsNewStep2Live',
   function AppointmentsNewStep2LiveEntry(handle: Handle) {
-    handle.queueTask(() => {
-      if (handle.signal.aborted || typeof document === 'undefined') return
-      document.addEventListener(
-        'change',
-        (event) => {
-          let target = event.target
-          if (!(target instanceof HTMLElement)) return
-          let form = target.closest('[data-wizard-form]')
-          if (form instanceof HTMLFormElement) syncSelection(form)
-        },
-        { signal: handle.signal },
-      )
-    })
+    let controller = new AppointmentsNewStep2LiveController(handle)
 
     return () => {
-      // The factory closure survives frame DOM swaps, so re-sync on every render
-      // rather than only on first mount — otherwise a post-swap validation error
-      // leaves the submit button enabled with no time selected.
-      handle.queueTask((signal?: AbortSignal) => {
-        if (handle.signal.aborted || signal?.aborted) return
-        syncCurrentSelection()
-      })
-      return null
+      controller.queueSync()
+      return <div mix={controller} />
     }
   },
 )

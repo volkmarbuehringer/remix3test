@@ -1,4 +1,11 @@
-import { clientEntry, type Handle } from 'remix/component'
+import {
+  clientEntry,
+  css,
+  toMixin,
+  type Handle,
+  type MixInput,
+  type Mixable,
+} from 'remix/component'
 
 import { prefersReducedMotion } from '../utils/motion.ts'
 
@@ -49,30 +56,53 @@ function revealPanel(panel: HTMLElement): void {
   }
 }
 
+const hiddenHostStyle = css({ display: 'none' })
+
+/**
+ * Stateful controller for the create-panel scroll reveal.
+ *
+ * Constructed once in `CreatePanelScrollLive` setup and mounted on the hidden
+ * host. The last revealed navigation key lives on the controller so frame DOM
+ * swaps reveal exactly once per step change instead of on every re-render.
+ */
+class CreatePanelScrollLiveController implements Mixable<HTMLElement> {
+  readonly #handle: Handle
+  #lastKey: string | null = null
+
+  constructor(handle: Handle) {
+    this.#handle = handle
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return hiddenHostStyle
+  }
+
+  queueReveal(): void {
+    // Keep DOM reads out of render (guide 04 §"Server and browser work");
+    // rendering only discovers the work, the queued task performs it after
+    // the commit and is a no-op during SSR.
+    this.#handle.queueTask((signal?: AbortSignal) => {
+      if (this.#handle.signal.aborted || signal?.aborted) return
+      let panel = document.querySelector<HTMLElement>('[data-create-panel]')
+      if (!panel) return
+
+      let key = panel.getAttribute('data-panel-step') ?? 'panel'
+      if (key === this.#lastKey) return
+      this.#lastKey = key
+      focusPanelHeading(panel)
+      revealPanel(panel)
+    })
+  }
+}
+
 export const CreatePanelScrollLive = clientEntry(
   import.meta.url + '#CreatePanelScrollLive',
   function CreatePanelScrollLiveEntry(handle: Handle) {
-    // The factory closure survives frame DOM swaps, so compare the panel's
-    // navigation key to reveal exactly once per step change rather than on
-    // every re-render (which would fight the user's own scrolling).
-    let lastKey: string | null = null
+    let controller = new CreatePanelScrollLiveController(handle)
 
     return () => {
-      // Keep DOM reads out of render (guide 04 §"Server and browser work");
-      // rendering only discovers the work, the queued task performs it after
-      // the commit and is a no-op during SSR.
-      handle.queueTask((signal?: AbortSignal) => {
-        if (handle.signal.aborted || signal?.aborted) return
-        let panel = document.querySelector<HTMLElement>('[data-create-panel]')
-        if (!panel) return
-
-        let key = panel.getAttribute('data-panel-step') ?? 'panel'
-        if (key === lastKey) return
-        lastKey = key
-        focusPanelHeading(panel)
-        revealPanel(panel)
-      })
-      return null
+      controller.queueReveal()
+      return <div mix={controller} />
     }
   },
 )

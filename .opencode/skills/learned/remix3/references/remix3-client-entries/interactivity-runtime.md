@@ -3,7 +3,7 @@
 **Source:** Installed guide `node_modules/remix/guides/05-interactivity.md` (remix 3.4.0; the guide text is unchanged since 3.2.0); §section refs in the text below are to that file. App seams re-checked against `app/` on 2026-12-15 (lists drag lifetime, ref-signal listeners, queueTask guards, client fetch cancellation).
 
 **Extracted:** 2026-09-26
-**Revalidated:** 2026-12-16 against preview release `v0.0.20261216-main-971f531e` / source `971f531e` (`@remix-run/component` 1.4.0; #12567 `toMixin`/`Mixable` now used by `ListsDragController`, `LazyFrame`, `FrameFallback`, `ToastHost`, and the Lists picker/menu controllers; all 15 installed guides byte-identical across retained installs `7b157437`/`8493fd30`/`8c0f8106`; chapter 05 md5 `2e35e465…`). Chapter 05 last changed at source `eaa28493` (#12509 guide correction pass; `rmx:navigation` / `NavigationEvent` pending guidance remains from `a5cc1ea2` #12306). Prior re-pin anchors: 2026-11-17 source `9cbc5144` (`@remix-run/component` 1.2.0; `renderComponent` `:1432-1453`), 2026-11-19 source `9e4da4d3` (`renderComponent` `:1441-1462`); current source anchors recorded below.
+**Revalidated:** 2026-12-17 against preview release `v0.0.20261216-main-a088fee0` / source `a088fee0` (`@remix-run/component` 1.5.0; #12567 `toMixin`/`Mixable` now used by `ListsDragController`, `LazyFrame`, `FrameFallback`, `ToastHost`, the Lists picker/menu controllers, `RowContextMenuController`, `FrameRefreshButtonController`, `ListNameEditController`, `NotificationsLiveController`, `WebhookComposerController`, the appointments-new hidden-host controllers, and the stream UI delegates; 11 of 15 installed guides changed at #12578; chapter 05 last changed at `eaa28493`). Chapter 05 last changed at source `eaa28493` (#12509 guide correction pass; `rmx:navigation` / `NavigationEvent` pending guidance remains from `a5cc1ea2` #12306). Prior re-pin anchors: 2026-11-17 source `9cbc5144` (`@remix-run/component` 1.2.0; `renderComponent` `:1432-1453`), 2026-11-19 source `9e4da4d3` (`renderComponent` `:1441-1462`); current source anchors recorded below.
 
 **Context:** Wiring browser interactivity in a Remix 3 `clientEntry`: a client-only root, the `run()` runtime lifecycle, custom event mixins, cancellation granularity, optimistic/pending ownership, `navigate`/`link`/`attrs`, list keys and input ownership, enhanced form submission, and the listener lifetime rules for `document`/`window`/`ref`. This reference points at the guide and records only the app-specific seams and disambiguations the guide cannot know.
 
@@ -31,7 +31,7 @@ The guide covers the runtime and mixin APIs completely, but this app has its own
 **Listener lifetime — `handle.signal` and the `ref` signal (guide §"Events with on", §"DOM references, global events, and cleanup")**
 
 - Listeners on `window`, `document`, or a media query belong to the component, not to the page: register them after the client commit (`handle.queueTask` in setup scope) with `{ signal: handle.signal }`; a hidden host marker may instead register its document listeners in `ref` and set a `data-*-ready` attribute after attaching (`app/ui/toast-host.browser.tsx`), so the ref signal owns their lifetime. Element-owned listeners go through `ref((node, signal) => …)` and use the ref's `signal`, which aborts when that node is removed. A module-scoped "registered once" flag is not a substitute: it keeps a listener alive after the entry that owns it is disposed, and any closure over `handle` then points at a dead runtime. The ref signal is also the right home for a pending timer/listener batch owned by that node.
-- App seam (revalidated 2026-11-14, guard updated 2026-11-24, extended 2026-12-14 §04): `app/ui/report1-filter-autosubmit.browser.tsx` is the reference pattern (setup `handle.queueTask`, document listener with `handle.signal`). Fixed in the earlier audit: `app/ui/appointments-new-resource-search.browser.tsx`, `app/ui/appointments-new-step2.browser.tsx`, `app/ui/message-expand.browser.tsx`, and `app/ui/admin-chatlog-detail.browser.tsx` no longer use module-scoped once-guards; their document listeners are installed after commit with `handle.signal` (the non-Mixable entries remain that way), and the chatlog pane's `MutationObserver` is per entry and disconnected from `handle.signal`. The 2026-12-16 Mixable hidden-host conversion moved `admin-chatlog-detail`'s host-bound delegated click listener to the ref signal; its sessionStorage/`?detail=` restore and pane `MutationObserver` remain on `handle.signal`. `app/ui/dirty-form-guard.browser.tsx` is the deferred-navigation guard (per-form `AbortController`, frame-swap re-bind, one-shot replay/unload flags); see `references/remix3-client-entries/dirty-navigation-guard.md`. `app/actions/lists/public/lists-search.tsx` / `lists-sidebar-keyboard.tsx` abort their element listeners and pending debounce from the ref signal. The 2026-12-14 §04 re-audit moved the remaining direct browser work behind `handle.queueTask`: `app/actions/lists/public/lists-search.tsx` registers its frame `reloadComplete` listener in setup `queueTask` (replacing the `typeof document` setup guard), `app/actions/lists/public/lists-client.tsx` reads `navigator.onLine` in the existing queued browser task, `app/ui/appointments-scroll-lock.browser.tsx` locks/registers `popstate` in a queued task instead of render, and `app/ui/overlay-root.tsx` resolves the overlay destination in a queued task instead of reading `document` during render. Regression tests: the disconnect cases in `appointments-new-resource-search.test.browser.tsx`, `appointments-new-step2.test.browser.tsx`, `message-expand.test.browser.tsx`, `admin-chatlog-detail.test.browser.tsx`, `dirty-form-guard.test.browser.tsx`, `lists-search.test.browser.tsx`, `lists-sidebar-keyboard.test.browser.tsx`, `appointments-scroll-lock.test.ts`, and `overlay-root.test.browser.tsx`; the deferred-navigation replay is covered end-to-end in `app/actions/admin/lists/lists-ux.test.e2e.ts`.
+- App seam (revalidated 2026-11-14, guard updated 2026-11-24, extended 2026-12-14 §04): `app/ui/report1-filter-autosubmit.browser.tsx` is the reference pattern (setup `handle.queueTask`, document listener with `handle.signal`). Fixed in the earlier audit: `app/ui/appointments-new-resource-search.browser.tsx`, `app/ui/appointments-new-step2.browser.tsx`, `app/ui/message-expand.browser.tsx`, and `app/ui/admin-chatlog-detail.browser.tsx` no longer use module-scoped once-guards; their document listeners are installed after commit with `handle.signal`, and the chatlog pane's `MutationObserver` is per entry and disconnected from `handle.signal`. The 2026-12-16 Mixable hidden-host conversion moved `admin-chatlog-detail`'s host-bound delegated click listener to the ref signal; its sessionStorage/`?detail=` restore and pane `MutationObserver` remain on `handle.signal`. The 2026-12-17 conversion moved `appointments-new-{resource-search,step2,create}` into Mixable hidden-host controllers (`ResourceSearchLiveController`, `AppointmentsNewStep2LiveController`, `CreatePanelScrollLiveController`); `message-expand` remains a queued hook-only entry. `app/ui/dirty-form-guard.browser.tsx` is the deferred-navigation guard (per-form `AbortController`, frame-swap re-bind, one-shot replay/unload flags); see `references/remix3-client-entries/dirty-navigation-guard.md`. `app/actions/lists/public/lists-search.tsx` / `lists-sidebar-keyboard.tsx` abort their element listeners and pending debounce from the ref signal. The 2026-12-14 §04 re-audit moved the remaining direct browser work behind `handle.queueTask`: `app/actions/lists/public/lists-search.tsx` registers its frame `reloadComplete` listener in setup `queueTask` (replacing the `typeof document` setup guard), `app/actions/lists/public/lists-client.tsx` reads `navigator.onLine` in the existing queued browser task, `app/ui/appointments-scroll-lock.browser.tsx` locks/registers `popstate` in a queued task instead of render, and `app/ui/overlay-root.tsx` resolves the overlay destination in a queued task instead of reading `document` during render. Regression tests: the disconnect cases in `appointments-new-resource-search.test.browser.tsx`, `appointments-new-step2.test.browser.tsx`, `message-expand.test.browser.tsx`, `admin-chatlog-detail.test.browser.tsx`, `dirty-form-guard.test.browser.tsx`, `lists-search.test.browser.tsx`, `lists-sidebar-keyboard.test.browser.tsx`, `appointments-scroll-lock.test.ts`, and `overlay-root.test.browser.tsx`; the deferred-navigation replay is covered end-to-end in `app/actions/admin/lists/lists-ux.test.e2e.ts`.
 - The guide's `KeyedList` interval cleanup (#12193) is the same rule for component-lifetime timers: add the `handle.signal` abort listener directly after starting the timer. `app/assets/streams/public/support-agent-stream.tsx:220-247` (retry countdown) already does this.
 - A setup `handle.queueTask()` callback still runs when the component is removed. Vendor `remove()` drains queued tasks with an aborted task signal, but a callback declared with no parameters ignores it, so its body must begin with `if (handle.signal.aborted) return` before allocating an `EventSource`, `MutationObserver`, `IntersectionObserver`, timer, or page-level listener. Use `handle.signal` for the resource's long-lived listener and cleanup lifetime; do not attach long-lived work to the queued task's signal, which can abort on a re-render. If setup acquires a global side effect, register a `handle.signal` abort cleanup that releases it.
 - App seam (2026-12-02; pin refreshed to `d0a8767a` on 2026-12-05): added the guard and signal-bound EventSource listeners in `app/ui/connection-indicator.browser.tsx`, `app/ui/notification-bell.browser.tsx`, and `app/actions/notifications/public/notifications-live.tsx`; guarded observer/timer setup in `app/ui/frame-fallback.browser.tsx`, `app/ui/flash-announcer.browser.tsx`, `app/ui/grid-status-announcer.browser.tsx`, and `app/ui/admin-chatlog-detail.browser.tsx`; and made `app/ui/layout/nav-toggle.browser.tsx` release the scroll lock from a `handle.signal` abort listener. Regression guards: `app/assets/streams/streams.test.browser.tsx`, `app/ui/notification-bell.test.browser.tsx`, and `app/ui/layout/nav-toggle.test.browser.tsx` disposal cases.
@@ -347,12 +347,59 @@ App seams (2026-12-16):
 `app/actions/lists/public/{lists-search,lists-sidebar-keyboard,lists-row-actions}.tsx`,
 `app/ui/admin-row-actions-overlay.browser.tsx`,
 `app/actions/admin/public/admin-uploads-{dropzone,bulk-delete,bulk-download}.tsx`,
-and `app/ui/admin-chatlog-detail.browser.tsx`.
+and `app/ui/admin-chatlog-detail.browser.tsx`. Added 2026-12-17:
+`app/ui/appointments-new-{resource-search,step2,create}.browser.tsx`.
 
 Regression coverage: browser suites for lists search/keyboard/row actions,
-uploads dropzone/bulk actions, and chatlog detail; e2e suites for admin row
-actions, uploads bulk delete/download/dropzone, chatlog detail frame, and lists
-sidebar autocomplete/menu.
+uploads dropzone/bulk actions, chatlog detail, and appointments-new; e2e suites
+for admin row actions, uploads bulk delete/download/dropzone, chatlog detail
+frame, and lists sidebar autocomplete/menu.
+
+### Stateful client-entry closures → `Mixable` controllers
+
+**Source:** 2026-12-17 conversion of the shared row context menu,
+`grid-refresh-button`, `list-name-edit`, `notifications-live`,
+`webhook-composer`, and the three stream UI delegates (source `a088fee0`).
+
+- **Options-driven shared controller:** `RowContextMenuController` in
+  `app/ui/row-context-menu.tsx` owns the captured `#target`, returns
+  `[menu.contextTrigger(), ref(this.#bindHost), hiddenTrigger]` from
+  `[toMixin]()`, exposes `select()`, and binds the delegated table listener on
+  the ref signal. `createRowContextMenu(options)` still returns the component so
+  each `clientEntry(import.meta.url + '#Name', ...)` stays at the call site
+  (the hydration entry id must resolve in the caller module); the component
+  constructs and mounts the shared controller. All seven admin/client
+  context-menu entries (plus the Lists picker/menu) share this shape.
+- **Closure state to class:** `FrameRefreshButtonController` (pending +
+  `frame.reload()` lifecycle), `ListNameEditController` (injected input/span,
+  PATCH controller, conflict flash timer, document click listener),
+  `NotificationsLiveController` (serialized reload/mutation queue, status,
+  duplicate-submit `WeakSet`, EventSource + document submit listener),
+  `WebhookComposerController` (draft rows, entering-row set, edit-target prop
+  adoption, queued focus), and the stream UI delegates
+  (`AgentEventsStreamController`, `CustomerChatStreamController`,
+  `SupportAgentStreamController`) own their setup-scope state and mount through
+  the host `mix` prop. The stream state machines in `*-controller.ts` stay
+  separate: the `Mixable` class is only the UI delegate/DOM/lifecycle layer.
+  `[toMixin]()` returns a cached css descriptor for non-ref hosts
+  (`grid-refresh-button`, `webhook-composer`) and
+  `[hiddenHostStyle, ref(this.#bindHost)]` for hidden hosts.
+- **Listener lifetime:** notifications EventSource/submit, list-name document
+  click, stream form/textarea/chat listeners, and auto-grow cleanup bind from
+  `#bindHost` with the ref `signal`; long-lived fetch/stream work keeps
+  `handle.signal` through the state-machine options. Webhook row
+  entrance/focus tasks use `handle.queueTask` with both signals checked.
+- `client-edit-form.tsx` had no setup state (render props + hydration-marker
+  ref only) and stays a plain client entry. Stateful candidate
+  `appointments-new-{resource-search,step2,create}` uses hidden-host
+  controllers (see previous section).
+
+Regression coverage: the existing browser suites (`row-context-menu`,
+`admin-context-menus`, `clients-context-menu`, `list-name-edit`,
+`notifications-live`, `webhook-composer`, `streams`, `agent-events`,
+`appointments-new*`) drive the real controller `mix` paths across Chromium and
+Firefox; 154 targeted entry tests plus 128 stream tests passed after the
+conversion.
 
 ## Firefox: only one import map is honored
 

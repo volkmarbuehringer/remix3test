@@ -1,4 +1,12 @@
-import { css, ref, type Handle, type RemixNode } from 'remix/component'
+import {
+  css,
+  ref,
+  toMixin,
+  type Handle,
+  type MixInput,
+  type Mixable,
+  type RemixNode,
+} from 'remix/component'
 import * as menu from '@remix-run/ui/menu'
 import { onMenuSelect } from '@remix-run/ui/menu'
 
@@ -49,6 +57,79 @@ const hiddenTrigger = css({
 })
 
 /**
+ * Stateful controller shared by every grid row right-click menu.
+ *
+ * Owns the captured target row and binds the delegated `contextmenu` listener
+ * through the browser-only `ref` descriptor. The same controller is mounted on
+ * the hidden trigger host, read by the item renderer, and called by the
+ * `MenuList` selection handler.
+ */
+class RowContextMenuController implements Mixable<HTMLElement> {
+  readonly #handle: Handle
+  readonly #options: RowContextMenuOptions
+  #target: RowMenuTarget | null = null
+
+  constructor(handle: Handle, options: RowContextMenuOptions) {
+    this.#handle = handle
+    this.#options = options
+  }
+
+  get target(): RowMenuTarget | null {
+    return this.#target
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return [menu.contextTrigger(), ref<HTMLElement>(this.#bindHost), hiddenTrigger]
+  }
+
+  select(name: string): void {
+    let target = this.#target
+    if (!target || !target.rowId) return
+    this.#options.onSelect(name, target, this.#handle)
+  }
+
+  readonly #bindHost = (el: HTMLElement, signal: AbortSignal): void => {
+    let table = document.querySelector(this.#options.tableSelector)
+    if (!table) return
+
+    table.addEventListener(
+      'contextmenu',
+      (event) => {
+        let mouseEvent = event as MouseEvent
+        mouseEvent.preventDefault()
+
+        let element = mouseEvent.target as HTMLElement | null
+        let row = element?.closest?.('[data-row-id]') as HTMLElement | null
+        if (!row) return // header, pagination, or empty space
+
+        this.#target = { rowId: row.dataset.rowId ?? '', row }
+        if (this.#options.reactive) void this.#handle.update()
+
+        el.style.left = mouseEvent.clientX + 'px'
+        el.style.top = mouseEvent.clientY + 'px'
+
+        // Dispatch a synthetic contextmenu; the contextTrigger mixin picks up
+        // the coordinates and opens the menu.
+        el.dispatchEvent(
+          new MouseEvent('contextmenu', {
+            clientX: mouseEvent.clientX,
+            clientY: mouseEvent.clientY,
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+      },
+      { signal },
+    )
+
+    // Hydration signal for e2e: the clientEntry attaches this listener
+    // asynchronously, so tests wait for the attribute before right-clicking to
+    // avoid a hydration race.
+    el.dataset.rowContextMenuReady = 'true'
+  }
+}
+
+/**
  * Build the shared machinery for a grid row's right-click context menu: a hidden
  * `menu.contextTrigger()` element positioned at the pointer, a delegated
  * `contextmenu` listener that captures the row, and a `MenuList` that
@@ -60,62 +141,14 @@ const hiddenTrigger = css({
  */
 export function createRowContextMenu(options: RowContextMenuOptions) {
   return function RowContextMenu(handle: Handle) {
-    let target: RowMenuTarget | null = null
+    let controller = new RowContextMenuController(handle, options)
 
     return () => (
       <menu.Context label={options.label}>
-        <div
-          mix={[
-            menu.contextTrigger(),
-            ref((el, signal) => {
-              let table = document.querySelector(options.tableSelector)
-              if (!table) return
+        <div mix={controller} />
 
-              function onContextMenu(event: Event) {
-                let mouseEvent = event as MouseEvent
-                mouseEvent.preventDefault()
-
-                let element = mouseEvent.target as HTMLElement | null
-                let row = element?.closest?.('[data-row-id]') as HTMLElement | null
-                if (!row) return // header, pagination, or empty space
-
-                target = { rowId: row.dataset.rowId ?? '', row }
-                if (options.reactive) void handle.update()
-
-                el.style.left = mouseEvent.clientX + 'px'
-                el.style.top = mouseEvent.clientY + 'px'
-
-                // Dispatch a synthetic contextmenu; the contextTrigger mixin
-                // picks up the coordinates and opens the menu.
-                el.dispatchEvent(
-                  new MouseEvent('contextmenu', {
-                    clientX: mouseEvent.clientX,
-                    clientY: mouseEvent.clientY,
-                    bubbles: true,
-                    cancelable: true,
-                  }),
-                )
-              }
-
-              table.addEventListener('contextmenu', onContextMenu, { signal })
-
-              // Hydration signal for e2e: the clientEntry attaches this listener
-              // asynchronously, so tests wait for the attribute before
-              // right-clicking to avoid a hydration race.
-              el.dataset.rowContextMenuReady = 'true'
-            }),
-            hiddenTrigger,
-          ]}
-        />
-
-        <MenuList
-          mix={onMenuSelect((event) => {
-            let captured = target
-            if (!captured || !captured.rowId) return
-            options.onSelect(event.item.name, captured, handle)
-          })}
-        >
-          {options.items(target)}
+        <MenuList mix={onMenuSelect((event) => controller.select(event.item.name))}>
+          {options.items(controller.target)}
         </MenuList>
       </menu.Context>
     )

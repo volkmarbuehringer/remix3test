@@ -217,16 +217,21 @@ the cheapest form handle.
 The conversion above assumes the entry can render the enhanced element. When
 the target markup belongs to server-rendered frame content the entry does not
 own (`appointments-new-resource-search`, `appointments-new-step2`,
-`message-expand`, `admin-chatlog-detail`), every frame navigation replaces that
-markup. Moving the region into the entry would pull page content into browser
-code, and a `ref` bound to the first fragment dies with the swap.
+`appointments-new-create`, `message-expand`, `admin-chatlog-detail`), every
+frame navigation replaces that markup. Moving the region into the entry would
+pull page content into browser code, and a `ref` bound to the first fragment
+dies with the swap.
 
 Keep document-level delegation, but remove the module-scoped guard:
 
-- Install the listener in setup `handle.queueTask` (after the client commit),
-  never in the render function.
-- Pass `{ signal: handle.signal }`; the replacement entry installs its own
-  listener after the old handle aborts.
+- Install the listener in setup `handle.queueTask` (after the client commit) or
+  in a hidden-host `Mixable` controller's `ref` callback with its ref signal
+  (the 2026-12-16/17 conversions for `admin-chatlog-detail` and
+  `appointments-new-{resource-search,step2,create}`), never in the render
+  function.
+- Pass `{ signal: handle.signal }` for queued listeners (or use the ref signal
+  for hidden-host refs); the replacement entry installs its own listener after
+  the old handle aborts.
 - Delete `listenersRegistered` / `clickBound` / `changeBound`: the first
   entry's listener otherwise outlives its component and its closure over
   `handle` / `handle.frame` points at a disposed runtime.

@@ -1,8 +1,156 @@
-import { clientEntry, css, type Handle } from 'remix/component'
+import {
+  clientEntry,
+  css,
+  ref,
+  toMixin,
+  type Handle,
+  type MixInput,
+  type Mixable,
+} from 'remix/component'
 
 import { theme } from '../../../ui/theme/theme.ts'
 
 type Status = 'idle' | 'saving' | 'refreshing' | 'save-failed' | 'refresh-failed'
+
+const statusCss = css({
+  margin: 0,
+  fontSize: theme.fontSize.sm,
+  color: theme.colors.text.muted,
+})
+
+/**
+ * Stateful controller for the notifications panel live refresh.
+ *
+ * Constructed once in `NotificationsLive` setup and passed directly to the
+ * status host's `mix` prop. Owns the serialized mutation/reload queue, status
+ * text, duplicate-submit guard, EventSource subscription, and document submit
+ * listener.
+ */
+class NotificationsLiveController implements Mixable<HTMLElement> {
+  readonly #handle: Handle<{ eventsUrl: string }>
+  #status: Status = 'idle'
+  // Tasks run one at a time; a rejected task must not stall the chain.
+  #queue: Promise<void> = Promise.resolve()
+  #reloadQueued = false
+  // A form submitted twice (double click, Enter plus click) must not queue two
+  // mutations; the second cancel is still handled by `#onSubmit`.
+  #pendingForms = new WeakSet<HTMLFormElement>()
+
+  constructor(handle: Handle<{ eventsUrl: string }>) {
+    this.#handle = handle
+  }
+
+  get statusText(): string {
+    return this.#status === 'saving'
+      ? 'Wird gespeichert…'
+      : this.#status === 'refreshing'
+        ? 'Wird aktualisiert…'
+        : this.#status === 'save-failed'
+          ? 'Aktion fehlgeschlagen.'
+          : this.#status === 'refresh-failed'
+            ? 'Aktualisierung fehlgeschlagen.'
+            : ''
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return [statusCss, ref<HTMLElement>(this.#bindHost)]
+  }
+
+  readonly #bindHost = (_element: HTMLElement, signal: AbortSignal): void => {
+    let { eventsUrl } = this.#handle.props
+    if (eventsUrl && typeof EventSource !== 'undefined') {
+      let source = new EventSource(eventsUrl)
+      source.addEventListener('new', this.#onNewEvent, { signal })
+      signal.addEventListener('abort', () => source.close(), { once: true })
+    }
+    document.addEventListener('submit', this.#onSubmit, { capture: true, signal })
+  }
+
+  readonly #onNewEvent = (): void => {
+    this.#queueReload()
+  }
+
+  #setStatus(next: Status): void {
+    this.#status = next
+    void this.#handle.update()
+  }
+
+  #enqueue(task: () => Promise<void>): void {
+    this.#queue = this.#queue.then(task).catch((error: unknown) => {
+      console.error('[notifications] mutation task failed', error)
+    })
+  }
+
+  async #reloadPanel(): Promise<void> {
+    this.#setStatus('refreshing')
+    try {
+      await this.#handle.frame.reload()
+      if (this.#handle.signal.aborted) return
+      this.#setStatus('idle')
+    } catch (error) {
+      if (this.#handle.signal.aborted) return
+      console.error('[notifications] live refresh failed', error)
+      this.#setStatus('refresh-failed')
+    }
+  }
+
+  #queueReload(): void {
+    if (this.#reloadQueued) return
+    this.#reloadQueued = true
+    this.#enqueue(async () => {
+      this.#reloadQueued = false
+      await this.#reloadPanel()
+    })
+  }
+
+  async #submitMutation(form: HTMLFormElement, submitter: HTMLElement | null): Promise<void> {
+    this.#setStatus('saving')
+    try {
+      let response = await fetch(form.action, {
+        method: form.method.toUpperCase(),
+        body: new FormData(form, submitter),
+        credentials: 'same-origin',
+        // The action answers 303. Following it would render the full document
+        // just to discard it; the frame reload below is the only render this
+        // mutation needs. Browsers expose the unfollowed redirect as opaque.
+        redirect: 'manual',
+        signal: this.#handle.signal,
+      })
+      if (response.type !== 'opaqueredirect' && !response.ok) {
+        throw new Error(`HTTP ${response.status}`)
+      }
+    } catch (error) {
+      if (this.#handle.signal.aborted) return
+      console.error('[notifications] mutation failed', error)
+      this.#setStatus('save-failed')
+      return
+    }
+    if (this.#handle.signal.aborted) return
+    this.#queueReload()
+  }
+
+  readonly #onSubmit = (event: Event): void => {
+    let form = event.target
+    if (!(form instanceof HTMLFormElement)) return
+    if (!form.closest('[data-notifications-panel]')) return
+    if (form.method.toLowerCase() !== 'post') return
+    // Capture phase: cancel before the runtime's form navigation can start.
+    event.preventDefault()
+    if (this.#pendingForms.has(form)) return
+    this.#pendingForms.add(form)
+    let submitter =
+      event instanceof SubmitEvent && event.submitter instanceof HTMLElement
+        ? event.submitter
+        : null
+    this.#enqueue(async () => {
+      try {
+        await this.#submitMutation(form, submitter)
+      } finally {
+        this.#pendingForms.delete(form)
+      }
+    })
+  }
+}
 
 /**
  * Keeps the notifications panel current without a navigation.
@@ -29,136 +177,20 @@ type Status = 'idle' | 'saving' | 'refreshing' | 'save-failed' | 'refresh-failed
  * this tab's own mutation, which already queues the reload, and the bell handles
  * the cross-tab count.
  *
- * The subscription and the submit listener open once per mount in `queueTask` (a
- * no-op during SSR) and are removed through `handle.signal`. The URL is
- * intentionally mount-time config: it is the channel for the current user, and the
- * entry survives the reloads it triggers.
+ * The subscription and the submit listener are scoped to the status host's
+ * browser-only `ref` signal and removed when the host/entry is disposed. The URL
+ * is intentionally mount-time config: it is the channel for the current user, and
+ * the entry survives the reloads it triggers.
  */
 export const NotificationsLive = clientEntry(
   import.meta.url + '#NotificationsLive',
   function NotificationsLive(handle: Handle<{ eventsUrl: string }>) {
-    let status: Status = 'idle'
-    // Tasks run one at a time; a rejected task must not stall the chain.
-    let queue: Promise<void> = Promise.resolve()
-    let reloadQueued = false
-    // A form submitted twice (double click, Enter plus click) must not queue two
-    // mutations; the second cancel is still handled by `onSubmit`.
-    let pendingForms = new WeakSet<HTMLFormElement>()
+    let controller = new NotificationsLiveController(handle)
 
-    function setStatus(next: Status): void {
-      status = next
-      void handle.update()
-    }
-
-    function enqueue(task: () => Promise<void>): void {
-      queue = queue.then(task).catch((error: unknown) => {
-        console.error('[notifications] mutation task failed', error)
-      })
-    }
-
-    async function reloadPanel(): Promise<void> {
-      setStatus('refreshing')
-      try {
-        await handle.frame.reload()
-        if (handle.signal.aborted) return
-        setStatus('idle')
-      } catch (error) {
-        if (handle.signal.aborted) return
-        console.error('[notifications] live refresh failed', error)
-        setStatus('refresh-failed')
-      }
-    }
-
-    function queueReload(): void {
-      if (reloadQueued) return
-      reloadQueued = true
-      enqueue(async () => {
-        reloadQueued = false
-        await reloadPanel()
-      })
-    }
-
-    async function submitMutation(
-      form: HTMLFormElement,
-      submitter: HTMLElement | null,
-    ): Promise<void> {
-      setStatus('saving')
-      try {
-        let response = await fetch(form.action, {
-          method: form.method.toUpperCase(),
-          body: new FormData(form, submitter),
-          credentials: 'same-origin',
-          // The action answers 303. Following it would render the full document
-          // just to discard it; the frame reload below is the only render this
-          // mutation needs. Browsers expose the unfollowed redirect as opaque.
-          redirect: 'manual',
-          signal: handle.signal,
-        })
-        if (response.type !== 'opaqueredirect' && !response.ok) {
-          throw new Error(`HTTP ${response.status}`)
-        }
-      } catch (error) {
-        if (handle.signal.aborted) return
-        console.error('[notifications] mutation failed', error)
-        setStatus('save-failed')
-        return
-      }
-      if (handle.signal.aborted) return
-      queueReload()
-    }
-
-    function onSubmit(event: SubmitEvent): void {
-      let form = event.target
-      if (!(form instanceof HTMLFormElement)) return
-      if (!form.closest('[data-notifications-panel]')) return
-      if (form.method.toLowerCase() !== 'post') return
-      // Capture phase: cancel before the runtime's form navigation can start.
-      event.preventDefault()
-      if (pendingForms.has(form)) return
-      pendingForms.add(form)
-      let submitter = event.submitter instanceof HTMLElement ? event.submitter : null
-      enqueue(async () => {
-        try {
-          await submitMutation(form, submitter)
-        } finally {
-          pendingForms.delete(form)
-        }
-      })
-    }
-
-    handle.queueTask(() => {
-      if (handle.signal.aborted) return
-      let { eventsUrl } = handle.props
-      if (eventsUrl && typeof EventSource !== 'undefined') {
-        let source = new EventSource(eventsUrl)
-        source.addEventListener('new', () => queueReload(), { signal: handle.signal })
-        handle.signal.addEventListener('abort', () => source.close())
-      }
-      document.addEventListener('submit', onSubmit, { capture: true, signal: handle.signal })
-    })
-
-    return () => {
-      let text =
-        status === 'saving'
-          ? 'Wird gespeichert…'
-          : status === 'refreshing'
-            ? 'Wird aktualisiert…'
-            : status === 'save-failed'
-              ? 'Aktion fehlgeschlagen.'
-              : status === 'refresh-failed'
-                ? 'Aktualisierung fehlgeschlagen.'
-                : ''
-      return (
-        <p data-notifications-live role="status" aria-live="polite" mix={statusCss}>
-          {text}
-        </p>
-      )
-    }
+    return () => (
+      <p data-notifications-live role="status" aria-live="polite" mix={controller}>
+        {controller.statusText}
+      </p>
+    )
   },
 )
-
-const statusCss = css({
-  margin: 0,
-  fontSize: theme.fontSize.sm,
-  color: theme.colors.text.muted,
-})

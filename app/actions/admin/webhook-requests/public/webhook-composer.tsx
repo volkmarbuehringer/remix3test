@@ -1,4 +1,12 @@
-import { clientEntry, css, on, type Handle } from 'remix/component'
+import {
+  clientEntry,
+  css,
+  on,
+  toMixin,
+  type Handle,
+  type MixInput,
+  type Mixable,
+} from 'remix/component'
 import { animateEntrance, animateExit } from '@remix-run/ui/animation'
 import { theme } from '../../../../ui/theme/theme.ts'
 import { routes } from '../../../../routes.ts'
@@ -90,101 +98,135 @@ function initialRows(serializedPayload: string | undefined): Row[] {
   return Object.keys(payload).length > 0 ? payloadToRows(payload) : [newRow()]
 }
 
+/**
+ * Stateful controller for the webhook payload composer.
+ *
+ * Constructed once in `WebhookComposer` setup and passed directly to the
+ * root host's `mix` prop. Owns the key/value draft rows, client-added row
+ * entrance markers, edit-target prop adoption on frame reload, and queueTask
+ * focus management.
+ */
+class WebhookComposerController implements Mixable<HTMLElement> {
+  readonly #handle: Handle<WebhookComposerProps>
+  #loadedEditId: string | undefined
+  #rows: Row[]
+  #enteringRowIds = new Set<number>()
+
+  constructor(handle: Handle<WebhookComposerProps>) {
+    this.#handle = handle
+    this.#loadedEditId = handle.props.editId
+    this.#rows = initialRows(handle.props.initialPayload)
+  }
+
+  get rows(): readonly Row[] {
+    return this.#rows
+  }
+
+  isEnteringRow(id: number): boolean {
+    return this.#enteringRowIds.has(id)
+  }
+
+  [toMixin](): MixInput<HTMLElement> {
+    return pageStyle
+  }
+
+  syncProps(): void {
+    // A frame reload reconciles in place: this entry keeps its local rows
+    // while receiving the reloaded page's props (guide 05 §"Client
+    // navigation"). When the reused entry now edits a different row, adopt
+    // that row's payload instead of submitting the previous draft to it; a
+    // same-row reload keeps the in-progress draft.
+    let props = this.#handle.props
+    if (props.editId !== this.#loadedEditId) {
+      this.#loadedEditId = props.editId
+      this.#rows = initialRows(props.initialPayload)
+      this.#enteringRowIds.clear()
+    }
+  }
+
+  assembledPayload(): Record<string, string> {
+    let obj: Record<string, string> = {}
+    for (let r of this.#rows) {
+      if (r.key.trim()) {
+        obj[r.key] = r.value
+      }
+    }
+    return obj
+  }
+
+  addRow = (): void => {
+    let row = newRow()
+    this.#rows = [...this.#rows, row]
+    this.#enteringRowIds.add(row.id)
+    void this.#handle.update()
+    // The insert event has fired by the next commit; drop the marker so a
+    // later render does not keep carrying the entrance mixin.
+    this.#handle.queueTask((signal?: AbortSignal) => {
+      if (this.#handle.signal.aborted || signal?.aborted) return
+      this.#enteringRowIds.delete(row.id)
+    })
+  }
+
+  /** Focus the replacement/neighbour after a removal; the exiting row is retained. */
+  #focusRow(id: number | null, focusKeyInput = false): void {
+    this.#handle.queueTask((signal?: AbortSignal) => {
+      if (this.#handle.signal.aborted || signal?.aborted) return
+      if (id !== null) {
+        let row = document.querySelector<HTMLElement>(`[data-webhook-row="${id}"]`)
+        let target = focusKeyInput
+          ? row?.querySelector<HTMLInputElement>('input[type="text"]')
+          : row?.querySelector<HTMLButtonElement>('button[type="button"]')
+        if (target) {
+          target.focus()
+          return
+        }
+      }
+      document.querySelector<HTMLButtonElement>('[data-webhook-add-row]')?.focus()
+    })
+  }
+
+  removeRow = (id: number): void => {
+    let index = this.#rows.findIndex((row) => row.id === id)
+    if (index === -1) return
+    let nextFocusId = this.#rows[index + 1]?.id ?? this.#rows[index - 1]?.id ?? null
+    this.#rows = this.#rows.filter((r) => r.id !== id)
+    let replacement: Row | null = null
+    if (this.#rows.length === 0) {
+      let next = newRow()
+      replacement = next
+      this.#rows = [next]
+      this.#enteringRowIds.add(next.id)
+      this.#handle.queueTask((signal?: AbortSignal) => {
+        if (this.#handle.signal.aborted || signal?.aborted) return
+        this.#enteringRowIds.delete(next.id)
+      })
+    }
+    void this.#handle.update()
+    this.#focusRow(nextFocusId ?? replacement?.id ?? null, replacement !== null)
+  }
+
+  updateKey = (id: number, key: string): void => {
+    this.#rows = this.#rows.map((r) => (r.id === id ? { ...r, key } : r))
+    void this.#handle.update()
+  }
+
+  updateValue = (id: number, value: string): void => {
+    this.#rows = this.#rows.map((r) => (r.id === id ? { ...r, value } : r))
+    void this.#handle.update()
+  }
+}
+
 export const WebhookComposer = clientEntry(
   import.meta.url + '#WebhookComposer',
   function WebhookComposer(handle: Handle<WebhookComposerProps>) {
-    let loadedEditId = handle.props.editId
-    let rows = initialRows(handle.props.initialPayload)
-    // Rows added by this entry (not server-rendered initial rows). The view
-    // applies animateEntrance only to these.
-    let enteringRowIds = new Set<number>()
-
-    function assembledPayload(): Record<string, string> {
-      let obj: Record<string, string> = {}
-      for (let r of rows) {
-        if (r.key.trim()) {
-          obj[r.key] = r.value
-        }
-      }
-      return obj
-    }
-
-    function addRow() {
-      let row = newRow()
-      rows = [...rows, row]
-      enteringRowIds.add(row.id)
-      void handle.update()
-      // The insert event has fired by the next commit; drop the marker so a
-      // later render does not keep carrying the entrance mixin.
-      handle.queueTask((signal?: AbortSignal) => {
-        if (handle.signal.aborted || signal?.aborted) return
-        enteringRowIds.delete(row.id)
-      })
-    }
-
-    /** Focus the replacement/neighbour after a removal; the exiting row is retained. */
-    function focusRow(id: number | null, focusKeyInput = false) {
-      handle.queueTask((signal?: AbortSignal) => {
-        if (handle.signal.aborted || signal?.aborted) return
-        if (id !== null) {
-          let row = document.querySelector<HTMLElement>(`[data-webhook-row="${id}"]`)
-          let target = focusKeyInput
-            ? row?.querySelector<HTMLInputElement>('input[type="text"]')
-            : row?.querySelector<HTMLButtonElement>('button[type="button"]')
-          if (target) {
-            target.focus()
-            return
-          }
-        }
-        document.querySelector<HTMLButtonElement>('[data-webhook-add-row]')?.focus()
-      })
-    }
-
-    function removeRow(id: number) {
-      let index = rows.findIndex((row) => row.id === id)
-      if (index === -1) return
-      let nextFocusId = rows[index + 1]?.id ?? rows[index - 1]?.id ?? null
-      rows = rows.filter((r) => r.id !== id)
-      let replacement: Row | null = null
-      if (rows.length === 0) {
-        let next = newRow()
-        replacement = next
-        rows = [next]
-        enteringRowIds.add(next.id)
-        handle.queueTask((signal?: AbortSignal) => {
-          if (handle.signal.aborted || signal?.aborted) return
-          enteringRowIds.delete(next.id)
-        })
-      }
-      void handle.update()
-      focusRow(nextFocusId ?? replacement?.id ?? null, replacement !== null)
-    }
-
-    function updateKey(id: number, key: string) {
-      rows = rows.map((r) => (r.id === id ? { ...r, key } : r))
-      void handle.update()
-    }
-
-    function updateValue(id: number, value: string) {
-      rows = rows.map((r) => (r.id === id ? { ...r, value } : r))
-      void handle.update()
-    }
+    let controller = new WebhookComposerController(handle)
 
     return () => {
-      // A frame reload reconciles in place: this entry keeps its local rows
-      // while receiving the reloaded page's props (guide 05 §"Client
-      // navigation"). When the reused entry now edits a different row, adopt
-      // that row's payload instead of submitting the previous draft to it; a
-      // same-row reload keeps the in-progress draft.
       let props = handle.props
-      if (props.editId !== loadedEditId) {
-        loadedEditId = props.editId
-        rows = initialRows(props.initialPayload)
-        enteringRowIds.clear()
-      }
+      controller.syncProps()
       let isEdit = !!props.editId
 
-      let json = assembledPayload()
+      let json = controller.assembledPayload()
       let jsonStr = JSON.stringify(json, null, 2)
       let action = props.editId
         ? routes.admin.webhookRequests.update.href({ id: props.editId })
@@ -202,7 +244,7 @@ export const WebhookComposer = clientEntry(
       }
 
       return (
-        <div mix={pageStyle}>
+        <div mix={controller}>
           <form method="POST" action={action} mix={formStyle}>
             <input type="hidden" name="payload" value={jsonStr} />
             <input type="hidden" name="_csrf" value={props.csrfToken} />
@@ -231,12 +273,12 @@ export const WebhookComposer = clientEntry(
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row) => (
+                  {controller.rows.map((row) => (
                     <tr
                       key={row.id}
                       data-webhook-row={row.id}
                       mix={[
-                        ...(enteringRowIds.has(row.id)
+                        ...(controller.isEnteringRow(row.id)
                           ? [animateEntrance(entrance(rowEntranceConfig))]
                           : []),
                         rowExit,
@@ -250,7 +292,7 @@ export const WebhookComposer = clientEntry(
                           mix={[
                             inputStyle,
                             on('input', (e) =>
-                              updateKey(row.id, (e.target as HTMLInputElement).value),
+                              controller.updateKey(row.id, (e.target as HTMLInputElement).value),
                             ),
                           ]}
                         />
@@ -263,7 +305,7 @@ export const WebhookComposer = clientEntry(
                           mix={[
                             inputStyle,
                             on('input', (e) =>
-                              updateValue(row.id, (e.target as HTMLInputElement).value),
+                              controller.updateValue(row.id, (e.target as HTMLInputElement).value),
                             ),
                           ]}
                         />
@@ -271,7 +313,7 @@ export const WebhookComposer = clientEntry(
                       <td mix={tdAction}>
                         <button
                           type="button"
-                          mix={[removeBtnStyle, on('click', () => removeRow(row.id))]}
+                          mix={[removeBtnStyle, on('click', () => controller.removeRow(row.id))]}
                         >
                           ✕
                         </button>
@@ -282,7 +324,11 @@ export const WebhookComposer = clientEntry(
               </table>
             </div>
 
-            <button type="button" data-webhook-add-row="" mix={[addBtnStyle, on('click', addRow)]}>
+            <button
+              type="button"
+              data-webhook-add-row=""
+              mix={[addBtnStyle, on('click', controller.addRow)]}
+            >
               + Add Row
             </button>
 
