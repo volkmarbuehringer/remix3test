@@ -1005,5 +1005,7 @@ const confirmCheckboxCss = css({
   width: '24px',
   height: '24px',
   flexShrink: 0,
-  accentColor: theme.colors.action.danger.background,
+  // The checked fill is a non-text state indicator; action.danger.border is
+  // tuned to clear 3:1 on every neutral surface in both themes.
+  accentColor: theme.colors.action.danger.border,
 })

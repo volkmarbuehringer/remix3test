@@ -404,7 +404,7 @@ function customerQuestionCard(options: CustomerQuestionCardOptions): HTMLElement
     input.name = 'answer'
     input.type = 'text'
     input.placeholder = 'Antwort eingeben...'
-    input.style.cssText = `width:100%;padding:0.5rem;border:1px solid ${theme.colors.border.default};border-radius:6px;font-size:0.9rem;box-sizing:border-box`
+    input.style.cssText = `width:100%;padding:0.5rem;border:1px solid ${theme.colors.border.control};border-radius:6px;font-size:0.9rem;box-sizing:border-box`
     form.appendChild(input)
   }
 
@@ -471,7 +471,7 @@ function supportQuestionCard(options: SupportQuestionCardOptions): HTMLElement {
     input.placeholder = 'Antwort eingeben...'
     input.style.cssText =
       'width:100%;padding:6px 10px;border:1px solid ' +
-      theme.colors.border.default +
+      theme.colors.border.control +
       ';border-radius:4px;font-size:0.8125rem;box-sizing:border-box;background:' +
       theme.surface.lvl0 +
       ';color:' +

@@ -28,6 +28,17 @@ const darkBrand = {
   subtle: '#25294a',
 }
 
+// ── Control borders (WCAG 1.4.11 non-text contrast) ──
+//
+// These are intentionally stronger than the decorative border ramp: inputs,
+// selects, textareas and other border-only control boundaries must reach 3:1
+// against every neutral surface (and the secondary-control fill) in their mode.
+// Keep them out of `border.subtle`/`border.default` so cards, tables and
+// dividers do not get globally darkened.
+
+const lightControlBorder = '#73787c'
+const darkControlBorder = '#898e92'
+
 // ── Light mode ──
 
 const lightSurface = {
@@ -55,6 +66,7 @@ const lightColors = {
     subtle: '#e8ecf0',
     default: '#d0d4d8',
     strong: '#a0a4a8',
+    control: lightControlBorder,
   },
   focus: { ring: '#0369a1' },
   overlay: { scrim: 'rgba(0, 0, 0, 0.28)' },
@@ -201,6 +213,7 @@ const darkColors = {
     subtle: '#262a2e',
     default: '#3d4145',
     strong: '#5a5e62',
+    control: darkControlBorder,
   },
   focus: { ring: '#5bc0ff' },
   overlay: { scrim: 'rgba(0, 0, 0, 0.7)' },

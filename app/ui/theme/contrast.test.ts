@@ -109,6 +109,56 @@ describe('theme contrast', () => {
         )
       })
 
+      it('keeps control boundaries at WCAG 1.4.11 non-text contrast', () => {
+        for (let surface of SURFACES) {
+          assertContrast(
+            `${mode} colors.border.control on surface.${surface}`,
+            values.colors.border.control,
+            values.surface[surface],
+            NON_TEXT_AA,
+          )
+          // Error/outline control edges use the danger border token, so it
+          // must clear the same non-text threshold on every surface.
+          assertContrast(
+            `${mode} action.danger.border on surface.${surface}`,
+            values.colors.action.danger.border,
+            values.surface[surface],
+            NON_TEXT_AA,
+          )
+        }
+
+        // The same boundary must hold when a control sits on the secondary
+        // action fill (including its hover/active states).
+        for (let state of ACTION_STATES) {
+          assertContrast(
+            `${mode} colors.border.control on action.secondary.${state}`,
+            values.colors.border.control,
+            values.colors.action.secondary[state],
+            NON_TEXT_AA,
+          )
+        }
+      })
+
+      it('keeps checkbox accent fills at WCAG 1.4.11 non-text contrast', () => {
+        let accents = [
+          ['focus.ring', values.colors.focus.ring],
+          ['success.foreground', values.colors.success.foreground],
+          ['action.primary.background', values.colors.action.primary.background],
+          ['action.danger.border', values.colors.action.danger.border],
+        ] as const
+
+        for (let surface of SURFACES) {
+          for (let [label, color] of accents) {
+            assertContrast(
+              `${mode} ${label} checkbox accent on surface.${surface}`,
+              color,
+              values.surface[surface],
+              NON_TEXT_AA,
+            )
+          }
+        }
+      })
+
       it('keeps the brand accent readable and its solid fill accessible', () => {
         for (let surface of SURFACES) {
           assertContrast(

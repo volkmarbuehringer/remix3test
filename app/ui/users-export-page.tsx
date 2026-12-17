@@ -44,7 +44,7 @@ const labelStyle = css({
 const inputStyle = css({
   fontSize: theme.fontSize.sm,
   padding: '0.5rem 0.75rem',
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   background: theme.surface.lvl1,
   color: theme.colors.text.primary,

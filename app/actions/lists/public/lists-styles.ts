@@ -124,7 +124,7 @@ export const tagChipButtonStyle = css({
 export const editTextareaStyle = css({
   padding: `${theme.space.sm} ${theme.space.md}`,
   borderRadius: theme.radius.md,
-  border: `1px solid ${theme.colors.focus.ring}`,
+  border: `1px solid ${theme.colors.border.control}`,
   width: '100%',
   boxSizing: 'border-box',
   fontSize: theme.fontSize.lg,
@@ -134,6 +134,9 @@ export const editTextareaStyle = css({
   resize: 'vertical',
   backgroundColor: theme.surface.lvl0,
   color: theme.colors.text.primary,
+  '&:focus': {
+    borderColor: theme.colors.focus.ring,
+  },
 })
 
 export const metaEditorStyle = css({
@@ -146,7 +149,7 @@ export const metaEditorStyle = css({
 export const metaFieldStyle = css({
   padding: `${theme.space.xs} ${theme.space.sm}`,
   borderRadius: theme.radius.sm,
-  border: `1px solid ${theme.colors.border.strong}`,
+  border: `1px solid ${theme.colors.border.control}`,
   fontSize: theme.fontSize.xs,
   fontFamily: theme.fontFamily.sans,
   backgroundColor: theme.surface.lvl1,
@@ -378,7 +381,7 @@ export const iconToolbarBtnStyle = css({
   width: '26px',
   height: '26px',
   padding: 0,
-  border: `1px solid ${theme.colors.border.strong}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.sm,
   background: theme.surface.lvl1,
   color: theme.colors.text.secondary,
@@ -459,7 +462,7 @@ export const menuTriggerStyle = css({
   width: '26px',
   height: '26px',
   padding: 0,
-  border: `1px solid ${theme.colors.border.strong}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.sm,
   background: theme.surface.lvl1,
   color: theme.colors.text.secondary,
@@ -640,7 +643,7 @@ export const targetPickerCloseStyle = css({
   width: '44px',
   height: '44px',
   padding: 0,
-  border: '1px solid ' + theme.colors.border.default,
+  border: '1px solid ' + theme.colors.border.control,
   borderRadius: theme.radius.md,
   background: theme.surface.lvl1,
   color: theme.colors.text.secondary,
@@ -669,7 +672,7 @@ export const targetPickerSearchStyle = css({
   minHeight: '44px',
   padding: '0 ' + theme.space.sm,
   borderRadius: theme.radius.md,
-  border: '1px solid ' + theme.colors.border.strong,
+  border: '1px solid ' + theme.colors.border.control,
   background: theme.surface.lvl0,
   color: theme.colors.text.primary,
   fontFamily: theme.fontFamily.sans,
@@ -692,7 +695,7 @@ export const targetPickerOptionStyle = css({
   width: '100%',
   minHeight: '44px',
   padding: theme.space.xs + ' ' + theme.space.sm,
-  border: '1px solid ' + theme.colors.border.default,
+  border: '1px solid ' + theme.colors.border.control,
   borderRadius: theme.radius.md,
   background: theme.surface.lvl1,
   color: theme.colors.text.primary,
@@ -738,7 +741,7 @@ export const targetPickerHintStyle = css({
 export const sortSelectStyle = css({
   padding: `${theme.space.xs} ${theme.space.sm}`,
   borderRadius: theme.radius.sm,
-  border: `1px solid ${theme.colors.border.strong}`,
+  border: `1px solid ${theme.colors.border.control}`,
   fontSize: theme.fontSize.xs,
   backgroundColor: theme.surface.lvl1,
   color: theme.colors.text.primary,
@@ -887,7 +890,7 @@ export const filterInputStyle = css({
   minWidth: 0,
   padding: `${theme.space.xs} ${theme.space.sm}`,
   borderRadius: theme.radius.sm,
-  border: `1px solid ${theme.colors.border.strong}`,
+  border: `1px solid ${theme.colors.border.control}`,
   fontSize: theme.fontSize.xs,
   outline: 'none',
   fontFamily: theme.fontFamily.sans,
@@ -944,7 +947,7 @@ export const descriptionTextareaStyle = css({
   width: '100%',
   padding: `${theme.space.xs} ${theme.space.sm}`,
   borderRadius: theme.radius.md,
-  border: `1px solid ${theme.colors.border.strong}`,
+  border: `1px solid ${theme.colors.border.control}`,
   fontSize: theme.fontSize.sm,
   outline: 'none',
   fontFamily: theme.fontFamily.sans,
@@ -1077,7 +1080,7 @@ export const itemMenuButtonStyle = css({
   height: '36px',
   padding: 0,
   flexShrink: 0,
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   background: theme.surface.lvl2,
   color: theme.colors.text.secondary,
@@ -1138,7 +1141,7 @@ export const iconActionStyle = css({
   width: '30px',
   height: '30px',
   padding: 0,
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRight: 'none',
   background: theme.surface.lvl2,
   color: theme.colors.text.secondary,
@@ -1161,7 +1164,7 @@ export const iconActionFirstStyle = css({
 
 // Last button in the group restores its right border + right radius.
 export const iconActionLastStyle = css({
-  borderRight: `1px solid ${theme.colors.border.default}`,
+  borderRight: `1px solid ${theme.colors.border.control}`,
   borderRadius: `0 ${theme.radius.md} ${theme.radius.md} 0`,
 })
 

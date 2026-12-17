@@ -159,7 +159,7 @@ const inlineFormStyle = css({
 const inlineTextareaStyle = css({
   flex: 1,
   padding: '0.6rem 0.75rem',
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   fontFamily: 'inherit',
   fontSize: '0.9375rem',
@@ -227,7 +227,7 @@ const stackedTextareaStyle = css({
   width: '100%',
   minHeight: '50px',
   padding: '0.75rem',
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   fontFamily: 'inherit',
   fontSize: '1rem',

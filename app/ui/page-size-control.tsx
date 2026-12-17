@@ -175,7 +175,7 @@ const labelCss = css({
 const pageSizeSelectCss = css({
   minHeight: '2.75rem',
   padding: `${theme.space.xs} ${theme.space.sm}`,
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   background: theme.surface.lvl0,
   color: theme.colors.text.primary,
@@ -198,7 +198,7 @@ const pageSizeCustomCss = css({
   width: '6.5rem',
   maxWidth: '100%',
   padding: `${theme.space.xs} ${theme.space.sm}`,
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   background: theme.surface.lvl0,
   color: theme.colors.text.primary,

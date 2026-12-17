@@ -17,7 +17,9 @@ not a screen-reader or full WCAG conformance audit.
 > **Fix pass (2026-12-17).** The P0 hero bug, the P1 text-token contrast
 > failures, the danger-text/danger-button cleanup and the password/error-page
 > contrast issues were fixed after this audit. The brand/action consolidation
-> was completed in the [follow-up pass](#brandaction-fix-pass--2026-12-17-follow-up);
+> was completed in the [brand/action follow-up](#brandaction-fix-pass--2026-12-17-follow-up),
+> and the control-border contrast decision was completed in the
+> [control-border follow-up](#control-border-fix-pass--2026-12-17-follow-up);
 > the P2/P3 items remain open. See the [fix pass](#fix-pass--2026-12-17) below
 > and [DESIGN.md](../DESIGN.md) for the contributor guide.
 
@@ -515,6 +517,64 @@ primary role.
 files / 147 suites / 1,414 tests (1,414 pass, 0 fail); e2e 69 files / 73 suites /
 364 tests (364 pass, 0 fail).
 
-**Remaining open:** strict control-border contrast, typography/locale/page-title
-drift, breakpoint/motion tokens, the literal-colour conformance guard and the
-theme-toggle state affordance.
+**Remaining open at the end of this pass:** strict control-border contrast,
+typography/locale/page-title drift, breakpoint/motion tokens, the
+literal-colour conformance guard and the theme-toggle state affordance.
+
+## Control-border fix pass — 2026-12-17 (follow-up)
+
+**Decision: add a dedicated semantic `colors.border.control` token instead of
+darkening the decorative border ramp.** `border.subtle`/`border.default` remain
+intentionally light for cards, panels, tables and dividers, while control
+boundaries that are required to identify an input or other interactive edge
+now reach WCAG 1.4.11 non-text contrast (≥ 3:1).
+
+- **Token values.** [app/ui/theme/contract.ts](../app/ui/theme/contract.ts) adds
+  `colors.border.control` (`--rmx-color-border-control`), and
+  [app/theme.tsx](../app/theme.tsx) supplies `#73787c` light / `#898e92` dark.
+  The light value measures 3.43–4.29:1 and the dark value 3.47–4.84:1 against
+  all five neutral surfaces (`lvl0`–`lvl4`), so controls remain compliant on
+  page, panel and raised fills. The shared token is also independent of the
+  brand/action indigo palette.
+- **Migrated boundaries.** [app/ui/mixins/input.ts](../app/ui/mixins/input.ts)
+  now draws the shared input/select/textarea border with
+  `colors.border.control`; [app/ui/mixins/admin-table.ts](../app/ui/mixins/admin-table.ts)
+  migrates the filter input, filter/select controls, select mixin, joined row
+  action group, icon segments and floating kebab trigger. Custom form controls
+  and critical edges were brought onto the same token: the lists editor and
+  toolbar controls (including icon-only toolbar, menu, picker, close and
+  action-group buttons), appointment sidebar selects and nav arrows, page-size
+  select/custom-size input, sidebar filter input and selects, users export
+  inputs, dashboard search, offer-config time selects, webhook composer inputs,
+  upload drop zone, agent-chat textareas/free-text inputs, and the appointment
+  time-choice chips and resource cards. Text-labelled segmented button groups
+  and the shared Button keep their action-token borders.
+- **Buttons decision.** Text-labelled buttons keep their `action.*` fills and
+  borders (and ghost buttons stay borderless): their visible label is the
+  identifying affordance and already meets AA text contrast, so applying the
+  neutral control border globally would flatten the action hierarchy without a
+  1.4.11 benefit. Icon-only controls and joined icon action groups do use
+  `colors.border.control` because no text label supplies the boundary. The
+  shared Button and the indigo brand/action tokens are unchanged.
+- **Checkboxes decision.** Native checkboxes and radios keep user-agent
+  appearance, which is covered by the WCAG 1.4.11 user-agent exception and
+  follows `color-scheme` in both themes. Where checked accents are authored
+  they use `focus.ring`, `success.foreground`, `action.primary.background` or
+  `action.danger.border`; the account-deletion confirmation checkbox moved from
+  the too-dark-on-dark `action.danger.background` to `action.danger.border` so
+  every checked fill clears 3:1 against the neutral surfaces. No
+  `appearance: none` rewrite was added just to recolour unchecked borders.
+- **Guards.** [app/ui/theme/contrast.test.ts](../app/ui/theme/contrast.test.ts)
+  now asserts `colors.border.control` at ≥ 3:1 on every neutral surface and
+  secondary-action fill state in both themes, plus the `action.danger.border`
+  error/outline edge that input errors use and the checkbox accent fills.
+
+**Verification:** typecheck, lint, format and knip clean; the contrast test
+passes in light and dark. Full suites recorded after the pass: server 241 files
+/ 416 suites / 2,654 tests (2,652 pass, 1 skipped, 1 todo, 0 fail); browser 92
+files / 147 suites / 1,414 tests (1,414 pass, 0 fail); e2e 69 files / 73 suites /
+364 tests (364 pass, 0 fail).
+
+**Remaining open:** typography/locale/page-title drift, breakpoint/motion
+tokens, the literal-colour conformance guard and the theme-toggle state
+affordance.

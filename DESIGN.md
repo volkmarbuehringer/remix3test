@@ -67,11 +67,20 @@ decisions.
 | Subtle border         | `colors.border.subtle`  | `#e8ecf0` | `#262a2e` |
 | Default border        | `colors.border.default` | `#d0d4d8` | `#3d4145` |
 | Strong border         | `colors.border.strong`  | `#a0a4a8` | `#5a5e62` |
+| Control border        | `colors.border.control` | `#73787c` | `#898e92` |
 
 The muted and link values were retuned in the 2026-12-17 fix pass so every
 text token reaches WCAG AA (4.5:1) on every neutral surface level; the focus
 ring reaches 3:1. [app/ui/theme/contrast.test.ts](app/ui/theme/contrast.test.ts)
 guards those pairs.
+
+`colors.border.control` is the separate WCAG 1.4.11 boundary token for
+controls: it reaches at least 3:1 against every neutral surface level in both
+modes (`#73787c` measures 3.43–4.29:1 in light; `#898e92` measures 3.47–4.84:1
+in dark). Use it for input/select/textarea boundaries, icon-only controls and
+joined action-group edges, drop zones and selectable control cards. Keep
+`border.subtle`/`border.default` for decorative surfaces (cards, panels, tables
+and dividers) so those do not darken globally.
 
 **Colour roles are not interchangeable.** `surface.dangerText` is for red text on
 a neutral or tinted surface; `colors.action.danger.background` is a fill;
@@ -217,6 +226,12 @@ There is no breakpoint token module yet; new work should prefer 480/640/768/
 - The shared Button and custom action controls read the same `action.*` tokens,
   so `primary` has one visual role across native buttons, `buttonLink`s and
   bespoke controls.
+- Text-labelled buttons keep their action-token fills and borders and rely on
+  the visible label (which already meets AA text contrast) to identify the
+  control. Do not add the neutral control border to primary/danger fills,
+  segmented button groups or ghost buttons. Icon-only buttons and joined
+  action groups do use `colors.border.control`, because their boundary is the
+  only shape affordance.
 - Use the action tokens for filled controls. Do not invent a new red/green
   button colour; use `danger`, `success`/`warning` surfaces, or a status badge.
 
@@ -224,7 +239,16 @@ There is no breakpoint token module yet; new work should prefer 480/640/768/
 
 - Use the shared input mixin ([app/ui/mixins/input.ts](app/ui/mixins/input.ts)):
   `input.base`, `input.focus`, `input.error`. It uses `body` text sizing, the
-  default border, the focus ring and the muted placeholder token.
+  `colors.border.control` boundary, the focus ring and the muted placeholder
+  token. Custom inputs, selects, textareas and clickable drop zones must use
+  the same control-border token.
+- Native checkboxes and radios keep their user-agent appearance (the WCAG
+  1.4.11 user-agent exception), with `color-scheme` following the theme.
+  Where a checked accent is set, it uses `focus.ring`, `success.foreground`,
+  `action.primary.background` or `action.danger.border`; all of those clear 3:1
+  against every neutral surface. Do not add `appearance: none` merely to
+  recolour an unchecked border; the shared `control` token is for author-drawn
+  boundaries.
 - Field errors use `surface.dangerText`; error borders use
   `action.danger.border`. The error banner is a solid danger fill with
   `action.danger.foreground`.
@@ -339,12 +363,11 @@ pointer/coarse input use a 44px target where the interaction requires it.
 
 ## Open decisions
 
-These are tracked in the audit and are intentionally not hidden by this guide:
+The 2026-12-17 controls pass resolved **control-border contrast** by adding
+`colors.border.control` and migrating form boundaries and critical control
+edges to it; see the audit for the button and native-checkbox decisions. The
+following items remain open and are tracked in the audit:
 
-- **Control-border contrast.** `border.default`/`border.subtle` are
-  intentionally light (≈1.0–1.4:1 on light surfaces); strict WCAG 1.4.11
-  compliance for form boundaries needs a stronger control-border token and/or
-  a deliberate documented tradeoff.
 - **Typography and locale.** 108 raw `fontSize` declarations, the un-tokenized
   Inter product/marketing split, inconsistent page-title/breadcrumb patterns,
   and English auth copy under `lang="de"` need a content/type pass.
@@ -362,7 +385,9 @@ the text-token contrast failures, the danger-text/button cleanup, and the
 contrast of the password checklist and fallback error pages. The follow-up
 brand/action pass selected indigo as the single brand and primary-action accent,
 added `colors.brand`, removed the legacy red and duplicate local indigo
-palettes, and moved the shared Button onto the theme's `action.*` tokens.
+palettes, and moved the shared Button onto the theme's `action.*` tokens. The
+controls pass added `colors.border.control` for WCAG 1.4.11 boundaries without
+darkening decorative borders.
 
 ## Where to look
 

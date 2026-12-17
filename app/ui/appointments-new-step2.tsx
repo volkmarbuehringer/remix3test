@@ -130,7 +130,7 @@ const timeChip = css({
   alignItems: 'center',
   justifyContent: 'center',
   padding: `${theme.space.xs} ${theme.space.sm}`,
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   background: theme.surface.lvl0,
   color: theme.colors.text.primary,

@@ -148,7 +148,7 @@ const searchInputStyle = css({
   flex: 1,
   padding: '0.5rem 0.75rem',
   fontSize: '0.875rem',
-  border: '1px solid ' + theme.colors.border.default,
+  border: '1px solid ' + theme.colors.border.control,
   borderRadius: theme.radius.md,
   background: theme.surface.lvl1,
   color: theme.colors.text.primary,

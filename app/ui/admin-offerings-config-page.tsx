@@ -68,7 +68,7 @@ const timeSelectStyle = css({
   width: '90px',
   padding: `${theme.space.xs} ${theme.space.sm}`,
   fontSize: theme.fontSize.sm,
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   background: theme.surface.lvl0,
   color: theme.colors.text.primary,

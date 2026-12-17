@@ -38,7 +38,7 @@ type ThemeVariableNames = {
   readonly shadow: ThemeVariableGroup<'xs' | 'sm' | 'md' | 'lg' | 'xl'>
   readonly colors: {
     readonly text: ThemeVariableGroup<'primary' | 'secondary' | 'muted' | 'link'>
-    readonly border: ThemeVariableGroup<'subtle' | 'default' | 'strong'>
+    readonly border: ThemeVariableGroup<'subtle' | 'default' | 'strong' | 'control'>
     readonly focus: ThemeVariableGroup<'ring'>
     readonly overlay: ThemeVariableGroup<'scrim'>
     readonly brand: ThemeBrandVariableGroup
@@ -143,6 +143,7 @@ const themeVariableNamesSource: ThemeVariableNames = {
       subtle: '--rmx-color-border-subtle',
       default: '--rmx-color-border-default',
       strong: '--rmx-color-border-strong',
+      control: '--rmx-color-border-control',
     },
     focus: {
       ring: '--rmx-color-focus-ring',

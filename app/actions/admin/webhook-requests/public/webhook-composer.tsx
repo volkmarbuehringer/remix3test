@@ -423,7 +423,7 @@ const tdAction = css({
 const inputStyle = css({
   width: '100%',
   padding: `${theme.space.sm} ${theme.space.md}`,
-  border: `1px solid ${theme.colors.border.strong}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   fontSize: theme.fontSize.md,
   outline: 'none',

@@ -14,7 +14,7 @@ export const sidebarFilterInputStyle = css({
   minWidth: 0,
   padding: `${theme.space.xs} ${theme.space.sm}`,
   borderRadius: theme.radius.sm,
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   fontSize: theme.fontSize.xs,
   outline: 'none',
   fontFamily: theme.fontFamily.sans,

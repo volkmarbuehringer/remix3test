@@ -90,7 +90,7 @@ const cardLink = css({
   background: theme.surface.lvl1,
   borderWidth: '1px',
   borderStyle: 'solid',
-  borderColor: theme.colors.border.default,
+  borderColor: theme.colors.border.control,
   borderRadius: theme.radius.lg,
   color: theme.colors.text.primary,
   textDecoration: 'none',

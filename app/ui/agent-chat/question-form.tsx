@@ -37,7 +37,7 @@ const optionDescriptionStyle = css({ opacity: 0.6, fontSize: '0.85em' })
 const freeTextStyle = css({
   width: '100%',
   padding: '0.5rem',
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: '6px',
   fontSize: '0.9rem',
   boxSizing: 'border-box',

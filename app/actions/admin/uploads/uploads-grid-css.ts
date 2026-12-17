@@ -719,7 +719,7 @@ export const dropzoneCss = css({
   gap: theme.space.sm,
   position: 'relative',
   padding: `${theme.space.xs} ${theme.space.md}`,
-  border: `1px dashed ${theme.colors.border.default}`,
+  border: `1px dashed ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   background: theme.surface.lvl1,
   color: theme.colors.text.muted,

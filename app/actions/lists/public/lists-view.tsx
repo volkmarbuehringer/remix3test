@@ -969,7 +969,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
               css({
                 padding: `${theme.space.xs} ${theme.space.sm}`,
                 borderRadius: theme.radius.md,
-                border: `1px solid ${theme.colors.border.strong}`,
+                border: `1px solid ${theme.colors.border.control}`,
                 // `1 1 220px` keeps the field on the same line as the button
                 // wherever there is room and wraps it to a full row on a
                 // phone. With `flex: 1` the field shrank to 129px at 390px

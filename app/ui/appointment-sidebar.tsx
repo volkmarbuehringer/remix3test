@@ -185,7 +185,7 @@ const pickerRowStyle = css({
 
 const selectStyle = css({
   backgroundColor: theme.surface.lvl1,
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   color: theme.colors.text.primary,
   flex: 1,
@@ -202,7 +202,7 @@ const selectStyle = css({
 
 const selectResourceStyle = css({
   backgroundColor: theme.surface.lvl1,
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   color: theme.colors.text.primary,
   font: 'inherit',
@@ -220,7 +220,7 @@ const selectResourceStyle = css({
 
 const selectYearStyle = css({
   backgroundColor: theme.surface.lvl1,
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   color: theme.colors.text.primary,
   flex: 0.18,
@@ -258,7 +258,7 @@ const dateRangeRowStyle = css({
 
 const navArrowStyle = css({
   alignItems: 'center',
-  border: `1px solid ${theme.colors.border.default}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   color: theme.colors.text.secondary,
   display: 'inline-flex',

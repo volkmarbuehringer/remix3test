@@ -5,7 +5,7 @@ export const input = {
   base: css({
     width: '100%',
     padding: `${theme.space.xs} ${theme.space.sm}`,
-    border: `1px solid ${theme.colors.border.default}`,
+    border: `1px solid ${theme.colors.border.control}`,
     borderRadius: theme.radius.md,
     fontSize: theme.fontSize.sm,
     color: theme.colors.text.primary,
