@@ -25,7 +25,7 @@ Extract in this order, keeping the tree green after each step:
 1. **Styles → `*-styles.ts`.** Module-level `export const xStyle = css({…})` (plus style-only functions like badge helpers). `css()` is pure, so this is behavior-neutral and pure line reduction.
 2. **Pure state → `*-state.ts`.** Types plus operations returning new arrays — `sortItems`, `toggleDoneAt`, `clearDoneItems`, `removeItemsByIds`, `editItemFields`, `itemsFingerprint`, `filterItems` — with a unit test. Closure methods collapse to one-liners (`items = toggleDoneAt(items, index, Date.now())`).
 3. **Network → `*-api.ts`.** One function per endpoint returning a discriminated outcome (`{ status: 'ok' | 'conflict' | 'not_found' | 'bad_request' | 'error'; network: boolean }`). Carry a `network` flag so the exact user-facing error strings (`… (Netzwerkfehler)`) survive; the closure only maps outcomes to state.
-4. **Cohesive DOM subsystem → `*-drag.ts`.** A `createX(ctx)` factory that owns its transient state and listeners and reaches app state through a small context of getters + effect callbacks (`commitReorder`, `setLoadError`, `showConflict`, `reloadFrame`, `update`) + `signal`. Guard `if (typeof document !== 'undefined')` before listeners — the factory body runs during SSR too.
+4. **Cohesive DOM subsystem → `*-drag.ts`.** A stateful `Mixable` controller (`ListsDragController`, adopted after #12567) that owns transient state and listeners and reaches app state through a small context of getters + effect callbacks (`commitReorder`, `setLoadError`, `showConflict`, `reloadFrame`, `update`) + `signal`. Its `[toMixin]()` returns the browser-only host wiring (`app/actions/lists/public/lists-drag-mixin.ts`); keep browser-only setup in a `ref` callback or `handle.queueTask`, or guard a constructor that registers listeners with `typeof document !== 'undefined'` (the body still runs during SSR).
 5. **Render → `*-view.tsx`.** `export function renderX(view: XView)` plus the `XView` type. The closure keeps one `buildView()`, and ends with `return () => renderX(buildView())`.
 
 ### The view-model rule (the part that bites)
@@ -52,7 +52,7 @@ Stage it; run `tsc --noEmit` + lint + the existing unit suites + the browser e2e
 - `remix3-client-entries` — the clientEntry runtime/DOM behaviors this code hosts
 - `remix-controllers` (`references/remix-controllers/controllers-and-context.md`) — the server-controller analogue (extract UI to `pages.tsx`)
 - `typescript-gotchas` (`dev-gotchas/references/typescript-gotchas/runtime-and-boundaries.md`) — the many-call-site collapse refactor
-- `remix3-css-and-layout` — `css()` mixin constraints (never emits parent→child reveal selectors)
+- `remix3-css-and-layout` — `css()` shared-layer cascade, parent→child selectors, and element resets
 
 ## Deduplicating Similar clientEntries with a Shared Factory
 
@@ -60,10 +60,11 @@ Stage it; run `tsc --noEmit` + lint + the existing unit suites + the browser e2e
 **Extracted:** 2026-10-08  
 **Revalidated:** 2026-11-11 against preview release `v0.20261113.33720-main-5af14d52` / source `5af14d52` (`@remix-run/component` 1.2.0; `clientEntry()` tagging and `resolveDefaultClientEntry`).  
 **Context:** Seven admin/client grid row context menus were 116–163 near-identical
-
 lines each. Extracting the shared machinery into one factory
 (`app/ui/row-context-menu.tsx`) collapsed them to 45–66-line configs — 7×~150
 lines to 7 configs + a 207-line factory — with entry IDs and all tests unchanged.
+The factory now constructs one shared `RowContextMenuController` (a
+`Mixable<HTMLElement>`, 2026-12-17) instead of holding per-entry closure state.
 
 ### Problem
 
@@ -88,18 +89,28 @@ Build the shared **component factory**, but keep `clientEntry(...)` at each call
 
 ```tsx
 // app/ui/row-context-menu.tsx — shared, under an allowFiles path
+const hiddenTrigger = css({ position: 'fixed', width: 0, height: 0, opacity: 0, pointerEvents: 'none' })
+
+class RowContextMenuController implements Mixable<HTMLElement> {
+  #target: RowMenuTarget | null = null
+  constructor(handle: Handle, options: RowContextMenuOptions) { /* … */ }
+  [toMixin](): MixInput<HTMLElement> {
+    return [menu.contextTrigger(), ref<HTMLElement>(this.#bindHost), hiddenTrigger]
+  }
+  select(name: string): void { /* dispatch options.onSelect(name, target, handle) */ }
+  readonly #bindHost = (el: HTMLElement, signal: AbortSignal): void => {
+    /* delegated contextmenu listener + position; signal owns cleanup */
+  }
+}
+
 export function createRowContextMenu(options: RowContextMenuOptions) {
   return function RowContextMenu(handle: Handle) {
-    let target: RowMenuTarget | null = null
+    let controller = new RowContextMenuController(handle, options)
     return () => (
       <menu.Context label={options.label}>
-        <div mix={[menu.contextTrigger(), ref((el) => { /* delegate, position, dispatch */ })]} />
-        <MenuList mix={onMenuSelect((event) => {
-          let captured = target
-          if (!captured || !captured.rowId) return
-          options.onSelect(event.item.name, captured, handle)
-        })}>
-          {options.items(target)}
+        <div mix={controller} />
+        <MenuList mix={onMenuSelect((event) => controller.select(event.item.name))}>
+          {options.items(controller.target)}
         </MenuList>
       </menu.Context>
     )
@@ -122,8 +133,8 @@ function may be anonymous — the explicit `#ExportName` is what resolves.
 **Factory prerequisites**
 - The shared module must be browser-importable: it must match `remix.json`
   `assets.allowFiles` (`app/ui/**`, `app/utils/**`, or a route `public/**` here).
-- Pass options; never read caller state. Keep the per-row capture in the factory
-  closure, exposed to `items`/`onSelect` as a typed target.
+- Pass options; never read caller state. Keep the per-row capture in the
+  controller (`#target`), exposed to `items`/`onSelect` as a typed target.
 
 **Behavior-preservation details that bit during the collapse**
 - Keep the exact select guard: `if (!captured || !captured.rowId) return`.

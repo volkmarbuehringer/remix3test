@@ -508,7 +508,7 @@ table height instead of the 918px page scroller.
 #### Related
 
 - `references/remix3-css-and-layout/css-overrides-and-resets.md` — why the card/`min-width` overrides need
-  `!important`, and the parent→child layer contest
+  `!important`, and the shared `rmx` parent→child cascade
 - `references/remix3-css-and-layout/layout-and-responsive.md` — the `dataGrid*` fill chain and
   `flex: 1 1 auto`
 - `remix3 § Data > Data-Table Grids & Writes` — the data layer behind these grids

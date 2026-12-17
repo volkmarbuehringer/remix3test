@@ -55,7 +55,7 @@ Two follow-on details:
 borderLeft: isFirst ? undefined : '0 !important',
 borderRight: isLast ? undefined : `1px solid ${theme.colors.border.default} !important`,
 ```
-`!important` beats the mixin's non-important `border` shorthand deterministically, whatever the selector specificity or insertion order. The same escape hatch is still appropriate for contested properties in a **parent's** nested rule (`app/actions/lists/public/lists-view.tsx`, `app/ui/mixins/admin-table.ts` `floatingRowReveal`/`mobileCards`, `app/ui/admin-lists-page.tsx` `listsCardsStyle`, `app/ui/mixins/verwaltung-grid.ts` `verwaltungGridDensity`). Do not use it for properties the child leaves unset — it is noise and hides which rule is load-bearing.
+`!important` beats the mixin's non-important `border` shorthand deterministically, whatever the selector specificity or insertion order. The same escape hatch is still appropriate for contested properties in a **parent's** nested rule (`app/ui/mixins/admin-table.ts` `mobileCards`, `app/ui/admin-lists-page.tsx` `listsCardsStyle`, `app/ui/mixins/verwaltung-grid.ts` `verwaltungGridDensity`) and for same-specificity base overrides (`app/ui/mixins/segmented.ts`, `actionSegLabeled`, the floating-action column/header/cell widths). `floatingRowReveal` and the `/lists` row reveals (`app/actions/lists/public/lists-view.tsx`) rely on the nested selector's specificity without a boost. Do not use `!important` for properties the child leaves unset — it is noise and hides which rule is load-bearing.
 
 2. **Re-render the markup with app classes** instead of restyling the vendor component — the pattern the app chose for breadcrumbs (`app/ui/breadcrumbs.tsx` explains why: the vendor component hardcodes `light-dark(...)` values that ignore `data-theme`, and its layers make overrides unreliable).
 
@@ -90,7 +90,7 @@ Then confirm with `getComputedStyle` — a declaration that lost the cascade con
 
 ## Related
 
-- `remix3-css-and-layout` → `references/remix3-css-and-layout/layout-and-responsive.md` — the same runtime silently dropping nested selectors wholesale.
+- `remix3-css-and-layout` → `references/remix3-css-and-layout/layout-and-responsive.md` — shared `rmx` cascade, parent→child rules, and remaining `!important` escapes.
 - `remix3-theme-conformance` — token usage rules that apply to whichever fix you pick.
 
 ---

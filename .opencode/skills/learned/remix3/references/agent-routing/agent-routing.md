@@ -369,8 +369,8 @@ intentionally not reworked — the fix needs a server-issued token mechanism.
 
 **Source:** session 2026-10-16 (interactivity item #3 research; implemented the
 same day). Mechanism re-checked 2026-12-12 at preview release
-`v0.0.20261216-main-a088fee0` / source `a088fee0` (remix 3.4.0,
-`@remix-run/component` 1.4.0; `src/runtime/frame.ts:2769` guards `onFormData`
+`v0.0.20261216-main-a088fee0` / source `a088fee0` (remix 3.5.0,
+`@remix-run/component` 1.5.0; `src/runtime/frame.ts:2769` guards `onFormData`
 with `event.currentTarget !== null || event.defaultPrevented` since #12391, and
 `src/runtime/run.ts:1150` still reads `data-rmx-target`).
 
