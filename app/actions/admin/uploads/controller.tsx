@@ -496,7 +496,7 @@ export default createController(routes.admin.uploads, {
       if (uploadedIds.length === 0) {
         // Nothing was stored: this is a validation failure, so re-render the
         // grid with the rejection and the 400 status the other admin form
-        // editors use (guide 09 §"Return validation failures with the form").
+        // editors use (guide 11 §"Return validation failures with the form").
         return renderUploadsPage(
           context,
           {
@@ -511,7 +511,7 @@ export default createController(routes.admin.uploads, {
         )
       }
 
-      // PRG (guide 11 §"Validate uploads"): a stored upload answers with a
+      // PRG (guide 13 §"Validate uploads"): a stored upload answers with a
       // redirect, so a refresh cannot re-submit the multipart body and store the
       // files twice. The new ids travel in the URL so the GET keeps the row
       // highlight and the success banner. A partially rejected batch keeps its

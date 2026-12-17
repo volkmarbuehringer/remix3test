@@ -109,7 +109,7 @@ export const MessageCompose = clientEntry(
     let submitting = false
 
     // Schedule browser-only setup after the client commit (guide 05
-    // §"DOM references, global events, and cleanup"): setup also runs during
+    // §"DOM work with ref and queueTask"): setup also runs during
     // SSR, and the queued task is a no-op there.
     handle.queueTask(() => {
       if (handle.signal.aborted) return
@@ -174,7 +174,7 @@ export const MessageCompose = clientEntry(
                     if (event.isComposing || event.keyCode === 229) return
                     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return
                     event.preventDefault()
-                    // The shared pending button stays enabled (guide 09), so a
+                    // The shared pending button stays enabled (guide 11), so a
                     // second shortcut would still submit and race the first
                     // POST (duplicate message or a rate-limit error). The form
                     // submit listener below sets the guard synchronously.

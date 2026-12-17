@@ -316,7 +316,7 @@ describe('Admin UploadNew controller (filesystem bytes + DB metadata)', () => {
       body: formData,
     })
 
-    // A stored upload must answer with a PRG redirect (guide 11 §"Validate
+    // A stored upload must answer with a PRG redirect (guide 13 §"Validate
     // uploads"), so a refresh cannot re-submit the multipart body.
     assert.equal(response.status, 303, 'a stored upload must redirect')
     let location = response.headers.get('Location') ?? ''

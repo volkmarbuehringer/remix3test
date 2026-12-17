@@ -18,7 +18,7 @@ For admin grid state and the 400 grid-error path, see `forms-and-validation.md`.
 
 ## Pattern: direct re-render
 
-Use the guide's `parseSafe` re-render pattern (`node_modules/remix/guides/09-forms-and-mutations.md` §"Return validation failures with the form"): resolve the target row first, then parse, and on failure re-render with the raw submitted values plus per-field issues and `{ status: 400 }`. The deltas below are what the guide cannot know.
+Use the guide's `parseSafe` re-render pattern (`node_modules/remix/guides/11-forms-and-mutations.md` §"Return validation failures with the form"): resolve the target row first, then parse, and on failure re-render with the raw submitted values plus per-field issues and `{ status: 400 }`. The deltas below are what the guide cannot know.
 
 **Value priority:** on failure, `formValues` (raw submitted strings) > row data (DB) > defaults. Read them in the render function, not the factory closure — a clientEntry keeps setup state across frame reloads (see `remix3 § UI > Frames`).
 
@@ -336,7 +336,7 @@ kind and failed-submission restoration matter.
 
 ### Shared browser/server forms with `form.Context` (experimental)
 
-**Adopted 2026-12-16** in the Client Lab edit panel (`app/actions/client/public/client-form-schema.ts`, `client-edit-form.tsx`; pin `a088fee0`). Use this when one schema must drive both browser validation and server decoding; skip it when explicit `formValues` props already cover the need.
+**Adopted 2026-12-16** in the Client Lab edit panel (`app/actions/client/public/client-form-schema.ts`, `client-edit-form.tsx`; pin `9514c0df`). Use this when one schema must drive both browser validation and server decoding; skip it when explicit `formValues` props already cover the need.
 
 - **Keep the canonical `fd.object(...)` schema in `public/`** so server code and the browser `clientEntry` import one object. Paths that still use `formValues` can call `s.parseSafe(schema, formData, { errorMap })`; the `form.Context` path passes the failed `fd.parseSafe(...)` result directly as `submission`.
 - **Browser localization needs descriptor-level `errorMap`.** `form.control()` validates via `validateField(scalar, raw, [field])` (`@remix-run/ui/src/form-context.ts:324`) without server parse options. Set `{ errorMap: clientErrorMap }` on each `fd.text(...)` descriptor; `fd.parseSafe(..., { errorMap })` alone localizes server errors but leaves browser messages in vendor English.
@@ -369,7 +369,7 @@ In a multi-step wizard, POST has no query params, so `context.url.searchParams` 
 
 ## Vendor fact (version-pinned)
 
-`@remix-run/data-schema` at preview release `v0.0.20261216-main-a088fee0` / source `a088fee0` (the current install):
+`@remix-run/data-schema` at preview release `v0.0.20261217-main-9514c0df` / source `9514c0df` (the current install):
 
 - `src/lib/schema.ts:666` — `export function defaulted<input, output>(...)`
 - `src/lib/schema.ts:671-678` — when the input is `undefined`, `defaulted` resolves the
@@ -543,7 +543,7 @@ function withPanelState(href: string, editingId: number | null | undefined, crea
 
 #### Admin Grid Error Path: `renderGridFormError` returns 400
 
-When an admin **grid** page routes its validation-error re-render through `renderGridFormError` (`app/ui/admin-grid-error.tsx`), the response is **status 400**, matching vendor guide 09 ("Return validation failures with the form"). The frame transport renders HTML 4xx bodies (`app/assets/frame-response.browser.tsx`, asserted in `app/assets/frame-response.test.browser.ts` — a 400 fragment is `render`, not an error card), so the inline errors and preserved values still swap into the frame.
+When an admin **grid** page routes its validation-error re-render through `renderGridFormError` (`app/ui/admin-grid-error.tsx`), the response is **status 400**, matching vendor guide 11 ("Return validation failures with the form"). The frame transport renders HTML 4xx bodies (`app/assets/frame-response.browser.tsx`, asserted in `app/assets/frame-response.test.browser.ts` — a 400 fragment is `render`, not an error card), so the inline errors and preserved values still swap into the frame.
 
 This is the `/admin/users` pattern. A grid action using this helper asserts 400. Reference calls: `app/actions/client/controller.tsx` (`renderClientsError`), `app/actions/admin/lists/controller.tsx` (`renderListsError`).
 

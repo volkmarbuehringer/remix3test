@@ -27,7 +27,7 @@ type LoginPageProps = {
   error?: string
   errors?: AuthFormErrors
   returnTo?: string | undefined
-  /** Submitted email, preserved on a failed sign-in (guide 09). */
+  /** Submitted email, preserved on a failed sign-in (guide 11). */
   values?: { email?: string | undefined } | undefined
 }
 
@@ -314,7 +314,7 @@ export function RegisterSentPage(_handle: Handle<{}>) {
 type ForgotPageProps = {
   error?: string
   errors?: AuthFormErrors
-  /** Submitted email, preserved on a failed reset request (guide 09). */
+  /** Submitted email, preserved on a failed reset request (guide 11). */
   values?: { email?: string | undefined } | undefined
 }
 

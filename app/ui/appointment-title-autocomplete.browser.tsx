@@ -64,7 +64,7 @@ export const AppointmentTitleAutocomplete = clientEntry(
       // new server defaultValue (e.g. a validation re-render preserving the
       // submitted title). Keep the autocomplete controlled and resync it from
       // the fresh props so an uncontrolled Context cannot restore its stale
-      // selection over the server-rendered input (guide 06 §"Name and reload
+      // selection over the server-rendered input (guide 07 §"Name and reload
       // frames").
       if (lastDefaultValue === undefined || defaultValue !== lastDefaultValue) {
         value = defaultValue

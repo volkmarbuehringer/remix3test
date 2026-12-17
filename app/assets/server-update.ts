@@ -10,7 +10,7 @@ type ServerUpdateHot = {
 }
 
 /**
- * Guide 11 §"Watching for changes": under `remix/node-hmr`, a server update
+ * Guide 09 §"Watching for changes": under `remix/node-hmr`, a server update
  * sends `server:update` to browser modules. Reload the top frame after the
  * runtime is ready so server-rendered HTML and controller/data changes reach
  * an already-open page; browser component HMR is handled separately by

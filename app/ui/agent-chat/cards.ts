@@ -65,7 +65,7 @@ function decisionButton(options: {
   btn.name = 'decision'
   btn.value = options.decision
   btn.className = options.className
-  // A real form control so a no-JS submit reaches the same route (guide 09).
+  // A real form control so a no-JS submit reaches the same route (guide 11).
   btn.setAttribute(
     'formaction',
     options.decision === 'decline' ? routes.chat.decline.href() : routes.chat.approve.href(),
@@ -382,7 +382,7 @@ function customerQuestionCard(options: CustomerQuestionCardOptions): HTMLElement
       let input = document.createElement('input')
       input.type = multi ? 'checkbox' : 'radio'
       input.className = 'q-option'
-      // A real named control so a no-JS submit carries the answer (guide 09).
+      // A real named control so a no-JS submit carries the answer (guide 11).
       input.name = 'answer'
       input.value = option.label
       if (!multi && index === 0) input.checked = true
@@ -489,7 +489,7 @@ function supportQuestionCard(options: SupportQuestionCardOptions): HTMLElement {
       let input = document.createElement('input')
       input.type = isMulti ? 'checkbox' : 'radio'
       input.className = 'q-option'
-      // A real named control so a no-JS submit carries the answer (guide 09).
+      // A real named control so a no-JS submit carries the answer (guide 11).
       input.name = 'answer'
       input.value = opt.label
       if (!isMulti && index === 0) input.checked = true

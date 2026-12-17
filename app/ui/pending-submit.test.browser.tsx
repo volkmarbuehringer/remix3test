@@ -111,7 +111,7 @@ describe('PendingSubmitButton', () => {
 
     dispatchSubmission(btn, pendingSubmission().promise)
 
-    // Guide 09 "Add pending feedback": the button stays enabled so the visitor
+    // Guide 11 "Add pending feedback": the button stays enabled so the visitor
     // can submit again; the next submission supersedes this one.
     assert.equal(btn.disabled, false, 'the submit button must stay enabled while pending')
     assert.equal(btn.textContent?.trim(), 'Speichern…', 'default pending label is children + …')
@@ -225,7 +225,7 @@ describe('PendingSubmitButton', () => {
     dispatchSubmission(btn, submission.promise)
     assert.equal(btn.textContent?.trim(), 'Senden…')
 
-    // Guide 09: cancellation resolves finished with an aborted signal and must
+    // Guide 11: cancellation resolves finished with an aborted signal and must
     // clear "Saving…" without entering a failure state.
     let aborted = new AbortController()
     aborted.abort()

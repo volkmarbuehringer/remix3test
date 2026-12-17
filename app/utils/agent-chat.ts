@@ -642,7 +642,7 @@ const NATIVE_FORM_TIMEOUT_MS = AGENT_TIMEOUT_MS + 5_000
 /**
  * Drains an SSE form response (a message turn or a gate decision) for a native
  * (no-JS) submission, then redirects back to the surface with a flash result
- * (the guide 09 form-mutation shape).
+ * (the guide 11 form-mutation shape).
  *
  * The engine always answers with text/event-stream, so it must be consumed for
  * the turn or decision to run to completion — or to the next suspension — even

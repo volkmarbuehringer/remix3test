@@ -6,7 +6,7 @@ import { prefersReducedMotion } from '../utils/motion.ts'
  * Fades the page out before the fatal error card replaces it.
  *
  * The shell's CSS reduced-motion guard cannot stop WAAPI (`element.animate`),
- * so check the media query before starting the fade (guide 07
+ * so check the media query before starting the fade (guide 08
  * §"Reduced-motion behavior"). Reduced-motion users get the card immediately.
  *
  * `body` is a test seam; the asset entry always fades the real `document.body`.

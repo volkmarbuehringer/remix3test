@@ -83,7 +83,7 @@ describe('Admin Appointments Controller', () => {
     it('renders no frame target on the standalone document', async () => {
       // Verwaltung is a top-level section (no mounted admin-content frame), so
       // naming a frame would force a document navigation per grid interaction
-      // (`06-streaming-ui-with-frames.md` §"Target a frame from a link").
+      // (`07-streaming-ui-with-frames.md` §"Target a frame from a link").
       let response = await router.fetch(ADMIN_APPT_URL, {
         headers: { Cookie: adminCookie },
       })

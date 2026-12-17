@@ -41,7 +41,7 @@ class ListNameEditController implements Mixable<HTMLElement> {
 
     // The ref callback's signal is the element lifetime: the mixin ignores a
     // returned cleanup function, so tie teardown to the signal it supplies
-    // (guide 05 § "DOM references, global events, and cleanup").
+    // (guide 05 § "DOM work with ref and queueTask").
     signal.addEventListener('abort', this.#cleanup, { once: true })
   }
 

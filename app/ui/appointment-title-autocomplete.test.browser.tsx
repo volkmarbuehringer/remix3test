@@ -96,7 +96,7 @@ describe('AppointmentTitleAutocomplete', () => {
     // A frame reload keeps the clientEntry instance alive and passes fresh
     // server props. An uncontrolled autocomplete.Context ignores the new
     // defaultValue and overwrites the fresh input with its stale value
-    // (guide 06 §"Name and reload frames").
+    // (guide 07 §"Name and reload frames").
     result.root.render(
       <form>
         <label for="title">Titel</label>

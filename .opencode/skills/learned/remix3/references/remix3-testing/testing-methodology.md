@@ -501,7 +501,7 @@ The tell is a `setInterval`/`startXxx()` invoked from `initializeAppDatabase()` 
 
 ### Remix 3 Test State Isolation and `t.serve` E2E Wiring
 
-**Source:** App harness; primary API reference is the installed testing guide `node_modules/remix/guides/13-testing.md` — §"Isolate stateful app tests" and §"Test complete flows end to end".  
+**Source:** App harness; primary API reference is the installed testing guide `node_modules/remix/guides/15-testing.md` — §"Isolate stateful app tests" and §"Test complete flows end to end".  
 **Extracted:** 2026-09-26  
 **Context:** Writing a `remix test` server/router test that shares session or database state, or an `*.test.e2e.ts` that drives the app through Playwright.
 

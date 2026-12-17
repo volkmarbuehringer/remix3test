@@ -2,7 +2,7 @@
 
 **Source:** consolidated from `remix3-bun-runtime` notes (entrypoint, MIME, pnpm shim, runner, SSR signal, TS scoping, validation)
 
-**Extracted:** 2026-09-19; Bun HMR section added 2026-12-16 at preview release `v0.0.20261216-main-a088fee0` / source `a088fee0` (Bun 1.4.5); previous vendor re-check 2026-12-08 at `v0.0.20261210-main-d0a8767a` / source `d0a8767a`
+**Extracted:** 2026-09-19; Bun HMR section added 2026-12-16 at preview release `v0.0.20261217-main-9514c0df` / source `9514c0df` (Bun 1.4.5); previous vendor re-check 2026-12-08 at `v0.0.20261210-main-d0a8767a` / source `d0a8767a`
 **Context:** Running this app under Bun (`server.bun.ts`, `test:bun`) and the Node/Bun divergences that don't show up in the Node suite.
 
 ## Entrypoint shares the router and handler
@@ -115,7 +115,7 @@ handle.queueTask(() => {
 })
 ```
 
-Keep `handle.signal` on the registration for teardown: a disposed entry removes its listeners; the task's own abort signal is for work that should also stop on the next render. Use `typeof document !== 'undefined'` only for **render-time** DOM reads that need a server fallback (for example `if (typeof document === 'undefined') return null`) — not to register listeners, observers, `matchMedia`, or `EventSource` in setup. The guide (ch. 05 §"DOM references, global events, and cleanup") says to schedule browser-only setup after the commit; setup-time registration is what the frozen `handle.signal` stub punishes under Bun. `render()` in `remix/component/test` calls `root.flush()`, which drains queued tasks, so a browser test that clicks immediately after mounting still observes the listener.
+Keep `handle.signal` on the registration for teardown: a disposed entry removes its listeners; the task's own abort signal is for work that should also stop on the next render. Use `typeof document !== 'undefined'` only for **render-time** DOM reads that need a server fallback (for example `if (typeof document === 'undefined') return null`) — not to register listeners, observers, `matchMedia`, or `EventSource` in setup. The guide (ch. 05 §"DOM work with ref and queueTask") says to schedule browser-only setup after the commit; setup-time registration is what the frozen `handle.signal` stub punishes under Bun. `render()` in `remix/component/test` calls `root.flush()`, which drains queued tasks, so a browser test that clicks immediately after mounting still observes the listener.
 
 Audit with:
 

@@ -486,11 +486,11 @@ In `patchList`, `returning: '*'` removes the trailing `findOne`, but the `If-Mat
 
 **Extracted:** 2026-10-31  
 **Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`@remix-run/data-table` 1.1.0; `src/lib/database/write-lifecycle.ts:271-340`).  
-**Context:** A `table()` definition combines a `beforeWrite` normalizer with a `validate` hook, and callers issue partial updates (`db.update`, PATCH/PUT bodies). Extracted while reviewing guide ch. 8 against `app/data/schema.ts` (`appointments`, `appointofferings`).
+**Context:** A `table()` definition combines a `beforeWrite` normalizer with a `validate` hook, and callers issue partial updates (`db.update`, PATCH/PUT bodies). Extracted while reviewing guide ch. 10 against `app/data/schema.ts` (`appointments`, `appointofferings`).
 
 #### Problem
 
-`validate` does not receive the caller's payload. The driver runs `beforeWrite`, re-normalizes its returned `{ value }`, and only then calls `validate` with that normalized payload (`@remix-run/data-table` at preview release `v0.0.20261216-main-a088fee0`, `src/lib/database/write-lifecycle.ts:271-340`; vendor README: `Write order is beforeWrite -> validate ...` and `Write payloads are partial objects`). Hooks are synchronous and cannot read the stored row, so a partial payload is all `validate` sees.
+`validate` does not receive the caller's payload. The driver runs `beforeWrite`, re-normalizes its returned `{ value }`, and only then calls `validate` with that normalized payload (`@remix-run/data-table` at preview release `v0.0.20261217-main-9514c0df`, `src/lib/database/write-lifecycle.ts:271-340`; vendor README: `Write order is beforeWrite -> validate ...` and `Write payloads are partial objects`). Hooks are synchronous and cannot read the stored row, so a partial payload is all `validate` sees.
 
 Three failure modes:
 
@@ -524,7 +524,7 @@ If a rule must hold for every write regardless of partiality, put it in SQL (CHE
 
 ### `afterRead` Hooks Must Guard Projection Rows
 
-**Extracted:** 2026-12-15 (guide ch. 8 re-audit at pin `a088fee0`)  
+**Extracted:** 2026-12-15 (guide ch. 10 re-audit at pin `8c0f8106`)  
 **Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (vendor README `node_modules/remix/src/data-table/README.md:319`: "`afterRead` receives the current read shape, which may be partial/projection rows; guard field access accordingly").
 
 #### Problem

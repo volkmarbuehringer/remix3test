@@ -87,7 +87,7 @@ class UploadDropzoneController implements Mixable<HTMLElement> {
 
   listenForFrameReloads(): void {
     // Schedule browser-only setup after the client commit (guide 05
-    // §"DOM references, global events, and cleanup"): setup also runs during
+    // §"DOM work with ref and queueTask"): setup also runs during
     // SSR, and the queued task is a no-op there. Register once per entry so a
     // re-inserted hidden host cannot stack reload listeners.
     this.#handle.queueTask(() => {

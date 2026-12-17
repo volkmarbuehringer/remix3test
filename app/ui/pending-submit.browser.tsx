@@ -30,7 +30,7 @@ interface PendingSubmitButtonProps {
 }
 
 /**
- * Primary-tone submit button with pending feedback (guide 09 "Add pending
+ * Primary-tone submit button with pending feedback (guide 11 "Add pending
  * feedback").
  *
  * Swaps the label while its own form submission is pending. It listens for

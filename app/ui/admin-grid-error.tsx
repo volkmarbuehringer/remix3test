@@ -8,7 +8,7 @@ import type { PageSizeKey } from '../utils/get-page-size.ts'
  * Grid-state and validation-error metadata carried on a controlled-submission error re-render.
  *
  * A validation failure is a client error: the helper renders the page fragment with the
- * submitted values and per-field errors at status 400 (guide 09 "Return validation failures
+ * submitted values and per-field errors at status 400 (guide 11 "Return validation failures
  * with the form"). The frame transport renders HTML 4xx bodies, so the fragment still swaps
  * into the frame instead of becoming an error card.
  */

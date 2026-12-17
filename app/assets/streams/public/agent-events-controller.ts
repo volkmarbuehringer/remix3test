@@ -232,7 +232,7 @@ export function createAgentEventsStreamController(
                   // updateUrl waits for the frame navigation and keeps Remix's
                   // top-frame source in step with the address bar; raw history
                   // writes left a later reload fetching the pre-navigation URL
-                  // (guide 05 §"Client navigation").
+                  // (guide 06 §"Client navigation").
                   void updateUrl(href, {
                     ...(historyMode === 'push' ? { history: 'push' as const } : {}),
                     signal: lifetimeSignal,

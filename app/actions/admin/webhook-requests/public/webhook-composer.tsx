@@ -132,7 +132,7 @@ class WebhookComposerController implements Mixable<HTMLElement> {
 
   syncProps(): void {
     // A frame reload reconciles in place: this entry keeps its local rows
-    // while receiving the reloaded page's props (guide 05 §"Client
+    // while receiving the reloaded page's props (guide 06 §"Client
     // navigation"). When the reused entry now edits a different row, adopt
     // that row's payload instead of submitting the previous draft to it; a
     // same-row reload keeps the in-progress draft.

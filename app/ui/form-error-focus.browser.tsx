@@ -25,8 +25,8 @@ export const FormErrorFocus = clientEntry(
       target?.focus()
     }
 
-    // Schedule the listener after the client commit (guide 05 §"DOM
-    // references, global events, and cleanup"); the queued task is a no-op
+    // Schedule the listener after the client commit (guide 05 §"DOM work
+    // with ref and queueTask"); the queued task is a no-op
     // during SSR.
     handle.queueTask(() => {
       if (handle.signal.aborted || typeof document === 'undefined') return

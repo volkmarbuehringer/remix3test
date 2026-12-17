@@ -7,7 +7,7 @@ import { readSessionId, sessionStorage } from './middleware/session.ts'
 import { createAuthCookieWithCsrfForUser } from '../test/utils.ts'
 
 // ---------------------------------------------------------------------------
-// Frame-target fragment contract (guide 06 §"Use a frame for route-owned UI").
+// Frame-target fragment contract (guide 07 §"Use a frame for route-owned UI").
 //
 // A `<Frame>` region is a route, and the route must render only that region —
 // not the app's document shell — when the request carries its `X-Remix-Target`.
@@ -40,7 +40,7 @@ const frameTargets: Array<{ name: string; url: string }> = [
   { name: frames.supportAgentPanel, url: routes.admin.supportAgent.panel.href() },
   // The support agent's routeNavigate tool targets this panel while its prompt
   // recommends /verwaltung/* views; the Verwaltung renderer must answer a
-  // fragment for it (guide 06 §"Use a frame for route-owned UI").
+  // fragment for it (guide 07 §"Use a frame for route-owned UI").
   { name: frames.supportAgentPanel, url: routes.verwaltung.offerings.index.href() },
   { name: 'user-detail-1', url: routes.admin.fragments.userDetail.href({ userId: '1' }) },
 ]

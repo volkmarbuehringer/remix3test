@@ -950,7 +950,7 @@ describe('Customer Chat controller', () => {
 
   // ── Native (no-JS) approval form ────────────────────────
   //
-  // Approve/decline are also real form posts (guide 09): a browser without the
+  // Approve/decline are also real form posts (guide 11): a browser without the
   // stream client submits the server-rendered form, the action drains the SSE
   // decision and answers with a 303 + flash. The `X-Sse-Request` header is what
   // distinguishes the enhanced transport from the native one.

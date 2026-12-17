@@ -7,7 +7,7 @@ import { createAuthCookieWithCsrfForUser } from '../../../test/utils.ts'
 import { initializeAppDatabase } from '../../db.ts'
 
 // ---------------------------------------------------------------------------
-// Frame download guard (guide 06 §"Resolve frames in the browser").
+// Frame download guard (guide 07 §"Resolve frames in the browser").
 //
 // PDF routes are linked with `data-rmx-document`, so a normal download never
 // carries `X-Remix-Frame`. A framed direct hit used to redirect to the same URL

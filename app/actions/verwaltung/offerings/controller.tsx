@@ -437,7 +437,7 @@ export default createController(routes.verwaltung.offerings, {
         return redirect(offeringsGridUrl(formData), 303)
       }
 
-      // Existence comes before parsing (guide 09 §"Parse and save the submitted
+      // Existence comes before parsing (guide 11 §"Parse and save the submitted
       // form"): a missing row is a not-found outcome even when the body is also
       // invalid, and it must not render a 400 page without the edit panel.
       let existing = await fetchOfferingEditRow(context.db, id)
@@ -558,7 +558,7 @@ export default createController(routes.verwaltung.offerings, {
       )
 
       if (!result.success) {
-        // A validation failure re-renders at 400 (guide 09). Without a valid
+        // A validation failure re-renders at 400 (guide 11). Without a valid
         // resource id there is no panel to reopen, so the form error is shown
         // above the grid instead of losing the submission in a redirect.
         let data = await loadOfferingPageData(context, {

@@ -93,7 +93,7 @@ export default createController(routes.admin.uploadnew, {
 
       if (storedKeys.length === 0) {
         // Nothing was stored: re-render the form with the rejection at 400,
-        // matching the other admin form editors (guide 09 §"Return validation
+        // matching the other admin form editors (guide 11 §"Return validation
         // failures with the form").
         return renderUploadNewPage(
           context,
@@ -105,7 +105,7 @@ export default createController(routes.admin.uploadnew, {
         )
       }
 
-      // PRG (guide 11 §"Validate uploads"): a stored upload answers with a
+      // PRG (guide 13 §"Validate uploads"): a stored upload answers with a
       // redirect so a refresh cannot re-submit the multipart body and store the
       // files twice. The count travels in the URL for the success banner; a
       // partially rejected batch keeps its rejection in the one-shot flash.

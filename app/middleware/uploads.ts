@@ -98,7 +98,7 @@ function fileUploadErrorMessage(file: FileUpload): string | null {
 
 async function uploadHandler(file: FileUpload): Promise<string | void> {
   // A browser submits an untouched <input type="file"> as a file part with an
-  // empty filename. Guide 11 §"Accept file uploads" says to ignore empty file
+  // empty filename. Guide 13 §"Accept file uploads" says to ignore empty file
   // inputs; treating it as an unknown extension reports a false type error.
   if (file.fieldName !== 'file' || file.name === '') return
 
@@ -252,7 +252,7 @@ export function uploadFormData(): Middleware<{
     maxTotalSize: MAX_FORM_BODY_BYTES,
   })
 
-  // Guide chapter 11, future entrypoint: each upload streams from the request
+  // Guide chapter 13, future entrypoint: each upload streams from the request
   // into the filesystem `uploadHandler`, so a large file is never buffered.
   let parseUploadNewForm = createUploadFilesParser()
 
@@ -333,7 +333,7 @@ export function uploadFormData(): Middleware<{
       }
       // A limit error on a non-upload form is a client error, not a malformed
       // body. `uploadLimitErrorCode` maps every parser limit error the vendor
-      // throws. Guide 11 §"Limit upload size" classifies a file/total size cap
+      // throws. Guide 13 §"Limit upload size" classifies a file/total size cap
       // as 413, while too many files/parts or an oversized part header is a
       // malformed request (400).
       if (limitCode != null) {

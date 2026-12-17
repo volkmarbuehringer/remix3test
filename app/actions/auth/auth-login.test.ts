@@ -124,7 +124,7 @@ describe('Auth Login controller', () => {
     )
     assert.ok(
       html.includes('value="admin@newapp.com"'),
-      'the submitted email should be preserved in the re-rendered form (guide 09)',
+      'the submitted email should be preserved in the re-rendered form (guide 11)',
     )
     assert.ok(!html.includes('value="wrongpassword"'), 'the password must never be echoed')
   })

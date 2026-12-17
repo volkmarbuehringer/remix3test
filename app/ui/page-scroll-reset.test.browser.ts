@@ -5,7 +5,7 @@ import { isManualScrollReset } from './page-scroll-reset.browser.tsx'
 
 // ---------------------------------------------------------------------------
 // The app resets its nested page/grid scrollers after a same-document
-// navigation (guide 06 §"Navigate a frame with a form": the scroll controls
+// navigation (guide 07 §"Navigate a frame with a form": the scroll controls
 // accept "manual" / "after-transition", with "true"/"false" as compatibility
 // aliases). The runtime reads the attribute from the form's submitter first and
 // from the form second; the app's own reset must mirror that lookup or a

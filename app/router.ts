@@ -120,7 +120,7 @@ export function createNewappRouter(options?: NewappRouterOptions) {
   // Uploads routes
   router.map(routes.admin.uploads, admin.adminUploads)
 
-  // Filesystem streaming upload (guide chapter 11 future `formData()`)
+  // Filesystem streaming upload (guide chapter 13 future `formData()`)
   router.map(routes.admin.uploadnew, admin.adminUploadNew)
 
   // Webhook-requests viewer (admin-only). Start with the static child routes so

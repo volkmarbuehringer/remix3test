@@ -31,7 +31,7 @@ export const GridStatusAnnouncer = clientEntry(
   import.meta.url + '#GridStatusAnnouncer',
   function GridStatusAnnouncer(handle: Handle) {
     // Schedule browser-only setup after the client commit (guide 05
-    // §"DOM references, global events, and cleanup"): setup also runs during
+    // §"DOM work with ref and queueTask"): setup also runs during
     // SSR, and the queued task is a no-op there.
     handle.queueTask(() => {
       if (handle.signal.aborted) return

@@ -130,7 +130,7 @@ describe('Admin Lists Controller', () => {
         text.includes('data-dirty-form-guard'),
         'edit panel should include the unsaved-changes guard',
       )
-      // Guide 09 §"Use other HTTP methods": the browser submits POST and the
+      // Guide 11 §"Use other HTTP methods": the browser submits POST and the
       // method override selects the PUT route. Pin the rendered override field.
       assert.ok(
         text.includes('method="POST"') && text.includes('name="_method" value="PUT"'),

@@ -35,7 +35,7 @@ function syncSelection(form: HTMLFormElement): void {
 // bound to the old node would be dropped with it. Scheduled after the client
 // commit and scoped to `handle.signal` so a frame swap removes the old entry's
 // listener before the replacement entry installs its own (guide 05 §"DOM
-// references, global events, and cleanup").
+// work with ref and queueTask").
 function syncCurrentSelection(): void {
   let form = document.querySelector('[data-wizard-form]')
   if (form instanceof HTMLFormElement) syncSelection(form)

@@ -209,7 +209,7 @@ export default createController(routes.admin.clientsService, {
         return redirect(serviceClientsHref(state), 303)
       }
 
-      // Existence comes before parsing (guide 09 §"Parse and save the submitted
+      // Existence comes before parsing (guide 11 §"Parse and save the submitted
       // form"): a missing row is a not-found PRG even when the body is also
       // invalid, and the validation re-render reuses the loaded row instead of
       // querying the service a second time.

@@ -511,7 +511,7 @@ describe('Appointment Grid', () => {
   })
 
   it('POST /appointment with a whitespace-only title returns 400', async () => {
-    // The schema trims before minLength (guide ch. 8 §"Define the input
+    // The schema trims before minLength (guide ch. 10 §"Define the input
     // schema"), so "   " becomes "" and fails the required check instead of
     // reaching createAppointment and being stored as an empty title.
     let response = await router.fetch(APPT_URL, {

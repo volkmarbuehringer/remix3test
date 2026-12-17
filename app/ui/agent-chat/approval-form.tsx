@@ -66,7 +66,7 @@ const declineStyle = css({
  *
  * Rendered server-side on GET /chat when the pending-gate store reports a
  * suspended `tool_decision`, so the decision can be made with a plain
- * `<form method="post">` (vendor guide 09). The stream client intercepts submit
+ * `<form method="post">` (vendor guide 11). The stream client intercepts submit
  * and switches to the SSE transport; each button carries a `formaction` so the
  * one form can approve or decline.
  */

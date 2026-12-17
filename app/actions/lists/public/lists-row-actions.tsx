@@ -80,8 +80,8 @@ class ListsRowActionsController implements Mixable<HTMLElement> {
 
   // Every listener batch belongs to this entry. Aborting on disposal (not only
   // before the next `init`) keeps a torn-down entry from handling document
-  // pointerdown/keydown/click after its rows are gone (guide 05 §"DOM
-  // references, global events, and cleanup").
+  // pointerdown/keydown/click after its rows are gone (guide 05 §"DOM work
+  // with ref and queueTask").
   readonly #abortListeners = (): void => {
     for (let ac of this.#controllers) ac.abort()
     this.#controllers = []

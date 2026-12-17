@@ -329,7 +329,7 @@ describe('Admin Offerings Controller', () => {
         text.includes('aria-invalid="true"') &&
           text.includes('aria-describedby="oc-day-error"') &&
           text.includes('id="oc-day-error"'),
-        'the day control must be linked to its error message (guide 09)',
+        'the day control must be linked to its error message (guide 11)',
       )
     })
 
@@ -368,7 +368,7 @@ describe('Admin Offerings Controller', () => {
         text.includes('aria-invalid="true"') &&
           text.includes('aria-describedby="oe-day-error"') &&
           text.includes('id="oe-day-error"'),
-        'the day control must be linked to its error message (guide 09)',
+        'the day control must be linked to its error message (guide 11)',
       )
     })
 
@@ -425,7 +425,7 @@ describe('Admin Offerings Controller', () => {
     })
 
     it('checks the row before validation when updating a missing offering', async () => {
-      // Guide 09: existence comes before parsing, so a missing row is a
+      // Guide 11: existence comes before parsing, so a missing row is a
       // not-found PRG even when the submitted body is also invalid.
       let body = new URLSearchParams({
         resource_id: String(resourceId),
@@ -767,7 +767,7 @@ describe('Admin Offerings Controller', () => {
             text.includes('aria-invalid="true"') &&
               text.includes('aria-describedby="cfg-monday-error"') &&
               text.includes('id="cfg-monday-error"'),
-            'the day control must be linked to its error message (guide 09)',
+            'the day control must be linked to its error message (guide 11)',
           )
           assert.ok(
             text.includes('data-form-error') && text.includes('tabindex="-1"'),

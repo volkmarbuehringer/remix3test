@@ -217,7 +217,7 @@ describe('Admin Uploads controller', () => {
       body: formData,
     })
 
-    // A stored upload must answer with a PRG redirect (guide 11 §"Validate
+    // A stored upload must answer with a PRG redirect (guide 13 §"Validate
     // uploads"), so a refresh cannot re-submit the multipart body.
     assert.equal(response.status, 303, 'a stored upload must redirect')
     let location = response.headers.get('Location') ?? ''
@@ -1260,7 +1260,7 @@ describe('Admin Uploads controller', () => {
     assert.equal(partial.headers.get('Content-Range'), `bytes 0-3/${content.byteLength}`)
     assert.equal(await partial.text(), '0123')
 
-    // The app opts text downloads into ranges (guide 11 §"Send stored and
+    // The app opts text downloads into ranges (guide 13 §"Send stored and
     // on-disk files" defaults them off for compressible types so compression
     // still applies). Pin the trade-off: a range-enabled response is not
     // compressed, so the 206 body stays the exact byte window.

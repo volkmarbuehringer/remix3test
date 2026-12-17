@@ -138,7 +138,7 @@ Classify every assertion you touch first:
   headers belong to the outer response; a follow inside those middlewares re-reads pre-save state.
 - **`createHtmlResponse` prepends a doctype to fragments.** Assert on `<html`/`Layout` markers, not
   `<!DOCTYPE`.
-- **Unfinished chapters move.** Chapters 10/12/14/15 say "This chapter is unfinished."; record their
+- **Unfinished chapters move.** Chapters 12/14/16/17 say "This chapter is unfinished."; record their
   gaps as watch items and re-audit on authoring.
 
 ## When to Use

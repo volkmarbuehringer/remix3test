@@ -282,7 +282,7 @@ export function createSupportAgentStreamController(
       if (!historyMode || historyMode !== 'skip') {
         // updateUrl (not a raw history write) waits for the frame navigation
         // and keeps Remix's top-frame source in step with the address bar;
-        // otherwise a later reload fetches the pre-navigation URL (guide 05
+        // otherwise a later reload fetches the pre-navigation URL (guide 06
         // §"Client navigation").
         void updateUrl(href, {
           ...(historyMode === 'push' ? { history: 'push' as const } : {}),

@@ -663,7 +663,7 @@ describe('Settings controller', () => {
         redirect: 'manual',
       })
 
-      // Guide 09: browser constraint validation is feedback only; the action
+      // Guide 11: browser constraint validation is feedback only; the action
       // must re-validate the confirmation before deleting the account.
       assert.equal(response.status, 400)
       let html = await response.text()
@@ -674,7 +674,7 @@ describe('Settings controller', () => {
       assert.ok(
         html.includes('aria-describedby="delete-account-error"') &&
           html.includes('id="delete-account-error"'),
-        'the password input must be linked to the delete error (guide 09)',
+        'the password input must be linked to the delete error (guide 11)',
       )
       let userResult = await pool.query('SELECT id FROM users WHERE email = $1', [deleteUserEmail])
       assert.equal(userResult.rows.length, 1, 'the account must not be deleted')

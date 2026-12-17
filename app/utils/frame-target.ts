@@ -61,7 +61,7 @@ export function currentRequestIsInlinedFrame(): boolean {
  * Returns the frame the current render is nested in, or `undefined` when the
  * request is not a frame subrequest (a standalone document). A standalone page
  * must not name a frame: the named target would not be mounted, and the runtime
- * would perform a full document navigation (`06-streaming-ui-with-frames.md`
+ * would perform a full document navigation (`07-streaming-ui-with-frames.md`
  * §"Target a frame from a link"). Returning `undefined` lets the runtime reload
  * the top frame, which is the whole document.
  */

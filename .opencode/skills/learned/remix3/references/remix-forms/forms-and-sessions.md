@@ -175,8 +175,8 @@ Verified against the installed `@remix-run/session` (both `src/lib/session-stora
 **Extracted:** 2026-10-15
 **Context:** Remix 3 customer chat (`/chat`) with a Mastra agent that suspends on a
 `requireApproval` tool. Approve/decline was JS-only: the stream `clientEntry` built
-buttons and `fetch()`ed `/chat/approve` with `X-Sse-Request: 1`. Vendor guide 09
-(`node_modules/remix/guides/09-forms-and-mutations.md`) requires the form to submit
+buttons and `fetch()`ed `/chat/approve` with `X-Sse-Request: 1`. Vendor guide 11
+(`node_modules/remix/guides/11-forms-and-mutations.md`) requires the form to submit
 before JS enhances it. The `ask_user` question gate (`/chat/answer`) was later
 given the same treatment — see §5 — and the admin `/admin/support-agent` gates
 follow in §6.
@@ -215,7 +215,7 @@ form instead of leaving the card to the stream:
 
 One `<form>` serves both decisions via per-button `formaction`. Remix/component
 passes it through (`EXEC_URL_ATTR` at
-`node_modules/.pnpm/@remix-run+component@*/…/runtime/vdom.ts:3334`, consumed by
+`node_modules/.pnpm/@remix-run+component@*/…/runtime/vdom.ts:3341`, consumed by
 `sanitizeUrlAttribute` at `:3839-3845`; #12435 folded `core/props.ts` into `vdom.ts`,
 renaming the former `EXECUTABLE_URL_ATTRIBUTES`); the CSRF
 token comes from `getCsrfToken(getContext())`, same as `app/ui/restful-form.tsx`.

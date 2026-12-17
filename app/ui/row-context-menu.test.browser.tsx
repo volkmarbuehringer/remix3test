@@ -9,7 +9,7 @@ import { createRowContextMenu } from './row-context-menu.tsx'
 //
 // The hidden trigger's ref queries the table and attaches the delegated
 // contextmenu listener. That listener is element/ref-owned and must use the
-// ref signal (guide 05 §"DOM references, global events, and cleanup"), not a
+// ref signal (guide 05 §"DOM work with ref and queueTask"), not a
 // manual handle.signal cleanup, so a replaced ref node cannot leave the old
 // table listener behind.
 // ---------------------------------------------------------------------------

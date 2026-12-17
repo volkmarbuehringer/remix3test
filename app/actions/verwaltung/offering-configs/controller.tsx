@@ -526,7 +526,7 @@ export default createController(routes.verwaltung.offeringConfigs, {
           formError: validation.formError,
           ...gridStateOverrides(gridValues),
         })
-        // A validation failure is a client error (guide 09): the panel fragment
+        // A validation failure is a client error (guide 11): the panel fragment
         // is rendered at 400 so the frame still swaps it in with the inline
         // errors. Only the agent JSON response uses the validator's status.
         return renderOfferingConfigPage(context, data, { status: 400 })

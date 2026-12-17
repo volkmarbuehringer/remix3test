@@ -237,7 +237,7 @@ export const routes = route({
       downloadMany: post('/download-many'),
     }),
 
-    // Streaming upload from guide chapter 11: the future `formData()` parser
+    // Streaming upload from guide chapter 13: the future `formData()` parser
     // streams each part straight into filesystem storage, while `upload_files`
     // records queryable metadata (no BYTEA column).
     uploadnew: route('uploadnew', {

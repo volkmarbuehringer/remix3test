@@ -1,6 +1,6 @@
 # Request Middleware and the Server Boundary
 
-**Source:** Installed guide `node_modules/remix/guides/03-request-handling.md` — Web request/response contract (§"The Web Request/Response contract"), `createRequestListener` options (§"createRequestListener"), middleware ordering and scopes (§"Middleware ordering"), typed context and `RouterContext` (§"Typed request context"), common middleware table (§"Common middleware: form-data, render, static files, compression, logging"). Cross-checked against the installed READMEs `node_modules/remix/src/node-fetch-server/README.md`, `node_modules/remix/src/compression-middleware/README.md`, and `node_modules/remix/src/logger-middleware/README.md`.
+**Source:** Installed guide `node_modules/remix/guides/03-request-handling.md` — Web request/response contract (§"The Web Request/Response contract"), Node server entry (§"The Node server entry"), `serve()` (§"serve()"), alternate runtimes (§"Alternate runtimes: Bun, Deno, Workers"), middleware ordering and scopes (§"Middleware ordering"), typed context and `RouterContext` (§"Typed request context"), common middleware table (§"Common middleware: form-data, render, static files, compression, logging"), and custom middleware (§"Custom middleware"). Cross-checked against the installed READMEs `node_modules/remix/src/node-fetch-server/README.md`, `node_modules/remix/src/compression-middleware/README.md`, and `node_modules/remix/src/logger-middleware/README.md`.
 
 **Extracted:** 2026-09-26
 

@@ -9,7 +9,7 @@ import { createAuthCookieWithCsrfForUser } from '../test/utils.ts'
 const BASE = 'https://remix.run'
 
 /**
- * Guide ch. 8 §"Parse query strings and repeated fields": query and form
+ * Guide ch. 10 §"Parse query strings and repeated fields": query and form
  * values are untrusted. A finite number is not a safe integer — `Number('1e30')`
  * and `Number('1.5')` both reach SQL as a bigint OFFSET / int4 id and turn the
  * page into a 500. These cases pin the shared parsers at the real router.

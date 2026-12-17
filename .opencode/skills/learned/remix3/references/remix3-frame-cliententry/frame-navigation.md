@@ -2,6 +2,8 @@
 
 **Consolidated:** 2026-12-17 from `frame-navigation.md`, `frame-form-action-get-route.md`, `frame-server-view-switching.md`, `lazy-frames.md`.
 
+**Guide 06 re-audit:** 2026-12-17 at preview release `v0.0.20261217-main-9514c0df` / source `9514c0df`; top-frame reconciliation, `data-rmx-key`, and canonical `data-rmx-reset-scroll/focus="manual"` notes refreshed.
+
 ## What This Covers
 
 The frame-navigation contract and its escape hatches. Read this when the task involves:
@@ -12,6 +14,7 @@ The frame-navigation contract and its escape hatches. Read this when the task in
 - The client `resolveFrame(src, options)` signature and building non-GET request bodies
 - `data-rmx-document` escapes for binary downloads and cross-section links
 - `data-rmx-history` push/replace control
+- `data-rmx-key` container resets and manual reset attributes (guide 06)
 - Nested-frame POST/redirect/GET and the `frameRedirects()` middleware
 
 For the entry's mount lifecycle, see `cliententry-lifecycle.md`. For frame-target wiring, see `frame-layout-and-testing.md`.
@@ -88,7 +91,8 @@ Key facts (post-#11668):
 
 - `data-rmx-document` opts the form back out to a normal document navigation.
 - `data-rmx-src="/frame"` overrides the URL resolved into the frame while the form `action` stays the navigation destination.
-- `data-rmx-reset-scroll="false"` preserves scroll position on push/replace. Since #11989 it does not survive traversal (Back/Forward forces `after-transition`), and the runtime reset still only scrolls the document — see `remix3-css-and-layout` → `layout-and-responsive.md` for nested containers.
+- `data-rmx-reset-scroll="manual"` preserves scroll position on push/replace (the app helper also accepts the legacy boolean `"false"` alias). Since #11989 it does not survive traversal (Back/Forward forces `after-transition`), and the runtime reset still only scrolls the document — see `remix3-css-and-layout` → `layout-and-responsive.md` for nested containers.
+- `data-rmx-key` forces a container and its client-entry state to be replaced when the key changes instead of reconciled in place (guide 06 §"Client navigation"). `app/ui/appointment-sidebar.tsx` keys its picker form by `year-week-resource_id` so the target frame's `<select selected>` values refresh rather than keeping the preserved live input; `app/actions/appointment/controller.test.ts` pins the attribute. Give other record-switching containers a `data-rmx-key` when user-edited DOM state must reset across records; ordinary navigation preserves unrelated DOM, scroll, and client state by design.
 - Submitter overrides (`formmethod`, `formenctype`, `formtarget`) take precedence.
 - The `resolveFrame` client resolver must forward `formData`/`method`/`encType` (see the next section).
 - The server action must return a frame fragment (or redirect) so the targeted frame renders correctly.
@@ -801,7 +805,7 @@ let setDirty = () => {
 
 Read this when a Remix 3 page resolves frames for content the user cannot see yet — rows inside collapsed `<details>`, sections below the fold, a pane hidden until a selection exists — or when asked to make frames load lazily. The default remains the runtime's built-in `Frame loading="lazy"` (since #12229). On 2026-12-08 a scoped app-owned `LazyFrame` client entry was reintroduced from `~/remix/demos/lazy-frames` for the recent-activity fan-out (many frames nested inside collapsed disclosures); it is not a general replacement for the built-in.
 
-### Which Frames Are Deferred (verified, pin `a088fee0`)
+### Which Frames Are Deferred (verified, pin `9514c0df`)
 
 Built-in lazy frames server-render only their fallback and frame metadata; `run()` resolves them when the fallback nears the viewport. The loaded content stays mounted, so scrolling back or reopening a disclosure never refetches.
 
@@ -824,14 +828,14 @@ Must stay eager:
 
 ### Proving a Named Frame Before Deferring It
 
-`createFrame` registers `name` with the runtime's named-frame registry before `hydrateInitial()` can defer the load (`frame.ts:381` createFrame, `:461` `init.registry.register` in the installed `@remix-run/component`, source `a088fee0`), so `handle.frames.get(name)` resolves while the frame is still pending. Two guards keep that honest:
+`createFrame` registers `name` with the runtime's named-frame registry before `hydrateInitial()` can defer the load (`frame.ts:381` createFrame, `:461` `init.registry.register` in the installed `@remix-run/component`, source `9514c0df`), so `handle.frames.get(name)` resolves while the frame is still pending. Two guards keep that honest:
 
 - `app/ui/frame-fallback.test.browser.tsx` covers both fallback states. A hidden lazy frame makes zero requests and offers no retry (a deferred slot is not a stalled one); a visible lazy frame starts loading, shows the retry once it stays pending, and the click reloads the *named* frame (`/deferred`, not the containing `/`) before the response replaces the fallback.
 - The chatlog e2e reloads the document with a remembered selection. `restoreSelection()` runs from the entry's `queueTask` before the lazy frame has loaded and still resolves the handle to reopen the transcript — the app-level check of the same ordering.
 
 `FrameFallback`'s retry wait starts when the slot first intersects the viewport, not when it mounts. That is deliberately a one-shot visibility gate for the retry copy only; it is not a second lazy loader, and it must be removed if the frame runtime ever exposes "load started" to the fallback.
 
-### Built-in `loading="lazy"` behavior (pin `a088fee0`)
+### Built-in `loading="lazy"` behavior (pin `9514c0df`)
 
 - Eager is the default. `loading="lazy"` requires a fallback that renders at least one DOM element; a text-only or empty fallback logs a warning and loads immediately (the runtime does not insert a placeholder).
 - Lazy loading requires `run()` in the browser: without it the fallback stays and the frame never resolves. With `run()` but no `IntersectionObserver`, it loads immediately. Deferred frames do not delay `app.ready()` or ancestor navigation completion.

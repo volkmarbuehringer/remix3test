@@ -18,7 +18,7 @@ const FRAME_TARGETS = new Set([
   // The support agent's routeNavigate tool always targets this panel and its
   // system prompt points at /verwaltung/* views, so omitting it returned a full
   // document (`<html>`) into the panel and broke frame reconciliation
-  // (guide 06 §"Use a frame for route-owned UI").
+  // (guide 07 §"Use a frame for route-owned UI").
   frames.supportAgentPanel,
 ])
 

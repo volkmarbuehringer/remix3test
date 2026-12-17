@@ -4,7 +4,7 @@
  * `SESSION_SECRET` signs every new cookie. `SESSION_SECRET_PREVIOUS` is an
  * optional comma-separated list of retired secrets that can still verify a
  * cookie but never sign one, so rotating the primary secret does not invalidate
- * every live session (guide 10 §"Cookie configuration and secret rotation").
+ * every live session (guide 12 §"Cookie configuration and secret rotation").
  *
  * Blank entries and a previous value equal to the current one are dropped:
  * `createCookie` tries the list in order, and a duplicate adds a second HMAC

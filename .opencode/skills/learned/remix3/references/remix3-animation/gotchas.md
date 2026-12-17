@@ -1,6 +1,6 @@
 # Animation Gotchas (motion values, presence, reduced motion)
 
-**Source:** consolidated from `motion-values`, `presence-and-layout`, `reduced-motion` (installed guide `node_modules/remix/guides/07-animation.md`)
+**Source:** consolidated from `motion-values`, `presence-and-layout`, `reduced-motion` (installed guide `node_modules/remix/guides/08-animation.md`)
 
 **Extracted:** 2026-09-26; app deltas through 2026-12-16
 **Validated:** 2026-12-16 against preview release `v0.0.20261216-main-55862949` / source `55862949` / `@remix-run/ui` 0.15.0 (#12220: per-property `transition` at `animate-mixins.ts:20`, synchronous `beforeRemove` start at `:490`; #12481 lazy exit config; both mixins `ssr: false` at `:463`/`:522`). Guide 07 is byte-identical across all six retained installs (`7b157437`, `8493fd30`, `8c0f8106`, `9e2ac05c`, `a5db4c0b`, `55862949`; md5 `0c1b7fc0781db4e0cc6a2e022f499c9a`) — unchanged from the 2026-12-05 text.
@@ -133,7 +133,7 @@ Live references: `app/ui/toast-host.browser.tsx` (timeout-only fade; reduced mot
 
 ## Reference
 
-- `node_modules/remix/guides/07-animation.md` — §"Springs, tweens, and easing", §"Interruptible interactions", §"Entrance and exit animations", §"Layout animations", §"CSS-first visual states", §"Reduced-motion behavior"
+- `node_modules/remix/guides/08-animation.md` — §"Springs, tweens, and easing", §"Interruptible interactions", §"Entrance and exit animations", §"Layout animations", §"CSS-first visual states", §"Reduced-motion behavior"
 - `node_modules/.pnpm/@remix-run+ui@*/node_modules/@remix-run/ui/src/animation/README.md` — per-property `transition` section
-- `node_modules/.pnpm/@remix-run+ui@*/node_modules/@remix-run/ui/src/animation/animate-mixins.ts` — `transition` type at `:20`, `AnimateExitConfig` lazy form, and the `beforeRemove` handler at `:490` at source `a088fee0`
+- `node_modules/.pnpm/@remix-run+ui@*/node_modules/@remix-run/ui/src/animation/animate-mixins.ts` — `transition` type at `:20`, `AnimateExitConfig` lazy form, and the `beforeRemove` handler at `:490` at source `9514c0df`
 - `app/utils/motion.ts`, `app/ui/document.tsx`, `app/ui/mixins/panel-entrance.ts`, `app/ui/mixins/card-lift.ts`, `app/ui/appointment-grid.browser.tsx`, `app/ui/message-expand.browser.tsx`, `app/assets/fade-out-body.ts`, `app/ui/confirm-delete.browser.tsx`

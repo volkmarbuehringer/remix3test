@@ -122,7 +122,7 @@ describe('Verwaltung Users Export Controller', () => {
     assert.ok(html.includes('Startdatum'), 'should show a start-date field error')
     assert.ok(
       html.includes('aria-describedby="startDate-error"') && html.includes('id="startDate-error"'),
-      'the start-date input must be linked to its error message (guide 09)',
+      'the start-date input must be linked to its error message (guide 11)',
     )
   })
 

@@ -41,7 +41,7 @@ export function isAllowedCsrfOrigin(
 
 const csrfMiddleware = csrf({
   origin: isAllowedCsrfOrigin,
-  // Deliberate policy (guide 10 §"CSRF synchronizer tokens"): browsers send
+  // Deliberate policy (guide 12 §"CSRF synchronizer tokens"): browsers send
   // `Origin` on unsafe requests, so a missing Origin/Referer means a
   // non-browser client. Such a request still needs a valid synchronizer token;
   // the origin layer is defense in depth, not the primary check. Set this to
@@ -97,7 +97,7 @@ export function skipCsrf(): Middleware {
 
       // A native (no-JS) form POST cannot set a header, so fall back to the
       // regular synchronizer-token check. This lets the server-rendered
-      // approve/decline form (guide 09) submit without X-Sse-Request while a
+      // approve/decline form (guide 11) submit without X-Sse-Request while a
       // cross-site form still fails the token or origin check.
       return csrfMiddleware(context, next)
     }

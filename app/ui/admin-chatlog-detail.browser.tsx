@@ -93,8 +93,8 @@ class AdminChatlogDetailController implements Mixable<HTMLElement> {
     // The ref signal removes it when the hidden host is removed (a parent
     // frame reload disposes this entry); the replacement entry installs its
     // own listener bound to its own handle, instead of a module-scoped
-    // listener outliving the handle it captured (guide 05 §"DOM references,
-    // global events, and cleanup").
+    // listener outliving the handle it captured (guide 05 §"DOM work with
+    // ref and queueTask").
     document.addEventListener('click', this.#handleDocumentClick, { signal })
   }
 

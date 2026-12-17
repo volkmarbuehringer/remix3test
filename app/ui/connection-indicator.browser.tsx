@@ -36,7 +36,7 @@ export const ConnectionIndicator = clientEntry(
     // The EventSource URL is the subscription this entry opened; a frame reload keeps the
     // entry (and its connection) alive, so the endpoint is fixed for the entry's lifetime.
     // Configuration that can change with the server render is read from `handle.props` at
-    // event time instead of being snapshotted here (guide 06 §"Name and reload frames":
+    // event time instead of being snapshotted here (guide 07 §"Name and reload frames":
     // setup state survives while props refresh).
     let subscriptionUrl = handle.props.url
 

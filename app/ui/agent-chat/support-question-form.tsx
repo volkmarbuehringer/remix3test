@@ -62,7 +62,7 @@ const answerStyle = css({
  *
  * Rendered server-side on the support-agent index when the pending-gate store
  * reports a suspended question, so the answer can be submitted with a plain
- * form method="post" (vendor guide 09). The stream client intercepts submit and
+ * form method="post" (vendor guide 11). The stream client intercepts submit and
  * switches to the SSE transport. A multi_select posts the answer field
  * repeatedly, which the answer action normalizes into a JSON array. Keep the
  * ids, classes and field names in sync with supportQuestionCard (the streamed

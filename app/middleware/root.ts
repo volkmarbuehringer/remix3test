@@ -230,7 +230,7 @@ export function createNewappMiddleware(cookie: Cookie, storage: SessionStorage) 
     jsonBody({ maxSize: 256 * 1024 }),
     exceptMetrics(skipCsrf()),
     loadAssetEntry(),
-    // Guide ch. 6: the server renderer's onError is the reporting hook for
+    // Guide ch. 7: the server renderer's onError is the reporting hook for
     // render errors on document and browser-initiated frame requests. The
     // middleware silences onError for its own internal frame subrequests so the
     // enclosing render reports the error exactly once.

@@ -3,7 +3,7 @@ import * as s from 'remix/data-schema'
 /**
  * A text schema that trims before any length/format check runs.
  *
- * The guide's form schema trims first (`node_modules/remix/guides/08-data-and-validation.md`
+ * The guide's form schema trims first (`node_modules/remix/guides/10-data-and-validation.md`
  * §"Define the input schema") so a whitespace-only value fails the required
  * check instead of passing `minLength` and then being trimmed to `''` by the
  * table's `beforeWrite` hook — which rejects the write and turns the request

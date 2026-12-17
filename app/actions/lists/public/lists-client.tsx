@@ -1058,7 +1058,7 @@ export const ListsClient = clientEntry(
     }
 
     // Schedule browser-only setup after the client commit (guide 05
-    // §"DOM references, global events, and cleanup"): setup also runs during
+    // §"DOM work with ref and queueTask"): setup also runs during
     // SSR, and the queued task is a no-op there.
     handle.queueTask(() => {
       if (handle.signal.aborted) return
@@ -1221,7 +1221,7 @@ export const ListsClient = clientEntry(
     }
 
     // Frame reload events only fire in the browser, so register them after the
-    // client commit (guide 05 §"DOM references, global events, and cleanup").
+    // client commit (guide 05 §"DOM work with ref and queueTask").
     // Registering during SSR would pass @remix-run/ui's frozen,
     // AbortSignal-shaped `handle.signal` stub as a native addEventListener
     // option: Node tolerates it, but Bun requires a real AbortSignal and throws

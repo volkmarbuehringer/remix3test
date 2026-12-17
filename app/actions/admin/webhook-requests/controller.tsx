@@ -228,7 +228,7 @@ export const webhookRequests = createController(routes.admin.webhookRequests, {
         return redirectToGrid(context.url)
       }
 
-      // Existence comes before parsing (guide 09 §"Parse and save the submitted
+      // Existence comes before parsing (guide 11 §"Parse and save the submitted
       // form"): a missing row is a not-found outcome even when the body is also
       // invalid, and it must not render a 400 page without the edit panel.
       let existing = await getWebhookRequest(context.db, id)

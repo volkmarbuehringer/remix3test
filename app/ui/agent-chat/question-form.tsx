@@ -60,7 +60,7 @@ const answerStyle = css({
  *
  * Rendered server-side on GET /chat when the pending-gate store reports a
  * suspended `question`, so the answer can be submitted with a plain
- * `<form method="post">` (vendor guide 09). The stream client intercepts submit
+ * `<form method="post">` (vendor guide 11). The stream client intercepts submit
  * and switches to the SSE transport. Keep the ids, classes and field names in
  * sync with `customerQuestionCard` (the streamed card).
  */

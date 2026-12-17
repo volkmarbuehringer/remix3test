@@ -49,7 +49,7 @@ describe('Auth Forgot Password controller', () => {
         redirect: 'manual',
       })
 
-      // Guide 09 §"Redirect after saving": the POST writes the reset token and
+      // Guide 11 §"Redirect after saving": the POST writes the reset token and
       // sends mail, so it must PRG rather than render success at 200 (a refresh
       // would otherwise regenerate the token and invalidate the mailed link).
       assert.equal(response.status, 303)
@@ -189,7 +189,7 @@ describe('Auth Forgot Password controller', () => {
       assert.ok(html.includes('valid email'), 'should show validation error')
       assert.ok(
         html.includes('value="not-an-email"'),
-        'the submitted email should be preserved in the re-rendered form (guide 09)',
+        'the submitted email should be preserved in the re-rendered form (guide 11)',
       )
     })
 
@@ -322,7 +322,7 @@ describe('Auth Forgot Password controller', () => {
       )
 
       // The flash must survive the redirect on the regenerated session and be
-      // rendered by the login page's FlashBanner (guide 09 §"Redirect after saving").
+      // rendered by the login page's FlashBanner (guide 11 §"Redirect after saving").
       let loginCookie = extractCookie(response)
       let login = await router.fetch(`${BASE}${routes.auth.login.index.href()}`, {
         headers: { Cookie: loginCookie },

@@ -100,7 +100,7 @@ export default createController(routes.settings, {
           )
         }
 
-        // Guide 09: the browser's `required` checkbox is feedback only — the
+        // Guide 11: the browser's `required` checkbox is feedback only — the
         // action re-validates the confirmation, so a scripted POST cannot
         // delete the account without it. Checked before the rate limiter: a
         // missing confirmation is not a password attempt.
@@ -479,7 +479,7 @@ function SettingsTabs(handle: Handle<SettingsPageProps>) {
                 data-rmx-target={frames.settingsPanel}
                 // Tab switching is view state, not a distinct document: replace
                 // the history entry so Back doesn't walk through every tab
-                // (guide ch. 6, "Navigate a frame with a form").
+                // (guide ch. 7, "Navigate a frame with a form").
                 data-rmx-history="replace"
                 id={`settings-${tab.id}-tab`}
               >

@@ -147,7 +147,7 @@ export function AdminOfferingsConfigPage(handle: Handle<AdminOfferingsConfigPage
 
               {DAYS.map((day) => {
                 // After a validation failure, the submitted values win over
-                // the stored config (guide 09: preserve the user's input).
+                // the stored config (guide 11: preserve the user's input).
                 let submittedEnabled = formValues?.[`${day.key}_enabled`] === '1'
                 let rule = formValues ? undefined : rules[day.key]
                 let hasRule = formValues ? submittedEnabled : !!rule

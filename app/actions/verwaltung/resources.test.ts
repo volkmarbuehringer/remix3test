@@ -625,7 +625,7 @@ describe('Admin Resources Controller', () => {
     })
 
     it('checks the row before validation when updating a not-found row', async () => {
-      // Guide 09: existence comes before parsing, so a missing row is a
+      // Guide 11: existence comes before parsing, so a missing row is a
       // not-found PRG even when the submitted body is also invalid. Before the
       // fix this returned 400 with an invisible field error (no edit panel).
       let body = new URLSearchParams({

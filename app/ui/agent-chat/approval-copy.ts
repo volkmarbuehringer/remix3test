@@ -3,7 +3,7 @@
  * approval card (SSE), so a gate reads identically whichever path rendered it.
  *
  * Extracted from the customer chat stream's `showApproval` when approve/decline
- * became a real native form (vendor guide 09). Change the wording here only.
+ * became a real native form (vendor guide 11). Change the wording here only.
  */
 interface ToolApprovalCopy {
   title: string

@@ -38,7 +38,7 @@ const sessionSecret = requireEnv('SESSION_SECRET')
 export const sessionCookie = createCookie('session', {
   // Newest signing secret first; `SESSION_SECRET_PREVIOUS` keeps cookies signed
   // before a rotation verifiable without letting them sign new ones. See
-  // `sessionSecrets()` and guide 10 §"Cookie configuration and secret rotation".
+  // `sessionSecrets()` and guide 12 §"Cookie configuration and secret rotation".
   secrets: sessionSecrets(sessionSecret, envString('SESSION_SECRET_PREVIOUS')),
   secure: isProduction,
   httpOnly: true,

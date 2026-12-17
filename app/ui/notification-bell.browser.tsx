@@ -36,7 +36,7 @@ export const NotificationBell = clientEntry(
       // Ignore superseded responses: a `new` event can land while a read-event
       // refetch is in flight, and the older count must not overwrite it. The
       // fetch follows the entry lifetime, and a disposed entry never applies a
-      // late result (guide 12 §"Match component cleanup to the work's lifetime").
+      // late result (guide 14 §"Match component cleanup to the work's lifetime").
       let token = ++syncToken
       fetch(unreadCountUrl, { signal: handle.signal })
         .then((r) => r.json())

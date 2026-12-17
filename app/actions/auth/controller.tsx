@@ -117,7 +117,7 @@ export const authLogin = createController(routes.auth.login, {
 
     async action(context) {
       let returnTo = context.url.searchParams.get('returnTo') ?? undefined
-      // Guide 09 "Return validation failures with the form": re-render with the
+      // Guide 11 "Return validation failures with the form": re-render with the
       // submitted email so a failed sign-in does not clear the field. The
       // password is never echoed.
       let submission = fd.parseSafe(loginForm, context.formData)
@@ -390,7 +390,7 @@ export const authForgotten = createController(routes.auth.forgotten, {
   middleware: [],
   actions: {
     index(context) {
-      // PRG destination for a submitted reset request (guide 09 "Redirect after
+      // PRG destination for a submitted reset request (guide 11 "Redirect after
       // saving"): a refresh repeats this GET instead of regenerating the token
       // and re-sending the email.
       if (context.url.searchParams.get('sent') === '1') {

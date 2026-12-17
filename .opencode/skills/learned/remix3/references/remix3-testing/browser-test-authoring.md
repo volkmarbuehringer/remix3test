@@ -9,7 +9,7 @@ Consolidated from: `cliententry-browser-tests.md`, `input-modality-and-hover-tes
 **Source:** consolidated from `remix3-cliententry-browser-test-stubs`, the document-scoped full-page pattern (session 2026-10-04), and the frame-event synthetic-handle pattern.  
 **Extracted:** 2026-09-13 … 2026-10-04  
 **Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (guide chapter 13 md5 `8af36435…`; app seams and `render`/`act`/`cleanup`/`t.mock` anchors re-checked; previous 2026-11-17 at `a5cc1ea2` with `@remix-run/test` 1.1.0 property/accessor mocks and #12306 navigation events).  
-**Context:** Four shapes of `*.test.browser.tsx` coverage for a `clientEntry`: geometry/media-driven side effects, full-page document-scoped enhancers, frame-event state machines (`reloadStart`/`reloadComplete`), and navigation-event state machines (`rmx:navigation` + `event.finished`). The vendor guide `node_modules/remix/guides/13-testing.md` owns the generic `render`/`act`/`cleanup` API; this reference is the app delta.
+**Context:** Four shapes of `*.test.browser.tsx` coverage for a `clientEntry`: geometry/media-driven side effects, full-page document-scoped enhancers, frame-event state machines (`reloadStart`/`reloadComplete`), and navigation-event state machines (`rmx:navigation` + `event.finished`). The vendor guide `node_modules/remix/guides/15-testing.md` owns the generic `render`/`act`/`cleanup` API; this reference is the app delta.
 
 ### 1. Geometry and media stubs
 
@@ -629,7 +629,7 @@ In the source case Chromium silently tolerated the malformed diff (only a 404 co
 ### `mockImplementationOnce` indexes are absolute, not "next pending"
 
 The #12097 `.mock` controls on `t.mock.fn`/`t.mock.method` (preview release
-`v0.0.20261216-main-a088fee0`) number one-shot overrides by absolute call index. Consecutive
+`v0.0.20261217-main-9514c0df`) number one-shot overrides by absolute call index. Consecutive
 `mockImplementationOnce(impl)` calls made before any invocation both register at
 the current call index (`calls.length`, still `0`), so the second silently
 replaces the first and the next call falls through to the default. Pass the

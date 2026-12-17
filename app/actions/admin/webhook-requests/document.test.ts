@@ -176,7 +176,7 @@ describe('Admin webhook requests', () => {
       body: body.toString(),
       redirect: 'manual',
     })
-    // Guide 09: resolve the row before parsing. A missing row is a not-found
+    // Guide 11: resolve the row before parsing. A missing row is a not-found
     // PRG rather than a 400 with no edit panel to render the field error into.
     assert.equal(response.status, 303)
     assert.equal(

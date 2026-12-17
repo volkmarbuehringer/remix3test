@@ -50,8 +50,8 @@ class ListsSidebarKeyboardController implements Mixable<HTMLElement> {
     if (typeof document === 'undefined') return
     // The row listeners are element-owned; abort them with the hidden mount
     // node so a disposed entry cannot keep moving a roving tab stop or reload
-    // a frame through a stale handle (guide 05 §"DOM references, global
-    // events, and cleanup").
+    // a frame through a stale handle (guide 05 §"DOM work with ref and
+    // queueTask").
     signal.addEventListener('abort', this.#abortRoving, { once: true })
     this.#initRoving()
   }

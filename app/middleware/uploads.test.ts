@@ -70,7 +70,7 @@ describe('uploadFormData malformed multipart handling', () => {
   })
 
   it('keeps a multipart framing budget above the bare file bytes', () => {
-    // Guide 11 §"Limit upload size": the whole-body default is
+    // Guide 13 §"Limit upload size": the whole-body default is
     // `maxFiles * maxFileSize` plus 1 MiB for part headers and boundaries.
     assert.equal(MAX_UPLOAD_REQUEST_BYTES, MAX_UPLOAD_FILES * MAX_UPLOAD_BYTES + 1024 * 1024)
   })

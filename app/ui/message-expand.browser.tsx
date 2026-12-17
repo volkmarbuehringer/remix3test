@@ -15,8 +15,8 @@ import { prefersReducedMotion } from '../utils/motion.ts'
  * scheduled after the client commit and bound to `handle.signal`, not a
  * module-scoped flag: a frame swap disposes the old entry (removing its
  * listener) and the replacement entry installs a fresh one, so no listener
- * outlives the component that owns it (guide 05 §"DOM references, global
- * events, and cleanup").
+ * outlives the component that owns it (guide 05 §"DOM work with ref and
+ * queueTask").
  * After every render a `queueTask` re-scans the cells: it resets each cell to
  * its collapsed default and hides the toggle on messages that already fit
  * within the clamp, so short messages never show a pointless button.

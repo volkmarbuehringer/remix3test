@@ -9,7 +9,7 @@ import { assetServer } from './assets.ts'
 // ---------------------------------------------------------------------------
 // Asset boundary fitness test
 //
-// Guide chapter 11 treats `allowFiles` as a security boundary, not build
+// Guide chapter 09 treats `allowFiles` as a security boundary, not build
 // configuration: anything it allows can be downloaded by anyone who knows the
 // URL. `app/utils/**` used to be allowed wholesale so browser modules could
 // share helpers; that made every server utility (`session-secrets.ts`,

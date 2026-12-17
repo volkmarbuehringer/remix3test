@@ -55,7 +55,7 @@ const declineStyle = css({
  *
  * Rendered server-side on the support-agent index when the pending-gate store
  * reports a suspended tool_decision, so the decision can be made with a plain
- * form method="post" (vendor guide 09). The stream client intercepts submit and
+ * form method="post" (vendor guide 11). The stream client intercepts submit and
  * switches to the SSE transport. The single action route distinguishes the
  * decision by the submitter's name/value. Keep the ids, classes and field names
  * in sync with supportApprovalCard (the streamed card).

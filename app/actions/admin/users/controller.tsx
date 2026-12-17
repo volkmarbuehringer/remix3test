@@ -102,7 +102,7 @@ const userUpdateSchema = f.object({
  *  is never echoed back into the DOM; grid-state keys are passed as separate props.
  *
  *  `role` is optional on update: preserve its absence so the select falls back to
- *  the stored row instead of fabricating a `customer` default (guide 09
+ *  the stored row instead of fabricating a `customer` default (guide 11
  *  validation re-renders preserve what the user submitted, not invented values). */
 function userFormValues(raw: Record<string, string>, formData?: FormData): Record<string, string> {
   let values: Record<string, string> = {
@@ -208,7 +208,7 @@ async function renderUsersError(
     pageKey,
     pageSizeOverride,
   }
-  // Callers resolve the stored row and pass it here (guide 09 "Return
+  // Callers resolve the stored row and pass it here (guide 11 "Return
   // validation failures with the form"). Submitted input travels separately in
   // `formValues`, so the panel metadata stays persisted instead of fabricated
   // from the raw payload (1970 dates, a bogus "unverified" badge, or a

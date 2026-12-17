@@ -11,7 +11,7 @@ import type { Handle } from 'remix/component'
 import { createServerHandler, handleServerError } from './server-handler.ts'
 
 // ---------------------------------------------------------------------------
-// Guide 12 §"Handle uncaught action and middleware errors at the server
+// Guide 14 §"Handle uncaught action and middleware errors at the server
 // boundary", §"Report streaming render failures", §"Treat request aborts as
 // cancellation".
 //

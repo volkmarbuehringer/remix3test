@@ -8,7 +8,7 @@ import { WebhookComposer } from './webhook-composer.tsx'
 // A webhook composer in the admin webhook-requests grid is a client entry in a
 // frame-reconciled region. Opening another row's editor reloads the frame, and
 // the runtime reuses this entry in place: setup state (the draft rows) survives
-// while `handle.props` switches to the new row (guide 05 §"Client navigation").
+// while `handle.props` switches to the new row (guide 06 §"Client navigation").
 // Reading the props from setup stored the previous row's payload and submitted
 // it to the new row's id, so both live props and the draft identity are pinned
 // here.

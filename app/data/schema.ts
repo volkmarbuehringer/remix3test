@@ -563,7 +563,7 @@ export const apiTokens = table({
  *
  * All reads and writes go through the raw-SQL helpers in
  * `app/data/notifications.ts`, so this definition carries no lifecycle hooks:
- * raw SQL does not run `beforeWrite`/`afterRead` (guide ch. 8 §"Compose
+ * raw SQL does not run `beforeWrite`/`afterRead` (guide ch. 10 §"Compose
  * queries and load relations"). Keep the wire decoding there.
  */
 export const notifications = table({

@@ -47,7 +47,7 @@ describe('Auth verify controller', () => {
     assert.equal(row.rows[0].email_verified, 1, 'the token should verify the address')
     assert.equal(row.rows[0].verification_token, null, 'the token should be consumed')
 
-    // Guide 09 §"Redirect after saving": the message is flashed before the
+    // Guide 11 §"Redirect after saving": the message is flashed before the
     // redirect and consumed by the destination page's FlashBanner.
     let cookie = extractCookie(response)
     let login = await router.fetch(`${BASE}${routes.auth.login.index.href()}`, {

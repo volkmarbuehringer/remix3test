@@ -140,7 +140,7 @@ export function createUploadFilesParser(): Middleware<{
 }
 
 /**
- * Stream a single upload straight to filesystem storage (chapter 11's future
+ * Stream a single upload straight to filesystem storage (chapter 13's future
  * `formData()` flow). Returns the storage key for the form, or nothing when the
  * file was rejected.
  *
