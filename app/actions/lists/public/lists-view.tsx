@@ -73,7 +73,6 @@ import {
   menuTouchActionStyle,
   countTextStyle,
   dangerTextStyle,
-  dangerArmedStyle,
   selectionCheckboxStyle,
   doneCheckboxStyle,
   bulkBarStyle,
@@ -206,7 +205,6 @@ export type ListsEditorView = {
   /** Browser-only search-input binding owned by the target-picker controller. */
   pickerInput: Mixable<HTMLInputElement>
   helpOpen: boolean
-  clearArmed: boolean
   grabbedId: string | null
   openItemMenuId: string | null
   drag: Mixable<HTMLElement>
@@ -410,7 +408,6 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
     pickerLoading,
     pickerError,
     helpOpen,
-    clearArmed,
     grabbedId,
     openItemMenuId,
     visibleItems,
@@ -1316,13 +1313,9 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                     disabled={items.length === 0}
                     label="Alle löschen"
                     title="Alle Elemente dieser Liste löschen"
-                    mix={[
-                      menuTouchActionStyle,
-                      dangerTextStyle,
-                      ...(clearArmed ? [dangerArmedStyle] : []),
-                    ]}
+                    mix={[menuTouchActionStyle, dangerTextStyle]}
                   >
-                    {clearArmed ? 'Wirklich alle löschen?' : '✕ Alle löschen'}
+                    ✕ Alle löschen
                   </MenuItem>
                 </MenuList>
               </menu.Context>

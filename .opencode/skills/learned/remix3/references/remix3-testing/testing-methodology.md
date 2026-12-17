@@ -16,7 +16,7 @@ Consolidated from: `testing-hygiene.md`, `e2e-boundary-audit.md`, `architecture-
 
 Clicking through the running dev server is fine for read-only checks, but it shares the persistent `DATABASE_URL`. Exercising a destructive control to prove a behavior executes a real write.
 
-The trap is the app's two-step arm/confirm control (`clearAll` in `app/actions/lists/public/lists-client.tsx`): the first click arms (`clearArmed = true`, label flips to "Wirklich alle löschen?") and starts a 4s timer; a second click within the window deletes every item and autosaves. A script that "reopens the menu and clicks confirm to test dismissal" performs a live delete.
+The trap is the app's destructive controls (`clearAll` in `app/actions/lists/public/lists-client.tsx` and the sidebar delete forms): `✕ Alle löschen` opens the shared confirmation dialog, and accepting deletes every item and autosaves. A script that "reopens the menu and clicks confirm to test dismissal" performs a live delete.
 
 Live destructive controls to avoid in ad-hoc checks:
 

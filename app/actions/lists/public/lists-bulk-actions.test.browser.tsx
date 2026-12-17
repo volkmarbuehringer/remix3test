@@ -425,9 +425,9 @@ describe('unavailable bulk actions', () => {
 
     await result.act(() => clearAll!.click())
     assert.equal(
-      menuItemByText(menu, 'Wirklich alle löschen?'),
-      undefined,
-      'a disabled click must not arm clear-all',
+      menuItemByText(menu, 'Alle löschen')?.textContent?.trim(),
+      '✕ Alle löschen',
+      'a disabled click must not clear the list',
     )
     assert.equal(calls.length, 0, 'a disabled click must not mutate')
   })

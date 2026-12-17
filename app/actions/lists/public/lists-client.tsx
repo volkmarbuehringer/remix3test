@@ -135,8 +135,6 @@ export const ListsClient = clientEntry(
     // One-shot guard: showUndo runs immediately before setDirty in every
     // destructive path, and that setDirty must not clear the chip it just set.
     let keepUndoForMutation = false
-    let clearArmed = false
-    let clearArmTimer: ReturnType<typeof setTimeout> | null = null
 
     // Row selection for "Auswahl → in Liste kopieren". Separate from the done
     // toggle: selecting is view-only and never marks the list dirty.
@@ -203,15 +201,6 @@ export const ListsClient = clientEntry(
       announce('Rückgängig gemacht')
       void handle.update()
       scheduleAutosave(true)
-    }
-
-    let disarmClear = () => {
-      if (clearArmTimer) clearTimeout(clearArmTimer)
-      clearArmTimer = null
-      if (clearArmed) {
-        clearArmed = false
-        void handle.update()
-      }
     }
 
     // Track whether items, title or description are dirty
@@ -284,7 +273,6 @@ export const ListsClient = clientEntry(
       syncSortSelect()
     }
     let resetFilters = () => {
-      disarmClear()
       clearFilter()
       statusFilter = 'all'
       hideDone = false
@@ -293,7 +281,6 @@ export const ListsClient = clientEntry(
       void handle.update()
     }
     let setStatusFilter = (status: StatusFilter) => {
-      disarmClear()
       statusFilter = status
       // "Erledigt" is an explicit request to see completed rows; the hide-done
       // shortcut must not silently turn that tab into an empty view.
@@ -303,14 +290,12 @@ export const ListsClient = clientEntry(
       void handle.update()
     }
     let setHideDone = (value: boolean) => {
-      disarmClear()
       hideDone = value
       itemMenu.openItemMenuId = null
       announce(value ? 'Erledigte ausgeblendet' : 'Erledigte eingeblendet')
       void handle.update()
     }
     let setSortMode = (mode: SortMode) => {
-      disarmClear()
       sortMode = mode
       shuffleOrder = null
       if (mode === 'manual') reverseView = false
@@ -324,13 +309,11 @@ export const ListsClient = clientEntry(
       void handle.update()
     }
     let toggleReverse = () => {
-      disarmClear()
       reverseView = !reverseView
       announce(reverseView ? 'Ansicht umgekehrt (nicht gespeichert)' : 'Ansicht zurückgedreht')
       void handle.update()
     }
     let reshuffle = () => {
-      disarmClear()
       if (items.length < 2) return
       sortMode = 'manual'
       shuffleOrder = shuffleItems(items).map((item) => item.id)
@@ -971,9 +954,6 @@ export const ListsClient = clientEntry(
 
     let setDoneSelected = (done: boolean) => {
       if (selectedItemIds.size === 0) return
-      // A bulk update is a mutation like any other: drop a previously armed
-      // "Alle löschen" so the next click cannot delete without re-arming.
-      disarmClear()
       let ids = new Set(items.filter((item) => selectedItemIds.has(item.id)).map((item) => item.id))
       if (ids.size === 0) return
       showUndo(done ? 'bulkDone' : 'bulkOpen', cloneItems(items))
@@ -1324,21 +1304,39 @@ export const ListsClient = clientEntry(
 
     let dragController = new ListsDragController(dragContext)
 
+    // Confirm through the shell-owned dialog before deleting every item. A
+    // two-step menu item used to rely on the user reopening the closing menu
+    // within a few seconds; that confirmation routinely expired or fell
+    // through, so the destructive action never ran.
     let clearAll = () => {
       itemMenu.openItemMenuId = null
-      if (!clearArmed) {
-        clearArmed = true
-        if (clearArmTimer) clearTimeout(clearArmTimer)
-        clearArmTimer = setTimeout(() => disarmClear(), 4000)
+      if (items.length === 0) return
+      let count = items.length
+      let message =
+        count === 1
+          ? '1 Eintrag dieser Liste wirklich löschen?'
+          : `Alle ${count} Einträge dieser Liste wirklich löschen?`
+      let run = () => {
+        if (items.length === 0) return
+        showUndo('clear', cloneItems(items))
+        items = []
+        selectedItemIds = new Set()
+        setDirty()
+        announce(count === 1 ? 'Eintrag gelöscht' : `Alle ${count} Einträge gelöscht`)
         void handle.update()
+      }
+      let decision = requestConfirmDecision({
+        message,
+        title: 'Alle löschen bestätigen',
+        confirmLabel: 'Alle löschen',
+      })
+      if (decision) {
+        void decision.then((accepted) => {
+          if (accepted && !handle.signal.aborted) run()
+        })
         return
       }
-      disarmClear()
-      showUndo('clear', cloneItems(items))
-      items = []
-      selectedItemIds = new Set()
-      setDirty()
-      void handle.update()
+      if (typeof window !== 'undefined' && window.confirm(message)) run()
     }
 
     // "Nur Erledigte löschen": remove every completed item in one action, with
@@ -1346,7 +1344,6 @@ export const ListsClient = clientEntry(
     // least one item is completed.
     let clearDone = () => {
       itemMenu.openItemMenuId = null
-      disarmClear()
       let result = clearDoneItems(items)
       if (result.removedIds.length === 0) return
       showUndo('clearDone', cloneItems(items))
@@ -1366,7 +1363,6 @@ export const ListsClient = clientEntry(
     // from lingering over rows that no longer exist.
     let deleteSelected = () => {
       itemMenu.openItemMenuId = null
-      disarmClear()
       if (selectedItemIds.size === 0) return
       let result = removeItemsByIds(items, selectedItemIds)
       if (result.removed.length === 0) return
@@ -1403,7 +1399,6 @@ export const ListsClient = clientEntry(
     }
 
     let addItem = () => {
-      disarmClear()
       if (!newItemLabel.trim()) return
       // Use crypto.randomUUID() for stable client-side id
       let added = createItem(newItemLabel, crypto.randomUUID(), Date.now())
@@ -1438,7 +1433,6 @@ export const ListsClient = clientEntry(
         })
         return
       }
-      disarmClear()
       let removedId = items[index].id
       // The exiting row is retained briefly by animateExit, so focus can no
       // longer fall through to the next row implicitly. Pick the surviving
@@ -1459,7 +1453,6 @@ export const ListsClient = clientEntry(
     }
 
     let toggleDone = (index: number) => {
-      disarmClear()
       items = toggleDoneAt(items, index, Date.now())
       setDirty()
       void handle.update()
@@ -1472,7 +1465,6 @@ export const ListsClient = clientEntry(
     // hidden.
     let moveItem = (from: number, to: number) => {
       if (reorderLocked()) return
-      disarmClear()
       if (from < 0 || from >= items.length) return
       if (to < 0 || to >= items.length) return
       if (from === to) return
@@ -1497,7 +1489,6 @@ export const ListsClient = clientEntry(
       if (!neighbour) return false
       let target = items.findIndex((candidate) => candidate.id === neighbour.id)
       if (target === -1 || target === index) return false
-      disarmClear()
       let next = items.slice()
       ;[next[index], next[target]] = [next[target]!, next[index]!]
       commitReorder(next, true)
@@ -1855,7 +1846,6 @@ export const ListsClient = clientEntry(
       pickerLoading: targetPicker.loading,
       pickerError: targetPicker.error,
       helpOpen,
-      clearArmed,
       grabbedId,
       openItemMenuId: itemMenu.openItemMenuId,
       drag: dragController,

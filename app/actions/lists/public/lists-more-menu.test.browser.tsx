@@ -8,7 +8,7 @@ import type { ListInitialState } from './lists-state.ts'
 // The "Weitere Aktionen" menu is the shared menu primitive: opening, dismissal,
 // focus restoration, arrow/typeahead navigation, and the checkbox role come
 // from `@remix-run/ui/menu`; these tests pin the list-specific wiring around it
-// (reverse view state, disabled actions, the two-step clear-all, help focus).
+// (reverse view state, disabled actions, confirmed clear-all, help focus).
 // The folded toolbar actions stay visible by forcing the narrow breakpoint.
 
 const originalFetch = window.fetch
@@ -262,33 +262,45 @@ describe('lists overflow menu', () => {
     assert.equal(requireItem('Alle löschen').textContent?.trim(), '✕ Alle löschen')
   })
 
-  it('keeps the two-step clear-all confirmation', async () => {
+  it('asks for confirmation before clearing all and still offers undo', async () => {
     let result = mount([
       { id: 'a', label: 'Alpha' },
       { id: 'b', label: 'Beta' },
     ])
-    await openMenu(result)
+    let confirmCalls: string[] = []
+    let answer = false
+    let originalConfirm = window.confirm
+    window.confirm = ((message?: string) => {
+      confirmCalls.push(message ?? '')
+      return answer
+    }) as typeof window.confirm
+    try {
+      await openMenu(result)
 
-    await result.act(() => requireItem('Alle löschen').click())
-    assert.ok(
-      await waitFor(() => triggerOf(result).getAttribute('aria-expanded') === 'false'),
-      'the first click closes the menu without deleting',
-    )
-    assert.deepEqual(itemIds(result.container), ['a', 'b'])
+      await result.act(() => requireItem('Alle löschen').click())
+      assert.ok(
+        await waitFor(() => triggerOf(result).getAttribute('aria-expanded') === 'false'),
+        'selecting the action closes the menu',
+      )
+      assert.deepEqual(itemIds(result.container), ['a', 'b'], 'cancelling keeps the items')
+      assert.deepEqual(confirmCalls, ['Alle 2 Einträge dieser Liste wirklich löschen?'])
 
-    await openMenu(result)
-    let armed = requireItem('Wirklich alle löschen?')
-    await result.act(() => armed.click())
-    assert.ok(
-      await waitFor(() => itemIds(result.container).length === 0),
-      'the second click clears the list',
-    )
-    assert.ok(
-      [...result.container.querySelectorAll('button')].some((button) =>
-        button.textContent?.includes('Rückgängig'),
-      ),
-      'clear-all still offers undo',
-    )
+      answer = true
+      await openMenu(result)
+      await result.act(() => requireItem('Alle löschen').click())
+      assert.ok(
+        await waitFor(() => itemIds(result.container).length === 0),
+        'confirming clears the list',
+      )
+      assert.ok(
+        [...result.container.querySelectorAll('button')].some((button) =>
+          button.textContent?.includes('Rückgängig'),
+        ),
+        'clear-all still offers undo',
+      )
+    } finally {
+      window.confirm = originalConfirm
+    }
   })
 
   it('opens the help sheet from the folded action and restores focus to the trigger', async () => {

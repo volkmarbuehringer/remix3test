@@ -94,7 +94,6 @@ function renderWithSpy(items: ListItem[]): Counts {
     pickerError: '',
     pickerInput: inertInput,
     helpOpen: false,
-    clearArmed: false,
     grabbedId: null,
     openItemMenuId: null,
     // The drag and item-menu controllers are Mixables that the JSX only builds

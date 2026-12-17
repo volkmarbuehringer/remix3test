@@ -504,17 +504,10 @@ export const countTextStyle = css({
   },
 })
 
-// "Alle löschen" is quiet (danger-coloured text on a neutral button) until
-// the first click arms it, at which point it turns into a solid danger
-// button so the confirmation is impossible to miss.
+// "Alle löschen" is a destructive menu action, so keep its text in the danger
+// colour until the shared confirmation dialog takes over.
 export const dangerTextStyle = css({
   color: theme.colors.action.danger.background,
-})
-
-export const dangerArmedStyle = css({
-  backgroundColor: theme.colors.action.danger.background,
-  borderColor: theme.colors.action.danger.background,
-  color: theme.colors.action.danger.foreground,
 })
 
 // The two checkbox columns do different jobs, so size and accent colour —
