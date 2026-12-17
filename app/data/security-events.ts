@@ -1,6 +1,7 @@
 import type { Database } from 'remix/data-table'
 
 import { isDevelopment, isTest } from '../config.ts'
+import { EMAIL_MAX_LENGTH } from '../utils/input-limits.ts'
 
 export interface SecurityEventEntry {
   /** e.g. login_success, login_failed, login_locked, api_token_issued, logout. */
@@ -21,7 +22,9 @@ async function insertSecurityEvent(database: Database, entry: SecurityEventEntry
     [
       entry.event_type,
       entry.user_id ?? null,
-      entry.email ?? null,
+      // Bound the email sink itself: even a caller that forgets form-level
+      // max length cannot retain an oversized raw input for the retention TTL.
+      entry.email != null ? entry.email.slice(0, EMAIL_MAX_LENGTH) : null,
       entry.ip ?? null,
       entry.details ? JSON.stringify(entry.details) : null,
       Date.now(),

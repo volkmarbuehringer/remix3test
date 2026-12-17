@@ -1,6 +1,6 @@
 import { verifyCredentials, completeAuth } from 'remix/auth'
 import * as s from 'remix/data-schema'
-import { email as emailCheck, minLength } from 'remix/data-schema/checks'
+import { email as emailCheck, maxLength, minLength } from 'remix/data-schema/checks'
 import * as f from 'remix/data-schema/form-data'
 import * as fd from 'remix/data-schema/experimental/form'
 import { getContext } from 'remix/middleware/async-context'
@@ -15,6 +15,7 @@ import { routes } from '../../routes.ts'
 import type { AppContext } from '../../types/context.ts'
 import { hashPassword } from '../../utils/password-hash.ts'
 import { validatePasswordComplexity, PASSWORD_MIN_LENGTH } from '../../utils/password-complexity.ts'
+import { EMAIL_MAX_LENGTH, NAME_MAX_LENGTH, PASSWORD_MAX_LENGTH } from '../../utils/input-limits.ts'
 import { createRateLimiter } from '../../utils/rate-limiter.ts'
 import {
   reserveLoginAttempt,
@@ -54,12 +55,27 @@ import { flashSuccess } from '../../utils/flash.ts'
 // ── Login ──
 
 const loginForm = fd.object({
-  email: fd.text(trimmedText().pipe(emailCheck())),
+  email: fd.text(trimmedText().pipe(maxLength(EMAIL_MAX_LENGTH), emailCheck())),
   // Missing/empty stays undefined, so a blank password reaches
   // `verifyCredentials()` and keeps the generic 401 instead of turning into a
   // 400 field error. Passwords are omitted from failed-submission values.
-  password: fd.password(s.optional(s.string())),
+  password: fd.password(s.optional(s.string().pipe(maxLength(PASSWORD_MAX_LENGTH)))),
 })
+
+/** Echo submitted email only when it fits the accepted bound. */
+function echoEmail(value: unknown): string {
+  return typeof value === 'string' && value.length <= EMAIL_MAX_LENGTH ? value : ''
+}
+
+/** Bound preserved register values so an oversized rejected post is not echoed. */
+function boundRegisterValues(values: Record<string, string>): Record<string, string> {
+  return {
+    ...values,
+    name:
+      typeof values.name === 'string' && values.name.length <= NAME_MAX_LENGTH ? values.name : '',
+    email: echoEmail(values.email),
+  }
+}
 
 /** `fd.parseSafe` groups messages per field; the page renders the first. */
 function firstFieldMessages(
@@ -111,9 +127,7 @@ export const authLogin = createController(routes.auth.login, {
             error="Invalid email or password format."
             errors={firstFieldMessages(submission.errors.fields)}
             returnTo={returnTo}
-            values={{
-              email: typeof submission.values.email === 'string' ? submission.values.email : '',
-            }}
+            values={{ email: echoEmail(submission.values.email) }}
           />,
           { status: 400 },
         )
@@ -178,14 +192,19 @@ export const authLogin = createController(routes.auth.login, {
 // ── Register ──
 
 const registerLimiter = createRateLimiter({ windowMs: 15_000, perKey: true, maxAttempts: 5 })
+const registerIpLimiter = createRateLimiter({ windowMs: 15_000, perKey: true, maxAttempts: 20 })
 
 const REGISTER_FORM_KEYS = ['name', 'email'] as const
 
 const registerSchema = f.object({
-  name: f.field(trimmedText().pipe(minLength(8))),
-  email: f.field(trimmedText().pipe(emailCheck())),
-  password: f.field(s.string().pipe(minLength(PASSWORD_MIN_LENGTH))),
-  confirmPassword: f.field(s.string().pipe(minLength(PASSWORD_MIN_LENGTH))),
+  name: f.field(trimmedText().pipe(minLength(8), maxLength(NAME_MAX_LENGTH))),
+  email: f.field(trimmedText().pipe(maxLength(EMAIL_MAX_LENGTH), emailCheck())),
+  password: f.field(
+    s.string().pipe(minLength(PASSWORD_MIN_LENGTH), maxLength(PASSWORD_MAX_LENGTH)),
+  ),
+  confirmPassword: f.field(
+    s.string().pipe(minLength(PASSWORD_MIN_LENGTH), maxLength(PASSWORD_MAX_LENGTH)),
+  ),
 })
 
 export const authRegister = createController(routes.auth.register, {
@@ -197,7 +216,7 @@ export const authRegister = createController(routes.auth.register, {
 
     async action(context) {
       let formData = context.formData
-      let formValues = readFormFieldValues(REGISTER_FORM_KEYS, formData)
+      let formValues = boundRegisterValues(readFormFieldValues(REGISTER_FORM_KEYS, formData))
 
       let parsed = s.parseSafe(registerSchema, formData)
       if (!parsed.success) {
@@ -237,7 +256,8 @@ export const authRegister = createController(routes.auth.register, {
 
       let normalizedEmail = email.trim().toLowerCase()
 
-      if (!registerLimiter.attempt(normalizedEmail)) {
+      let ip = connectionIp(context.request) || 'unknown'
+      if (!registerLimiter.attempt(normalizedEmail) || !registerIpLimiter.attempt(ip)) {
         return context.render(
           <RegisterPage
             error="Zu viele Registrierungsversuche. Bitte versuchen Sie es später erneut."
@@ -346,15 +366,24 @@ async function respondAlreadyRegistered(
 // ── Forgot / Reset ──
 
 const forgotLimiter = createRateLimiter({ windowMs: 15 * 60_000, perKey: true, maxAttempts: 5 })
+const forgotIpLimiter = createRateLimiter({
+  windowMs: 15 * 60_000,
+  perKey: true,
+  maxAttempts: 20,
+})
 const resetLimiter = createRateLimiter({ windowMs: 15 * 60_000, perKey: true, maxAttempts: 5 })
 
 const emailSchema = f.object({
-  email: f.field(trimmedText().pipe(emailCheck())),
+  email: f.field(trimmedText().pipe(maxLength(EMAIL_MAX_LENGTH), emailCheck())),
 })
 
 const passwordSchema = f.object({
-  password: f.field(s.string().pipe(minLength(PASSWORD_MIN_LENGTH))),
-  confirmPassword: f.field(s.string().pipe(minLength(PASSWORD_MIN_LENGTH))),
+  password: f.field(
+    s.string().pipe(minLength(PASSWORD_MIN_LENGTH), maxLength(PASSWORD_MAX_LENGTH)),
+  ),
+  confirmPassword: f.field(
+    s.string().pipe(minLength(PASSWORD_MIN_LENGTH), maxLength(PASSWORD_MAX_LENGTH)),
+  ),
 })
 
 export const authForgotten = createController(routes.auth.forgotten, {
@@ -371,7 +400,7 @@ export const authForgotten = createController(routes.auth.forgotten, {
     },
 
     async action(context) {
-      let values = { email: readFormFieldValues(['email'], context.formData).email }
+      let values = { email: echoEmail(readFormFieldValues(['email'], context.formData).email) }
       let parsed = s.parseSafe(emailSchema, context.formData)
       if (!parsed.success) {
         return context.render(
@@ -386,7 +415,8 @@ export const authForgotten = createController(routes.auth.forgotten, {
 
       let normalizedEmail = parsed.value.email.trim().toLowerCase()
 
-      if (!forgotLimiter.attempt(normalizedEmail)) {
+      let ip = connectionIp(context.request) || 'unknown'
+      if (!forgotLimiter.attempt(normalizedEmail) || !forgotIpLimiter.attempt(ip)) {
         return context.render(
           <ForgotPage
             error="Zu viele Versuche. Bitte versuchen Sie es später erneut."

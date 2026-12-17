@@ -9,6 +9,7 @@ import { users } from '../../../data/schema.ts'
 import { hashPassword } from '../../../utils/password-hash.ts'
 import { __resetLoginRateLimits } from '../../../utils/login-rate-limit.ts'
 import { routes } from '../../../routes.ts'
+import { pool } from '../../../../test/pool.ts'
 import { createCsrfSession } from '../../../../test/utils.ts'
 import { isTokenHashCollision } from './controller.tsx'
 import { LEGACY_PASSWORD, LEGACY_PASSWORD_HASH } from '../../../../test/legacy-password.ts'
@@ -135,6 +136,60 @@ describe('API Login controller', () => {
     assert.equal(response.status, 403)
     let body = await response.json()
     assert.equal(body.error, 'Email not verified')
+  })
+
+  it('POST /api/login rejects a disabled account with the generic 401 and issues no token', async () => {
+    let email = `api-disabled-${Date.now()}@test.com`
+    let password = 'disabled-password-123!'
+    let inserted = await pool.query(
+      `INSERT INTO users (email, password_hash, name, role, email_verified, disabled_at, created_at, updated_at)
+       VALUES ($1, $2, $3, 'customer', 1, $4, $4, $4) RETURNING id`,
+      [email, await hashPassword(password), 'Disabled User', Date.now()],
+    )
+    let userId = Number(inserted.rows[0].id)
+    try {
+      let response = await router.fetch(`${BASE}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
+      assert.equal(response.status, 401)
+      let body = await response.json()
+      assert.equal(body.error, 'Invalid email or password')
+
+      let tokens = await pool.query('SELECT id FROM api_tokens WHERE user_id = $1', [userId])
+      assert.equal(tokens.rows.length, 0, 'disabled account must not receive a bearer token')
+
+      let events = await pool.query(
+        `SELECT details FROM security_events WHERE email = $1 AND event_type = 'api_login_failed' ORDER BY id DESC LIMIT 1`,
+        [email],
+      )
+      assert.equal(events.rows[0]?.details?.reason, 'account_disabled')
+    } finally {
+      await pool.query('DELETE FROM security_events WHERE email = $1', [email])
+      await pool.query('DELETE FROM api_tokens WHERE user_id = $1', [userId])
+      await pool.query('DELETE FROM users WHERE id = $1', [userId])
+      __resetLoginRateLimits()
+    }
+  })
+
+  it('POST /api/login rejects oversized email and password fields', async () => {
+    let response = await router.fetch(`${BASE}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: `${'a'.repeat(300)}@example.com`,
+        password: 'x',
+      }),
+    })
+    assert.equal(response.status, 400)
+
+    let longPassword = await router.fetch(`${BASE}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@newapp.com', password: 'p'.repeat(300) }),
+    })
+    assert.equal(longPassword.status, 400)
   })
 
   it('classifies a wrapped 23505 unique violation as a token-hash collision', () => {

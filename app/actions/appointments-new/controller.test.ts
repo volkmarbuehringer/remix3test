@@ -1,4 +1,4 @@
-import { describe, it, before } from 'remix/test'
+import { describe, it, before, after } from 'remix/test'
 import * as assert from 'remix/assert'
 
 import { router } from '../../test-router.ts'
@@ -49,6 +49,7 @@ describe('Appointments New Controller', () => {
   let firstResourceId: number
   let futureDateMs: number
   let futureDateStr: string
+  let seededOfferingId: number
 
   before(async () => {
     await initializeAppDatabase()
@@ -74,6 +75,20 @@ describe('Appointments New Controller', () => {
     let m = String(d.getUTCMonth() + 1).padStart(2, '0')
     let day = String(d.getUTCDate()).padStart(2, '0')
     futureDateStr = `${y}-${m}-${day}`
+
+    // The wizard now enforces configured offerings; seed the target day so
+    // the happy-path tests below book a genuinely bookable slot.
+    let offering = await pool.query(
+      `INSERT INTO appointoffering (day, resource_id, during, created_at, updated_at)
+       VALUES ($1, $2, int4range(480, 1080, '[)'), $3, $3)
+       RETURNING id`,
+      [futureDateMs, firstResourceId, Date.now()],
+    )
+    seededOfferingId = Number(offering.rows[0].id)
+  })
+
+  after(async () => {
+    await pool.query('DELETE FROM appointoffering WHERE id = $1', [seededOfferingId])
   })
 
   // ── Auth guards ──
@@ -334,6 +349,94 @@ describe('Appointments New Controller', () => {
       redirect: 'manual',
     })
     assert.equal(response.status, 400)
+  })
+
+  async function postBook(body: Record<string, string>): Promise<Response> {
+    return await router.fetch(APPT_URL, {
+      method: 'POST',
+      headers: {
+        Cookie: userCookie,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'X-Csrf-Token': userCsrfToken,
+      },
+      body: new URLSearchParams({
+        resource_id: String(firstResourceId),
+        step: '2',
+        ...body,
+      }).toString(),
+      redirect: 'manual',
+    })
+  }
+
+  it('POST /appointments/new step 2 rejects a slot outside the configured offerings', async () => {
+    let title = `Unbookable ${Date.now()}`
+    let unofferedDayMs = futureDateMs + 2 * 86_400_000
+    let response = await postBook({
+      title,
+      day_start: `${unofferedDayMs}:600`,
+    })
+    assert.equal(response.status, 400)
+    let html = await response.text()
+    assert.ok(html.includes('nicht buchbar'), 'the rejection should explain the slot is unbookable')
+    let rows = await pool.query('SELECT id FROM appointments WHERE title = $1', [title])
+    assert.equal(rows.rows.length, 0)
+  })
+
+  it('POST /appointments/new step 2 normalizes day_start to midnight and detects overlaps', async () => {
+    let title = `Midnight Normalized ${Date.now()}`
+    let cleanup = async () => {
+      await pool.query(
+        `DELETE FROM appointments
+         WHERE user_id = (SELECT id FROM users WHERE email = 'user@newapp.com')
+           AND resource_id = $1 AND date = $2 AND start_min = 660`,
+        [firstResourceId, futureDateMs],
+      )
+    }
+    await cleanup()
+    try {
+      // Same calendar day submitted with a non-midnight timestamp: the stored
+      // date must collapse to UTC midnight.
+      let first = await postBook({
+        title,
+        day_start: `${futureDateMs + 3 * 3_600_000}:660`,
+      })
+      assert.equal(first.status, 303)
+      let stored = await pool.query(
+        `SELECT date FROM appointments
+         WHERE user_id = (SELECT id FROM users WHERE email = 'user@newapp.com')
+           AND resource_id = $1 AND start_min = 660 AND title = $2`,
+        [firstResourceId, title],
+      )
+      assert.equal(stored.rows.length, 1)
+      assert.equal(Number(stored.rows[0].date), futureDateMs)
+
+      // A second booking of the same slot on the same day with a different
+      // non-midnight offset must collide, not bypass the date equality check.
+      let second = await postBook({
+        title: `${title} 2`,
+        day_start: `${futureDateMs + 7 * 3_600_000}:660`,
+      })
+      assert.equal(second.status, 400)
+      let html = await second.text()
+      assert.ok(html.includes('überschneidet'), 'the overlap rejection should render')
+    } finally {
+      await cleanup()
+      await pool.query('DELETE FROM appointments WHERE title = $1 OR title = $2', [
+        title,
+        `${title} 2`,
+      ])
+    }
+  })
+
+  it('POST /appointments/new step 2 rejects an oversized title', async () => {
+    let title = `Oversized ${'T'.repeat(90)}`
+    let response = await postBook({
+      title,
+      day_start: `${futureDateMs}:720`,
+    })
+    assert.equal(response.status, 400)
+    let rows = await pool.query('SELECT id FROM appointments WHERE title = $1', [title])
+    assert.equal(rows.rows.length, 0)
   })
 
   it('POST /appointments/new step 2 with past date shows error', async () => {

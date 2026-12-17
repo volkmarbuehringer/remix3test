@@ -15,6 +15,7 @@ import {
   createAuthCookieWithCsrf,
   createAuthCookieWithCsrfForUser,
 } from '../../../../test/utils.ts'
+import { MAX_UPLOAD_FILES } from '../../../utils/upload-validation.ts'
 
 const BASE = 'https://remix.run'
 const PAGE_URL = `${BASE}${routes.admin.uploadnew.index.href()}`
@@ -271,6 +272,33 @@ describe('Admin UploadNew controller (filesystem bytes + DB metadata)', () => {
       { headers: { Cookie: adminSession.cookie } },
     )
     assert.equal(malformed.status, 404)
+  })
+
+  it('discards files stored before a too-many-files parser error', async () => {
+    let session = await createAuthCookieWithCsrf()
+    if (!session) throw new Error('Could not create an admin session')
+    let prefix = `${TEST_FILE_PREFIX}overflow-${Date.now()}-`
+
+    let formData = new FormData()
+    formData.set('_csrf', session.csrfToken)
+    for (let i = 0; i <= MAX_UPLOAD_FILES; i++) {
+      formData.append('file', new File([PNG_BYTES], `${prefix}${i}.png`, { type: 'image/png' }))
+    }
+
+    let response = await router.fetch(ACTION_URL, {
+      method: 'POST',
+      headers: { Cookie: session.cookie },
+      body: formData,
+      redirect: 'manual',
+    })
+    assert.equal(response.status, 303)
+    let location = response.headers.get('Location') ?? ''
+    assert.ok(location.includes('uploadError=too_many_files'))
+
+    let files = (await listUploadFiles(db, { limit: 1000 })).filter((file) =>
+      file.filename.startsWith(prefix),
+    )
+    assert.equal(files.length, 0, 'partially parsed files must be discarded')
   })
 
   it('streams an accepted file to the filesystem and indexes its metadata', async () => {

@@ -78,6 +78,44 @@ describe('upload quota admission', () => {
     assert.equal((await countUploadsByFilename(filename)).length, 0)
   })
 
+  it('insertUploadWithinTotalQuota records ownership and enforces the per-user quota at insert time', async () => {
+    let filename = `${TEST_PREFIX}owned.txt`
+    let inserted = await insertUploadWithinTotalQuota(
+      db,
+      {
+        filename,
+        mimeType: 'text/plain',
+        buffer: Buffer.from('x'),
+        size: 1,
+        uploadedBy: ownerId,
+        now: Date.now(),
+      },
+      1024 * 1024,
+      1024 * 1024,
+    )
+    assert.equal(inserted.ok, true)
+    let rows = await pool.query('SELECT uploaded_by FROM uploads WHERE filename = $1', [filename])
+    assert.equal(Number(rows.rows[0]?.uploaded_by), ownerId)
+
+    let rejectedFilename = `${TEST_PREFIX}owned-rejected.txt`
+    let rejected = await insertUploadWithinTotalQuota(
+      db,
+      {
+        filename: rejectedFilename,
+        mimeType: 'text/plain',
+        buffer: Buffer.from('x'),
+        size: 1,
+        uploadedBy: ownerId,
+        now: Date.now(),
+      },
+      1024 * 1024,
+      1,
+    )
+    assert.equal(rejected.ok, false)
+    if (!rejected.ok) assert.equal(rejected.reason, 'per_user_quota')
+    assert.equal((await countUploadsByFilename(rejectedFilename)).length, 0)
+  })
+
   it('insertUploadFileWithinUserQuota rejects a filesystem upload when the global quota has no room', async () => {
     let filename = `${TEST_PREFIX}rejected.png`
     let result = await insertUploadFileWithinUserQuota(

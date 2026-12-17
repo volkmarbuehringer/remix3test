@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 interface RateLimiterOptions {
   /** Time window in milliseconds */
   windowMs: number
@@ -7,8 +9,18 @@ interface RateLimiterOptions {
   perKey?: boolean
   /** Max attempts within the window before blocking (default: 1 for throttle) */
   maxAttempts?: number
-  /** Cleanup interval for per-user maps (default: windowMs * 100) */
+  /** Cleanup interval for keyed maps (default: min(windowMs, 60_000)) */
   cleanupInterval?: number
+  /** Maximum tracked keys before the oldest entry is evicted (default: 10_000) */
+  maxEntries?: number
+}
+
+/** Only long, attacker-controlled keys are hashed before entering the map. */
+const MAX_RAW_KEY_LENGTH = 256
+
+function normalizeStringKey(key: string): string {
+  if (key.length <= MAX_RAW_KEY_LENGTH) return key
+  return `sha256:${createHash('sha256').update(key).digest('hex')}`
 }
 
 interface RateLimiterEntry {
@@ -42,18 +54,32 @@ export interface RateLimiter {
 }
 
 export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
-  let {
-    windowMs,
-    perUser = false,
-    perKey = false,
-    maxAttempts = 1,
-    cleanupInterval = windowMs * 100,
-  } = options
+  let { windowMs, perUser = false, perKey = false, maxAttempts = 1, maxEntries = 10_000 } = options
 
   if (perUser && perKey) {
     throw new Error('Cannot set both perUser and perKey on a rate limiter')
   }
 
+  if (windowMs <= 0) {
+    return {
+      check(): { allowed: boolean; retryAfter?: number } {
+        return { allowed: true }
+      },
+      set(): void {},
+      attempt(): boolean {
+        return true
+      },
+      refund(): void {},
+      state(): { count: number; remaining: number; reset: number } | null {
+        return { count: 0, remaining: maxAttempts, reset: 0 }
+      },
+      reset(): void {},
+      clear(): void {},
+    }
+  }
+
+  let cleanupInterval = options.cleanupInterval ?? Math.min(windowMs, 60_000)
+  let effectiveMaxEntries = Math.max(1, Math.floor(maxEntries))
   let GLOBAL_KEY = Symbol('global')
   let entries = new Map<number | string | symbol, RateLimiterEntry>()
 
@@ -63,7 +89,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
     cleanupTimer = setInterval(() => {
       let now = Date.now()
       for (let [key, entry] of entries) {
-        if (now - entry.firstAt > cleanupInterval) {
+        if (now - entry.firstAt > windowMs) {
           entries.delete(key)
         }
       }
@@ -85,9 +111,20 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       if (key == null || typeof key !== 'string') {
         throw new Error('key is required for per-key rate limiter')
       }
-      return key
+      return normalizeStringKey(key)
     }
     return GLOBAL_KEY
+  }
+
+  /** Insert a new keyed entry, evicting the oldest key when the cap is hit. */
+  function addEntry(key: number | string | symbol, entry: RateLimiterEntry): void {
+    entries.set(key, entry)
+    if (!hasKeyedMode) return
+    while (entries.size > effectiveMaxEntries) {
+      let oldest = entries.keys().next()
+      if (oldest.done) break
+      entries.delete(oldest.value)
+    }
   }
 
   function entryCount(key: number | string | symbol): number {
@@ -98,24 +135,6 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       return 0
     }
     return entry.attempts
-  }
-
-  if (windowMs <= 0) {
-    return {
-      check(): { allowed: boolean; retryAfter?: number } {
-        return { allowed: true }
-      },
-      set(): void {},
-      attempt(): boolean {
-        return true
-      },
-      refund(): void {},
-      state(): { count: number; remaining: number; reset: number } | null {
-        return { count: 0, remaining: maxAttempts, reset: 0 }
-      },
-      reset(): void {},
-      clear(): void {},
-    }
   }
 
   return {
@@ -135,7 +154,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       let entry = entries.get(k)
       let now = Date.now()
       if (!entry || now - entry.firstAt > windowMs) {
-        entries.set(k, { attempts: 1, firstAt: now })
+        addEntry(k, { attempts: 1, firstAt: now })
       } else {
         entry.attempts++
       }
@@ -148,7 +167,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
       let entry = entries.get(k)
       let now = Date.now()
       if (!entry || now - entry.firstAt > windowMs) {
-        entries.set(k, { attempts: 1, firstAt: now })
+        addEntry(k, { attempts: 1, firstAt: now })
       } else {
         entry.attempts++
       }
@@ -185,8 +204,10 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimiter {
     },
 
     reset(key?: number | string): void {
-      if (hasKeyedMode && key != null) {
-        entries.delete(key)
+      if (hasKeyedMode) {
+        if (key == null) return
+        let k = perKey && typeof key === 'string' ? normalizeStringKey(key) : key
+        entries.delete(k)
       } else {
         entries.delete(GLOBAL_KEY)
       }

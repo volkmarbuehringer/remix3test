@@ -4,10 +4,15 @@ import { redirect } from 'remix/response/redirect'
 import type { Middleware } from 'remix/router'
 
 import { db } from '../db.ts'
-import { insertUploadWithinTotalQuota } from '../data/uploads.ts'
+import { deleteUploads, insertUploadWithinTotalQuota } from '../data/uploads.ts'
 import { getCurrentUserSafely } from '../utils/context.ts'
-import { addUploadedId, setUploadError } from './upload-claim.ts'
-import { createUploadFilesParser, isMultipartForm, uploadLimitErrorCode } from './upload-files.ts'
+import { addUploadedId, setUploadError, takeUploadedIds } from './upload-claim.ts'
+import {
+  createUploadFilesParser,
+  discardStoredFilesCreatedByRequest,
+  isMultipartForm,
+  uploadLimitErrorCode,
+} from './upload-files.ts'
 import { isAllowedCsrfOrigin } from './skip-csrf.ts'
 import { routes } from '../routes.ts'
 import {
@@ -29,9 +34,9 @@ export { uploadLimitErrorCode }
  * `maxFiles * maxFileSize + 1 MiB` (~1 GiB with the upload constants). Without
  * an explicit cap, any unauthenticated multipart/urlencoded POST can make the
  * server buffer a gigabyte before routing, auth or CSRF run. Ordinary forms are
- * a few KiB, so 64 MiB is a generous ceiling.
+ * a few KiB, so 2 MiB is a generous ceiling.
  */
-export const MAX_FORM_BODY_BYTES = 64 * 1024 * 1024
+export const MAX_FORM_BODY_BYTES = 2 * 1024 * 1024
 
 /** A request body that the global form parser would read (method + media type). */
 function isFormRequest(request: Request): boolean {
@@ -118,10 +123,13 @@ async function uploadHandler(file: FileUpload): Promise<string | void> {
   }
   let data = Buffer.concat(chunks)
 
-  // Global storage quota. The quota check and insert share one transaction
-  // under the upload-quota lock; returning without storing (and without
-  // throwing — a throw inside the handler rejects formData() and becomes a
-  // 500) leaves uploadedId unset, so the uploads action renders the banner.
+  // Global and per-user storage quota. The checks and insert share one
+  // transaction under the quota advisory locks; returning without storing (and
+  // without throwing — a throw inside the handler rejects formData() and
+  // becomes a 500) leaves uploadedId unset, so the uploads action renders the
+  // banner. The owner is recorded at insert time so a file cannot consume the
+  // global quota unowned if parsing aborts before the action runs.
+  let ownerId = getCurrentUserSafely()?.id ?? null
   let inserted: Awaited<ReturnType<typeof insertUploadWithinTotalQuota>>
   try {
     inserted = await insertUploadWithinTotalQuota(db, {
@@ -129,6 +137,7 @@ async function uploadHandler(file: FileUpload): Promise<string | void> {
       mimeType: normalizeMimeType(file.type),
       buffer: data,
       size: data.length,
+      uploadedBy: ownerId,
       now: Date.now(),
     })
   } catch (error) {
@@ -144,6 +153,25 @@ async function uploadHandler(file: FileUpload): Promise<string | void> {
   }
   addUploadedId(inserted.id)
   return inserted.id
+}
+
+/**
+ * Remove rows stored during a multipart parse that never reached the action
+ * (limit or malformed-body errors). Without this, already-accepted parts stay
+ * as orphaned rows until the retention sweep.
+ */
+async function discardUploadsCreatedByRequest(): Promise<void> {
+  let ids = takeUploadedIds()
+    .map(Number)
+    .filter((id) => Number.isSafeInteger(id) && id > 0)
+  if (ids.length === 0) return
+  try {
+    await deleteUploads(db, ids)
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.error('Failed to discard uploads from rejected request', error)
+    }
+  }
 }
 
 const uploadsActionPath = routes.admin.uploads.action.href()
@@ -288,12 +316,18 @@ export function uploadFormData(): Middleware<{
       return await parse(context, next)
     } catch (error) {
       let limitCode = uploadLimitErrorCode(error)
+      if (isUploadRequest && (limitCode != null || error instanceof FormDataParseError)) {
+        if (isUploadNewAction) {
+          await discardStoredFilesCreatedByRequest()
+        } else {
+          await discardUploadsCreatedByRequest()
+        }
+      }
       if (isUploadRequest && limitCode != null) {
-        // A file parsed before the offending part was already stored. The DB
-        // route leaves its unclaimed row to retention pruning; the filesystem
-        // route keeps the already-stored entry. Redirect so the banner is
-        // rendered on a GET — the same path the frame reloads after a
-        // submitted form action.
+        // A file parsed before the offending part was stored, but its row was
+        // just discarded above so no unclaimed upload consumes the quota.
+        // Redirect so the banner is rendered on a GET — the same path the
+        // frame reloads after a submitted form action.
         let indexUrl = isUploadNewAction ? uploadNewIndexUrl : uploadsIndexUrl
         return redirect(`${indexUrl}?uploadError=${limitCode}`, 303)
       }

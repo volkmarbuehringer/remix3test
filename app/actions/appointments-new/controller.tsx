@@ -12,6 +12,7 @@ import {
   computeFullHourSlots,
   getBookedRangesForWeek,
   filterAvailableSlots,
+  isSlotBookable,
 } from '../../data/appointofferings.ts'
 import { parseDuring } from '../../utils/during.ts'
 import { requireAuth } from '../../middleware/auth.ts'
@@ -509,7 +510,16 @@ export default createController(routes.appointmentsNew, {
           })
           return renderAppointmentsNewPage(context, data, { status: 400 })
         }
-        let dateStr = new Date(dayMs).toISOString().split('T')[0]!
+        let selectedDay = new Date(dayMs)
+        // Collapse the submitted timestamp to UTC midnight so the stored date
+        // matches both the `appointoffering.day` values and the exclusion
+        // constraint's `date WITH =` comparison.
+        let normalizedDayMs = Date.UTC(
+          selectedDay.getUTCFullYear(),
+          selectedDay.getUTCMonth(),
+          selectedDay.getUTCDate(),
+        )
+        let dateStr = new Date(normalizedDayMs).toISOString().split('T')[0]!
 
         // Create a modified formData with date and start_min for schema validation
         let createFormData = new FormData()
@@ -535,7 +545,7 @@ export default createController(routes.appointmentsNew, {
           return renderAppointmentsNewPage(context, data, { status: 400 })
         }
 
-        let { resource_id, title } = result.value
+        let { resource_id, title, start_min } = result.value
         if (!(await checkResourceExists(context.db, resource_id))) {
           let data = await loadAppointmentsNewPageData(context, userId, {
             creating: true,
@@ -548,9 +558,9 @@ export default createController(routes.appointmentsNew, {
           })
           return renderAppointmentsNewPage(context, data, { status: 400 })
         }
-        let end_min = startMin + 60
+        let end_min = start_min + 60
 
-        let appointmentStartMs = dayMs + startMin * 60000
+        let appointmentStartMs = normalizedDayMs + start_min * 60000
         if (appointmentStartMs <= Date.now()) {
           let data = await loadAppointmentsNewPageData(context, userId, {
             creating: true,
@@ -564,7 +574,30 @@ export default createController(routes.appointmentsNew, {
           return renderAppointmentsNewPage(context, data, { status: 400 })
         }
 
-        let during = `[${startMin},${end_min})`
+        // The wizard's step-2 POST is a direct create surface: enforce the
+        // same configured-offering check as the JSON appointment route, not
+        // just resource existence and the future check.
+        let bookable = await isSlotBookable(
+          context.db,
+          normalizedDayMs,
+          resource_id,
+          start_min,
+          end_min,
+        )
+        if (!bookable) {
+          let data = await loadAppointmentsNewPageData(context, userId, {
+            creating: true,
+            step: 2,
+            wizardResourceId: resourceIdRaw || undefined,
+            weekStart,
+            formValues,
+            formError: 'Dieser Zeitpunkt ist nicht buchbar.',
+            ...gridStateOverrides(gridValues),
+          })
+          return renderAppointmentsNewPage(context, data, { status: 400 })
+        }
+
+        let during = `[${start_min},${end_min})`
         let now = Date.now()
 
         try {
@@ -572,7 +605,7 @@ export default createController(routes.appointmentsNew, {
             userId,
             resourceId: resource_id,
             title,
-            dayMs,
+            dayMs: normalizedDayMs,
             during,
             now,
           })

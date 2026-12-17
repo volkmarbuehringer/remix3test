@@ -208,3 +208,35 @@ export async function deleteUploadFile(db: Database, id: number): Promise<string
   )
   return row?.storage_key
 }
+
+/** Delete one index row by storage key; used to discard a rejected request's file. */
+export async function deleteUploadFileByStorageKey(
+  db: Database,
+  storageKey: string,
+): Promise<boolean> {
+  let result = await db.exec('DELETE FROM upload_files WHERE storage_key = $1', [storageKey])
+  return (result.affectedRows ?? 0) > 0
+}
+
+/**
+ * Delete one bounded batch of old ownerless index rows and return their storage
+ * keys so maintenance can remove the corresponding filesystem entries.
+ */
+export async function removeAbandonedUnclaimedUploadFiles(
+  db: Database,
+  cutoff: number,
+  limit: number,
+): Promise<string[]> {
+  let rows = await queryRows(
+    db,
+    sql`DELETE FROM upload_files
+        WHERE id IN (
+          SELECT id FROM upload_files
+          WHERE uploaded_by IS NULL AND created_at < ${cutoff}
+          LIMIT ${limit}
+        )
+        RETURNING storage_key`,
+    z.object({ storage_key: z.string() }),
+  )
+  return rows.map((row) => row.storage_key)
+}

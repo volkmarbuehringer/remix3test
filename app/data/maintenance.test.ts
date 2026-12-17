@@ -9,6 +9,8 @@ import {
   deleteExpiredAuditLogs,
   deleteExpiredSecurityEvents,
   deleteExpiredUploads,
+  deleteAbandonedUnclaimedUploads,
+  deleteAbandonedUnclaimedUploadFileRows,
 } from './maintenance.ts'
 
 const HOUR_MS = 60 * 60 * 1000
@@ -28,6 +30,7 @@ describe('maintenance', () => {
     await pool.query("DELETE FROM audit_logs WHERE action_type = 'test-maintenance'")
     await pool.query("DELETE FROM security_events WHERE event_type = 'test-maintenance'")
     await pool.query("DELETE FROM uploads WHERE filename LIKE 'test-maint-%'")
+    await pool.query("DELETE FROM upload_files WHERE filename LIKE 'test-maint-%'")
   })
 
   it('deleteExpiredChatRuns deletes rows older than the TTL and keeps fresh rows', async () => {
@@ -101,6 +104,46 @@ describe('maintenance', () => {
     assert.ok(deleted >= 1)
     let remaining = await pool.query("SELECT id FROM uploads WHERE filename LIKE 'test-maint-%'")
     assert.equal(remaining.rows.length, 0)
+  })
+
+  it('deleteAbandonedUnclaimedUploads removes only old ownerless rows', async () => {
+    let now = Date.now()
+    await pool.query(
+      `INSERT INTO uploads (filename, mime_type, data, size, uploaded_by, created_at)
+       VALUES ('test-maint-unclaimed-old.txt', 'text/plain', 'x', 1, NULL, $1),
+              ('test-maint-unclaimed-new.txt', 'text/plain', 'x', 1, NULL, $2),
+              ('test-maint-owned-old.txt', 'text/plain', 'x', 1, $3, $1)`,
+      [now - 2 * HOUR_MS, now, userId],
+    )
+    let deleted = await deleteAbandonedUnclaimedUploads(db, HOUR_MS)
+    assert.ok(deleted >= 1)
+    let remaining = await pool.query(
+      "SELECT filename FROM uploads WHERE filename LIKE 'test-maint-%' ORDER BY filename",
+    )
+    assert.deepEqual(
+      remaining.rows.map((r: { filename: string }) => r.filename),
+      ['test-maint-owned-old.txt', 'test-maint-unclaimed-new.txt'],
+    )
+  })
+
+  it('deleteAbandonedUnclaimedUploadFileRows removes old ownerless index rows', async () => {
+    let now = Date.now()
+    await pool.query(
+      `INSERT INTO upload_files (storage_key, filename, mime_type, size, uploaded_by, created_at)
+       VALUES ('test-maint-file-old-key', 'test-maint-file-old.png', 'image/png', 1, NULL, $1),
+              ('test-maint-file-new-key', 'test-maint-file-new.png', 'image/png', 1, NULL, $2),
+              ('test-maint-file-owned-key', 'test-maint-file-owned.png', 'image/png', 1, $3, $1)`,
+      [now - 2 * HOUR_MS, now, userId],
+    )
+    let deleted = await deleteAbandonedUnclaimedUploadFileRows(db, HOUR_MS)
+    assert.ok(deleted >= 1)
+    let remaining = await pool.query(
+      "SELECT filename FROM upload_files WHERE filename LIKE 'test-maint-%' ORDER BY filename",
+    )
+    assert.deepEqual(
+      remaining.rows.map((r: { filename: string }) => r.filename),
+      ['test-maint-file-new.png', 'test-maint-file-owned.png'],
+    )
   })
 
   it('deleteExpiredBatched drains across multiple small batches', async () => {

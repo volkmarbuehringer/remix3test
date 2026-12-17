@@ -1035,6 +1035,39 @@ describe('Admin Users Controller', () => {
       assert.equal(result.rows[0]?.disabled_at, null, 'admin should remain enabled')
     })
 
+    it('rejects demoting the signed-in admin to customer (403)', async () => {
+      let adminRow = await pool.query('SELECT id FROM users WHERE email = $1', ['admin@newapp.com'])
+      let adminId = adminRow.rows[0]?.id
+      assert.ok(adminId, 'admin user must exist')
+
+      let body = new URLSearchParams({
+        name: 'Admin User',
+        email: 'admin@newapp.com',
+        role: 'customer',
+        _csrf: adminCsrfToken,
+        _offset: '',
+        _sort: '',
+        _order: '',
+        _filter: '',
+      })
+      let response = await router.fetch(`${BASE}/admin/users/${adminId}`, {
+        method: 'PUT',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': adminCsrfToken,
+        },
+        body: body.toString(),
+      })
+      assert.equal(response.status, 403)
+      let json = await response.json()
+      assert.equal(json.ok, false)
+      assert.match(json.error, /herabgestuft/)
+
+      let result = await pool.query('SELECT role FROM users WHERE id = $1', [adminId])
+      assert.equal(result.rows[0]?.role, 'admin', 'admin role must be preserved')
+    })
+
     it('renders a localized 403 document when an admin disables their own account', async () => {
       let adminRow = await pool.query('SELECT id FROM users WHERE email = $1', ['admin@newapp.com'])
       let adminId = adminRow.rows[0]?.id

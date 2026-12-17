@@ -397,9 +397,13 @@ export async function claimUploads(
 
     let batchBytes = sizeRows.reduce((sum, row) => sum + Number(row.size), 0)
 
+    // New rows are already owned at insert time, so exclude the batch itself
+    // from the pre-existing usage to avoid counting it twice.
     let totalRow = await queryRow(
       tx,
-      sql`SELECT COALESCE(SUM(size), 0) AS total FROM uploads WHERE uploaded_by = ${userId}`,
+      sql`SELECT COALESCE(SUM(size), 0) AS total FROM uploads
+          WHERE uploaded_by = ${userId}
+            AND id <> ALL(${rawSql('?', [uploadIds])}::int[])`,
       z.object({ total: int8Aggregate }),
     )
     let currentBytes = totalRow?.total ?? 0
@@ -525,12 +529,19 @@ export async function getUploadsByIds(
 
 export async function insertUpload(
   db: Database,
-  data: { filename: string; mimeType: string; buffer: Buffer; size: number; now: number },
+  data: {
+    filename: string
+    mimeType: string
+    buffer: Buffer
+    size: number
+    now: number
+    uploadedBy?: number | null
+  },
 ): Promise<string> {
   let row = await queryRow(
     db,
     sql`INSERT INTO uploads (filename, mime_type, data, size, uploaded_by, created_at)
-     VALUES (${data.filename}, ${data.mimeType}, ${data.buffer}, ${data.size}, NULL, ${data.now})
+     VALUES (${data.filename}, ${data.mimeType}, ${data.buffer}, ${data.size}, ${data.uploadedBy ?? null}, ${data.now})
      RETURNING id`,
     z.object({ id: z.number() }),
   )
@@ -540,23 +551,38 @@ export async function insertUpload(
 
 type QuotaGuardedUploadInsertResult =
   | { ok: true; id: string }
-  | { ok: false; reason: 'total_quota' }
+  | { ok: false; reason: 'total_quota' | 'per_user_quota' }
 
 /**
- * Insert one BYTEA upload only when the global storage budget still has room.
+ * Insert one BYTEA upload only when the global and (when owned) per-user
+ * storage budgets still have room.
  *
- * The SUM and INSERT run in one transaction under the shared global quota
- * advisory lock, so concurrent uploads from different users serialize and the
- * total cannot overshoot. Per-user admission happens later in `claimUpload(s)`
- * under the per-user lock, once the controller knows who owns the row.
+ * The SUMs and INSERT run in one transaction under the shared global quota
+ * advisory lock, then the per-user advisory lock (same order as the filesystem
+ * upload stack), so concurrent uploads cannot overshoot either cap and an
+ * upload never sits unowned consuming only the global budget.
  */
 export async function insertUploadWithinTotalQuota(
   db: Database,
   data: Parameters<typeof insertUpload>[1],
   totalQuotaBytes: number = uploadsTotalQuotaBytes,
+  perUserQuotaBytes: number = uploadsPerUserQuotaBytes,
 ): Promise<QuotaGuardedUploadInsertResult> {
   return await db.transaction(async (tx) => {
     await lockGlobalUploadQuota(tx)
+    let uploadedBy = data.uploadedBy ?? null
+    if (uploadedBy != null) {
+      await tx.exec('SELECT pg_advisory_xact_lock($1::bigint)', [uploadedBy])
+      let userRow = await queryRow(
+        tx,
+        sql`SELECT COALESCE(SUM(size), 0) AS total FROM uploads WHERE uploaded_by = ${uploadedBy}`,
+        z.object({ total: int8Aggregate }),
+      )
+      let userUsedBytes = userRow?.total ?? 0
+      if (userUsedBytes + data.size > perUserQuotaBytes) {
+        return { ok: false, reason: 'per_user_quota' } as const
+      }
+    }
     let row = await queryRow(
       tx,
       sql`SELECT COALESCE(SUM(size), 0) AS total FROM uploads`,

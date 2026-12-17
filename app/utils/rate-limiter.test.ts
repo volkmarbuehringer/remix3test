@@ -233,3 +233,27 @@ describe('RateLimiter - perKey mode', () => {
     )
   })
 })
+
+describe('RateLimiter - bounded keyed state', () => {
+  it('evicts the oldest key once maxEntries is reached', () => {
+    let limiter = createRateLimiter({
+      windowMs: 5000,
+      perKey: true,
+      maxAttempts: 2,
+      maxEntries: 2,
+    })
+    assert.equal(limiter.attempt('a'), true)
+    assert.equal(limiter.attempt('b'), true)
+    assert.equal(limiter.attempt('c'), true, 'new key evicts the oldest entry')
+    assert.equal(limiter.attempt('a'), true, 'an evicted key starts with a fresh budget')
+  })
+
+  it('hashes oversized keys consistently across attempt and reset', () => {
+    let limiter = createRateLimiter({ windowMs: 5000, perKey: true })
+    let huge = 'x'.repeat(10_000)
+    assert.equal(limiter.attempt(huge), true)
+    assert.equal(limiter.attempt(huge), false)
+    limiter.reset(huge)
+    assert.equal(limiter.attempt(huge), true)
+  })
+})

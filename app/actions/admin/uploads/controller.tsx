@@ -147,6 +147,9 @@ import { flashError } from '../../../utils/flash.ts'
 
 const UPLOADS_PAGE_SIZE = 15
 
+/** Cap selected ids per bulk delete/download request. */
+const MAX_BULK_SELECTION = 500
+
 /**
  * Marker that terminates the framed-export redirect. A framed request must be
  * answered with HTML, never the binary, and a bare redirect to the same URL
@@ -244,7 +247,7 @@ function uploadKindLabel(kind: UploadKind): string {
 }
 
 function uploadErrorFromParam(code: string | null): string | null {
-  if (!code) return null
+  if (!code || !Object.hasOwn(uploadErrorMessages, code)) return null
   return uploadErrorMessages[code] ?? null
 }
 
@@ -579,6 +582,9 @@ export default createController(routes.admin.uploads, {
       if (ids.length === 0) {
         return new Response('Keine Dateien ausgew\u00e4hlt', { status: 400 })
       }
+      if (ids.length > MAX_BULK_SELECTION) {
+        return new Response('Zu viele Dateien ausgew\u00e4hlt', { status: 400 })
+      }
 
       let uploads = await getUploadsByIds(
         context.db,
@@ -651,6 +657,9 @@ export default createController(routes.admin.uploads, {
         .getAll('ids')
         .map((value) => parseId(value))
         .filter((id): id is number => id !== undefined && id >= 1)
+      if (ids.length > MAX_BULK_SELECTION) {
+        return new Response('Zu viele Dateien ausgew\u00e4hlt', { status: 400 })
+      }
       let deleted = await deleteUploads(
         context.db,
         ids,

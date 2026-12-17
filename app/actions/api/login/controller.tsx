@@ -1,5 +1,6 @@
 import { createAction } from 'remix/router'
 import * as s from 'remix/data-schema'
+import { maxLength } from 'remix/data-schema/checks'
 import type { Database } from 'remix/data-table'
 
 import { databaseContext } from '../../../middleware/database.ts'
@@ -14,12 +15,13 @@ import {
   resetLoginFailures,
 } from '../../../utils/login-rate-limit.ts'
 import { connectionIp } from '../../../utils/request-ip.ts'
+import { EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH } from '../../../utils/input-limits.ts'
 import { isUniqueViolation } from '../../../utils/db-errors.ts'
 import { logSecurityEvent } from '../../../data/security-events.ts'
 
 const loginSchema = s.object({
-  email: s.string(),
-  password: s.string(),
+  email: s.string().pipe(maxLength(EMAIL_MAX_LENGTH)),
+  password: s.string().pipe(maxLength(PASSWORD_MAX_LENGTH)),
 })
 
 /**
@@ -100,6 +102,17 @@ export default createAction(routes.api.login, {
         user_id: user.id,
         email,
         ip,
+      })
+      return Response.json({ error: 'Invalid email or password' }, { status: 401 })
+    }
+
+    if (user.disabled_at != null) {
+      await logSecurityEvent(db, {
+        event_type: 'api_login_failed',
+        user_id: user.id,
+        email,
+        ip,
+        details: { reason: 'account_disabled' },
       })
       return Response.json({ error: 'Invalid email or password' }, { status: 401 })
     }

@@ -1,7 +1,7 @@
 import { type Database, type TableRow } from 'remix/data-table'
 import * as s from 'remix/data-schema'
 import * as f from 'remix/data-schema/form-data'
-import { email, minLength } from 'remix/data-schema/checks'
+import { email, maxLength, minLength } from 'remix/data-schema/checks'
 import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 
@@ -42,6 +42,11 @@ import {
   trimmedText,
 } from '../../../utils/schema-utils.ts'
 import { validatePasswordComplexity } from '../../../utils/password-complexity.ts'
+import {
+  EMAIL_MAX_LENGTH,
+  NAME_MAX_LENGTH,
+  PASSWORD_MAX_LENGTH,
+} from '../../../utils/input-limits.ts'
 import { parseUserStatus, type UserStatus } from '../../../utils/user-status.ts'
 import { renderAdminPage } from '../../../ui/admin-layout.tsx'
 import { renderGridFormError, type AdminGridErrorState } from '../../../ui/admin-grid-error.tsx'
@@ -69,10 +74,10 @@ const USERS_FORM_KEYS = [
 ] as const
 
 const userCreateSchema = f.object({
-  name: f.field(s.defaulted(trimmedText(), '').pipe(minLength(1))),
-  email: f.field(s.defaulted(trimmedText(), '').pipe(email())),
+  name: f.field(s.defaulted(trimmedText(), '').pipe(minLength(1), maxLength(NAME_MAX_LENGTH))),
+  email: f.field(s.defaulted(trimmedText(), '').pipe(maxLength(EMAIL_MAX_LENGTH), email())),
   role: f.field(s.defaulted(s.string(), '')),
-  password: f.field(s.defaulted(s.string(), '')),
+  password: f.field(s.defaulted(s.string(), '').pipe(maxLength(PASSWORD_MAX_LENGTH))),
   _offset: f.field(s.defaulted(s.string(), '')),
   _sort: f.field(s.defaulted(s.string(), '')),
   _order: f.field(s.defaulted(s.string(), '')),
@@ -80,10 +85,10 @@ const userCreateSchema = f.object({
 })
 
 const userUpdateSchema = f.object({
-  name: f.field(s.defaulted(trimmedText(), '').pipe(minLength(1))),
-  email: f.field(s.defaulted(trimmedText(), '').pipe(email())),
+  name: f.field(s.defaulted(trimmedText(), '').pipe(minLength(1), maxLength(NAME_MAX_LENGTH))),
+  email: f.field(s.defaulted(trimmedText(), '').pipe(maxLength(EMAIL_MAX_LENGTH), email())),
   role: f.field(s.defaulted(s.string(), '')),
-  password: f.field(s.defaulted(s.string(), '')),
+  password: f.field(s.defaulted(s.string(), '').pipe(maxLength(PASSWORD_MAX_LENGTH))),
   disabled: f.field(s.defaulted(s.string(), '')),
   _offset: f.field(s.defaulted(s.string(), '')),
   _sort: f.field(s.defaulted(s.string(), '')),
@@ -422,6 +427,9 @@ export default createController(routes.admin.users, {
             email: fields.email.trim().toLowerCase(),
             password_hash: passwordHash,
             role,
+            // Admin-created accounts receive no verification email, so mark
+            // them verified at creation; otherwise the login gate locks them out.
+            email_verified: 1,
             token_version: 1,
           },
           { returnRow: true },
@@ -492,6 +500,25 @@ export default createController(routes.admin.users, {
         })
       }
       let fields = parseResult.value
+      let authIdentity = getAdminIdentity(context.auth)
+
+      let rejectUpdate = (reason: string, field: string): Response | Promise<Response> => {
+        if (!isPageRequest(context.request)) {
+          return context.json({ ok: false, error: reason, field }, { status: 403 })
+        }
+        return renderUsersError(context, {
+          editRow: toSafeUser(existingUser),
+          formValues: userFormValues(rawValues, formData),
+          formError: reason,
+          offset: gridOffset(rawValues),
+          column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
+          direction: gridSortDirection(rawValues),
+          filter: gridFilter(rawValues),
+          status: parseUserStatus(rawValues._status),
+          pageSize: effectivePageSize,
+          responseStatus: 403,
+        })
+      }
 
       if (fields.email) {
         let existing = await db.findOne(users, {
@@ -535,21 +562,7 @@ export default createController(routes.admin.users, {
         if (currentUser && currentUser.disabled_at == null) {
           let reason = await disableGuardReason(db, currentUser, getAdminIdentity(context.auth))
           if (reason) {
-            if (!isPageRequest(context.request)) {
-              return context.json({ ok: false, error: reason, field: 'disabled' }, { status: 403 })
-            }
-            return renderUsersError(context, {
-              editRow: toSafeUser(existingUser),
-              formValues: userFormValues(rawValues, formData),
-              formError: reason,
-              offset: gridOffset(rawValues),
-              column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
-              direction: gridSortDirection(rawValues),
-              filter: gridFilter(rawValues),
-              status: parseUserStatus(rawValues._status),
-              pageSize: effectivePageSize,
-              responseStatus: 403,
-            })
+            return await rejectUpdate(reason, 'disabled')
           }
         }
       }
@@ -561,8 +574,10 @@ export default createController(routes.admin.users, {
       let profileChanges: Partial<TableRow<typeof users>> = {}
       if (fields.name?.trim()) profileChanges.name = fields.name.trim()
       if (fields.email?.trim()) profileChanges.email = fields.email.trim().toLowerCase()
-      if (fields.role === 'admin' || fields.role === 'customer') {
-        profileChanges.role = fields.role
+      let requestedRole =
+        fields.role === 'admin' || fields.role === 'customer' ? fields.role : undefined
+      if (requestedRole) {
+        profileChanges.role = requestedRole
       }
       let passwordHash = fields.password ? await hashPassword(fields.password) : undefined
 
@@ -570,7 +585,25 @@ export default createController(routes.admin.users, {
       // and the audit row are one transaction: a failure anywhere rolls the
       // whole mutation back (logAdminActionStrict keeps the audit entry from
       // being swallowed).
+      let roleGuardFailure: 'self_role' | 'last_admin_role' | null = null
       await db.transaction(async (tx) => {
+        if (requestedRole === 'customer') {
+          // Lock admin rows before counting (ordered, matching destroy), so a
+          // concurrent demotion/delete cannot both observe a second admin.
+          await tx.exec(`SELECT id FROM users WHERE role = 'admin' ORDER BY id FOR UPDATE`, [])
+          let currentTarget = await tx.findOne(users, { where: { id } })
+          if (currentTarget?.role === 'admin') {
+            if (authIdentity && id === authIdentity.id) {
+              roleGuardFailure = 'self_role'
+              return
+            }
+            let adminCount = await tx.count(users, { where: { role: 'admin' } })
+            if (adminCount <= 1) {
+              roleGuardFailure = 'last_admin_role'
+              return
+            }
+          }
+        }
         if (Object.keys(profileChanges).length > 0) {
           await tx.updateMany(users, profileChanges, { where: { id } })
         }
@@ -588,7 +621,6 @@ export default createController(routes.admin.users, {
           })
         }
 
-        let authIdentity = getAdminIdentity(context.auth)
         if (authIdentity) {
           let safeChanges: Record<string, unknown> = { ...profileChanges }
           if (disabledChanged) {
@@ -607,6 +639,13 @@ export default createController(routes.admin.users, {
           })
         }
       })
+
+      if (roleGuardFailure === 'self_role') {
+        return await rejectUpdate('Das eigene Konto kann nicht herabgestuft werden.', 'role')
+      }
+      if (roleGuardFailure === 'last_admin_role') {
+        return await rejectUpdate('Das letzte Admin-Konto kann nicht herabgestuft werden.', 'role')
+      }
 
       let redirectState = gridStateFromForm(rawValues)
       let params = gridStateToParams(redirectState)

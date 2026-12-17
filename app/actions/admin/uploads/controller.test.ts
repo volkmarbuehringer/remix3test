@@ -15,6 +15,7 @@ import { routes } from '../../../routes.ts'
 import {
   ALLOWED_EXTENSIONS,
   MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_FILES,
   formatBytes,
 } from '../../../utils/upload-validation.ts'
 
@@ -361,6 +362,49 @@ describe('Admin Uploads controller', () => {
     assert.equal(response.status, 200)
     let html = await response.text()
     assert.ok(html.includes('Eine Datei überschreitet die maximale Größe von 50 MB.'))
+  })
+
+  it('GET /admin/uploads ignores inherited uploadError object properties', async () => {
+    let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
+    if (!session) throw new Error('Could not create auth session')
+
+    let response = await router.fetch(
+      `${BASE}${routes.admin.uploads.index.href()}?uploadError=toString`,
+      { headers: { Cookie: session.cookie } },
+    )
+    assert.equal(response.status, 200)
+    let html = await response.text()
+    assert.ok(!html.includes('function toString'), 'prototype values must not render as errors')
+  })
+
+  it('discards rows stored before a too-many-files parser error', async () => {
+    let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
+    if (!session) throw new Error('Could not create auth session')
+    let prefix = `uplctl-overflow-${Date.now()}-`
+
+    let formData = new FormData()
+    formData.set('_csrf', session.csrfToken)
+    for (let i = 0; i < MAX_UPLOAD_FILES + 1; i++) {
+      formData.append(
+        'file',
+        new File([Buffer.from('x')], `${prefix}${i}.txt`, { type: 'text/plain' }),
+      )
+    }
+
+    let response = await router.fetch(UPLOADS_URL, {
+      method: 'POST',
+      headers: { Cookie: session.cookie },
+      body: formData,
+      redirect: 'manual',
+    })
+    assert.equal(response.status, 303)
+    let location = response.headers.get('Location') ?? ''
+    assert.ok(location.includes('uploadError=too_many_files'))
+
+    let remaining = await pool.query('SELECT id FROM uploads WHERE filename LIKE $1', [
+      `${prefix}%`,
+    ])
+    assert.equal(remaining.rows.length, 0, 'partially parsed rows must be removed on limit error')
   })
 
   it('GET /admin/uploads paginates when there are many uploads', async () => {

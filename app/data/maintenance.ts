@@ -1,7 +1,8 @@
 import type { Database } from 'remix/data-table'
 
 import { envPositiveNumber } from '../config.ts'
-import { uploadFilesDirectory } from '../storage.ts'
+import { uploadFiles, uploadFilesDirectory } from '../storage.ts'
+import { removeAbandonedUnclaimedUploadFiles } from './upload-files.ts'
 import { sweepOrphanedUploadFiles } from './upload-files-sweep.ts'
 
 const MINUTE_MS = 60 * 1000
@@ -20,6 +21,7 @@ const webhookRequestsRetentionMs = envPositiveNumber('WEBHOOK_REQUESTS_RETENTION
 const auditLogsRetentionMs = envPositiveNumber('AUDIT_LOGS_RETENTION_MS', 90 * DAY_MS)
 const securityEventsRetentionMs = envPositiveNumber('SECURITY_EVENTS_RETENTION_MS', 90 * DAY_MS)
 const uploadsRetentionMs = envPositiveNumber('UPLOADS_RETENTION_MS', 90 * DAY_MS)
+const unclaimedUploadsGraceMs = envPositiveNumber('UPLOADS_UNCLAIMED_GRACE_MS', HOUR_MS)
 
 const maintenanceIntervalMs = envPositiveNumber('DATABASE_MAINTENANCE_INTERVAL_MS', HOUR_MS)
 
@@ -109,6 +111,66 @@ export async function deleteExpiredUploads(db: Database, retentionMs: number): P
 }
 
 /**
+ * Delete legacy/abandoned upload rows that never acquired an owner. New upload
+ * writes record `uploaded_by` at insert time; rows older than a short grace
+ * period are leftovers from a failed parse or an older deploy and must not
+ * hold the global quota until the 90-day retention TTL.
+ */
+export async function deleteAbandonedUnclaimedUploads(
+  db: Database,
+  graceMs: number,
+): Promise<number> {
+  let cutoff = Date.now() - graceMs
+  let total = 0
+  let batches = 0
+  for (;;) {
+    let result = await db.exec(
+      `DELETE FROM uploads
+       WHERE id IN (
+         SELECT id FROM uploads
+         WHERE uploaded_by IS NULL AND created_at < $1
+         LIMIT $2
+       )`,
+      [cutoff, retentionBatchSize],
+    )
+    let affectedRows = result.affectedRows ?? 0
+    total += affectedRows
+    batches++
+    if (affectedRows < retentionBatchSize) break
+    if (batches >= maxBatchesPerSweep) break
+  }
+  return total
+}
+
+/**
+ * Delete legacy/abandoned ownerless filesystem-upload index rows and their
+ * stored files, bounded per maintenance tick like the BYTEA upload sweep.
+ */
+export async function deleteAbandonedUnclaimedUploadFileRows(
+  db: Database,
+  graceMs: number,
+): Promise<number> {
+  let cutoff = Date.now() - graceMs
+  let total = 0
+  let batches = 0
+  for (;;) {
+    let keys = await removeAbandonedUnclaimedUploadFiles(db, cutoff, retentionBatchSize)
+    total += keys.length
+    batches++
+    for (let key of keys) {
+      try {
+        await uploadFiles.remove(key)
+      } catch {
+        // The index row is already gone; a missing file needs no further action.
+      }
+    }
+    if (keys.length < retentionBatchSize) break
+    if (batches >= maxBatchesPerSweep) break
+  }
+  return total
+}
+
+/**
  * One retention sweep across all append-only/TTL tables. Each step is
  * individually guarded: a failed sweep must never break the next one, and a
  * failing step is logged instead of propagated (the interval keeps running).
@@ -120,7 +182,9 @@ async function runDatabaseMaintenance(db: Database): Promise<void> {
     auditLogs: 0,
     securityEvents: 0,
     uploads: 0,
+    unclaimedUploads: 0,
     uploadFileRows: 0,
+    unclaimedUploadFileRows: 0,
     uploadFiles: 0,
     uploadTempFiles: 0,
   }
@@ -151,6 +215,19 @@ async function runDatabaseMaintenance(db: Database): Promise<void> {
     console.error('uploads retention cleanup failed:', error)
   }
   try {
+    deleted.unclaimedUploads = await deleteAbandonedUnclaimedUploads(db, unclaimedUploadsGraceMs)
+  } catch (error) {
+    console.error('unclaimed uploads cleanup failed:', error)
+  }
+  try {
+    deleted.unclaimedUploadFileRows = await deleteAbandonedUnclaimedUploadFileRows(
+      db,
+      unclaimedUploadsGraceMs,
+    )
+  } catch (error) {
+    console.error('unclaimed upload_files cleanup failed:', error)
+  }
+  try {
     let swept = await sweepOrphanedUploadFiles(db, uploadFilesDirectory)
     if (swept.skipped) {
       console.warn(
@@ -170,7 +247,9 @@ async function runDatabaseMaintenance(db: Database): Promise<void> {
     deleted.auditLogs ||
     deleted.securityEvents ||
     deleted.uploads ||
+    deleted.unclaimedUploads ||
     deleted.uploadFileRows ||
+    deleted.unclaimedUploadFileRows ||
     deleted.uploadFiles ||
     deleted.uploadTempFiles
   ) {
@@ -178,7 +257,9 @@ async function runDatabaseMaintenance(db: Database): Promise<void> {
       `Database maintenance: deleted ${deleted.chatRuns} chat_runs, ` +
         `${deleted.webhookRequests} webhook_requests, ${deleted.auditLogs} audit_logs, ` +
         `${deleted.securityEvents} security_events, ` +
-        `${deleted.uploads} uploads, ${deleted.uploadFileRows} orphaned upload_files rows, ` +
+        `${deleted.uploads} uploads, ${deleted.unclaimedUploads} unclaimed uploads, ` +
+        `${deleted.uploadFileRows} orphaned upload_files rows, ` +
+        `${deleted.unclaimedUploadFileRows} unclaimed upload_files rows, ` +
         `${deleted.uploadFiles} orphaned upload files, ` +
         `${deleted.uploadTempFiles} temporary upload files`,
     )

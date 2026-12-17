@@ -12,6 +12,7 @@ import type { Middleware } from 'remix/router'
 
 import { db } from '../db.ts'
 import {
+  deleteUploadFileByStorageKey,
   insertUploadFileWithinUserQuota,
   sumUploadFileBytes,
   sumUploadFileBytesForUser,
@@ -82,6 +83,24 @@ export function takeUploadFilesError(): string | null {
   let error = state.error
   state.error = null
   return error
+}
+
+/**
+ * Remove files indexed and written during a multipart parse that never reached
+ * the action (limit or malformed-body errors).
+ */
+export async function discardStoredFilesCreatedByRequest(): Promise<void> {
+  let keys = takeStoredFileKeys()
+  for (let key of keys) {
+    try {
+      await deleteUploadFileByStorageKey(db, key)
+    } catch (error) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.error('Failed to discard stored upload file row', error)
+      }
+    }
+    await removeStoredFile(key)
+  }
 }
 
 /** Shared `Content-Type` check used by the upload routes and their controller. */

@@ -1,5 +1,5 @@
 import * as s from 'remix/data-schema'
-import { minLength } from 'remix/data-schema/checks'
+import { maxLength, minLength } from 'remix/data-schema/checks'
 import * as f from 'remix/data-schema/form-data'
 import type { Handle, RemixNode } from 'remix/component'
 import { css, Frame } from 'remix/component'
@@ -35,6 +35,7 @@ import {
 import { issuesToFieldErrors } from '../../utils/schema-utils.ts'
 import { formatUtcDateDE } from '../../utils/date-utils.ts'
 import { validatePasswordComplexity, PASSWORD_MIN_LENGTH } from '../../utils/password-complexity.ts'
+import { PASSWORD_MAX_LENGTH } from '../../utils/input-limits.ts'
 import { sendAccountDeletionEmail } from '../../utils/send-email.ts'
 import { input } from '../../ui/mixins/input.ts'
 import { CsrfTokenInput } from '../../ui/csrf-token-input.tsx'
@@ -51,9 +52,11 @@ const changePasswordLimiter = createRateLimiter({ windowMs: 15_000, perUser: tru
 const deleteAccountLimiter = createRateLimiter({ windowMs: 60_000, perUser: true, maxAttempts: 3 })
 
 const changePasswordSchema = f.object({
-  currentPassword: f.field(s.string()),
-  newPassword: f.field(s.string().pipe(minLength(PASSWORD_MIN_LENGTH))),
-  confirmPassword: f.field(s.string()),
+  currentPassword: f.field(s.string().pipe(maxLength(PASSWORD_MAX_LENGTH))),
+  newPassword: f.field(
+    s.string().pipe(minLength(PASSWORD_MIN_LENGTH), maxLength(PASSWORD_MAX_LENGTH)),
+  ),
+  confirmPassword: f.field(s.string().pipe(maxLength(PASSWORD_MAX_LENGTH))),
 })
 
 export default createController(routes.settings, {
@@ -133,7 +136,9 @@ export default createController(routes.settings, {
           typeof context.formData.get('currentPassword') === 'string'
             ? (context.formData.get('currentPassword') as string)
             : ''
-        let passwordValid = await verifyPassword(inputPassword, user.password_hash)
+        let passwordValid =
+          inputPassword.length <= PASSWORD_MAX_LENGTH &&
+          (await verifyPassword(inputPassword, user.password_hash))
         if (!passwordValid) {
           return context.render(
             <SettingsView
