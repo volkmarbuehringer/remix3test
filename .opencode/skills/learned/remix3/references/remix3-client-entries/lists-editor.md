@@ -110,10 +110,10 @@
 ## Related
 
 - `references/remix3-frame-cliententry/cliententry-lifecycle.md` — why post-close focus is a task, and when a task needs a following update.
-- `references/remix3-client-entries/keyboard-navigation.md` — the row keyboard model these controls sit on.
+- `references/remix3-client-entries/client-entry-authoring.md` — the row keyboard model these controls sit on.
 - `references/remix3-frame-cliententry/cliententry-lifecycle.md` — mixin inference constraint and the serialized-prop boundary.
 - `references/remix3-jsx-attribute-conventions/jsx-attributes.md` — boolean ARIA/`data-*` serialization.
-- `references/remix3-css-and-layout/responsive-layout.md` — the trigger-gated hover/focus reveal shared by the desktop cluster and its touch fallback.
+- `references/remix3-css-and-layout/layout-and-responsive.md` — the trigger-gated hover/focus reveal shared by the desktop cluster and its touch fallback.
 - `references/remix3-testing/browser-test-authoring.md` — deferred-response and document-scoped entry tests.
 - `remix3 § Server > Security —``/api/*` skips CSRF, so session endpoints stay on the authenticated page route.
 - `remix3 § Server` → `references/remix-file-uploads/report-pdf-export.md` — the `/lists` header view export reuses `buildVisibleItems` server-side so the PDF matches the visible rows.

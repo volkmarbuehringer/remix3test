@@ -1,4 +1,6 @@
-# Data-Table Queries and Raw SQL
+# Data-Table Queries, Writes, and Write Policy
+
+**Consolidated:** 2026-12-17 from `queries.md`, `writes-and-rows.md`, `transactional-audit-and-write-policy.md`.
 
 Consolidated from: `query-patterns.md`, `raw-sql-sort-filter.md`, `sql-array-and-json-values.md`, `raw-sql-wire-honest-rows.md`. Each section keeps the original app seams and traps; vendor API detail stays in the installed guides and package READMEs.
 
@@ -6,7 +8,7 @@ Consolidated from: `query-patterns.md`, `raw-sql-sort-filter.md`, `sql-array-and
 
 **Source:** consolidated from `remix3-data-table-array-in-clause`, `remix3-data-table-dynamic-sort-order-by`, `remix3-data-table-count-with-typed-where`  
 **Extracted:** 2026-07-13 … 2026-08-26  
-**Context:** Typed `db.findMany`/`db.count`/`paginate` patterns used by admin grids. For raw SQL see `queries.md`; for row adapters see `writes-and-rows.md`.
+**Context:** Typed `db.findMany`/`db.count`/`paginate` patterns used by admin grids. For raw SQL see `data-table.md`; for row adapters see `data-table.md`.
 
 ### Multi-ID filters: `inList()`
 
@@ -33,7 +35,7 @@ let result = await db.findMany(lists, {
 
 **Predicate branding (source `d0a8767a`, #12508):** only values returned by the operator helpers are predicates. They are registered in an internal `WeakSet` and frozen (including `in`/`notIn` value arrays); a plain object is always a `WhereObject` equality filter, even when it carries a `type` key, and `join()`/predicate normalization throw on an unbranded predicate. Build every predicate with `eq`/`and`/`or`/`ilike`/`inList` from `remix/data-table` — never hand-write `{ type: 'comparison', ... }`.
 
-**Input order is not preserved** — rows come back in table order. If exact input order matters, use `db.exec` with `array_position($1::integer[], id)` (see `queries.md`); no app route currently needs this.
+**Input order is not preserved** — rows come back in table order. If exact input order matters, use `db.exec` with `array_position($1::integer[], id)` (see `data-table.md`); no app route currently needs this.
 
 ### Dynamic sort column in `orderBy`
 
@@ -221,7 +223,7 @@ function whereStatement(userId?: number, filter?: string): SqlStatement {
 #### 3. Compose them into one statement; the `sql` tag aligns placeholders for you
 The `sql` tag walks the template, appending each nested `SqlStatement`'s text and its `values`, so `?` placeholders and the values array stay aligned across the whole statement. Only statements created by the same loaded `sql`/`rawSql` copy inline (the module tracks them in a `WeakSet`); copied/deserialized/other-copy statements bind as one parameter, so rehydrate them with `rawSql(statement.text, statement.values)`. Drop the manual `WHERE uploaded_by = $1` / `ORDER BY ...` branches.
 
-**Arrays are not values in the `sql` tag (`#12332`, 3.3.0+):** an interpolated array expands into `(?, ?)` and an empty array throws. Use `` in ${ids} `` for an IN list, or wrap a whole array parameter in `rawSql('?', [ids])` for `= ANY(...)`. See `queries.md`.
+**Arrays are not values in the `sql` tag (`#12332`, 3.3.0+):** an interpolated array expands into `(?, ?)` and an empty array throws. Use `` in ${ids} `` for an IN list, or wrap a whole array parameter in `rawSql('?', [ids])` for `= ANY(...)`. See `data-table.md`.
 
 ```ts
 let where = whereStatement(userId, filter)
@@ -249,10 +251,10 @@ let total = await countUploads(db, userId, filter) // uses whereStatement(userId
 ```
 
 ### Related
-- `queries.md` (this index) — the typed `db.findMany({ orderBy })` TS2322 counterpart (same whitelist discipline)
-- `queries.md` (this index) — `inList` / `= ANY($1)` multi-ID filter
-- `queries.md` (this index) — 3.3.0 array interpolation (`in ${ids}`, `rawSql('?', [ids])`) and `c.json()` write serialization
-- `database-gotchas` — decoding `db.exec` rows with wire-honest zod schemas (`references/remix3-data-table/queries.md`)
+- `data-table.md` (this index) — the typed `db.findMany({ orderBy })` TS2322 counterpart (same whitelist discipline)
+- `data-table.md` (this index) — `inList` / `= ANY($1)` multi-ID filter
+- `data-table.md` (this index) — 3.3.0 array interpolation (`in ${ids}`, `rawSql('?', [ids])`) and `c.json()` write serialization
+- `database-gotchas` — decoding `db.exec` rows with wire-honest zod schemas (`references/remix3-data-table/data-table.md`)
 - `typescript-gotchas` (`dev-gotchas/references/typescript-gotchas/type-system.md`) — the general `exactOptionalPropertyTypes` widening pattern
 
 ## SQL Array Interpolation and JSON Column Values
@@ -340,8 +342,8 @@ Reads: PostgreSQL `jsonb` arrives parsed (the mysql/sqlite drivers now decode js
 
 ### Related
 
-- `queries.md` (this index) — composing `WHERE`/`ORDER BY` fragments with `rawSql`
-- `writes-and-rows.md` (this index) — narrowing the `unknown` json column on reads
+- `data-table.md` (this index) — composing `WHERE`/`ORDER BY` fragments with `rawSql`
+- `data-table.md` (this index) — narrowing the `unknown` json column on reads
 - Vendor `node_modules/remix/src/data-table/README.md` §"Execute Raw SQL" — the canonical `any(${rawSql('?', [[...]])})` example and the one-value-per-placeholder rule for `db.exec(text, values)`
 
 ## When to Use
@@ -413,3 +415,399 @@ let rows = (await queryRows(db, sql`...`, wireSchema)).map(toDomainRow)
 - Adding a new raw-SQL join/aggregate query and about to write `as unknown as SomeRow[]`
 - A hand-written row interface has drifted from its SQL (typed `string`/`number` mismatch with the actual column type)
 - The Mastra tool boundary: `db.exec(...).map((r: any) => ...)` — decode wire rows first, then map to the tool's output shape (int8 fields decode with the shared `int8` schema; see `postgres-gotchas`)
+
+---
+
+## Data-Table Writes and Typed Rows
+
+Consolidated from: `write-returning.md`, `partial-writes-and-hooks.md`, `row-adapter.md`. Each section keeps the original app seams and traps; vendor API detail stays in the installed guides and package READMEs.
+
+### Return the Row You Wrote (data-table RETURNING)
+
+**Extracted:** 2026-10-14  
+**Context:** A write helper needs the inserted/updated row (to return to the caller, or to detect an optimistic-concurrency miss) and is about to add a follow-up `findOne`.
+
+#### Problem
+
+`data-table` writes have several return shapes, and the wrong one costs a round-trip or hides a miss:
+
+- `db.create(table, values, { returnRow: true })` returns the inserted row (capability-gated `RETURNING`; the plain form returns `WriteResult`).
+- `db.createMany(table, values, { returnRows: true })` returns the inserted rows (MySQL lacks `returning` and throws `DataTableQueryError`).
+- `db.update(table, pk, changes)` returns the updated row, but **throws** `DataTableQueryError` when the target is missing.
+- `db.query(table).where(...).update(changes, { returning: '*' })` returns `{ rows }` and does **not** throw on zero matched rows.
+- `db.updateMany(table, changes, { where })` returns `WriteResult` only; it has no `returning` option.
+
+#### Solution
+
+##### 1. Ask for the row at write time
+
+```ts
+let created = await db.create(notifications, values, { returnRow: true })
+
+let result = (await db.query(lists).where(updateWhere).update(fields, {
+  returning: '*',
+})) as { rows: Array<Record<string, unknown>> }
+let updated = result.rows[0]
+if (updated === undefined) {
+  // no row matched the WHERE: a missing row, or a stale If-Match predicate
+}
+```
+
+`rows[0] === undefined` is the miss signal for the query-builder form; the `db.update` helper throws instead, so use `.update(..., { returning: '*' })` when "no match" is an expected branch (optimistic concurrency, ownership-scoped writes).
+
+##### 2. Returned write rows already ran `afterRead`
+
+The vendor README: "`afterRead` runs for each loaded row (root rows, eager-loaded relation rows, and write-returning rows)." A repo adapter applied on top must be idempotent:
+
+```ts
+function parseRow(row) {
+  let list = row.list
+  if (typeof list === 'string') list = JSON.parse(list) // may already be parsed
+  return { id: Number(row.id), updated_at: Number(row.updated_at), list, ... }
+}
+```
+
+Do not assume a returned row is raw: int8 columns are already numbers and json columns may already be parsed.
+
+##### 3. Keep only the observation the conflict path needs
+
+In `patchList`, `returning: '*'` removes the trailing `findOne`, but the `If-Match` path still needs one read: it compares `updated_at` before writing and builds the 409 `current` payload. Only the read of the row you just wrote is redundant.
+
+##### 4. Gate on the capability
+
+`createPostgresDatabase`/`createSqliteDatabase` report `returning: true`; MySQL reports `returning: false`. Branch or document Postgres-only when both must be supported.
+
+#### Related
+
+- `references/remix3-data-table/data-table.md` — narrowing `unknown` json/bigint columns from typed results
+- `database-gotchas` — int8/int4 wire types (`references/remix3-data-table/data-table.md`)
+
+### Partial Writes vs Table Hooks (`beforeWrite` → `validate`)
+
+**Extracted:** 2026-10-31  
+**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`@remix-run/data-table` 1.1.0; `src/lib/database/write-lifecycle.ts:271-340`).  
+**Context:** A `table()` definition combines a `beforeWrite` normalizer with a `validate` hook, and callers issue partial updates (`db.update`, PATCH/PUT bodies). Extracted while reviewing guide ch. 8 against `app/data/schema.ts` (`appointments`, `appointofferings`).
+
+#### Problem
+
+`validate` does not receive the caller's payload. The driver runs `beforeWrite`, re-normalizes its returned `{ value }`, and only then calls `validate` with that normalized payload (`@remix-run/data-table` at preview release `v0.0.20261216-main-a088fee0`, `src/lib/database/write-lifecycle.ts:271-340`; vendor README: `Write order is beforeWrite -> validate ...` and `Write payloads are partial objects`). Hooks are synchronous and cannot read the stored row, so a partial payload is all `validate` sees.
+
+Three failure modes:
+
+1. **Dead validation on derived/stripped columns.** An `appointments`-style `beforeWrite` folds `start_min`/`end_min` into `during` and deletes the pair. A `validate` that checks `value.start_min`/`value.end_min` therefore always sees `undefined` and silently passes; only the DB CHECK remains. Validate the derived column instead.
+2. **One-sided partial update throws.** A `beforeWrite` that enforces a pair (`if exactly one bound is present → throw`) rejects a legitimate one-sided update (`PATCH { start_min }`) with `DataTableConstraintError` before `validate` runs — surfacing as an unhandled 500. Merge the stored counterpart at the data-layer boundary.
+3. **Required fields reject every update.** A `validate` that unconditionally requires create-only fields (`resource_id`, `day`, `during`) fails every partial `db.update` with `DataTableValidationError`. Gate each requirement on `operation === 'create'` — hook context is exactly `{ operation: 'create' | 'update' }` (README), even though the write methods include `insert`/`upsert`/`*Many`.
+
+#### Solution
+
+##### 1. Validate the derived column, not the stripped inputs
+
+In `app/data/schema.ts` (`appointments`), `beforeWrite` folds `start_min`/`end_min` into `during` and deletes the pair; `validate` checks `during` (not the stripped inputs) and keys issues back to `start_min`/`end_min` for the form.
+
+##### 2. Merge one-sided pair updates before writing
+
+```ts
+// app/data/appointments.ts — updateAppointment
+if (input.start_min !== undefined || input.end_min !== undefined) {
+  update.start_min = input.start_min ?? existing.start_min
+  update.end_min = input.end_min ?? existing.end_min
+}
+```
+
+`existing` is the row already read for the ownership/24h guard; both computed columns are on it. At the request boundary, check the **merged** pair (`parsed.value.start_min ?? current.start_min`, same for `end_min`) against `MINIMUM_DURATION` and return a 400 — see `app/actions/appointment/controller.tsx`. This catches a merged 5-minute slot before it reaches the hook.
+
+##### 3. Gate required checks on create
+
+In `app/data/schema.ts` (`appointofferings`), gate `resource_id`/`day`/`during` on `operation === 'create'`; a partial `db.update` then passes.
+
+If a rule must hold for every write regardless of partiality, put it in SQL (CHECK/exclusion) — a synchronous hook cannot see the stored row.
+
+### `afterRead` Hooks Must Guard Projection Rows
+
+**Extracted:** 2026-12-15 (guide ch. 8 re-audit at pin `a088fee0`)  
+**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (vendor README `node_modules/remix/src/data-table/README.md:319`: "`afterRead` receives the current read shape, which may be partial/projection rows; guard field access accordingly").
+
+#### Problem
+
+`afterRead` runs for every loaded row, including rows projected by
+`db.query(table).select('id', 'title')`. The app's `lists.afterRead` and
+`offeringConfigs.afterRead` normalized JSONB columns by assigning them
+unconditionally (`next.list = toListItems(next.list)`, `next.rules = {}`), so a
+projection that omitted the JSON column came back with a fabricated `list: []`
+or `rules: {}` key. The vendor README example guards with `if (!('amount' in
+value)) return { value }`.
+
+#### Solution
+
+- Wrap JSON normalization in a presence check before touching the field:
+
+```ts
+afterRead({ value }) {
+  let next = decodeInt8Fields(value, 'created_at', 'updated_at')
+  if ('list' in next) {
+    // unwrap legacy JSONB text and normalize elements
+    next.list = toListItems(next.list)
+  }
+  return { value: next }
+}
+```
+
+- `decodeInt8Fields` is already projection-safe: it only rewrites fields whose
+  value is a string and never adds missing keys. `appointments` /
+  `appointofferings` `afterRead` only assign `during` when
+  `formatDuringRange` returns a defined value, so they are safe too.
+- Regression: `app/data/schema.test.ts` §"afterRead leaves projected rows
+  without the JSON column untouched" (runs inside a rolled-back transaction and
+  asserts the projected row has only the selected keys).
+
+### Narrow Unknown Columns at One Row Adapter
+
+**Extracted:** 2026-09-04  
+**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`@remix-run/data-table` 1.1.0).
+
+#### Problem
+
+Even the **typed query API** — `db.findMany`, `db.findOne`, `db.create(..., { returnRow: true })` — returns `TableRow<typeof table>` where json and bigint columns are typed `unknown`. In `@remix-run/data-table`, `ColumnBuilder<output = unknown>` and `column.json()` / `column.bigint()` return the default builder, so their `ColumnOutput` is `unknown` (`dist/lib/column.d.ts`). Builders such as `integer()/text()/enum()` carry concrete types (`number`/`string`/union):
+
+```ts
+// TableRow<typeof lists>:
+//   id: number, title: string, description: string,
+//   list: unknown,       // c.json() → ColumnBuilder<unknown>
+//   created_at: number,  // repo bigint() helper already casts to number
+let rows = await db.findMany(lists, { ... })   // Array<TableRow<typeof lists>>
+let out: ListRow[] = rows                      // ❌ unknown not assignable to ListRow['list']
+```
+
+Symptoms that lead here: `list: unknown` not assignable, repetitive `as unknown as ListRowData[]` at each `db.findMany`/`db.findOne`, or two hand-written row interfaces for one entity (a `...Row` in the data module and a `...RowData` in the UI page) silently drifting apart.
+
+#### Solution
+
+Own one canonical row interface where the rows are produced, then narrow the vendor `unknown` columns at a **single** adapter boundary. Callers stop casting.
+
+1. **Consolidate duplicate interfaces.** Replace the data-module row type and the UI-page row type with one `interface ListRow` in the module that produces the rows (e.g. `app/data/admin-lists.ts`); import that type everywhere instead of re-declaring it.
+
+2. **Export one adapter** that takes the raw `TableRow<typeof table>` and returns the canonical row, narrowing `unknown` columns with guards:
+
+```ts
+import { rawSql, type Database, type TableRow } from 'remix/data-table'
+import type { lists } from './schema.ts'   // type-only: 'lists' appears only in `typeof`, else lint/verbatimModuleSyntax errors
+
+export function toListRow(row: TableRow<typeof lists>): ListRow {
+  return { id: row.id, title: row.title, description: row.description,
+           list: toListItems(row.list),           // narrow the unknown json column
+           created_at: row.created_at, updated_at: row.updated_at }
+}
+```
+
+3. **Route every typed-API result through it** — no casts at call sites:
+
+```ts
+let rows = (await db.findMany(lists, { ... })).map(toListRow)
+let editRow = found ? toListRow(found) : null
+```
+
+Adjacent gotchas this fixes in the same stroke:
+- `TableRow<typeof table>` needs the **table value only in a type position**, so import it `import type { table }`; `@typescript-eslint/consistent-type-imports` (and `verbatimModuleSyntax`) errors otherwise.
+- Keep guards inside the adapter (`Array.isArray` + per-element `typeof` checks for json arrays) — it's the boundary, so it's the one place to be defensive.
+- **A JSONB object does not preserve insertion/key order.** PostgreSQL stores `jsonb` object keys sorted by length then byte value, so a weekday map written as `{monday, tuesday, …, sunday}` is read back as `{friday, monday, sunday, tuesday, saturday, thursday, wednesday}`. Iterating `Object.entries(rules)` therefore renders a shuffled week. The adapter must normalise to a fixed order (a canonical key list), never trust the object's key order. Measured on `/verwaltung/offering-configs` (rules jsonb) and fixed by `summarizeWeek()` in `app/ui/admin-offering-configs-page.tsx`.
+- With `exactOptionalPropertyTypes`, build optional fields conditionally (`...(cond ? { done: x } : {})`) rather than assigning `undefined`.
+- If the table declares bigint via a repo `bigint()` helper cast (`c.bigint() as unknown as ColumnBuilder<number>`), timestamps are already `number`; a raw `c.bigint()` yields `unknown` and needs narrowing too.
+
+#### Related
+
+- `data-table.md` (this index) — the write-side counterpart: `c.json()` serializes once, so do not pre-`JSON.stringify` values
+- `database-gotchas` — decoding `db.exec` rows with wire-honest zod schemas, the raw-SQL sibling of this adapter (`references/remix3-data-table/data-table.md`)
+- `typescript-gotchas` (`dev-gotchas/references/typescript-gotchas/type-system.md`) — building optional fields under `exactOptionalPropertyTypes`
+
+### When to Use
+
+- A write helper does `INSERT … RETURNING id` and then re-selects the full row.
+- A write helper does `updateMany`/`update` and then `findOne` to return the updated row.
+- An optimistic-concurrency (If-Match/ETag) update must know whether its predicate matched.
+- You are about to hand-write `RETURNING` in raw SQL where a typed helper exists.
+- A `validate` hook reads a column that `beforeWrite` derives, renames, or deletes — the check silently never fires.
+- A one-sided update of a paired invariant (`start`/`end`, `min`/`max`, `from`/`to`) throws `DataTableConstraintError` from `beforeWrite` or returns a 500.
+- Adding required-field checks to a table whose rows are also partially updated (`db.update`, `updateMany`, PATCH handlers).
+- Reviewing a data-table write path for validation completeness.
+- A `.select(...)` projection comes back with a fabricated JSON column/default from an `afterRead` hook.
+- `db.findMany` / `db.findOne` / `db.create(returnRow)` results won't assign to a concrete UI/props row type without `as unknown as`.
+- Two hand-written row interfaces describe the same entity (data layer vs UI layer) and drift.
+- You want a single, checked boundary where remix/data-table's `unknown` json/bigint columns are narrowed, instead of casts scattered across call sites.
+
+---
+
+## Transactional Audit and One Write Policy per Aggregate
+
+**Extracted:** 2026-11-30
+**Context:** Tightening a privileged mutation from post-commit `logAdminAction` to
+`logAdminActionStrict(tx, …)`, centralizing a state transition in `app/data`, or fixing
+tests that mocked `db.exec` and stopped intercepting after the write moved into
+`db.transaction`.
+
+### Problem
+
+Best-effort audit is written after the mutation commits, so a crash loses the record of a
+committed privileged change. Moving the audit into the mutation transaction is correct but
+introduces four traps:
+
+1. The audit row can violate a foreign key if it is inserted after deleting the user it
+   references (self-delete).
+2. A data helper that always bumps `token_version` plus a caller that also bumps it for a
+   password change double-bumps credentials.
+3. Tests that simulate a write failure by mocking `db.exec` miss the write once it runs on
+   the transaction handle (`tx.exec`).
+4. Not every write can join `context.db`'s transaction; forcing it where the store uses a
+   separate pool produces a false atomicity claim.
+
+The same migration also exposes a second-copy problem: the same state transition exists on
+several surfaces with slightly different timestamp/token/audit behavior.
+
+### Solution
+
+#### 1. Put the policy in `app/data`, keep the transaction in the caller
+
+The helper takes a `Database` (so it accepts both the root handle and a tx) and never opens
+its own transaction. The caller decides the transaction boundary and writes the audit row
+inside it.
+
+```ts
+// app/data/admin-users.ts
+export async function setUserDisabled(
+  db: Database,
+  options: { id: number; disabled: boolean; now?: number },
+): Promise<boolean> {
+  let now = options.now ?? Date.now()
+  let result = options.disabled
+    ? await db.exec(
+        `UPDATE users
+         SET disabled_at = $1, updated_at = $1, token_version = token_version + 1
+         WHERE id = $2 AND disabled_at IS NULL`,
+        [now, options.id],
+      )
+    : await db.exec(
+        `UPDATE users
+         SET disabled_at = NULL, updated_at = $1, token_version = token_version + 1
+         WHERE id = $2 AND disabled_at IS NOT NULL`,
+        [now, options.id],
+      )
+  return (result.affectedRows ?? 0) > 0
+}
+```
+
+```ts
+await db.transaction(async (tx) => {
+  let changed = await setUserDisabled(tx, { id, disabled: targetDisabled, now })
+  if (!changed) return
+  await logAdminActionStrict(tx, {
+    admin_user_id: authIdentity.id,
+    admin_email: authIdentity.email,
+    action_type: 'update',
+    target_type: 'users',
+    target_id: id,
+    details: { disabled_at: targetDisabled ? 'set' : 'cleared' },
+  })
+})
+```
+
+Both directions bump `token_version`: locking invalidates live credentials, and unlocking
+must not let a session issued before the lock come back to life. The conditional `WHERE`
+makes a retry a no-op: no second bump, no `updated_at` movement, and no audit row.
+
+#### 2. Order the audit row against foreign keys
+
+`audit_logs.admin_user_id` references `users(id)` with `ON DELETE SET NULL`. On a
+self-delete, insert the audit row **before** deleting the user inside the same transaction:
+
+```ts
+await db.transaction(async (tx) => {
+  await logAdminActionStrict(tx, { admin_user_id: user.id, ... })
+  let deleted = await deleteUser(tx, user.id)
+  if (!deleted) throw new Error('Account deletion removed no rows')
+})
+```
+
+Inserting after the delete fails the FK and rolls the whole deletion back.
+
+#### 3. Passwords are their own write policy
+
+`setUserPassword(tx, { id, passwordHash, now? })` in `app/data/user-credentials.ts` owns the whole password transition: writes the hash, bumps `token_version`, clears `password_reset_token`/`password_reset_expires`, deletes the user's `api_tokens`, and touches `updated_at`. Callers compute the hash outside the transaction and keep their audit/security-event decisions.
+
+The admin combined password + disabled edit composes the policies: `setUserPassword` owns the single bump, then `setUserDisabled(tx, { ..., bumpTokenVersion: false })` applies the state transition. Never write `password_hash` or delete `api_tokens` in a controller.
+
+#### 4. Move test failure injection to the transaction handle
+
+Once the write runs on `tx`, a mock on `db.exec` no longer intercepts it. Run the real
+transaction and hand the callback a proxy that fails only the target statement:
+
+```ts
+let realTransaction = db.transaction.bind(db)
+t.mock.method(db, 'transaction', (async (callback: (tx: Database) => Promise<boolean>) =>
+  realTransaction(async (tx) => {
+    let proxy = new Proxy(tx, {
+      get(target, prop, receiver) {
+        if (prop === 'exec') {
+          return async (statement: unknown, values?: unknown[]) => {
+            let text =
+              typeof statement === 'string'
+                ? statement
+                : statement && typeof statement === 'object' && 'text' in statement
+                  ? String((statement as { text: unknown }).text)
+                  : ''
+            if (text.includes('INSERT INTO audit_logs')) {
+              throw new Error('audit unavailable')
+            }
+            return (target.exec as (s: unknown, v?: unknown[]) => Promise<unknown>)(
+              statement,
+              values,
+            )
+          }
+        }
+        let value = Reflect.get(target, prop, receiver)
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    }) as Database
+    return callback(proxy)
+  })) as typeof db.transaction)
+```
+
+Then assert both the mutation and the audit row rolled back. Only update such a test when it
+pins the old injection point; the expected status/behavior should stay the same.
+
+#### 5. Leave irreducible best-effort seams annotated
+
+`logAdminAction` remains only where there is no app mutation transaction to join:
+
+- Mastra's thread store uses its own pool (`app/utils/mastra-memory.ts`), so chatlog delete
+  and claim cannot share `context.db`'s transaction.
+- Support-agent callbacks run after the stream settles; the request transaction is gone.
+- Bulk week generation tolerates per-resource insert errors; wrapping the loop in one
+  Postgres transaction would abort it after the first caught error.
+
+Add a one-line comment at each remaining call naming the reason. Do not claim fail-closed
+atomicity for a write that lives in another pool.
+
+#### 6. Verify the parity matrix
+
+For every writer of the same state (admin toggle, admin edit, lock, unlock, cancel):
+
+- a real transition moves `updated_at`, bumps `token_version` by exactly one, and writes
+  exactly one audit row;
+- a retry changes none of the three;
+- an audit failure rolls the mutation back and surfaces the surface's existing error path
+  (JSON 500, frame re-render, or flash/PRG), not a new response shape.
+
+### When to Use
+
+- Converting `logAdminAction(context.db, …)` to `logAdminActionStrict(tx, …)`.
+- Adding a conditional state-transition helper (`disabled_at`, status, ownership) that must
+  be retry-safe.
+- A test mocks `db.exec` but the code moved into `db.transaction`, or you need to prove an
+  audit failure rolls a mutation back.
+- An audit insert fails with a foreign-key error after the referenced row was deleted.
+
+### Related
+
+- `references/remix3-data-table/data-table.md` — `affectedRows` and write-result shapes.
+- `references/remix-controllers/controllers-and-context.md` § "Idempotent row
+  actions" — submit the desired state, skip the no-op write/audit/token bump.
+- `docs/adr/adr-006-one-write-policy-per-aggregate.md` — the repo-level decision.

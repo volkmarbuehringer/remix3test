@@ -78,7 +78,7 @@ Only the **first** button gets the left radius and only the **last** gets the ri
 
 "Per-button" is necessary but not always sufficient. Every `css()` class shares one `@layer rmx` block (`a088fee0`), so inside `rmx` specificity decides first, then insertion order; when a button also carries the vendor `button()` mixin, the mixin's `border` shorthand can still win on whichever button matches the stronger selector. The visible symptom is one segment (usually the **active, primary-tone** one, whose own border is `0`) keeping a full border while its siblings are flattened.
 
-The period/status switchers were fixed by marking the two contested declarations `!important` in the per-button class (`app/ui/mixins/segmented.ts`). Full mechanism, alternatives (re-render the markup with app styles, declare a later layer) and the CDP recipe: `remix3-css-and-layout` → `references/remix3-css-and-layout/cascade-layer-overrides.md`.
+The period/status switchers were fixed by marking the two contested declarations `!important` in the per-button class (`app/ui/mixins/segmented.ts`). Full mechanism, alternatives (re-render the markup with app styles, declare a later layer) and the CDP recipe: `remix3-css-and-layout` → `references/remix3-css-and-layout/css-overrides-and-resets.md`.
 
 ## Inline-Edit Server-Rendered Table Cells
 
@@ -393,7 +393,7 @@ SSR is safe: the entry's setup runs in `handle.queueTask`, a no-op during SSR; t
 
 ### App Applications
 
-- `app/ui/flash-announcer.browser.tsx` + `app/ui/document.tsx` — PRG flash. Canonical flash ownership/vocabulary details: `references/remix3-frame-cliententry/session-flash-frames.md` §1c.
+- `app/ui/flash-announcer.browser.tsx` + `app/ui/document.tsx` — PRG flash. Canonical flash ownership/vocabulary details: `references/remix3-frame-cliententry/frame-layout-and-testing.md` §1c.
 - `app/ui/grid-status-announcer.browser.tsx` + `app/ui/layout.tsx` — grid footer summary.
 
 ### When to Use

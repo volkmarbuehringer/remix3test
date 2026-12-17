@@ -155,7 +155,7 @@ through `GET /admin/output` (`app/actions/admin/output/controller.tsx`), which
   (`[data-row-id] a`, `[data-list-id] a`) ambiguous in Playwright strict mode;
   scope existing e2e locators to the row's navigation href when the export link
   lands (see `app/actions/lists/lists-client-edit.test.e2e.ts`).
-- Browser/client behaviors are a separate skill: `remix3-testing` (`references/remix3-testing/test-harness-gotchas.md`, `references/remix3-testing/testing-methodology.md`).
+- Browser/client behaviors are a separate skill: `remix3-testing` (`references/remix3-testing/browser-test-authoring.md`, `references/remix3-testing/testing-methodology.md`).
 
 ## When to Use
 

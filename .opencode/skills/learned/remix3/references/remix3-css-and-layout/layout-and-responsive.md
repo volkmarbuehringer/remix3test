@@ -1,8 +1,322 @@
-# Responsive Layout, Hover Reveal, and Row Actions
+# Layout, Scroll Chains, and Responsive Patterns
 
-Consolidated from: `admin-grid-responsive-panels.md`, `floating-row-actions.md`, `hover-reveal.md`, `responsive-show-hide.md`. Each section keeps the original app seams and traps; vendor API detail stays in the installed guides and package READMEs.
+**Consolidated:** 2026-12-17 from `layout-scroll.md`, `responsive-layout.md`.
 
-## Responsive admin grids and the two-column edit panel
+Consolidated from: `full-height-sidebar-shell.md`, `plain-layout-bounded-grid.md`, `layout-and-responsive.md`, `content-sized-flex-panel.md`, `nested-scroller-navigation-reset.md`. Each section keeps the original app seams and traps; vendor API detail stays in the installed guides and package READMEs.
+
+## Full-Height Pages Inside the Remix 3 Sidebar Shell
+
+**Source:** `remix3-full-height-page-in-sidebar-shell`  
+**Extracted:** 2026-08-01  
+**Context:** Chat/agent pages rendered via `createSidebarLayout` (e.g. `/admin/workflowagent2`) showed a permanent ~10% vertical scrollbar at load and the input bar sat below the fold.
+
+### Problem
+
+A page inside the admin sidebar shell (via `renderAdminPage` / `createSidebarLayout`) that sets `height: 100vh` overflows its container. `100vh` is the *viewport* height, but the visible box is `viewport − MainNav − footer − breadcrumbs − shell padding`. The chat page is exactly as tall as the stacked chrome, so the shared `pageStyle` scroll container (`app/ui/layout.tsx`) always shows a scrollbar.
+
+It cannot be fixed by changing only the page. Remix 3 `Frame` splices content inline with **no wrapper element**, so the page is a direct child of the shared `pageStyle` scroll container. Without height-constraining the shell itself, `flex: 1; min-height: 0` on the page has nothing definite to fill — an earlier fix attempt that only changed the page never worked.
+
+### Solution
+
+Constrain the shell height for target pages via a config-gated full-height mode on `createSidebarLayout`. Do NOT change the shared shell styles globally: `shellStyle`/`contentStyle` are reused by the lists and appointment layouts, and a blanket `height: 100%` breaks the sticky sidebar on tall pages (its containing block shrinks to one viewport, so the sidebar stops sticking after one screen).
+
+```ts
+// app/ui/sidebar-layout.tsx
+fullHeightTargets?: string[] // pathname prefixes that should fill the available height
+
+// when the request pathname matches a target, add:
+//   shellStyle   → height: 100%; grid-template-rows: minmax(0, 1fr)
+//   contentStyle → height: 100%
+```
+
+```ts
+// app/ui/admin-layout.tsx — register the chat pages
+fullHeightTargets: [
+  routes.admin.agentEvents.index.href(),
+  routes.admin.workflowAgent.index.href(),
+  routes.admin.supportAgent.index.href(),
+],
+```
+
+The page then fills the remaining height as a flex child of `contentStyle`:
+
+```ts
+// app/ui/<agent>-page.tsx
+const pageStyle = css({
+  display: 'flex',
+  flexDirection: 'column',
+  flex: 1,          // NOT height: 100vh
+  minHeight: 0,
+  overflow: 'hidden',
+})
+```
+
+**Standalone exception:** a page rendered directly inside the plain `Layout` — not the sidebar shell (e.g. the customer chat at `/chat`) — has a definite-height scroll container as its parent, so `height: 100%` works there and it must NOT be registered in `fullHeightTargets`.
+
+**Verify, don't assume:** a change marked complete in OpenSpec does not mean the code landed — grep the actual files for the old `height: '100vh'` pattern before trusting it.
+
+## Bounding a Plain-Layout Data Grid (no page scrollbar)
+
+**Source:** `remix3-plain-layout-bounded-grid`  
+**Extracted:** 2026-10-09  
+**Context:** `/verwaltung` appointments/offerings/resources/offering-configs grids render in the top-level `Layout` (NOT `createSidebarLayout`). A default 15-row page overflowed the shared `pageStyle` scroll container by ~150px at a 900px viewport, so the page always showed a scrollbar and the title/filters/table header scrolled away with the rows.
+
+### Problem
+
+The top-level `Layout` (`app/ui/layout.tsx`) already ships a bounded chain: `main { flex: 1; overflow: hidden }` → `pageStyle { flex: 1; overflow-y: auto }`. `body` is `min-height: 100vh` and `<html>` sets `overflow-y: scroll`, but the **document does not scroll** — `pageStyle` (`main > div`) is the scroll container (`documentElement.scrollHeight === clientHeight`; `pageStyle.scrollHeight` is the one that overflows).
+
+A page cannot fix this by putting `height: 100%` or `flex: 1` on its own `<section>`: `pageStyle` also holds a **sibling above the section** — the Verwaltung tab nav (`app/ui/verwaltung-nav.tsx`) — so `height: 100%` on the section overflows by exactly the nav's height. The existing sidebar-shell `fullHeightTargets` mode does not apply (this is the plain `Layout`, which also renders frame fragments for agent panels).
+
+### Solution
+
+Add a **route-scoped** `fullHeight` option to the render helper; never change the shared shell. For the plain Layout the wrapper must include the tab nav so the section becomes the flex remainder:
+
+```ts
+// app/ui/verwaltung-layout.tsx
+const fullHeightShellStyle = css({
+  height: '100%',        // resolves against pageStyle's content box, not 100vh
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  '& > section': { flex: 1, minHeight: 0 }, // non-hover child combinator DOES emit
+})
+
+// full-document path only; the isFrame branch keeps the host layout
+if (fullHeight) {
+  return render(
+    <Layout title={title}>
+      <div mix={fullHeightShellStyle}>
+        <VerwaltungNav />
+        {content}
+      </div>
+    </Layout>,
+    init,
+  )
+}
+```
+
+Controllers pass `fullHeight: !data.editRow && !data.creating` so the two-column edit/create layout keeps normal page scrolling.
+
+Carry the fill down to the row region with `flex: 1 1 auto` — **not** `flex: 1`:
+
+```ts
+// app/ui/mixins/verwaltung-grid.ts
+export const verwaltungGridFill = css({ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' })
+export const verwaltungGridWrap = css({ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' })
+```
+
+`1 1 auto` is the safety property: the same classes are also applied when there is **no** bounded shell (a frame fragment loaded into an agent panel), where a content-sized ancestor + `flex-basis: 0` + `min-height: 0` collapses the grid to zero height (see `layout-and-responsive.md`). Auto basis keeps it content-sized there and filling only when bounded.
+
+Density goes on the table wrapper, desktop-scoped, with `!important` because it competes with the shared cell mixins' own class rules inside the `rmx` layer; the nested `& thead th`/`& tbody td` selectors are more specific than a single class, but `!important` keeps the density override deterministic across vendor rule changes (see `css-overrides-and-resets.md`):
+
+```ts
+export const verwaltungGridDensity = css({
+  '@media (min-width: 769px)': {
+    '& thead th': { position: 'sticky', top: 0, zIndex: 1, padding: `${theme.space.xs} ${theme.space.md} !important` },
+    '& tbody td': { padding: `${theme.space.xs} ${theme.space.md} !important` },
+  },
+})
+```
+
+Measured at 1280×900 with 15 rows: row height 47→39px, header 35→27px, `pageStyle.scrollHeight === clientHeight`, and the table wrapper `scrollHeight === clientHeight` (no scrollbar anywhere). The page never scrolls at any height; below ~865px viewport only the row region scrolls while chrome stays pinned.
+
+### Verify by measurement
+
+Temporarily boot the real grid in an e2e (`t.serve(await createTestServer((r) => router.fetch(r)))`, seed 15 rows, admin cookie), `page.setViewportSize`, then `page.evaluate` the boxes:
+
+```js
+let pageEl = document.querySelector('main > div')
+return { pageScroll: pageEl.scrollHeight, pageClient: pageEl.clientHeight,
+         wrapScroll: wrap.scrollHeight, wrapClient: wrap.clientHeight,
+         rowHeight: row.getBoundingClientRect().height }
+```
+
+`pageScroll === pageClient` is the "page never scrolls" assertion. Delete the harness afterwards.
+
+### Sidebar-shell variant (admin grids)
+
+`createSidebarLayout` also accepts a **per-render** `fullHeight` override — `renderAdminPage(render, activeItem, content, { fullHeight })` — which wins over the path-based `fullHeightTargets`. The `/admin` grids use it to bound themselves only in list view (`fullHeight: !(editRow || creating)`), so the two-column edit/create panel keeps normal document scrolling. The fill chain is the same `dataGridFill`/`dataGridWrap` pair (`app/ui/mixins/data-grid.ts`, re-exported as the `verwaltungGrid*` aliases) and the row region is marked `data-grid-scroll` for the navigation reset (see `layout-and-responsive.md`). Intermediate wrappers (e.g. the clients `#client-grid-section` → `#client-grid-content`) each need the fill class, or the row region never gets a definite height.
+
+## Viewport-Bounded Scroll Regions: flex chain & the block-clip gotcha
+
+**Source:** `remix3-bounded-scroll-flexchain`  
+**Extracted:** 2026-09-02  
+**Context:** Remix 3 `/lists` editor — a custom layout (not the sidebar-shell factory) rendered inside the top-level `Layout`. After bounding the shell to the viewport, a 25-item element list stopped scrolling, a 5-item list pushed rows below the fold, and the sidebar clipped its list.
+
+### Problem
+Once a Remix 3 page's shell is bounded to the available height (`height: 100%` on the page grid + `grid-template-rows: minmax(0, 1fr)`), nested flex containers need `min-height: 0` so children can shrink below their content. The silent failure: a **`display: block` wrapper with `overflow: hidden` clips a `flex: 1` child instead of letting it scroll**. The child keeps its content height and the block wrapper clips it at the wrapper's height (forced by the bounded parent), so later rows are unreachable even though `overflow-y: auto` is set on the child. Symptoms: "a 25-item list stopped scrolling", "I can only see 4/23 elements", "the sidebar page size looks too small".
+
+### Solution
+Make every level shrinkable and give the real scroll region `flex: 1; min-height: 0; overflow-y: auto`. The wrapper visually containing the scroll child must be `display: flex; flex-direction: column; min-height: 0` — NOT a bare `display: block; overflow: hidden`.
+
+```
+shell    height:100%; grid-template-rows:minmax(0,1fr)
+  section display:flex; flex-direction:column; min-height:0
+    card  flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column
+      body flex:1; min-height:0; display:flex; flex-direction:column
+        wrapper flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column  <- MUST be flex column
+          list   flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column
+```
+
+Sidebar, when the full-height shell also bounds the aside:
+```
+aside  display:flex; flex-direction:column; min-height:0; overflow:hidden
+  nav  flex:1; min-height:0; overflow-y:auto
+```
+Keep the header (and search, if desired) outside `nav` so it stays fixed while the list scrolls.
+
+### Scrollbar styling
+Use standard properties — `scrollbarWidth: 'thin'`, `scrollbarColor: '<thumb> <track>'` (with theme tokens) — because the remix-ui `css()` runtime emits nested `&::-webkit-scrollbar` rules that **Firefox ignores**, leaving the list without a scrollbar. Note: scoping with `@supports not selector(::-webkit-scrollbar)` does **not** work, since Firefox reports `CSS.supports('selector(::-webkit-scrollbar)')` as `true`.
+
+### `flex: 1` is basis `0%` since remix #12121
+
+`css({ flex: 1 })` emits the real `flex: 1 1 0%` shorthand (`flexGrow: 1; flexShrink: 1; flexBasis: 0%`); before #12121 it emitted `flex: 1px` (basis `1px`), which masked the collapse. In an ancestor whose height is auto (`min-height: 100vh`, not `height`), a percentage basis resolves to **content**, so a `shell > main > page` fill chain grows with its content instead of staying viewport-bounded — the page scroller reports `scrollHeight - clientHeight === 0`, inner grids stop scrolling, and mobile "the page should scroll" e2e guards fail.
+
+Use a **definite** zero basis for viewport-fill chains:
+
+```ts
+flex: '1 1 0' // basis 0 (length), not flex: 1 (basis 0%)
+```
+
+Keep `flex: '1 1 auto'` for content-sized columns (`dataGridFill`, content-sized panels) where the basis must follow content. The admin shell (`app/ui/layout.tsx` `shellCss`/`mainStyle`/`pageStyle`) uses `1 1 0` for this reason; see `layout-and-responsive.md` and `layout-and-responsive.md`.
+
+The same basis-0 reading collapses a leaf text `<span>` when it moves from a row child (where `flex: 1` means width) into a column wrapper (where it means height): drop `flex: 1` or use `flex: '1 1 auto'`. Detect it by asserting `getBoundingClientRect().height > 10`, not Playwright `isVisible()` / count.
+
+Vendor `css()` numeric conventions are documented in `node_modules/remix/src/component/README.md` ("Styling"): numbers become `px` except for zero, unitless properties, and custom properties; vendor-prefixed and shorthand properties follow their grammar (so `WebkitLineClamp: 3` and `animation: 2` are unitless). Use strings for times/angles (`'200ms'`, `'45deg'`).
+
+## Content-Sized Flex Panel Collapse (flex-basis: 0 children)
+
+**Source:** `remix3-content-sized-flex-panel`  
+**Extracted:** 2026-09-03  
+**Context:** Remix 3 `/lists` editor (custom layout rendered in the top-level `Layout`). Converting a full-height editor card into a content-sized, vertically centered one made the card collapse to just its header — the body and element list vanished and the page looked "destroyed" (the card rendered ~40px tall).
+
+### Problem
+A flex-column container whose children use `flex: 1` (= `flex: 1 1 0%`, i.e. **flex-basis: 0%**) only has height because something stretches it. When the container itself is `flex: 1` against a bounded parent, `flex-grow` stretches it and the `flex: 1` children fill the space — that is the normal scheme.
+
+The moment you make the container **content-sized** — remove `flex: 1` from it, or cap it with `max-height` so it can shrink for centering — those `flex: 1` children stop contributing to its natural height (basis 0 = no content height). The container collapses to just its **non-flex** children (typically a header), and everything below (body / scrollable list) is hidden by `overflow: hidden`. Symptom: "the main window is only visible to a small part."
+
+### Solution
+Change every `flex: 1` level in the chain to `flex: 1 1 auto` (or `flexGrow: 1; flexShrink: 1; flexBasis: 'auto'`). Auto basis lets each level contribute its content to the container's natural height (so it sizes correctly when content-sized and centered), while `flex-shrink: 1` + `min-height: 0` still lets the inner list shrink and scroll when the container is capped for tall content.
+
+```js
+// Container is now content-sized (NOT flex: 1) so it can be centered:
+let cardStyle = css({
+  display: 'flex',
+  flexDirection: 'column',
+  maxHeight: 'calc(100% - 6rem)', // leave free space above/below
+  minHeight: 0,
+  overflow: 'hidden',
+})
+
+// Every level that was `flex: 1` must become auto basis:
+let cardBodyStyle = css({
+  display: 'flex',
+  flexDirection: 'column',
+  flexGrow: 1,        // was flex: 1
+  flexShrink: 1,
+  flexBasis: 'auto',  // <-- the key: auto, not 0
+  minHeight: 0,
+})
+// Repeat `flexGrow: 1; flexShrink: 1; flexBasis: 'auto'` on the list wrapper
+// and the scrollable list so they keep contributing to the natural height.
+```
+
+**Center it in a bounded shell:** the content column is a flex column that fills the bounded viewport; add `justify-content: center` to it so the content-sized card is vertically centered (free space above and below) instead of pinned to the top.
+
+```js
+section: css({ display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 0 })
+```
+
+**Fixed-height companion (no jump):** if you also need a sidebar to keep a stable height across pages, keep it full-height instead of content-sized, add a small bottom gap with `margin-bottom`, and pin the pagination to the bottom of the panel with `margin-top: auto` so empty space never appears below the pagination.
+
+### Relationship to the bounded-scroll-flexchain reference
+That skill covers the **fill** case (`flex: 1` + `min-height: 0` so bounded scroll regions actually scroll). This one covers the **content-size** case — the collapse you hit when you stop stretching the container. Two sides of the same flex-chain problem; the auto-basis fix is what lets a panel be both content-sized and internally scrollable.
+
+### Leaf text elements collapse too (not just panels)
+The same `flex: 1` (basis 0) + `overflow: hidden` trap hits a **single text element**, not only a whole container. A label `<span>` with `flex: 1`, `display: -webkit-box`, `WebkitLineClamp: '3'`, `overflow: hidden` that is moved from a horizontal-row child (where `flex: 1` meant **width**) into a **column** flex wrapper (where `flex: 1` means **height / basis 0**) collapses to ~0px and the text disappears — the row keeps its grip/checkbox/badges, only the label text vanishes.
+
+```js
+// BAD: span in a column flex wrapper — flex:1 = flex-basis:0, + overflow:hidden → ~0px tall, text hidden
+let labelStyle = css({ flex: 1, display: '-webkit-box', WebkitLineClamp: '3', WebkitBoxOrient: 'vertical', overflow: 'hidden' })
+
+// GOOD: drop flex:1 — the span sizes to its content (clamped to 3 lines) and fills width via align-self: stretch
+let labelStyle = css({ display: '-webkit-box', WebkitLineClamp: '3', WebkitBoxOrient: 'vertical', overflow: 'hidden' })
+```
+
+`WebkitLineClamp` accepts a number on the current pin (`css()` treats vendor-prefixed properties as unitless since #12121, so `WebkitLineClamp: 3` emits `-webkit-line-clamp: 3`); a string `'3'` also works. Do not add a `px` workaround.
+
+**Detecting it:** `getBoundingClientRect().height` reads `1`, yet the element is technically *visible*, so Playwright `isVisible()` / `toHaveCount` won't catch the regression — assert the bounding-**box height** (e.g. `height > 10`) instead of visibility/count.
+
+**Rule of thumb:** any element with `flex: 1` + `overflow: hidden` that becomes a child of a **column** flex container must use `flex: 1 1 auto` (or drop `flex: 1`), because `flex-direction: column` reinterprets `flex: 1` as height with basis 0.
+
+## Nested Scroller Offset After Frame Navigation
+
+**Source:** `remix3-nested-scroller-navigation-reset`  
+**Extracted:** 2026-10-09  
+**Context:** `/admin` data grids (chatlog, messages, lists, users, clients, webhooks, uploads) kept the previous page's scroll offset after pagination. With variable row heights the destination page height is unpredictable, so the browser clamped the stale offset — measured a 235–251px jump (`scrollTop` 253 → 14/18) and, on a shorter final page, a jump to the top.
+
+### Problem
+
+The app's real scroll container is `main > div` (`pageStyle`, `flex: 1; overflow-y: auto`), **not the document** (see `layout-and-responsive.md`). The Remix 3 frame runtime's default scroll reset is the Navigation API's `event.scroll()` (`@remix-run/component` `runtime/navigation.ts`: `if (scroll !== 'manual') event.scroll()`), which resets the **document**/top-level scrolling element only. A frame navigation that swaps `admin-content` therefore leaves the nested `pageStyle` offset untouched, and the browser clamps it when the new content is shorter.
+
+### Solution
+
+1. **Reset the app scroller after same-document navigations**, matching the framework's `after-transition` default. Mark the container and mount one persistent `clientEntry` in the top-level `Layout` (the document shell is not replaced by frame swaps, so it persists):
+
+```tsx
+// app/ui/layout.tsx
+<div mix={pageStyle} data-page-scroller="true">…</div>
+<PageScrollReset />  // clientEntry, returns null
+```
+
+```ts
+// app/ui/page-scroll-reset.browser.tsx
+window.navigation.addEventListener('navigate', (event) => {
+  // push/replace only: traverse (Back/Forward) keeps native restoration
+  // opt out when the source set data-rmx-reset-scroll="manual" ("false" alias)
+})
+window.navigation.addEventListener('navigatesuccess', () => {
+  document
+    .querySelectorAll('[data-page-scroller], [data-grid-scroll]')
+    .forEach((el) => el.scrollTo({ top: 0, behavior: 'auto' }))
+})
+```
+
+2. `frame.reload()` (SSE invalidation via `ConnectionIndicator`, chatlog detail) does **not** create a Navigation API navigation, so live grids are not yanked to the top.
+3. A page that manages its own scroller must be excluded: the appointment create/delete panel (`CreatePanelScrollLive`) scrolls its header into view on mobile, and a generic reset would cancel it. Guard on `[data-create-panel]`, or opt the trigger out with `data-rmx-reset-scroll="manual"`.
+4. Reset the bounded row region too (`data-grid-scroll` on `verwaltungGridWrap`'s host) — it has the same preserved-offset behaviour inside the bounded shell.
+5. Reserve the scrollbar gutter (`scrollbarGutter: 'stable'`) on both scrollers: variable row heights toggle the scrollbar, and an unreserved gutter shifts the whole grid sideways.
+
+### Verify by measurement
+
+Temporary `t.serve` e2e: seed variable-content rows, `page.goto`, `page.evaluate(() => { el.scrollTop = el.scrollHeight })`, click "Weiter", then assert `[data-page-scroller].scrollTop === 0`. Before the fix the value was the clamped remainder (e.g. 18); after, 0. See `app/actions/admin/admin-grid-scroll.test.e2e.ts`.
+
+## When to Use
+
+- Adding a full-height page (chat, editor, dashboard) under `/admin` via `createSidebarLayout`
+- A Remix 3 admin page shows a load-time vertical scrollbar because content is viewport-height inside a shorter scroll container
+- "Input pinned to bottom" chat layout — also give the inner `Frame` container `flex: 1; min-height: 0` so an auto-growing input bar doesn't jump the layout
+- A `/verwaltung` (or any plain-`Layout`) data grid shows a page scrollbar and you want chrome pinned while only rows scroll.
+- You put `height: 100%`/`flex: 1` on a page `<section>` that shares `pageStyle` with a sibling (a tab nav) and it overflows by the sibling's height.
+- A fill class is applied both inside and outside a bounded shell (full document vs frame fragment/agent panel): use `flex: 1 1 auto`, or it collapses to zero height unbounded.
+- A viewport-bounded full-height Remix 3 page's inner list/sidebar won't scroll despite `overflow-y: auto`.
+- A `flex: 1` child is clipped by an `overflow: hidden` wrapper that is `display: block`.
+- Full-height bounding leaves a sidebar/list showing fewer items than the configured page size.
+- A Remix 3 flex-column card/panel collapses to just its header after you change it from `flex: 1` to content-sized (`max-height`, centering, auto height).
+- You want a vertically centered / content-sized panel inside a bounded full-height shell and the inner scroll region disappears.
+- Children with `flex: 1` (basis 0) stop contributing to a container's natural height.
+- A single label/text `<span>` with `display: -webkit-box; overflow: hidden` disappears from a flex-column row (text present but ~0px tall).
+- A grid inside the sidebar/plain `Layout` jumps or lands mid-page when paginating, sorting, or filtering.
+- The jump appears only for pages with variable row heights, because the clamp target moves.
+- You expect `data-rmx-reset-scroll` to reset an inner scroll container — it will not; the runtime resets only the document.
+
+---
+
+## Responsive Layout, Hover Reveal, and Row Actions
+
+Consolidated from: `admin-grid-responsive-panels.md`, `floating-row-actions.md`, `layout-and-responsive.md`, `responsive-show-hide.md`. Each section keeps the original app seams and traps; vendor API detail stays in the installed guides and package READMEs.
+
+### Responsive admin grids and the two-column edit panel
 
 **Extracted:** 2026-10-08  
 **Context:** The `/verwaltung` appointments, resources and offering-configs grids.
@@ -12,7 +326,7 @@ right edge), and opening the inline edit/create panel clipped the grid columns e
 on a 1440px desktop because the fixed table `min-width` exceeded the space left by
 the panel.
 
-### 1. Every app grid needs `mobileCards` plus `data-label`
+#### 1. Every app grid needs `mobileCards` plus `data-label`
 
 `table.wrap` alone keeps `table` at its fixed `min-width: 840px`, so on a phone the
 table overflows horizontally and the right-hand columns (Datum, Zeit, Aktionen) are
@@ -36,7 +350,7 @@ Two requirements that are easy to miss:
 fixed 840px table on a phone hid both the timestamp and the row actions behind a
 horizontal scroll.
 
-### 2. Two-column edit panels clip the grid
+#### 2. Two-column edit panels clip the grid
 
 The panel layout is `table.twoColumn` = `minmax(0, 1fr) 340px` inside `table.page`,
 which caps at `maxWidth: 1000px`. The grid column is therefore
@@ -64,7 +378,7 @@ The `!important` and the media query are both load-bearing:
 - Without `!important` the rule can lose to `table` `min-width`: every `css()` class
   shares the `rmx` layer, where specificity decides before source order and the
   vendor cell/table rule may be more specific or land later
-  (see `references/remix3-css-and-layout/cascade-layer-overrides.md`).
+  (see `references/remix3-css-and-layout/css-overrides-and-resets.md`).
 - Without `@media (min-width: 1101px)` it fights `mobileCards`, which sets
   `min-width: 0 !important` below 768px; two `!important` declarations then resolve by
   specificity, then source order, and the mobile card layout can lose.
@@ -72,7 +386,7 @@ The `!important` and the media query are both load-bearing:
 Apply the class to the grid section only when a panel shares the row:
 `mix={[table.minWidth0, hasFormPanel ? table.twoColumnGrid : undefined]}`.
 
-### 3. Sidebar-shell grids: the 640px floor still clips
+#### 3. Sidebar-shell grids: the 640px floor still clips
 
 The 640px `twoColumnGrid` floor above was measured in the plain `/verwaltung`
 layout, where `pageWide` gets the full 1000px page width. `createSidebarLayout`
@@ -96,7 +410,7 @@ Fix (verified on `/admin/users`):
 Measured at 1440px with `/admin/users?editing=2`: grid wrapper 548px, table
 536px, `wrap.scrollWidth === wrap.clientWidth`, `Aktionen` fully inside.
 
-### 4. Short result sets: don't grow the row region
+#### 4. Short result sets: don't grow the row region
 
 `dataGridWrap` is `flex: 1 1 auto`, so in the sidebar shell's full-height list
 view it expands to fill the page. With four rows that leaves a tall empty
@@ -128,7 +442,7 @@ strictly load-bearing because `flex: 0 0 auto` already removes the fixed height,
 but it documents that this region must not clip; `table.wrap` keeps `overflowX:
 auto` for the desktop floor.
 
-### 5. Stacked layout: put the opened panel first
+#### 5. Stacked layout: put the opened panel first
 
 Below 1100px the panel stacks under the grid. `PageScrollReset` returns the
 page scroller to the top after a frame navigation, so opening `?editing=<id>`
@@ -138,7 +452,7 @@ panel the user just opened is the first thing in view. This trades strict
 DOM/visual order on phones for a visible editor; the grid stays reachable
 below.
 
-### 6. Nested cell content inside `mobileCards`
+#### 6. Nested cell content inside `mobileCards`
 
 `table.mobileCards` turns each `td` into a `justify-content: space-between` flex
 row. A two-line cell built from `table.cellStack` + `cellTitle`/`cellMeta` is a
@@ -167,7 +481,7 @@ Two layout notes measured on `/verwaltung/resources` at 390px:
 
 - Since the 2026-11-19 §04 audit the card cell's contested declarations are
   `!important` and the cell carries `min-width: 0` (see
-  `cascade-layer-overrides.md`), so `white-space: normal` / `overflow: visible` /
+  `css-overrides-and-resets.md`), so `white-space: normal` / `overflow: visible` /
   `text-overflow: clip` now apply. The two-line stack still needs its own
   `min-width: 0` + per-line `max-width: 100%`: each line is `nowrap`, so as a
   flex item it sizes to max-content and would overflow the cell that no longer
@@ -179,7 +493,7 @@ Two layout notes measured on `/verwaltung/resources` at 390px:
 Verify with `wrap.scrollWidth === wrap.clientWidth` at 390px, then run
 `PLAYWRIGHT_MOBILE=1 … app/actions/mobile-route-matrix.test.e2e.ts`.
 
-### Verification
+#### Verification
 
 Measure, do not eyeball: at ~1440px with the panel open,
 `wrap.scrollWidth === wrap.clientWidth` (no horizontal overflow) and the `Aktionen`
@@ -191,22 +505,22 @@ For the sidebar-shell variant, also measure the focused table at 1440px
 overflow. In list view with a short page, assert the wrap height matches the
 table height instead of the 918px page scroller.
 
-### Related
+#### Related
 
-- `references/remix3-css-and-layout/cascade-layer-overrides.md` — why the card/`min-width` overrides need
+- `references/remix3-css-and-layout/css-overrides-and-resets.md` — why the card/`min-width` overrides need
   `!important`, and the parent→child layer contest
-- `references/remix3-css-and-layout/layout-scroll.md` — the `dataGrid*` fill chain and
+- `references/remix3-css-and-layout/layout-and-responsive.md` — the `dataGrid*` fill chain and
   `flex: 1 1 auto`
 - `remix3 § Data > Data-Table Grids & Writes` — the data layer behind these grids
 
-## Floating row actions for wide admin grids
+### Floating row actions for wide admin grids
 
 **Extracted:** 2026-10-28  
-**Context:** Admin and Verwaltung data grids in this app (`/admin/lists`, `/admin/users`, `/admin/chatlog`, `/admin/clients`, `/verwaltung/appointments`, `/verwaltung/offerings`, `/verwaltung/resources`, `/verwaltung/offering-configs`). Shared implementation: `app/ui/mixins/admin-table.ts` (`floatingActions*`, `floatingRowReveal`, `floatingTrailingFade`) plus `app/ui/admin-row-actions-overlay.browser.tsx`. Reveal mechanics: `responsive-layout.md`; list-sidebar variant: `app/ui/lists-layout.tsx`.
+**Context:** Admin and Verwaltung data grids in this app (`/admin/lists`, `/admin/users`, `/admin/chatlog`, `/admin/clients`, `/verwaltung/appointments`, `/verwaltung/offerings`, `/verwaltung/resources`, `/verwaltung/offering-configs`). Shared implementation: `app/ui/mixins/admin-table.ts` (`floatingActions*`, `floatingRowReveal`, `floatingTrailingFade`) plus `app/ui/admin-row-actions-overlay.browser.tsx`. Reveal mechanics: `layout-and-responsive.md`; list-sidebar variant: `app/ui/lists-layout.tsx`.
 
 **Updated:** 2026-11-23
 
-### Problem
+#### Problem
 
 A 6–7 column admin grid inside the ~896px content column pushes the Aktionen column behind a horizontal scrollbar, or wastes 80–120px on it. The current treatment reserves a narrow kebab gutter and reveals the joined `table.actionGroup` to its left when the kebab or overlay is hovered, or when keyboard focus enters the row. The kebab stays visible, pins the overlay open on click, and moves focus into the actions.
 
@@ -220,7 +534,7 @@ Copying that to every grid is wrong:
 
 Adopt per grid when the table has width pressure or the product wants one consistent row-action interaction, and the covered cell is disposable; keep the visible group (`table.actionGroup` / `actionSeg`) everywhere else.
 
-### Contract
+#### Contract
 
 ```tsx
 <col mix={[pageBaseWidth, table.floatingActionsCol]} />
@@ -254,24 +568,24 @@ Adopt per grid when the table has width pressure or the product wants one consis
 - Mount one `AdminRowActionsOverlay` client entry per page. Its delegated controller toggles `data-row-actions-open` on the row, sets `aria-expanded`, focuses the first action, closes on Escape/outside pointerdown, and restores focus to the kebab. `floatingRowReveal` must reveal on trigger/overlay hover, `:has(:focus-visible)`, **and** `[data-row-actions-open]`.
 - Fade the trailing cell (`data-floating-trailing`) on kebab/overlay hover, focus, or pinned-open state so digits/badges do not peek out beside the buttons. Tag only the cell the cluster actually covers (users swaps it between `Erstellt` and `Status` when the edit panel opens; lists tags `Elemente` in the focused layout).
 - Keep the header `aria-label`; hide the visible label span above the breakpoint. A page that never shows the column (cards below the breakpoint) omits the span.
-- Blocked actions stay focusable via the vendor behavior mixin: `buttonBehavior({ disabled: blocked, focusableWhenDisabled: true })` plus `type={blocked ? 'button' : 'submit'}`, never native `disabled`. The mixin emits `aria-disabled="true"` + `data-disabled`, and its capture-phase guards keep the blocked button from submitting. The hover-hidden cluster is only revealed by `:has(:focus-visible)`; native `disabled` drops the control from the tab order, so its reason becomes unreachable. Seam and test recipe: `remix3-rendering-ui/first-party-ui-blocks.md` §"Focusable-disabled buttons and button-like rows".
+- Blocked actions stay focusable via the vendor behavior mixin: `buttonBehavior({ disabled: blocked, focusableWhenDisabled: true })` plus `type={blocked ? 'button' : 'submit'}`, never native `disabled`. The mixin emits `aria-disabled="true"` + `data-disabled`, and its capture-phase guards keep the blocked button from submitting. The hover-hidden cluster is only revealed by `:has(:focus-visible)`; native `disabled` drops the control from the tab order, so its reason becomes unreachable. Seam and test recipe: `remix3-rendering-ui/rendering-ui.md` §"Focusable-disabled buttons and button-like rows".
 - Below the breakpoint hide the kebab (`display: none`) and let the normal action column render in flow. Do not keep the trigger visible beside the already-visible action group.
 
-### Pitfalls (observed 2026-10-28; extended 2026-11-23)
+#### Pitfalls (observed 2026-10-28; extended 2026-11-23)
 
 1. **A breakpoint constant used as a `css()` key must include `@media `.** With `const m = '(min-width: 1200px) and (hover: hover)'` and `css({ [m]: { … } })` the rules silently do nothing — the cluster stayed visible at 1440px and every e2e opacity assertion failed. Store the full query (`'@media (min-width: 1200px) and (hover: hover)'`) or write the key inline.
 2. **`innerText` reflects `text-transform: uppercase`.** Admin `table.th` uppercases labels, so `header.innerText.includes('Aktionen')` is false even when the label is visible. Compare case-insensitively; `textContent` sees hidden labels too, so it cannot prove visibility.
 3. **`CSS.escape` is browser-only.** A Playwright test that builds `[data-row-id="…"]` in Node cannot call it; escape `"` and `\` with a small helper.
-4. `:focus-within` pins the cluster open after a pointer click; gate on `:has(:focus-visible)` (see `responsive-layout.md`).
+4. `:focus-within` pins the cluster open after a pointer click; gate on `:has(:focus-visible)` (see `layout-and-responsive.md`).
 5. **Playwright cannot click the hidden cluster on its own.** Hover the kebab first; hovering only the row must leave the cluster at `opacity: 0; pointer-events: none`. The pre-click hit test is documented in `remix3 § Tooling > Testing`→ `references/remix3-testing/browser-test-authoring.md`.
 6. **Zero-width action columns break the persistent-trigger variant.** The kebab is absolutely positioned inside the action cell; with a zero-width cell it lands over the last data column instead of in its own gutter. Keep the 44px column and assert its width, not `≤1px`.
 7. **Hydration-gap clicks are silent no-ops.** The trigger is server-rendered but its delegated controller attaches after hydration. Expose a `data-admin-row-actions-ready` marker and wait for it in E2E before clicking the kebab.
 
-### Measured fit (2026-11-21)
+#### Measured fit (2026-11-21)
 
 The persistent-kebab variant is active on `/admin/lists`, `/admin/users`, `/admin/chatlog`, `/admin/clients`, `/verwaltung/appointments`, `/verwaltung/offerings`, `/verwaltung/resources`, and `/verwaltung/offering-configs`. The clients grid was migrated from a 120px visible action column to the 44px kebab gutter; its date column no longer runs under the trigger. Clients already fit at 1440px, so this migration was for interaction consistency rather than overflow. The Verwaltung grids adopted the same interaction for consistency; offerings keeps configuration/edit/delete in the overlay cluster while its right-click menu remains available.
 
-### How to verify
+#### How to verify
 
 At 1440×900 with a seeded row:
 
@@ -290,7 +604,7 @@ Keyboard: focus the row's edit link, press Tab — the blocked action must recei
 
 Coverage: `app/actions/admin/admin-grid-floating-actions.test.e2e.ts` (users/chatlog/clients), `app/actions/admin/lists/lists-ux.test.e2e.ts` (lists + focused grid), and `app/actions/verwaltung/grid-floating-actions.test.e2e.ts` (all four Verwaltung grids), plus browser tests for the shared context menus.
 
-## remix3 CSS: hover reveal of child/nested elements
+### remix3 CSS: hover reveal of child/nested elements
 
 **Source:** `remix3-css-hover-reveal`  
 **Extracted:** 2026-08-24  
@@ -298,13 +612,13 @@ Coverage: `app/actions/admin/admin-grid-floating-actions.test.e2e.ts` (users/cha
 
 **Revised:** 2026-11-23 — row action overlays are trigger-gated on the kebab across all admin/Verwaltung grids and `/lists` item rows. Guide 04 §"Styling with css and dynamic style values" gained the per-style `@layer rmx.*` paragraph at #12352; the reveal mechanics below are unchanged, and the app's hover reveals are exercised by `app/actions/admin/admin-grid-floating-actions.test.e2e.ts` and `app/actions/lists/lists-row-toolbar.test.e2e.ts` on the current pin.
 
-### Current behavior
+#### Current behavior
 
 `css()` emits nested parent→child rules verbatim and the browser applies them inside the adopted `@layer rmx` stylesheet, where the nested selector competes on specificity and insertion order. `&:hover > *`, `&:hover > [data-row-action]`, and `&:hover [data-row-action]` all match (verified in Chromium + Firefox); complex child selectors (`& > form > button`, `& > a`) also work, so per-button group styling can live on the container.
 
 The pre-fix fallback — a `clientEntry` toggling inline `style.opacity` because these selectors emitted nothing — is gone. Do not reintroduce it on current builds.
 
-### Preferred solution: trigger-gated reveal
+#### Preferred solution: trigger-gated reveal
 
 Gate pointer reveal on the explicit kebab trigger or the overlay itself, not the
 whole row. Keep **`:focus-visible`** (not `:focus-within`) for keyboard focus,
@@ -357,7 +671,7 @@ For `/lists` item rows the same shape uses
   steal a click intended for row content. The explicit second selector
   (`[data-row-actions]:hover`) keeps the cluster open while moving from the
   trigger into it.
-- **Cascade caveat (`d0a8767a`):** the cluster's own style sets `opacity`/`pointer-events`. All `css()` classes share one `@layer rmx` block, so the parent's nested reveal rule out-specifies the cluster's single-class rule; the app therefore dropped the `!important` boosts from its reveals (keep the nested selector, not a boost) — see `cascade-layer-overrides.md`.
+- **Cascade caveat (`d0a8767a`):** the cluster's own style sets `opacity`/`pointer-events`. All `css()` classes share one `@layer rmx` block, so the parent's nested reveal rule out-specifies the cluster's single-class rule; the app therefore dropped the `!important` boosts from its reveals (keep the nested selector, not a boost) — see `css-overrides-and-resets.md`.
 - **`:focus-visible` ≠ `:focus-within` for pointer interactions.** A mouse click focuses the button but does **not** match `:focus-visible`. `:focus-within` therefore pins the cluster open for as long as that button keeps focus.
 - **Reorder trap (observed on /lists):** keyed sibling reorders do not always move the clicked row's DOM node. Moving a row *down* leaves the clicked row's node in place (the following row is `insertBefore`-moved), so the clicked ↑/↓ button keeps focus while the row that slid under the stationary cursor used to reveal its own cluster via row `:hover` — two toolbars visible at once. With trigger-gated reveal, the row under the pointer stays passive; keep `:focus-visible` gating so only a keyboard-triggered cluster opens.
 - **Remove the opacity transition on the cluster.** When a reorder swaps hover between adjacent rows, a symmetric fade leaves both clusters partially visible for ~120 ms (a "duplicated" toolbar). An instant swap shows exactly one.
@@ -367,7 +681,7 @@ For `/lists` item rows the same shape uses
 - Keep `pointer-events: none` at rest so clicks reach the row; reveal sets it back to `auto`.
 - **Gate destructive actions separately** (e.g. the `data-confirm` prompt the row actions already carry), never by trapping clicks on the cluster with `pointer-events`: the reveal already uses `pointer-events` for hit-testing, so overloading it breaks the reveal and leaves the destructive action without its confirmation gate.
 
-### Why trigger-gated: pointer interception
+#### Why trigger-gated: pointer interception
 
 A row-wide reveal can make an overlay appear under a pointer that is already
 over row content. Enabling `pointer-events` at that moment makes the overlay
@@ -401,7 +715,7 @@ Add both regression checks:
 Observed on `/lists` sidebar rows (2026-11-22) and extended to `/lists` item
 rows plus every admin/Verwaltung floating row-action grid (2026-11-23).
 
-### App state (2026-11-23)
+#### App state (2026-11-23)
 
 The delegated `mouseover`/`mouseleave`/`focusin`/`focusout` block has been removed. Current wiring:
 
@@ -418,7 +732,7 @@ Coverage: `app/actions/admin/admin-grid-floating-actions.test.e2e.ts`,
 `app/actions/lists/lists-row-toolbar.test.e2e.ts`,
 `app/actions/lists/lists-compact-layout.test.e2e.ts`.
 
-### Touch and dense rows
+#### Touch and dense rows
 
 - Hover is unreachable on touch. Keep the kebab visible and let it open an
   inline menu; on desktop the same kebab reveals/pins the floating cluster. See
@@ -428,7 +742,7 @@ Coverage: `app/actions/admin/admin-grid-floating-actions.test.e2e.ts`,
   verify and avoids duplicate menus.
 - Force-reveal an actively-editing row with a conditional style/class (`opacity: 1; pointerEvents: auto`).
 
-### How to verify
+#### How to verify
 
 In a browser, assert row hover stays passive and kebab hover reveals the
 child's computed opacity:
@@ -453,20 +767,20 @@ the pointer ↓ move and a keyboard ↑ move. The test fails with row-hover or
 
 If a rule still seems missing, inspect the adopted stylesheet/CDP (`CSS.getMatchedStylesForNode`), not `document.styleSheets` — the generated rules live in an adopted sheet and do not show up in the document's `cssRules`.
 
-## Responsive show/hide: one descriptor, width+pointer media, and the 800×400 browser suite
+### Responsive show/hide: one descriptor, width+pointer media, and the 800×400 browser suite
 
 **Extracted:** 2026-11-04  
 **Context:** `/lists` compact-layout work (row action cluster/kebab, editor header, global header drawer) found three unrelated-looking hides failing for three different reasons. Code: `app/actions/lists/public/lists-styles.ts`, `app/actions/lists/public/lists-view.tsx`, `app/actions/lists/public/lists-client.tsx`, `app/ui/main-nav.tsx`.
 
-### Problem
+#### Problem
 
 - A shared desktop-only `display: none` mixed into a control's base style does nothing, while the same mixin works on the parent.
 - A touch-only treatment keyed on `(hover: none)` does not apply in a narrow mouse window.
 - A browser component test flips because it runs at 800×400 and its JS fallback keys on rendered geometry instead of input capability.
 
-### 1. Own the base display and the hide in one class
+#### 1. Own the base display and the hide in one class
 
-`css()` emits every class into one shared `@layer rmx` block; inside it specificity decides first and insertion order only breaks ties (mechanism: `cascade-layer-overrides.md`). Two single-class `display` rules are still order-sensitive, so a shared hide composes unpredictably with a base style that sets `display`:
+`css()` emits every class into one shared `@layer rmx` block; inside it specificity decides first and insertion order only breaks ties (mechanism: `css-overrides-and-resets.md`). Two single-class `display` rules are still order-sensitive, so a shared hide composes unpredictably with a base style that sets `display`:
 
 ```tsx
 // The nav hides because navLinksCss registered before desktopOnlyCss…
@@ -488,7 +802,7 @@ const navCollapseCss = css({
 
 Use `!important` on the contested `display` only when the two-class composition is unavoidable (vendor mixin).
 
-### 2. `(hover: none)` is input capability, not viewport width
+#### 2. `(hover: none)` is input capability, not viewport width
 
 A 390×844 mouse window still matches `hover: hover`. The `/lists` row kept its 10rem right gutter for the hover cluster and the label measured **2px**; the touch context at the same width measured 92px. Use the combined query for layout-affecting touch treatment and keep hit-area sizing on pointer capability:
 
@@ -504,7 +818,7 @@ A 390×844 mouse window still matches `hover: hover`. The `/lists` row kept its 
 
 Verify both contexts: a narrow mouse window and a touch context (`isMobile`/`hasTouch`). Header drawer (900px), card-header stack, and status-strip scroll are width layout decisions, not capability decisions.
 
-### 3. Component browser tests run at 800×400
+#### 3. Component browser tests run at 800×400
 
 In this repo, `*.test.browser.tsx` runs in an 800×400 viewport even though `playwright.config.ts` sets none, so a new `max-width: 900px` rule applies in the browser suite. The `/lists` kebab became rendered at 800, the `offsetParent !== null` focus heuristic focused it, and the row-focus assertions failed. Branch on pointer capability:
 
@@ -516,20 +830,20 @@ row.focus()
 
 After a breakpoint change, run the affected browser suite in addition to the e2e geometry test; use `page.setViewportSize` at 390/820/1440 for real-layout assertions.
 
-### Verification
+#### Verification
 
 - Geometry e2e: `app/actions/lists/lists-compact-layout.test.e2e.ts` asserts label/composer/status-strip/header width, cluster-vs-kebab visibility, `documentElement.scrollWidth <= innerWidth`, and the notification bell at 390/820/1440.
 - Measure with a real server: `getBoundingClientRect()` and `getComputedStyle()`; `renderToString` has no layout.
-- Verify layer contests with CDP, not `document.styleSheets` (see `cascade-layer-overrides.md`).
+- Verify layer contests with CDP, not `document.styleSheets` (see `css-overrides-and-resets.md`).
 
-### Related
+#### Related
 
-- `references/remix3-css-and-layout/cascade-layer-overrides.md` — shared `@layer rmx` mechanism and the `!important`/specificity escapes.
-- `references/remix3-css-and-layout/responsive-layout.md` — hover/focus reveal selectors.
+- `references/remix3-css-and-layout/css-overrides-and-resets.md` — shared `@layer rmx` mechanism and the `!important`/specificity escapes.
+- `references/remix3-css-and-layout/layout-and-responsive.md` — hover/focus reveal selectors.
 - `references/remix3-client-entries/lists-editor.md` — `/lists` row/menu/focus specifics updated by this delta.
 - `remix3 § Tooling > Testing`→ `references/remix3-testing/browser-test-authoring.md` — media branches depend on the Playwright viewport.
 
-## When to Use
+### When to Use
 
 - A wide admin table's actions column overflows or costs too much width.
 - You are adopting `table.floatingActions*` in a new grid.

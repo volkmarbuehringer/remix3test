@@ -11,7 +11,7 @@ import { describe, it } from 'remix/test'
 // per-class `@layer rmx.<class>` sublayer, where registration order beat
 // specificity. If a future pin regresses to sublayers, the app's nested
 // parent→child overrides and `!important` escapes change meaning silently —
-// fail here first. See learned `remix3-css-and-layout/cascade-layer-overrides.md`
+// fail here first. See learned `remix3-css-and-layout/css-overrides-and-resets.md`
 // and `app/ui/document-shell.test.ts` for the matching SSR assertion.
 
 const card = css({

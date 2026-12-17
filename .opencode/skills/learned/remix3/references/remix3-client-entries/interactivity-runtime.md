@@ -1,4 +1,6 @@
-# Remix 3 Interactivity Runtime
+# Remix 3 Interactivity Runtime and Deferred-Navigation Guard
+
+**Consolidated:** 2026-12-17 from `interactivity-runtime.md`, `dirty-navigation-guard.md`.
 
 **Source:** Installed guide `node_modules/remix/guides/05-interactivity.md` (remix 3.4.0; the guide text is unchanged since 3.2.0); §section refs in the text below are to that file. App seams re-checked against `app/` on 2026-12-15 (lists drag lifetime, ref-signal listeners, queueTask guards, client fetch cancellation).
 
@@ -26,12 +28,12 @@ The guide covers the runtime and mixin APIs completely, but this app has its own
 **Custom event mixin — `createMixin` + `handle.element` (guide §"When to create a custom event mixin")**
 
 - Build the interaction from low-level events in setup scope, then dispatch one semantic typed event (`LongPressEvent extends Event` with `{ bubbles: true }`) that consumers attach with `on(...)`. `handle.addEventListener("insert"|"remove", ...)` is the **mixin handle's** own lifecycle events (not a DOM `addEventListener`): `insert` supplies `event.node`, `remove` is the cancel hook. The mixin returns `<handle.element mix={[...]} />`. Augment `HTMLElementEventMap` in a `declare global` block so the consumer's `on(longPressType, ...)` is typed, and namespace the name (`app:longpress`) to avoid collisions (§"When to create a custom event mixin").
-- App seam: `app/actions/lists/public/lists-drag-mixin.ts` defines the browser-only `listsDragHost = createMixin<HTMLElement, [ListsDragController]>(..., { ssr: false })` descriptor returned by `ListsDragController[toMixin]()` in `lists-drag.ts`; since #12567 the stateful controller itself is the `Mixable<HTMLElement>` passed to the list container's `mix` prop; `app/ui/theme/upstream-button.ts` uses the same API for its host-type attribute default. No custom DOM *mixin* events are dispatched outside tests, which dispatch native `submit`/`input` (e.g. `app/assets/streams/streams.test.browser.tsx:91`); follow those two sites and the guide rather than inventing a new mixin event layer (`remix3 § UI > Client Entries` → `references/remix3-client-entries/interactivity-runtime.md`). App-level imperative bridges are a separate mechanism: document `CustomEvent`s (`app:confirm-request` in `app/ui/confirm-delete.browser.tsx`, `app:toast-request` in `app/ui/toast.ts`) consumed by a shell host; see `references/remix3-client-entries/shell-overlay-portal.md`.
+- App seam: `app/actions/lists/public/lists-drag-mixin.ts` defines the browser-only `listsDragHost = createMixin<HTMLElement, [ListsDragController]>(..., { ssr: false })` descriptor returned by `ListsDragController[toMixin]()` in `lists-drag.ts`; since #12567 the stateful controller itself is the `Mixable<HTMLElement>` passed to the list container's `mix` prop; `app/ui/theme/upstream-button.ts` uses the same API for its host-type attribute default. No custom DOM *mixin* events are dispatched outside tests, which dispatch native `submit`/`input` (e.g. `app/assets/streams/streams.test.browser.tsx:91`); follow those two sites and the guide rather than inventing a new mixin event layer (`remix3 § UI > Client Entries` → `references/remix3-client-entries/interactivity-runtime.md`). App-level imperative bridges are a separate mechanism: document `CustomEvent`s (`app:confirm-request` in `app/ui/confirm-delete.browser.tsx`, `app:toast-request` in `app/ui/toast.ts`) consumed by a shell host; see `references/remix3-client-entries/overlays-and-dialogs.md`.
 
 **Listener lifetime — `handle.signal` and the `ref` signal (guide §"Events with on", §"DOM references, global events, and cleanup")**
 
 - Listeners on `window`, `document`, or a media query belong to the component, not to the page: register them after the client commit (`handle.queueTask` in setup scope) with `{ signal: handle.signal }`; a hidden host marker may instead register its document listeners in `ref` and set a `data-*-ready` attribute after attaching (`app/ui/toast-host.browser.tsx`), so the ref signal owns their lifetime. Element-owned listeners go through `ref((node, signal) => …)` and use the ref's `signal`, which aborts when that node is removed. A module-scoped "registered once" flag is not a substitute: it keeps a listener alive after the entry that owns it is disposed, and any closure over `handle` then points at a dead runtime. The ref signal is also the right home for a pending timer/listener batch owned by that node.
-- App seam (revalidated 2026-11-14, guard updated 2026-11-24, extended 2026-12-14 §04): `app/ui/report1-filter-autosubmit.browser.tsx` is the reference pattern (setup `handle.queueTask`, document listener with `handle.signal`). Fixed in the earlier audit: `app/ui/appointments-new-resource-search.browser.tsx`, `app/ui/appointments-new-step2.browser.tsx`, `app/ui/message-expand.browser.tsx`, and `app/ui/admin-chatlog-detail.browser.tsx` no longer use module-scoped once-guards; their document listeners are installed after commit with `handle.signal`, and the chatlog pane's `MutationObserver` is per entry and disconnected from `handle.signal`. The 2026-12-16 Mixable hidden-host conversion moved `admin-chatlog-detail`'s host-bound delegated click listener to the ref signal; its sessionStorage/`?detail=` restore and pane `MutationObserver` remain on `handle.signal`. The 2026-12-17 conversion moved `appointments-new-{resource-search,step2,create}` into Mixable hidden-host controllers (`ResourceSearchLiveController`, `AppointmentsNewStep2LiveController`, `CreatePanelScrollLiveController`); `message-expand` remains a queued hook-only entry. `app/ui/dirty-form-guard.browser.tsx` is the deferred-navigation guard (per-form `AbortController`, frame-swap re-bind, one-shot replay/unload flags); see `references/remix3-client-entries/dirty-navigation-guard.md`. `app/actions/lists/public/lists-search.tsx` / `lists-sidebar-keyboard.tsx` abort their element listeners and pending debounce from the ref signal. The 2026-12-14 §04 re-audit moved the remaining direct browser work behind `handle.queueTask`: `app/actions/lists/public/lists-search.tsx` registers its frame `reloadComplete` listener in setup `queueTask` (replacing the `typeof document` setup guard), `app/actions/lists/public/lists-client.tsx` reads `navigator.onLine` in the existing queued browser task, `app/ui/appointments-scroll-lock.browser.tsx` locks/registers `popstate` in a queued task instead of render, and `app/ui/overlay-root.tsx` resolves the overlay destination in a queued task instead of reading `document` during render. Regression tests: the disconnect cases in `appointments-new-resource-search.test.browser.tsx`, `appointments-new-step2.test.browser.tsx`, `message-expand.test.browser.tsx`, `admin-chatlog-detail.test.browser.tsx`, `dirty-form-guard.test.browser.tsx`, `lists-search.test.browser.tsx`, `lists-sidebar-keyboard.test.browser.tsx`, `appointments-scroll-lock.test.ts`, and `overlay-root.test.browser.tsx`; the deferred-navigation replay is covered end-to-end in `app/actions/admin/lists/lists-ux.test.e2e.ts`.
+- App seam (revalidated 2026-11-14, guard updated 2026-11-24, extended 2026-12-14 §04): `app/ui/report1-filter-autosubmit.browser.tsx` is the reference pattern (setup `handle.queueTask`, document listener with `handle.signal`). Fixed in the earlier audit: `app/ui/appointments-new-resource-search.browser.tsx`, `app/ui/appointments-new-step2.browser.tsx`, `app/ui/message-expand.browser.tsx`, and `app/ui/admin-chatlog-detail.browser.tsx` no longer use module-scoped once-guards; their document listeners are installed after commit with `handle.signal`, and the chatlog pane's `MutationObserver` is per entry and disconnected from `handle.signal`. The 2026-12-16 Mixable hidden-host conversion moved `admin-chatlog-detail`'s host-bound delegated click listener to the ref signal; its sessionStorage/`?detail=` restore and pane `MutationObserver` remain on `handle.signal`. The 2026-12-17 conversion moved `appointments-new-{resource-search,step2,create}` into Mixable hidden-host controllers (`ResourceSearchLiveController`, `AppointmentsNewStep2LiveController`, `CreatePanelScrollLiveController`); `message-expand` remains a queued hook-only entry. `app/ui/dirty-form-guard.browser.tsx` is the deferred-navigation guard (per-form `AbortController`, frame-swap re-bind, one-shot replay/unload flags); see `references/remix3-client-entries/interactivity-runtime.md`. `app/actions/lists/public/lists-search.tsx` / `lists-sidebar-keyboard.tsx` abort their element listeners and pending debounce from the ref signal. The 2026-12-14 §04 re-audit moved the remaining direct browser work behind `handle.queueTask`: `app/actions/lists/public/lists-search.tsx` registers its frame `reloadComplete` listener in setup `queueTask` (replacing the `typeof document` setup guard), `app/actions/lists/public/lists-client.tsx` reads `navigator.onLine` in the existing queued browser task, `app/ui/appointments-scroll-lock.browser.tsx` locks/registers `popstate` in a queued task instead of render, and `app/ui/overlay-root.tsx` resolves the overlay destination in a queued task instead of reading `document` during render. Regression tests: the disconnect cases in `appointments-new-resource-search.test.browser.tsx`, `appointments-new-step2.test.browser.tsx`, `message-expand.test.browser.tsx`, `admin-chatlog-detail.test.browser.tsx`, `dirty-form-guard.test.browser.tsx`, `lists-search.test.browser.tsx`, `lists-sidebar-keyboard.test.browser.tsx`, `appointments-scroll-lock.test.ts`, and `overlay-root.test.browser.tsx`; the deferred-navigation replay is covered end-to-end in `app/actions/admin/lists/lists-ux.test.e2e.ts`.
 - The guide's `KeyedList` interval cleanup (#12193) is the same rule for component-lifetime timers: add the `handle.signal` abort listener directly after starting the timer. `app/assets/streams/public/support-agent-stream.tsx:220-247` (retry countdown) already does this.
 - A setup `handle.queueTask()` callback still runs when the component is removed. Vendor `remove()` drains queued tasks with an aborted task signal, but a callback declared with no parameters ignores it, so its body must begin with `if (handle.signal.aborted) return` before allocating an `EventSource`, `MutationObserver`, `IntersectionObserver`, timer, or page-level listener. Use `handle.signal` for the resource's long-lived listener and cleanup lifetime; do not attach long-lived work to the queued task's signal, which can abort on a re-render. If setup acquires a global side effect, register a `handle.signal` abort cleanup that releases it.
 - App seam (2026-12-02; pin refreshed to `d0a8767a` on 2026-12-05): added the guard and signal-bound EventSource listeners in `app/ui/connection-indicator.browser.tsx`, `app/ui/notification-bell.browser.tsx`, and `app/actions/notifications/public/notifications-live.tsx`; guarded observer/timer setup in `app/ui/frame-fallback.browser.tsx`, `app/ui/flash-announcer.browser.tsx`, `app/ui/grid-status-announcer.browser.tsx`, and `app/ui/admin-chatlog-detail.browser.tsx`; and made `app/ui/layout/nav-toggle.browser.tsx` release the scroll lock from a `handle.signal` abort listener. Regression guards: `app/assets/streams/streams.test.browser.tsx`, `app/ui/notification-bell.test.browser.tsx`, and `app/ui/layout/nav-toggle.test.browser.tsx` disposal cases.
@@ -54,7 +56,7 @@ The guide covers the runtime and mixin APIs completely, but this app has its own
 - `handle.update()`'s promise resolves **after the DOM commit**, not when the render is scheduled. `update()` queues a resolver in the component task list; `renderComponent` drains it through `scheduler.enqueueTasks(tasks)` *after* `diffVNodes`, and the scheduler flushes that queue in the post-commit phase (`@remix-run/component` source `a088fee0`: `runtime/vdom.ts:180-207` (`#doUpdate`, the `update()` resolver), `runtime/vdom.ts:2483-2519` (`renderComponent`, with `scheduler.enqueueTasks(tasks)` at `:2518`), `runtime/vdom.ts` `flush()` at `:736`, `createScheduler` at `:661`; #12314 folded the former `scheduler.ts` into `vdom.ts`, and #12429/#12435 folded `reconcile.ts` and `component.ts`'s runtime helpers into `vdom.ts`). `await handle.update()` is therefore a supported "the DOM now reflects this state" barrier — call it from an event handler or the update callback, never during setup/render.
 - Use it when an async browser API takes a callback and snapshots the DOM after that callback settles, where `queueTask` cannot help because fire-and-forget tasks have no awaitable completion: `document.startViewTransition(async () => { items = next; await handle.update() })`. The transition captures the **new** state only after the promise resolves; `startViewTransition(() => { items = next; void handle.update() })` returns before the render flushes and the new snapshot misses the change.
 - Testing corollary: a View Transition's snapshot overlay suspends hover hit-testing until it clears, so a `:hover`-driven visibility assertion can read empty mid-transition even though the settled state is correct. Wait for the observable settled state (or `transition.finished`), never a fixed timeout. The `/lists` row-toolbar e2e hit exactly this after the reorder gained a transition.
-- App seam: `app/actions/lists/public/lists-view-transition.ts` — row names applied before the old snapshot, re-applied after the update resolves for re-created nodes, cleared on `finished`, with feature/reduced-motion/instant fallbacks. Frame swaps have no equivalent pre-commit hook; see `remix3-frame-cliententry/references/frame-navigation.md` § Same-Document View Transitions Around Frame Reloads.
+- App seam: `app/actions/lists/public/lists-view-transition.ts` — row names applied before the old snapshot, re-applied after the update resolves for re-created nodes, cleared on `finished`, with feature/reduced-motion/instant fallbacks. Frame swaps have no equivalent pre-commit hook; see `remix3-frame-cliententry/references/remix3-frame-cliententry/frame-navigation.md` § Same-Document View Transitions Around Frame Reloads.
 
 **Pending and optimistic UI ownership (guide §"Pending and optimistic UI")**
 
@@ -464,3 +466,169 @@ Reproduce in **Firefox**, not Chromium (Chromium merges the maps and masks the b
 - A page works in Chromium but client entries fail in Firefox with `Multiple import maps are not allowed.`
 - `[createFrame] Failed to load module` errors with no `requestfailed` network failure
 - After the import-map upgrade, Firefox-only regressions in client-entry-driven UI
+
+---
+
+## Deferred-Navigation Guard for Async Confirmation
+
+**Extracted:** 2026-11-24 from `app/ui/dirty-form-guard.browser.tsx` and
+`app/actions/admin/lists/lists-ux.test.e2e.ts`.
+**Context:** A capture-phase click guard must ask before discarding unsaved edits,
+but the confirmation is an async styled modal (`requestConfirmDecision`,
+`@remix-run/ui/dialog`), not a synchronous `window.confirm`.
+
+### Problem
+
+A synchronous guard can call `window.confirm()` inside the click and only
+`preventDefault()` when the answer is no. That does not work with a dialog:
+
+- the dialog decides on a later task, so the browser would already have started
+  the click's default navigation;
+- cancelling after the fact is too late, and replaying from inside a `submit`
+  listener is ignored while the form is already submitting;
+- a persistent `discarding` flag that makes `isDirty()` false is dangerous: a
+  frame swap can reuse the guard entry while replacing its form, leaving the
+  guard dead for the new form.
+
+### Solution
+
+Cancel the original navigation immediately, await the dialog, then replay the
+exact navigation with guard-disarmed one-shot flags.
+
+```ts
+let form: HTMLFormElement = el.closest('form')!
+let submitted = false
+let allowUnloadOnce = false // one-shot beforeunload exemption
+let replayClick: HTMLElement | null = null // the synthetic click to let through
+let formAbort = new AbortController()
+
+document.addEventListener(
+  'click',
+  (event) => {
+    if (!el.isConnected) return // old entry: a new panel owns the form
+    let current = el.closest('form')
+    if (!current) return
+    if (current !== form) bindForm(current) // frame swap replaced the form
+
+    let target = event.target as HTMLElement | null
+    if (!target) return
+    if (replayClick && (target === replayClick || replayClick.contains(target))) {
+      replayClick = null // the replayed click must pass
+      return
+    }
+    allowUnloadOnce = false // a new action retires a stale exemption
+
+    let nav = pendingNavigation(target) // link, or GET form + submitter
+    if (!nav) return
+
+    let decision = requestConfirmDecision({ message, title, confirmLabel, tone })
+    if (!decision) {
+      // No <ConfirmDelete> host (headless/unit renders): synchronous fallback.
+      if (!confirm(message)) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+      return
+    }
+
+    event.preventDefault()
+    event.stopPropagation()
+    void decision.then((accepted) => {
+      if (accepted) replay(nav)
+    })
+  },
+  { capture: true, signal: handle.signal },
+)
+
+function replay(nav: PendingNavigation) {
+  allowUnloadOnce = true
+  form.removeAttribute('data-dirty')
+  if (nav.kind === 'link') {
+    if (nav.anchor.isConnected) {
+      replayClick = nav.anchor
+      nav.anchor.click() // keeps frame targeting/target/download
+      replayClick = null
+    } else if (nav.anchor.href) {
+      window.location.assign(nav.anchor.href) // node vanished: last resort
+    }
+    return
+  }
+  if (nav.form.isConnected) nav.form.requestSubmit(nav.submitter)
+}
+
+window.addEventListener(
+  'beforeunload',
+  (event) => {
+    if (allowUnloadOnce) {
+      allowUnloadOnce = false
+      return
+    }
+    if (!isDirty()) return
+    event.preventDefault()
+    event.returnValue = ''
+  },
+  { signal: handle.signal },
+)
+```
+
+`bindForm(next)` aborts the previous form's controller and attaches
+`input`/`change`/`submit` listeners with a fresh `AbortController`:
+
+```ts
+function bindForm(next: HTMLFormElement) {
+  formAbort.abort()
+  formAbort = new AbortController()
+  form = next
+  submitted = false
+  allowUnloadOnce = false
+  next.addEventListener('input', refresh, { signal: formAbort.signal })
+  next.addEventListener('change', refresh, { signal: formAbort.signal })
+  next.addEventListener('submit', markSubmitted, { signal: formAbort.signal })
+}
+```
+
+Set a client-only hydration marker (`data-dirty-form-guard-ready`) in the ref so
+e2e can wait for the guard after a frame swap.
+
+### Rules and pitfalls
+
+- Always `preventDefault()` before awaiting; never assume the click can continue
+  after the dialog resolves.
+- Replay the real anchor click, not `location.assign`, so the frame runtime still
+  intercepts same-origin/`data-rmx-target` links and `target`/`download` survive.
+  Replay GET forms with `form.requestSubmit(submitter)`, never from inside a
+  `submit` listener (re-entrant `requestSubmit` is ignored).
+- The replay click re-enters the same capture listener; identify it with a
+  one-shot `replayClick`.
+- Use one-shot `allowUnloadOnce` for `beforeunload`, and clear it on the next
+  input/click so a frame navigation cannot leave a permanent exemption.
+- Do not persist a `discarding` flag in `isDirty()`. Use per-navigation flags:
+  a reused entry whose form was replaced otherwise stops guarding.
+- In the click handler, re-resolve `el.closest('form')` and rebind if it changed;
+  return when the entry's span is detached.
+- Close the confirm surface through the host's state (`open`/`onOpenChange`),
+  not only through a native dialog `close` event: the shell-owned
+  `@remix-run/ui/dialog` surface has no native close event.
+
+### Tests
+
+- Browser: no host mounted, stubbed `window.confirm` fallback; host mounted,
+  `[data-confirm-dialog]` appears, accept replays exactly one submit/click,
+  cancel does not.
+- E2E: dirty the panel, click another row/edit link, accept, wait for the
+  destination frame content (the URL commits before the frame swap), then repeat
+  and cancel; assert the editor stays.
+- App seams: `app/ui/dirty-form-guard.browser.tsx`,
+  `app/ui/dirty-form-guard.test.browser.tsx`,
+  `app/actions/admin/lists/lists-ux.test.e2e.ts`.
+
+### Related
+
+- `references/remix3-client-entries/overlays-and-dialogs.md` — native dialog
+  lifecycle and platform-close rules.
+- `references/remix3-client-entries/overlays-and-dialogs.md` — the imperative
+  confirm host (`requestConfirm` / `requestConfirmDecision`).
+- `references/remix3-frame-cliententry/cliententry-lifecycle.md` — frame swaps,
+  guard click-only behavior, and live-search races.
+- `references/remix3-frame-cliententry/frame-navigation.md` — why
+  `beforeunload` is unreliable around frame navigation.

@@ -1,4 +1,6 @@
-# Remix Security Middleware
+# Security Middleware: CSRF, IP Trust, APIs, and Webhooks
+
+**Consolidated:** 2026-12-17 from `security-middleware.md`, `two-tier-ip-trust-model.md`, `webhook-ingestion.md`.
 
 **Source:** `remix-security-middleware`
 
@@ -46,7 +48,7 @@ import { CsrfTokenInput } from './csrf-token-input.tsx'
 When `csrf()` is installed globally, external callers (webhooks, API integrations) cannot provide a CSRF token, and SSE/agent streams call `fetch()` which cannot embed a form token. The repo wraps `csrf()` in a path-checking conditional — see `app/middleware/skip-csrf.ts`:
 
 - `isExternalPath()` — webhook/API/callback paths bypass CSRF entirely (server-to-server, no browser header possible).
-- `isAgentPath()` — GET (EventSource is read-only) and non-GET requests carrying `X-Sse-Request: 1` pass through unvalidated; a cross-site `<form>` cannot set that header. Any other non-GET now **falls through to the regular `csrf()` synchronizer-token check** instead of a blanket 403, so a server-rendered form can submit with a hidden `_csrf` input while a cross-site form still fails the token/origin check. See `remix-forms` → `references/remix-forms/native-form-on-sse-decision.md`.
+- `isAgentPath()` — GET (EventSource is read-only) and non-GET requests carrying `X-Sse-Request: 1` pass through unvalidated; a cross-site `<form>` cannot set that header. Any other non-GET now **falls through to the regular `csrf()` synchronizer-token check** instead of a blanket 403, so a server-rendered form can submit with a hidden `_csrf` input while a cross-site form still fails the token/origin check. See `remix-forms` → `references/remix-forms/forms-and-sessions.md`.
 - Uploads: `skipCsrf()` must stay after `uploadFormData()` because `csrf()` reads `_csrf` from the parsed form. `uploadFormData()` therefore performs its own pre-parse auth (401) and `isAllowedCsrfOrigin()` origin/`Sec-Fetch-Site` check (403) on the uploads action before the body is read; see `app/middleware/uploads.ts`.
 
 The client sends the header on the streaming POST:
@@ -246,3 +248,172 @@ Replace inline `db` calls with lib imports. Validation and HTTP concerns stay in
 - `node_modules/remix/src/session-middleware/README.md` — required by csrf()
 - `app/middleware/skip-csrf.ts` — the repo's `skipCsrf()` wrapper (external + SSE bypass, header guard)
 - `app/actions/api-lists/controller.tsx` + `app/utils/api-token.ts` — the Bearer-token JSON API lane and its token helper
+
+---
+
+## Remix 3 Two-Tier IP Trust Model
+
+**Source:** `remix3-two-tier-ip-trust-model`
+
+**Extracted:** 2026-06-26
+**Revalidated:** 2026-12-10 against preview release `v0.0.20261210-main-d0a8767a` / source `d0a8767a` (`@remix-run/node-fetch-server` `src/lib/request-listener.ts:432-441` — `createClientAddress(req, options?)` derives `client.address` from `getForwardedClientAddress(req.headers)` only when `trustProxy` is true; #12368 added the literal-backslash request-target rejection before this function, and #12450/#12451 kept the same address derivation while rewriting the listener).
+**Context:** Remix 3 apps where client IP is used for both security-critical checks (localhost guards, rate limiting) and audit logging.
+
+### Problem
+
+Using a single `sourceIp()` function with a fallback chain (`X-Forwarded-For` → `X-Real-Ip` → `X-Client-Ip`) for both security and logging is dangerous. `X-Forwarded-For` and `X-Real-Ip` are **spoofable** by the client. A security check like "is this request from localhost?" is bypassed when an attacker sends `X-Forwarded-For: 127.0.0.1`.
+
+### Solution
+
+Use **two tiers** of IP resolution. The working implementation is `app/utils/request-ip.ts`:
+
+- `connectionIp(request)` — Tier 1 (trusted): reads `X-Client-Ip`, the header stamped by `app/utils/server-handler.ts` (`createServerHandler`, around `:98`) from the TCP-socket address that `server.ts` passes in (`serve()`'s `fetch(request, client)` callback, which delegates to `createRequestListener`, `server.ts:66-73`).
+- `isLocalhost(ip)` — matches `127.0.0.1`, `::1`, `::ffff:127.0.0.1`.
+- `sourceIp(request)` — Tier 2 (untrusted): fallback chain `X-Client-Ip` → `Cf-Connecting-Ip` → `X-Forwarded-For` → `X-Real-Ip`, for audit logging only.
+
+#### Tier 1: Trusted (security-critical)
+
+Use `connectionIp()` for security decisions:
+
+- Localhost guard on `/callback` endpoints
+- IP-based rate limiting on login
+- Admin IP allowlists
+
+#### Tier 2: Untrusted (informational)
+
+Use `sourceIp()` for non-security purposes:
+
+- Storing `source_ip` in database audit columns
+- Logging client addresses
+- Analytics and metrics
+
+#### Why Not `X-Forwarded-For`?
+
+| Source                                            | Spoofable              | Use Case           |
+| ------------------------------------------------- | ---------------------- | ------------------ |
+| `client.address` (TCP socket, `trustProxy: false`) | No                     | Security decisions |
+| `X-Client-Ip` (`trustProxy: false`, always `set`)  | No                     | Security decisions |
+| `client.address` (`trustProxy: true`)              | Yes — from forwarded headers | Never for auth |
+| `X-Forwarded-For` / `X-Real-Ip`                   | Yes                    | Audit logging only |
+
+### CRITICAL: `trustProxy` Determines Whether `X-Client-Ip` Is Spoofable
+
+The claim that `X-Client-Ip` "cannot be spoofed" is **only true when
+`trustProxy: false`**. When `serve()`/`createRequestListener` is passed
+`{ trustProxy: true }`, the framework derives `client.address` from the
+client-controlled `X-Forwarded-For` header (falling back to the socket IP
+only when absent). That spoofed value is then stamped into `X-Client-Ip`,
+which silently re-enables every attack the two-tier model was meant to stop:
+
+```ts
+// VULNERABLE — client.address is taken from spoofable X-Forwarded-For
+const server = await serve({ fetch: handler, trustProxy: true })
+```
+
+#### Correct server.ts / server handler
+
+See `server.ts:66-73` + `app/utils/server-handler.ts:92-100` — `serve()`'s
+`fetch` callback receives the TCP-socket address as `client.address` and hands
+it to `createServerHandler`, which stamps `X-Client-Ip` from that value
+(`request.headers.set('X-Client-Ip', clientIp)`, always `set()` so a
+client-supplied value is overwritten). `server.ts` passes
+`{ trustProxy: isHmr }` (true only under `REMIX_NODE_HMR=1`, i.e. dev/HMR), so
+production stays socket-only.
+
+`trustProxy: true` is only safe when a **trusted reverse proxy strips and
+rewrites** `X-Forwarded-For` (e.g. nginx `proxy_set_header`, cloudflare).
+With no such proxy, keep it `false` (default) and always `set()` the header
+so a client can't smuggle its own `X-Client-Ip`.
+
+#### Rate limiters must use the socket tier
+
+Key IP-based rate limits on `connectionIp()` (socket tier), not `sourceIp()`
+(header tier). Admin-only agent endpoints (`requireAdmin()`) should skip IP
+entirely and key on `auth.identity.id` with `perUser: true`.
+
+#### Detection
+- Login or agent endpoints rate-limited from rotating IPs despite one client
+- `/callback` localhost guard passes for a remote attacker sending
+  `X-Forwarded-For: 127.0.0.1`
+
+### When to Use
+
+- Adding a localhost-restricted endpoint (callback, admin)
+- Implementing IP-based rate limiting on authentication routes
+- Storing client IP for audit logs alongside a security IP check
+- Any Remix 3 app where client IP is trusted for authorization decisions
+
+---
+
+## Webhook Ingestion: Signed Deliveries and Idempotency
+
+**Source:** WP3, 2026-12-12 architecture re-review (commits `90177ac`, `2ef0e02`)
+**Applies to:** `app/actions/webhook/controller.tsx`, `app/actions/app-webhook/controller.tsx`, `app/middleware/json-body.ts`
+
+### Problem
+
+Bearer-token auth alone means a leaked token can replay captured requests
+forever, and a sender retry stores a duplicate row, re-broadcasts the SSE
+invalidate, and re-forwards `/app-webhook` payloads to Hermes. The fix must be
+rollout-safe (existing senders keep working) and must verify the exact received
+bytes, not a re-serialization.
+
+### Pattern
+
+1. **Opt-in, fail-closed gate.** `WEBHOOK_SIGNING_SECRET` unset → legacy
+   bearer-only path (no behavior change, so enabling cannot break a sender that
+   has not adopted signing yet). Set → every request must be signed.
+2. **Signature contract.** `X-Webhook-Timestamp` (ms, `String(Date.now())`),
+   `X-Webhook-Signature: sha256=<hex>`, `X-Webhook-Delivery-Id`. HMAC-SHA256
+   over `` `${timestamp}.${rawBody}` ``; compare with `timingSafeEqual` after a
+   length check. Reject timestamps outside ±5 min.
+3. **Raw body capture.** `request.json()` consumes the stream, so the root
+   `jsonBody()` middleware must keep the text: read `request.text()` then
+   `JSON.parse`, and expose it via a `RawBody` context key/property
+   (`app/middleware/json-body.ts`). Never re-serialize parsed JSON for the
+   signature — key order/whitespace differ.
+4. **Delivery-id idempotency.** Migration:
+   `delivery_id TEXT` + `CREATE UNIQUE INDEX ... (delivery_id) WHERE delivery_id IS NOT NULL`.
+   Insert writer:
+   `INSERT ... ON CONFLICT (delivery_id) WHERE delivery_id IS NOT NULL DO NOTHING RETURNING id`;
+   when no row returns, `SELECT id ... WHERE delivery_id = $1` → `{ id, duplicate }`.
+   `insertAppWebhookRequest` delegates to the single writer (ADR-006).
+   Replays skip the SSE broadcast and Hermes forward; `/app-webhook` returns the
+   stored original payload.
+5. **Failure handling.** Generic `401 {"error":"Unauthorized"}` (no probing
+   oracle); log a `webhook_signature_failed` security event with
+   `{ reason, path, deliveryId }`; `webhookSignature()` runs before
+   `apiTokenAuth()`.
+
+### Gotchas
+
+- **Tests must sign independently** (`createHmac` in the test helper) so a bug
+  in the app signer cannot sign and verify itself. See
+  `app/utils/webhook-signature.test.ts` and `signedWebhookHeaders` in
+  `test/utils.ts`.
+- **An intentional unique violation aborts a Postgres transaction** — put the
+  conflicting insert last or wrap it in a savepoint; a following statement in
+  the same `db.transaction` fails with "current transaction is aborted".
+- **`exactOptionalPropertyTypes`**: a delegated `deliveryId?: string` rejects
+  an explicit `undefined`; type it `deliveryId?: string | undefined`.
+- **Lint requires canonical header names** in `Headers.get(...)`
+  (`X-Webhook-Timestamp`, not lowercase).
+- **Retention frees delivery ids**: the idempotency window equals
+  `WEBHOOK_REQUESTS_RETENTION_MS`; a replay after the sweep inserts a new row.
+- **Storing the signature header is safe** (HMAC-derived, one-way);
+  `SENSITIVE_HEADERS` strips credentials only. Decide deliberately before
+  adding new credential-bearing headers to the stored set.
+- **The gate is opt-in**: production hardening requires setting the secret
+  (documented in `.env.example`); verify it is set wherever signed ingest is
+  claimed.
+
+### Verification
+
+- `app/utils/webhook-signature.test.ts` (constant-time compare, window,
+  delivery-id limits) — 14/14.
+- `app/actions/{webhook,app-webhook}/controller.test.ts` — unsigned 401, signed
+  200 + stored id, tampered/stale/missing-header 401, replay → same id +
+  `duplicate:true` + no second row/Hermes call, security event logged.
+- `app/db-migrations.test.ts` — delivery-id uniqueness (NULL duplicates
+  allowed) and EXPLAIN-proven sort indexes.
+- Full suite at the time: server 2537 / browser 1326 / e2e 328, all green.

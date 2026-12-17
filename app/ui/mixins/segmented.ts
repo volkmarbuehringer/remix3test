@@ -10,7 +10,7 @@ import { theme } from '../theme/theme.ts'
  * `!important`: the mixin's non-important `border` shorthand can otherwise win
  * on whichever segment its selector matches most strongly. Cascade mechanics,
  * the current shared-`rmx`-layer model, and alternatives live in the learned
- * `remix3-css-and-layout/cascade-layer-overrides.md`.
+ * `remix3-css-and-layout/css-overrides-and-resets.md`.
  *
  * Non-contested properties (padding, radii, opacity) need no boost; they live
  * here so a segment's shape is described in one place.

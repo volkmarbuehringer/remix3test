@@ -117,7 +117,7 @@ This skill is the **index** for tool-design deltas. For the base approval API (`
 - `mastra-deltas § Agent` — SSE streaming, askUserTool/requireApproval transport, tool result extraction
 - `mastra-deltas § Workflow` — Mastra Workflow resume/abort race and step type compatibility
 - `remix3 § Server > Request-Handling Security` (`remix3/references/security-gotchas/security-middleware.md`) — CSRF protection for approval form endpoints
-- `remix3 § UI > Frames` (`remix3/references/remix3-frame-cliententry/session-flash-frames.md`) — `session.flash()` for one-time approval UI routing decisions
+- `remix3 § UI > Frames` (`remix3/references/remix3-frame-cliententry/frame-layout-and-testing.md`) — `session.flash()` for one-time approval UI routing decisions
 
 ---
 

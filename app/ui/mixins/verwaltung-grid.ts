@@ -20,7 +20,7 @@ export { dataGridFill as verwaltungGridFill, dataGridWrap as verwaltungGridWrap 
  * out-specify the single-class cell mixins in the shared `rmx` layer, and the
  * boost is the deterministic guard against future vendor rule changes (the
  * same escape hatch as `table.mobileCards`). See learned
- * `remix3-css-and-layout/cascade-layer-overrides.md`.
+ * `remix3-css-and-layout/css-overrides-and-resets.md`.
  */
 export const verwaltungGridDensity = css({
   '@media (min-width: 769px)': {

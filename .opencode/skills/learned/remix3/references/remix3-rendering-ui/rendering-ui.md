@@ -1,4 +1,6 @@
-# Remix 3 First-Party UI Blocks, Button Behavior, and Headless Primitives
+# Remix 3 Rendering: UI Blocks, Document Shell, and Raw HTML
+
+**Consolidated:** 2026-12-17 from `first-party-ui-blocks.md`, `rendering-ui-and-html.md`.
 
 **Source:** installed guide `node_modules/remix/guides/04-rendering-ui.md` — §"Optional headless UI primitives", with the styling sections §"Styling with css and dynamic style values" and §"Cascade layers and app-owned design tokens".
 
@@ -38,7 +40,7 @@ Interactive controls must sit inside a `clientEntry(...)` boundary, directly or 
 - **Breadcrumbs are app-owned.** `app/ui/breadcrumbs.tsx` renders the trail directly: the vendor breadcrumbs component was deleted in the 0.11 → 0.12 cleanup (#11986), so there is no vendor component to wrap. It uses theme tokens — see `remix3-theme-conformance` and `remix3-css-and-layout` — and the document shell maps an explicit `data-theme` to `color-scheme`, so any remaining vendor `light-dark(...)` palettes follow the app theme.
 - **Menus use primitives, styled by an app wrapper.** Context menus import `MenuList`/`MenuItem` from `app/ui/theme/menu/index.tsx` and `onMenuSelect` from `@remix-run/ui/menu`, inside browser clientEntries. Since source `ab07c1d8` (2026-11-26, #12170) `menu.popover()` throws unless a matching `menu.PopoverContext` ancestor exists, so the wrapper owns that context (and must keep it when portaling); `MenuList` now wraps the surface in `menu.Portal` so CSS z-index stacking contexts cannot trap it. The popover is no longer a native popover: style visibility/motion with `[data-open]` and `[data-state="open"|"closed"]`, never `:popover-open`, `beforetoggle`/`toggle`, or `::backdrop`. `app/ui/theme/menu/popover-styles.ts` keys the transition on `data-state` (with a reduced-motion opt-out); the old `:not(:popover-open)` rule left the open surface at `pointer-events: none` and made e2e menu clicks fall through to the table. Portaled menus mean browser tests must query `document`, not the render container. **Stacking contract:** surfaces portal to `document.body` with `z-index: calc(var(--rmx-layer-base, 0) + var(--rmx-layer-order, 0))` (small: 2, 4, …), so the shell's `app/ui/document.tsx` wraps app content in an `isolation: isolate` stacking context (`[data-app-content]`). Keep that wrapper around `{children}` — without it the app's own z-index layers (sticky nav 100, grid overlays 2–20) paint above portaled menus and `dialog.Portal`. `uploads-context-menu.test.e2e.ts` pins the computed isolation.
 - **Menu focus is app-visible; popover restoration is not.** Since #12470 (source `0bf53f10`) `popover.surface()` restores its hide target only when focus is still inside the closing branch or has fallen back to `document.body`. `menu.popover()` passes `restoreFocusOnHide: false`, so that fix does not reach menus; `MenuList` must not opt into vendor popover focus restoration itself. The menu root still calls `closeAll()` with `focusRoot: true` (`@remix-run/ui` `src/menu.tsx` at this pin), so an outside press returns focus to the trigger after the close transition. That is current vendor behavior — do not add a focus fight in the wrapper unless upstream exposes the dismissal reason (`outside-click` vs selection/Escape).
-- **Responsive menu items must sync `hidden`, and the item style must keep `hidden` hidden.** `menu.item()` decides interactability from each item's DOM `hidden` property (`@remix-run/ui` `src/menu.tsx`), not computed style: a media-query `display: none` still leaves the item in Arrow/Home/End navigation and Enter activates it. Fold it by syncing `hidden` to the same `matchMedia` breakpoint as the visible toolbar controls — a browser-only `createMixin(setup, { ssr: false })()` wired on `insert`/`change` with `handle.signal` cleanup. A zero-argument `createMixin` factory must be invoked (`createMixin(...)()`) to produce a descriptor; passing the factory itself into a mix array is a TS2322. The author `display: flex` on the shared item descriptor also beats the UA `[hidden]` rule, so the menu wrapper carries `&[hidden] { display: none }` (mechanism: `element-resets.md`). App instance: `app/actions/lists/public/lists-touch-menu.ts`; `/lists` menu specifics live in `lists-editor.md`.
+- **Responsive menu items must sync `hidden`, and the item style must keep `hidden` hidden.** `menu.item()` decides interactability from each item's DOM `hidden` property (`@remix-run/ui` `src/menu.tsx`), not computed style: a media-query `display: none` still leaves the item in Arrow/Home/End navigation and Enter activates it. Fold it by syncing `hidden` to the same `matchMedia` breakpoint as the visible toolbar controls — a browser-only `createMixin(setup, { ssr: false })()` wired on `insert`/`change` with `handle.signal` cleanup. A zero-argument `createMixin` factory must be invoked (`createMixin(...)()`) to produce a descriptor; passing the factory itself into a mix array is a TS2322. The author `display: flex` on the shared item descriptor also beats the UA `[hidden]` rule, so the menu wrapper carries `&[hidden] { display: none }` (mechanism: `css-overrides-and-resets.md`). App instance: `app/actions/lists/public/lists-touch-menu.ts`; `/lists` menu specifics live in `lists-editor.md`.
 - **Menu selection settles asynchronously.** `activateItem()` flashes the item (~60 ms), closes the tree, and returns to idle in a later update. A browser test that reopens immediately after `aria-expanded` turns false can have the trigger click ignored — poll/retry the open instead of clicking once.
 - **The appointment title fields are the `@remix-run/ui/autocomplete` pilot.** `app/ui/appointment-title-autocomplete.browser.tsx` is a client entry wrapping `autocomplete.Context` with the app input mixins and server-provided distinct titles (`listAppointmentTitleSuggestions` in `app/data/appointments.ts`). It is used by the admin create/edit panel and the `/appointments/new` wizard step 2; the wizard passes `touch` for the 16px/44px phone sizing and scopes suggestions to the signed-in user's appointments (queried per request, not cached), while the admin panel sees all titles (cached 60 s and cleared on create/update/delete). The input's own value submits (free text stays valid); `onQueryChange` filters the suggestions and `autoHighlight` makes Enter select the top match. On selection the local filter resets so the next open shows the full list; the admin form keys the entry by row id so switching edited rows reseeds `defaultValue`. Query the portaled `[role="listbox"]`/`[role="option"]` from `document` in tests (`app/ui/appointment-title-autocomplete.test.browser.tsx`). Both autocomplete surfaces reuse `app/ui/autocomplete-popup-styles.ts`; keep a new autocomplete on the shared popup/list/option styles instead of copying descriptors into the entry (the 2026-12-14 §04 re-audit removed a duplicate copy from `appointment-title-autocomplete.browser.tsx`). Do not model this as a combobox: there is no hidden committed value.
 - **Select/combobox/listbox commit selections immediately; the flash APIs are gone.** Since #12262 (source `9345dc17`) `select` and `combobox` show the chosen label while the popup starts closing and dispatch their change events after the label and hidden form value update, and `combobox` selects its input text immediately. `select.Context.labelSwapDelayMs`, `listbox.Context.flashSelection`/`selectionFlashAttribute`/`onSelectSettled`, and the `data-select-flash`/`data-combobox-flash`/`data-listbox-flash` attributes were removed; `ListboxRef.select()`/`selectActive()` return `void`, and `onSelect` runs synchronously before the component renders the new value. The app does not import these primitives today, so there is no migration to apply. If one is adopted: put async work in an awaitable `onSelect` (not a settled callback), set a closing popup's open state before awaiting so later highlight/navigation requests are ignored, and read rendered DOM/form values after `await handle.update()` rather than inside `onSelect`. The vendor changeset is `packages/ui/.changes/minor.selection-immediate-commit.md`; the pin-history entry for `9345dc17` records the app clearance.
@@ -129,3 +131,90 @@ Not convertible without a refactor (imperative `.disabled` outside a component r
 - `node_modules/.pnpm/@remix-run+ui@*/node_modules/@remix-run/ui/README.md` — per-subpath primitives API (the aliased `remix/src/ui` path no longer exists); `src/button/README.md` + `src/button.ts` for `buttonBehavior`
 - `app/ui/theme/button.ts`, `app/ui/breadcrumbs.tsx`, `app/ui/toast.ts` + `app/ui/toast-host.browser.tsx` (with `app/ui/toast.test.browser.tsx` and `app/ui/toast-host.test.e2e.ts`)
 - Button-behavior app sites: `app/ui/admin-users-page.tsx`, `app/actions/admin/public/admin-delete-past-button.tsx`, `app/actions/lists/public/lists-view.tsx`, `app/actions/client/public/grid-refresh-button.tsx`, `app/ui/appointtype-panel.browser.tsx`
+
+---
+
+## Remix 3 Rendering: Document Shell, Asset Entry, and Raw HTML
+
+**Source:** installed guide `node_modules/remix/guides/04-rendering-ui.md` — §"Rendering pages through request context", §"Document shells, head content, and HTML responses", §"Raw HTML with unsafeHTML"; `node_modules/remix/src/html-template/README.md`.
+
+**Consolidated:** 2026-12-12 from `document-shell-and-asset-entry.md` and `rendering-html.md`; app seams and failures invisible to `tsc` are kept, vendor API detail stays in the installed docs.
+
+### Document Shell and Asset Entry
+
+**Source:** installed guide `node_modules/remix/guides/04-rendering-ui.md` — §"Rendering pages through request context" and §"Document shells, head content, and HTML responses".
+
+**Extracted:** 2026-09-26
+**Revalidated:** 2026-12-14 against source `8493fd30` (`remix` 3.4.0). Guide 04's document-shell sections last changed at `eaa28493` (#12509): the `Document` example now receives a required `scriptEntry: ScriptEntry` prop and resolves it with `assets.getScriptEntry(...)` on each request instead of importing a module-level entry. The chapter changed again at `8493fd30` (#12535), but only in the styling and cascade-layer sections; the document-shell text is unchanged, so this clearance still holds. Re-checked `app/ui/document.tsx`, `app/middleware/asset-entry.ts` (frame skip, entry-failure policy), `app/router.test.ts:176`, and `app/ui/document-shell.test.ts`; the app resolves the entry per request through context, keeps the browser entry script in `<head>`, and emits one managed import map. The 2026-12-14 §04 re-audit fixed the last document-shell omission: `requireAdmin`'s default 403 page passed a bare node to `context.render`, producing a head-only fragment with no `<html>`, theme variables, import map, or entry script; document navigations now wrap `renderForbiddenPage()` in `Layout`, while `X-Remix-Frame: true` requests still get the bare panel. `app/middleware/admin-area.test.ts` pins both shapes.
+
+**Context:** Editing the shared document shell, adding head tags/preloads/styles, wiring the browser entry script or import map, or returning a rendered page with a status/headers.
+
+#### Problem
+
+The guide's starter keeps the shell in `app/actions/document.tsx` and passes it a `scriptEntry` resolved per request. In this app the shell is `app/ui/document.tsx` and the entry is request-scoped middleware state, so following the guide's prop signature literally would create a second shell and a per-component asset lookup instead of the one entry the page already resolves.
+
+#### Solution
+
+Use the guide for the head/shell rules; wire them to these app seams.
+
+- **Shell component:** `app/ui/document.tsx` exports `Document` (the shared shell; AGENTS.md notes `app/ui/` owns it). Page modules render their content inside it rather than each building `<html>`/`<head>`.
+- **Entry data:** `getAssetEntry()` from `app/middleware/asset-entry.ts` returns `{ href, importMap, preloads }`. The `loadAssetEntry` middleware computes it on each document request with `assetServer.getScriptEntry(defaultScriptEntry)` (`app/assets.ts`'s `assetServer`), then stores it on a context key. There is no `scriptEntry` export on `app/assets.ts` as older guide builds showed, and no `scriptEntry` prop on this app's `Document`; reading the context key is equivalent to the guide's per-request resolution.
+- **Head wiring:** render `<ImportMap value={entry.importMap} />`, a nonced `modulepreload` link per `entry.preloads` href, and the browser entry script — all in `<head>`, as the chapter's head-content list requires. The entry script uses `entry.href` **with** `nonce={getCspNonce()}` and the fallback `routes.assets.href({ path: 'app/assets/entry.tsx' })`; it is a module script, so it stays deferred. `render()` inherits the request nonce for the generated import map — do not pass it manually. `app/ui/document-shell.test.ts` pins the head placement.
+- **Frames skip the entry:** `loadAssetEntry` only loads when `context.request.headers.get('X-Remix-Frame') !== 'true'`. Do not assume `getAssetEntry()` is populated in a fragment/frame render — keep global head, import-map, and preload work on document responses.
+- **Entry failures:** an HTML document whose entry cannot be loaded fails loudly (the middleware throws, so the server answers 500) instead of shipping without an import map; non-document responses are reported through the request logger and still served.
+- **CSP nonce:** authored inline `<script>`/`<style>` and modulepreloads carry `getCspNonce()` (`app/middleware/security-headers.ts`); the generated import map gets the nonce from `render()`. See `security-gotchas/security-checks.md` before adding another inline script or style.
+- **Per-page head:** `Document` accepts `head?: RemixNode` and renders it inside `<head>`. Pass page-specific `<style>`/`<link>`/`<meta>` there (home: `head={<HomeStyles />}`); do not put `<style>` in page body.
+- **Explicit theme:** the shell emits `data-theme="dark"|"light"` for a cookie choice and the standalone bootstrap in `app/ui/theme-bootstrap.ts` does the same for localStorage, then maps it to `color-scheme` (`html[data-theme="dark"] { color-scheme: dark }`). Auto mode leaves the attribute off and uses the `light dark` meta. This keeps vendor `light-dark(...)` palettes (menus/buttons) aligned with `data-theme`. The bootstrap is a string so `app/ui/theme-bootstrap.test.browser.tsx` executes exactly what `Document` renders.
+- **Server panel entrance:** `app/ui/mixins/panel-entrance.ts` (`panelEntrance`) uses the shell's `app-panel-enter` keyframes. `animateEntrance` from `@remix-run/ui/animation` is `ssr: false` and only runs inside a `clientEntry`; do not apply it to plain server page components.
+- **View Transitions:** the shell opts full documents into cross-document transitions with `@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }`. Chrome 126+/Safari 18.2+ animate; Firefox ignores the rule (no cross-document VT as of 2026-11) and navigates normally. Only real document navigations participate (login/logout, `data-rmx-document` links), never frame swaps. Persistent chrome carries unique names: `app-header` on the main nav (`app/ui/main-nav.tsx`) and `app-sidebar` on the shared sidebar shell (`app/ui/sidebar-layout.tsx`). Same-document theme VT lives in `app/ui/theme-toggle.browser.tsx` behind a feature check + reduced-motion guard. Asset target/floor and tests: AGENTS.md § Browser Support Floor, `references/remix3-animation/gotchas.md` § View Transitions.
+- **Response pipeline:** `createHtmlResponse()` (guide §"Document shells, head content, and HTML responses") preserves or prepends `<!DOCTYPE html>` and sets `Content-Type: text/html; charset=UTF-8` unless supplied — note the app test comment at `app/router.test.ts:176` that it always adds the doctype. `context.render(tree, { status, headers })` adds a status/headers (guide §"Rendering pages through request context").
+- **Middleware pages need the shell too:** `context.render()` does not add `<html>`, the theme, the import map, or the entry script; those live in `Document`. A middleware that renders a page for a browser navigation must wrap the node in `Layout`/`Document` (frame subrequests stay bare). Regression: `app/middleware/admin-area.test.ts` asserts the customer 403 document and frame fragment.
+
+### Rendering HTML Outside Components and Raw-HTML Props
+
+Vendor API detail stays in `node_modules/remix/src/html-template/README.md` and guide 04 §"Raw HTML with unsafeHTML"; this section keeps only the app seams and the failures that are invisible to `tsc`.
+
+#### Standalone HTML (`remix/html-template`)
+
+Use the `html` tagged template and coerce it with `String()` when returning a `Response` outside the render pipeline:
+
+```ts
+import { html } from 'remix/html-template'
+
+return new Response(
+  String(html`<!doctype html><html lang="de"><head>...</head><body>...</body></html>`),
+  { status: 500, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+)
+```
+
+- The live 500 page is `renderServerError()` in `app/utils/server-handler.ts` (returned by `server.ts` and `server.bun.ts`); mirror it when adding sibling error pages.
+- Top-level responses emit a complete `<!doctype html>` document with inline CSS; frame responses (e.g. the 401 fragment) emit a bare element. Outside the component system, `--rmx-*` variables and `css()` are unavailable — use hardcoded light-mode values for transient pages.
+- Keep the outermost crash handler static and interpolation-free so a module-system failure cannot cascade.
+- **Do not lose escaping on refactor.** Replacing `html\`<p>${value}</p>\`` with `'<p>' + value + '</p>'`, `.join()`, or a raw template literal silently removes auto-escaping. If a locale/i18n extraction moves away from the tagged template, wrap every interpolated value in an explicit `esc()`; adversarial test values are the guard.
+
+#### Raw-HTML props require `unsafeHTML()`
+
+`remix/component` accepts `innerHTML`, iframe `srcDoc`/`srcdoc` only as opaque values from `unsafeHTML()`; `outerHTML` is rejected outright because the reconciler owns the element. The value authorizes rendering but does **not** sanitize — keep escaping and trust decisions at the call site. The app's only raw-HTML prop site is `app/ui/theme/runtime.ts`; other `innerHTML` hits are DOM assignments and are unaffected.
+
+```ts
+createElement('style', {
+  nonce: handle.props.nonce,
+  innerHTML: unsafeHTML(escapeStyleText(cssText)),
+})
+```
+
+`createElement(type, props?: ElementProps, ...)` types props as `Record<string, any>`, so a plain string still compiles and fails only at render time (`Framework invariant: Invalid innerHTML prop: expected a value created with unsafeHTML()`). A mixin that returns `children`/`innerHTML`/`srcDoc`/`srcdoc`/`outerHTML` has those props stripped and logs `mixins must not return children or raw HTML props`; render the host element instead. The server and browser paths both normalize through `vnode.ts`/`vdom.ts` at the installed pin; guide 04 owns the current enforcement details.
+
+### When to Use
+
+- Adding `title`/`meta`/og tags, modulepreloads, global styles, or the entry script.
+- Debugging a missing/unpopulated import map or entry in a frame fragment, or returning a rendered page with a non-200 status or custom headers.
+- A standalone error/rate-limit page returns HTML from `new Response()`, or an i18n refactor replaces the `html` tagged template.
+- `Framework invariant: Invalid innerHTML prop` (or the `srcDoc`/`srcdoc`/`outerHTML` variants) after a preview bump; migrating a raw-HTML prop or a mixin that returns one.
+
+### Reference
+
+- `node_modules/remix/guides/04-rendering-ui.md` §"Rendering pages through request context", §"Document shells, head content, and HTML responses", §"Raw HTML with unsafeHTML"
+- `node_modules/remix/src/html-template/README.md`
+- `app/ui/document.tsx`, `app/middleware/asset-entry.ts`, `app/middleware/security-headers.ts`, `app/utils/server-handler.ts`, `app/ui/theme/runtime.ts`
+- `app/ui/document-shell.test.ts` (head placement: import map, preloads, entry script, generated styles)

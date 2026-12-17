@@ -593,7 +593,7 @@ export const table = {
    * `&:nth-child(even)` zebra, and `min-width: 0` beats the page's important
    * floors (and keeps the unclipped cell's automatic minimum size from
    * widening the grid track). See learned
-   * `remix3-css-and-layout/cascade-layer-overrides.md`.
+   * `remix3-css-and-layout/css-overrides-and-resets.md`.
    */
   mobileCards: css({
     '@media (max-width: 768px)': {

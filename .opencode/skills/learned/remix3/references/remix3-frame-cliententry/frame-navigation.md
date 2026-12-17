@@ -1,4 +1,6 @@
-# Frame Navigation, Forms, and Redirects
+# Frame Navigation, Views, Forms, and Lazy Frames
+
+**Consolidated:** 2026-12-17 from `frame-navigation.md`, `frame-form-action-get-route.md`, `frame-server-view-switching.md`, `lazy-frames.md`.
 
 ## What This Covers
 
@@ -86,7 +88,7 @@ Key facts (post-#11668):
 
 - `data-rmx-document` opts the form back out to a normal document navigation.
 - `data-rmx-src="/frame"` overrides the URL resolved into the frame while the form `action` stays the navigation destination.
-- `data-rmx-reset-scroll="false"` preserves scroll position on push/replace. Since #11989 it does not survive traversal (Back/Forward forces `after-transition`), and the runtime reset still only scrolls the document — see `remix3-css-and-layout` → `layout-scroll.md` for nested containers.
+- `data-rmx-reset-scroll="false"` preserves scroll position on push/replace. Since #11989 it does not survive traversal (Back/Forward forces `after-transition`), and the runtime reset still only scrolls the document — see `remix3-css-and-layout` → `layout-and-responsive.md` for nested containers.
 - Submitter overrides (`formmethod`, `formenctype`, `formtarget`) take precedence.
 - The `resolveFrame` client resolver must forward `formData`/`method`/`encType` (see the next section).
 - The server action must return a frame fragment (or redirect) so the targeted frame renders correctly.
@@ -136,7 +138,7 @@ The public `FrameHandle` surface still exposes only `src`, `reload()`, `replace(
 - `reloadStart` — a `FrameReloadStartEvent` (request details plus a `finished` promise) dispatched when a direct reload begins, before the fetch (`notifyReloadStart` called at `@remix-run/component/src/runtime/frame.ts:877`; definition at `:766`); inherited reloads start at `startInheritedReload` (`:911`) and dispatch at `:944`.
 - `reloadComplete` — dispatched when the active reload settles, including cancellation/failure (`:924` via `completeInheritedReload` at `:914`). Since #12183 a superseded direct reload finishes aborted without a `reloadComplete`; each direct reload gets its own `reloadStart`, and the newest one receives the completion.
 
-Initial lazy-frame viewport loads and viewport retries do **not** dispatch a `reloadStart`/`reloadComplete` pair; only explicit and ancestor-driven reloads do (see `references/remix3-frame-cliententry/lazy-frames.md`).
+Initial lazy-frame viewport loads and viewport retries do **not** dispatch a `reloadStart`/`reloadComplete` pair; only explicit and ancestor-driven reloads do (see `references/remix3-frame-cliententry/frame-navigation.md`).
 
 Lifecycle events still cannot bracket the DOM commit, but since **#12249** there is a supported commit hook — on `defaultResolveFrame`, not on `FrameHandle`/`reload()`:
 
@@ -345,7 +347,6 @@ if (result instanceof Response) {
 
 **Re-validated (2026-12-15 at `v0.0.20261215-main-8c0f8106`):** vendor anchors re-checked against the installed component/render-middleware from the current preview release (runtime sources unchanged since `d7c59639`; chapter 06 byte-identical across every retained install, md5 `c52b8f8b82413e447a0bee62c65286cf`). The 2026-12-15 §06 re-audit found one app drift on the server-cancellation side (the new clients-service HTTP adapter did not forward the frame request signal; fixed in `app/data/clients-service.ts` with `AbortSignal.any([timeout, callerSignal])` and controller forwarding) and one client-prop drift (`AppointmentTitleAutocomplete` uncontrolled `defaultValue`; see `frame-layout-and-testing.md`). Anchors at this build: `@remix-run/render-middleware` `dist/lib/render-ui.js:12` (`internalFrameRequests = new WeakSet()`), `:66` (`onError = internalFrameRequests.has(request) ? () => {} : options.onError`), `:92` (`await pendingShells.get(response.body)`), `:112` (`trackShell`), `:191` (`followFrameRedirects`), `:202` (`.add(request)`), and `:163`/`:200` (request signal). Component anchors: default `onError` at `dist/server/stream.js:178`, `defaultResolveFrame`'s throw at `:333`, the deferred-frame batch catch at `:1818–1846` (`:1828`, `:1846`), `renderToString` at `:1887`, and `renderToStream`'s abort plumbing at `:177`/`:185`. The #11941 suppression path is unchanged: only the renderer's own `followFrameRedirects` subrequests are silenced, so top-level and browser-initiated frame render failures still reach `onError`. Since #12153 `render()` awaits the shell before returning, so a root or blocking-render failure rejects `router.fetch()` (see the failure contract below). The app-side chapter-12 audit (2026-11-28) pinned that boundary in `app/utils/server-boundary.test.tsx` and made the fatal fade cancellation-safe; re-check both after a bump.
 
-
 ### Problem
 
 The guide's failure contract has two reporting hooks and one decision point, but this app has replaced the sample resolver: HTTP failures become in-frame HTML rather than throws, so the browser `error` event only sees genuine runtime faults. Two other guide facts are easy to invert: a supplied `data-rmx-src` is always subject to the same-origin check regardless of target, and native constraint validation plus the native `submit` event run before Remix intercepts — which matters here because several admin forms set `novalidate`. Finally, a clientEntry keeps its setup state across a frame reload while `handle.props` refresh, so server-derived values cached in the factory closure silently freeze.
@@ -418,3 +419,468 @@ On a frame reload the clientEntry factory closure is preserved (setup state surv
 | Navigate a frame with a form | native validation/submit precede interception; `novalidate` forms; non-admin frame targets PRG via a document navigation |
 | Target a frame from a link | `data-rmx-src` same-origin rule regardless of target |
 | Handle failures and cancellation | two hooks, resolver choice, deferred failure, `request.signal` |
+
+---
+
+## form action must be a valid GET inside `<Frame>`
+
+**Extracted:** 2026-08-25
+
+**Re-validated:** 2026-12-15 — `app/route-contract.test.ts` still enforces the
+same-path GET twin rule; the new `admin.clientsService` collection follows it
+(`show` renders the grid/edit panel for the PUT/DELETE action path,
+`toggleStatusResolve` renders the grid, and the controller test pins the
+`admin-content` fragment + action-path GET). The 2026-11-29 pass re-checked the
+resolver inventory and fixed four missing `verwaltung.offerings` twins.
+
+### Problem
+
+A form lives inside a `<Frame>` and posts to a **method-only** param route:
+
+```tsx
+<RestfulForm method="PUT" action={routes.admin.widgets.update.href({ id: row.id })} data-rmx-target="admin-content">
+```
+
+When the frame runtime handles this form submission, it reuses the form's **action path** as the frame's address. From `@remix-run/component` `navigation.ts` `getSourceElementNavigation`:
+
+```ts
+state = {
+  target: form.getAttribute('data-rmx-target') ?? undefined,
+  src: form.getAttribute('data-rmx-src') ?? event.destination.url, // ← falls back to the ACTION url
+  ...
+}
+```
+
+So the frame address becomes `/widgets/12`. With `update: put('/:id')` and **no** `get('/:id')`, a GET of that address — on reload, on the SSE `invalidate` reload, or as the frame settles — returns **404**. Symptom: the update returns 300/302 and the data IS saved, but the frame then lands on `GET /resource/:id → 404` (you'll see `Not Found: /resource/12` from the router), and `window.location.assign(response.url)` races with the action-path address.
+
+The remix README states the intended contract: **form action == frame src** — so the action URL must also resolve as a GET.
+
+**Trap — do NOT "fix" it with `data-rmx-src`.** `reloadFrameForNavigation` fetches `frame.src` carrying the submission *method* and body, so `data-rmx-src` must itself handle the POST/PUT. Pointing `data-rmx-src` at the index (`?editing=N`) makes the runtime PUT to the index → 404. The action path must stay the action path; you must make it a valid GET instead.
+
+### Solution
+
+Add a `get('/:id')` route that renders the same edit page as `?editing=N`, and a controller `show` action that loads the row and renders in edit mode:
+
+```ts
+// app/routes.ts
+appointments: route('appointments', {
+  index: get('/'),
+  show: get('/:id'),
+  create: post('/'),
+  update: put('/:id'),
+  destroy: del('/:id'),
+  events: get('/events'),
+})
+```
+
+```ts
+// app/actions/.../controller.tsx — createController actions
+async show(context) {
+  let id = context.params.id
+  let editRow = id ? (await fetchAppointmentEditRow(context.db, id)) ?? null : null
+  if (!editRow) {
+    return renderAppointmentsPage(context, await loadPageData(context, { error: 'Eintrag nicht gefunden.' }), { status: 404 })
+  }
+  return renderAppointmentsPage(context, await loadPageData(context, { editRow }))
+}
+```
+
+For resource-helper routes, enable the generated `show` route instead of excluding it:
+
+```ts
+resources: resources('resources', { exclude: ['new', 'edit'] })   // was ['new','show','edit']
+```
+
+Static sibling routes are unaffected: a static `/events` still wins over `/:id` (route-pattern matcher prioritizes static segments), so `GET /resource/events` keeps hitting the SSE handler.
+
+### Variant — standalone pages crash instead of 404 (validated 2026-08-30)
+
+The same missing-GET contract applies to **standalone (non-Frame) pages**, where the top frame *is* the document — but the failure is a hard crash, not a 404 page. Case: `/webhook-requests` resend form (`POST /webhook-requests/:id/resend`, 303 PRG) crashed Firefox with `Node.insertBefore: Cannot insert a Text as a child of a Document` (Chromium: silent 404 + URL stuck on the action path).
+
+Chain (stack-verified):
+
+1. Post-#11668 the runtime intercepts the form submission and commits `topFrame.src` = the **POST action path** before the response arrives (the precommit handler `controller.redirect(event.destination.url, {history:'replace'})` also puts the action path in the address bar).
+2. The action handler broadcasts SSE `invalidate` **before** returning the 303, so `ConnectionIndicator` fires `window.location.reload()` while the POST navigation is still in flight.
+3. The runtime intercepts that reload and re-fetches `topFrame.src` = the action path → `GET /webhook-requests/:id/resend` → **404** (POST-only route).
+4. `resolveFrameResponse` returns any status < 500 as renderable, so the runtime diff-renders the 404 body as a **fragment** into the document container (`renderFrameStream` finds no `rmx:flush` marker → fragment path) → `diffNodes` inserts a Text node into `#document` → `HierarchyRequestError` → fatal error card.
+
+Fix is the same contract — the action path must resolve as a GET. Two resolver shapes, both validated:
+
+- **Render in place** (`GET /webhook-requests/:id` → renders the grid with the edit panel, mirroring `?editing=<id>`; unknown/invalid id → 303 to the grid). Used for the PUT commit path.
+- **PRG to the grid** (`GET /webhook-requests/:id/resend` → 303 to the grid URL preserving the grid-state query). This one also cleans up the committed action-path URL: the client `fetch` follows the 303, `unwrapFrameResolution` sets `redirectedTo = response.url`, and the reload path runs `frame.src = redirectedTo` + `navigation.navigate(redirectedTo, {history:'replace'})`. After the fix both Firefox and Chromium land on `/webhook-requests?offset=…&sort=…` with zero page errors.
+
+Full-suite note: adding the GET resolver to a `system`-style route map means new `system.webhookRequest*` entries in `app/routes.ts` + `router.get(...)` wiring; static siblings (`/events`, `/create`) still outrank `/:id`.
+
+### When to Use
+
+- After a frame-targeted create/update/DELETE form, the frame lands on `GET /resource/:id → 404` (or you see the router's generic `Not Found: /resource/12`).
+- A `put('/:id')` / `del('/:id')` admin form inside `<Frame>` where `?editing=N` works but `/<id>` does not.
+- Adding a new CRUD collection to this frame admin: give each `/:id` an edit-render GET so the frame action path resolves.
+- Do NOT use when you can keep `frame.src == form action` by making the action itself the frame src (then both GET and POST already resolve).
+
+### Resolver shapes found in this app (re-checked 2026-12-15)
+
+The contract is the same for every frame-targeted write; the shape can vary:
+
+- **Render in place** — `verwaltung.appointments.show` (`GET /:id` renders the edit panel), the chatlog/messages/uploads `*Resolve` routes (render the grid/list), `admin.toggleDisabledResolve` and `admin.clientsService.toggleStatusResolve` (render the grid), and `admin.clientsService.show` (renders the grid/edit panel for the PUT/DELETE action path).
+- **Redirect to the canonical page** — `admin.users.show` and `admin.lists.show` (`GET /admin/{users,lists}/:id`) and `lists.copyResolve`/`destroyResolve` (`GET /lists/:id/{copy,delete}`) return `303` to the grid/edit-panel URL. A reload only needs the stale path to land somewhere valid; the extra hop is cheaper than duplicating the index's data loading. The delete and update forms share `/admin/:collection/:id`, so the panel must tolerate a missing row after a delete.
+- **One-shot marker for a download** — a framed request to a PDF/binary endpoint must not redirect to the *same* URL while still carrying `X-Remix-Frame` (fetch re-sends it and loops). Add `?frameDownload=1` on the first pass and answer the marked request with a page; see `verwaltung/{pdf,users-pdf}/controller.tsx` (`verwaltung/users-export` uses the same marker).
+
+### Enforced by a fitness test (2026-11-29)
+
+`app/route-contract.test.ts` now enforces this contract statically: every unsafe
+route leaf needs a same-path GET twin or an entry in its transport-classified
+exemption table (see `references/remix3-testing/testing-methodology.md`).
+Run it before hand-auditing a new collection. The 2026-11-29 pass found
+`verwaltung.offerings` missing four twins — `PUT`/`DELETE /:id` and
+`POST /config` + `POST /week` — because the grid's row and panel forms all carry
+`data-rmx-target={getSelfFrameTarget()}`. Fixed with `show` (→ `?editing=<id>`),
+`configResolve`, and `weekResolve`; their handlers call the shared
+`renderOfferingsIndex(context)` rather than repeating the index parsing.
+
+---
+
+## Server-rendered view switching inside a `<Frame>`
+
+**Extracted:** 2026-10-04
+
+**Context:** Replacing a page-wide tab `clientEntry` (four `hidden` panels +
+`aria-selected` + hash deep-linking) with URL-addressable, frame-swapped sections.
+Applied to `/settings`: the former `app/ui/settings-enhance.browser.tsx` (283 lines) and
+its 376-line test were deleted, and `app/actions/settings/controller.tsx` gained the frame
+branch. The controller's server-rendered `SettingsTabs` remains the reference implementation.
+
+### Problem
+
+A page renders mutually exclusive sections (tabs/steps) and a `clientEntry` toggles
+them. The client version carries a lot of code — `hidden` handling, hash ↔ server
+reconciliation, roving tabindex, focus-banner ordering, `media (scripting: none)`.
+If each section is server-renderable and URL-addressable, the whole thing can be a
+blocking `<Frame>` plus `data-rmx-target` links, with no page `clientEntry`.
+
+The obvious attempt fails non-obviously: **a frame's content is fetched by a separate
+GET that never sees the POST action's state.** A validation error or success message
+passed to the POST render is dropped, because the POST response's `<Frame src>`
+resolves its own `index` action.
+
+### Solution
+
+#### 1. Active view in the URL — query, not hash
+
+Since remix #11940 a hash-only change does not reload a frame, so `#tab` cannot
+drive one. Use `?tab=`/`?step=` and validate server-side.
+
+#### 2. Blocking `<Frame>` (no `fallback`)
+
+`@tsx
+<Frame name={frames.settingsPanel} src=`${{routes.settings.index.href()}?tab=${{activeTab}`} />
+`@
+
+No `fallback` means the server waits and serializes the section into the initial
+HTML, so first paint and no-JS both show the active section.
+
+#### 3. Branch on `X-Remix-Target` — three render shapes
+
+`@tsx
+function SettingsView(handle: Handle<SettingsViewProps>) {
+  return () => {
+    let { isFrame, inline, ...props } = handle.props
+    if (isFrame) return <SettingsTabs {...props} />       // frame GET → fragment only
+    if (inline) {                                         // full-document POST
+      return (
+        <Layout title="Einstellungen">
+          <PageSection title="Einstellungen" titleHidden description="…">
+            <SettingsTabs {...props} />
+            <PasswordToggle />
+            <ConfirmDelete />
+          </PageSection>
+        </Layout>
+      )
+    }
+    return <SettingsPage {...props} />                    // full GET → shell + Frame
+  }
+}
+`@
+
+- frame GET → fragment only, **no** `Layout` and **no** nested `<Frame>` (omitting
+  this re-renders the shell inside the frame: the double-load/nesting failure);
+- full GET → shell + `<Frame>`;
+- full-document POST → section **inline**.
+
+Set `isFrame` once per action from
+`context.request.headers.get('X-Remix-Target')`; pass `inline` only on the POST
+action's render sites.
+
+#### 4. Links and forms
+
+`@tsx
+<a href=`${{routes.settings.index.href()}?tab=${{tab.id}`}
+   aria-current={active ? 'page' : undefined}
+   data-rmx-target={frames.settingsPanel}>…</a>
+
+<form action={routes.settings.action.href()} method="POST"
+      data-rmx-target={frames.settingsPanel}>…</form>
+`@
+
+#### 5. The trap: full-document POST must render inline
+
+The POST action's `<Frame src="/settings?tab=password">` resolves a fresh
+`GET /settings?tab=password` through `index`, which never got
+`passwordError`/`passwordSuccess`/`deleteError`. Symptom: `POST /settings`
+(no `X-Remix-Target`) returns 200 but the banner is absent; tests fail
+(`should show success message`), and no-JS users lose validation entirely. Fix =
+the `inline` branch. With the runtime the form targets the frame and the action's
+`SettingsTabs` fragment carries the state; without it the inline branch does.
+
+#### 6. What the deleted clientEntry did, and what replaces it
+
+| Client responsibility | Replacement |
+| --- | --- |
+| Tab show/hide + URL | server `?tab=` + blocking frame + `data-rmx-target` |
+| Live complexity / match | **server** validation + per-field errors; a static rules list is guidance — use neutral bullets (`•`), not `○` |
+| Password eye toggles | inline `PasswordToggle` script (document-level, survives frame swaps) |
+| Submit-busy / banner focus | dropped; `role="alert"` still announces |
+| Delete confirmation | `ConfirmDelete` clientEntry remains (or rely on `required`) |
+
+Server validation is authoritative; only *pre-submit* live feedback is lost.
+
+#### 7. Accessibility
+
+Without the keyboard JS you cannot implement the APG tabs pattern (roving
+`tabindex`, Arrow/Home/End). Prefer `<nav>` + `aria-current="page"` over
+`role="tab"`. See `remix3-client-entries` → `references/remix3-client-entries/client-entry-authoring.md` for the
+clientEntry version this replaces.
+
+### Profitability — a conversion only *reduces* code if it deletes a `clientEntry`
+
+**Context:** `/appointments/new`, 2026-10-04. A follow-up framed the
+period/status/sort/pagination controls, then the create/delete panel + wizard.
+Net result: production **+95**, tests **+430**, client **+14** (`AppointmentsNewStep2Live`
+hardening), and **no** `.browser.*`/`clientEntry` file deleted.
+
+Cause: the controls were already server-rendered `<a href>`/`<form>` elements —
+there was no URL-building/toggling JS left to delete. The pattern's cost
+(`data-rmx-target` attributes, `isFrame`/`inline` render branches, tests) has
+nothing to offset it.
+
+**Rule before starting:** the reduction in this pattern is the deleted
+`clientEntry` (the settings case removed 283 production + 376 test lines). If the
+candidate is already a server link/form, the conversion is **capability, not
+reduction** — it removes full-document navigations, it does not shrink code.
+
+1. Check whether a `clientEntry`/`.browser.*` file will actually be deleted. No
+   deletion ⇒ expect a net LOC increase; say so before starting.
+2. Estimate: added `data-rmx-target` attributes + controller `isFrame`/`inline`
+   branches + server/browser/e2e tests **vs** the deleted client entry + its tests.
+3. Genuine client code (live filter, pre-submit feedback, scroll lock/reveal) stays:
+   converting it adds server code *and* keeps the enhancement, so it is never a reduction.
+4. For a smaller client bundle, the real levers are deleting the enhancement
+   (server-rendered confirm may already cover its value) or making the filter a
+   server GET form — not wrapping an already-server page in a frame.
+
+**Report wording:** distinguish "moved view state into the URL + Frame" from
+"reduced client-side code". They are not the same claim.
+
+### When to Use
+
+- Two or more mutually exclusive sections, each server-renderable and
+  URL-addressable, currently toggled by a `clientEntry` over `hidden` panels.
+- You want tabs/steps to survive no-JS and add no page `clientEntry`.
+- A frame-swapped section's POST validation/success message "disappears".
+
+Do **not** use for transient DOM (expand/collapse), drag/drop, autosave editors,
+streaming, dropdowns/modals that do not change the URL, or latency-free switches.
+
+### Verification
+
+- Fragment: `router.fetch(url, { headers: { 'X-Remix-Target': frames.x } })` returns
+  the section with no document shell (`!html.includes('<html')`).
+- Full GET: tab links with `aria-current` on exactly the active one; only the active
+  panel.
+- Full-document POST (no frame header): contains the error/success message.
+- Switching/keyboard need a browser check; server tests only see HTML.
+
+### Validated
+
+- 2026-10-04 in `/home/lucky/remix3test`: `/settings` frame tabs, 19 server tests
+  green, full suite 2136 tests / 0 fail. The trap appeared as 7 failing tests
+  (`should show success message`) and was fixed by the `inline` branch.
+
+### Frame editor: persist an unsaved "create new" draft
+
+#### Problem
+A brand-new record in a Remix 3 frame editor has no id, so the common
+"flush on unload" trick cannot work:
+
+- `flushWithKeepalive` (the `beforeunload`/`reloadStart` best-effort handler using
+  `fetch(..., { keepalive: true })`) bails out immediately when there's no id —
+  there is nothing to PUT to (`lists-client.tsx:1782: if (loadedListId === null) return`,
+  re-checked 2026-12-15).
+- Relying on `beforeunload`'s confirm dialog to stop navigation is unreliable for
+  Remix 3 `<Frame>` navigations: clicking a `NavLink target={frameTarget}`
+  navigates the inner frame, and browsers generally suppress the "leave site?"
+  dialog for sub-frame navigations.
+
+Net effect: the user types a half-finished new list, clicks another list in the
+sidebar, and the content is lost with no warning.
+
+#### Solution
+Persist a session-scoped draft in `sessionStorage` as the user types, and restore
+it the next time the editor renders the "create new" (no initial-state) branch.
+The draft lives only for the tab session and is cleared the moment the record is
+saved (an id exists) or the user explicitly discards it.
+
+In practice (`lists-client.tsx`):
+- Keep one `DRAFT_KEY`. On every mutation of the new record, write
+  `sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...fields }))` — but only
+  while there is no id yet, so it never touches the saved-record path.
+- Call the save-draft helper from the same `setDirty`-style dirty tracker, and
+  run it **before** the dirty early-return, so reverting the draft back to clean
+  clears the stored draft instead of leaving it stale.
+- In the reload/restore handler, the "no initial state: start new" branch should
+  first check `loadDraft()`; if a draft exists, hydrate from it, mark it dirty,
+  and show a "restored draft" banner with a discard button.
+- Clear the draft when the save succeeds (new id assigned) or via the discard
+  button (`clearDraft()`).
+
+```ts
+const DRAFT_KEY = 'lists:draft:new'
+
+let loadDraft = (): ListInitialState | null => {
+  if (typeof sessionStorage === 'undefined') return null
+  try {
+    let raw = sessionStorage.getItem(DRAFT_KEY)
+    if (!raw) return null
+    let data = JSON.parse(raw)
+    if (data && typeof data === 'object') {
+      return { id: 0, title: data.title, description: data.description,
+               items: Array.isArray(data.items) ? data.items : [], updated_at: 0 }
+    }
+  } catch { /* ignore corrupt draft */ }
+  return null
+}
+let clearDraft = () => {
+  if (typeof sessionStorage === 'undefined') return
+  try { sessionStorage.removeItem(DRAFT_KEY) } catch {}
+  draftRestored = false
+}
+let saveDraft = () => {
+  if (loadedListId !== null) return        // only the "create new" path
+  if (typeof sessionStorage === 'undefined') return
+  if (!isDirty()) { clearDraft(); return } // revert to clean clears the draft
+  try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ title, description, items })) } catch {}
+}
+let setDirty = () => {
+  saveDraft()                              // run before the dirty early-return
+  if (!isDirty()) return
+  // ... status pill + scheduleAutosave
+}
+```
+
+#### When to Use
+- A Remix 3 `clientEntry` editor has both a "create new" (no id) and an
+  "edit existing" (has id) mode, and the save mechanism is id-based
+  (PUT /:id), so it can't run without an id.
+- You are tempted to use a `beforeunload` confirm or a `keepalive` fetch to guard
+  unsaved new content.
+- Navigating away within a `<Frame target=...>` would otherwise discard the draft.
+
+#### Notes
+- Guard every `sessionStorage` access with `typeof sessionStorage === 'undefined'`
+  and wrap in try/catch — storage can be unavailable or in private mode.
+- `sessionStorage` is per-tab, so drafts don't leak across tabs; use
+  `localStorage` only if you want cross-tab persistence (the wrong default for a
+  draft).
+- Validate the parsed value defensively (guard against a corrupt/`{}` value).
+
+---
+
+## Deferring Frames Until They Are Visible (Lazy Frames)
+
+### What This Covers
+
+Read this when a Remix 3 page resolves frames for content the user cannot see yet — rows inside collapsed `<details>`, sections below the fold, a pane hidden until a selection exists — or when asked to make frames load lazily. The default remains the runtime's built-in `Frame loading="lazy"` (since #12229). On 2026-12-08 a scoped app-owned `LazyFrame` client entry was reintroduced from `~/remix/demos/lazy-frames` for the recent-activity fan-out (many frames nested inside collapsed disclosures); it is not a general replacement for the built-in.
+
+### Which Frames Are Deferred (verified, pin `a088fee0`)
+
+Built-in lazy frames server-render only their fallback and frame metadata; `run()` resolves them when the fallback nears the viewport. The loaded content stays mounted, so scrolling back or reopening a disclosure never refetches.
+
+General rule before adding one: a frame may be deferred only when nothing needs its content before it is on screen. Keep it eager if it is a navigation/form target, if an entry or SSE stream addresses it and expects initial content, if its first paint is the no-JS UI, or if it is a blocking frame with no fallback.
+
+Since #12374 (source `8c0f8106`) the component README states the no-JS contract explicitly: with `renderToStream()`, a non-blocking frame's resolved HTML arrives in a `<template>` and the browser runtime swaps it in, so the fallback stays visible when JavaScript cannot run; render content that must appear without scripts directly in the page or in a blocking frame. **Audit 2026-12-15 at pin `8c0f8106`:** every app non-blocking frame either renders a `FrameFallback`/noscript placeholder (admin dashboard stats/recent-activity cards, chatlog detail pane, appointment-types sidebar panel, agent-events pipeline panel, recent-activity user-detail placeholders), is a hidden preview pane whose interactive content is JS-only (support-agent preview), or has a server-rendered static fallback (support-agent empty state); all essential no-JS content stays direct or in a blocking frame (`FrameShell` defaults `blocking = true`). No app frame required a change.
+
+Verified adoption points:
+
+- **`/admin` section cards** (`app/ui/admin-page.tsx`): `admin-stats` and `admin-recent-activity` sit below the admin page scroller's fold at 1280×720. A fresh render ships reserved-height (15.5rem) `FrameFallback` slots; scrolling `System & Aktivität` into view requests each fragment exactly once, and further scrolling requests nothing more. `app/actions/admin/fragments/lazy-frames.test.e2e.ts` counts both routes — 0 before the scroll, 1 each afterwards. Trade-off: these two cards are JS-only; without JS they show the fallback's noscript copy.
+- **`/admin` recent-activity user details** (`app/ui/admin-fragments/recent-activity-fragment.tsx`): one nested frame per activity inside a collapsed `<details>`, now mounted through the scoped `LazyFrame`. The collapsed disclosure ships only a `[data-lazy-frame]` placeholder — no Frame instance, no `FrameFallback` entry — and opening one mounts the Frame, requests exactly one user-detail fragment, and retains it on reopen. The activity list shares one observer across its rows. This was the first lazy adoption: every dashboard render used to resolve six of them — six `requireAuth`/`requireAdmin` passes, six `db.find(users, …)` session lookups, six renders — and inlined content hidden behind a collapsed disclosure.
+- **`/admin/chatlog` detail pane** (`app/ui/admin-chatlog-page.tsx`): hidden (`display: none`) until a row is selected, so the empty `none` transcript is no longer resolved into every page render (nor fetched by the browser). Selecting a row still loads the transcript in place through `handle.frames.get(DETAIL_FRAME)`, the post-reload remembered selection is restored the same way, and a server-rendered `?detail=` document carries `data-chatlog-selected-id` so the entry keeps that pane open instead of collapsing it for empty sessionStorage. `app/actions/admin/chatlog/chatlog-detail-frame.test.e2e.ts` asserts one request per selection, a stable `/admin/chatlog` URL, a list that stays mounted, and the direct `?detail=` load; `app/actions/admin/admin-chatlog.test.ts` pins the server side (fallback shipped, no inlined transcript, no nested `<template>`).
+
+Must stay eager:
+
+- `agentEventsPanel` / `supportAgentPanel` — SSE streams and targeted navigation.
+- settings panel, appointment content/appointments-new, and the `FrameShell` self-relay frames — blocking frames (no fallback) whose first paint and no-JS UI are the resolved content; the settings POST validation state also lives in that render.
+- `appointTypes` sidebar frame (`app/ui/appointment-page.tsx`) — measured visible at 1280×720 and 1440×900 (content at y≈432; page scroller 61–699/879) and nothing addresses it by name. Re-measure before changing the target viewports.
+- any blocking frame with no fallback, and any frame whose first-load UI depends on `reloadStart`/`reloadComplete` (initial lazy loads and viewport retries do not emit them).
+
+### Proving a Named Frame Before Deferring It
+
+`createFrame` registers `name` with the runtime's named-frame registry before `hydrateInitial()` can defer the load (`frame.ts:381` createFrame, `:461` `init.registry.register` in the installed `@remix-run/component`, source `a088fee0`), so `handle.frames.get(name)` resolves while the frame is still pending. Two guards keep that honest:
+
+- `app/ui/frame-fallback.test.browser.tsx` covers both fallback states. A hidden lazy frame makes zero requests and offers no retry (a deferred slot is not a stalled one); a visible lazy frame starts loading, shows the retry once it stays pending, and the click reloads the *named* frame (`/deferred`, not the containing `/`) before the response replaces the fallback.
+- The chatlog e2e reloads the document with a remembered selection. `restoreSelection()` runs from the entry's `queueTask` before the lazy frame has loaded and still resolves the handle to reopen the transcript — the app-level check of the same ordering.
+
+`FrameFallback`'s retry wait starts when the slot first intersects the viewport, not when it mounts. That is deliberately a one-shot visibility gate for the retry copy only; it is not a second lazy loader, and it must be removed if the frame runtime ever exposes "load started" to the fallback.
+
+### Built-in `loading="lazy"` behavior (pin `a088fee0`)
+
+- Eager is the default. `loading="lazy"` requires a fallback that renders at least one DOM element; a text-only or empty fallback logs a warning and loads immediately (the runtime does not insert a placeholder).
+- Lazy loading requires `run()` in the browser: without it the fallback stays and the frame never resolves. With `run()` but no `IntersectionObserver`, it loads immediately. Deferred frames do not delay `app.ready()` or ancestor navigation completion.
+- The loading boundary extends one viewport in each direction and updates on resize; there is no custom `rootMargin`.
+- Initial lazy viewport loads and viewport retries do **not** dispatch `reloadStart`/`reloadComplete`. Only explicit `frame.reload()`/`replace()`, targeted navigations, and ancestor reloads do.
+- Ancestor reloads refresh loaded lazy frames in the background while keeping their content visible; changing `loading` to `'eager'` starts a deferred load immediately.
+- An unresolved lazy load cancelled by navigation resumes viewport observation; the fallback stays mounted until replacement content starts rendering.
+
+The built-in `loading="lazy"` stays the default for a handful of section cards and panes. The scoped `app/ui/lazy-frame.browser.tsx` exists only for the fan-out case where a list would otherwise mount a Frame **and** a `FrameFallback` entry per row before the user opens any of them: it renders its server `children` until the host intersects, then mounts the Frame and forwards `name`/`fallback`. **The vendor already pools observers** — `frame.ts` keeps one module-level `frameLoadPool` with a one-viewport `rootMargin` and re-creates it on resize — so pool sharing is not a reason to add this component. Its distinct value is deferring the Frame/fallback mount, a tighter custom `rootMargin` (320px default), and `pauseAnimationsWhenInactive`; it unobserves/disconnects on unmount. Do not use it for named section targets, blocking/no-JS content, or navigation/form targets — those stay on the built-in or eager path. Ported from `~/remix/demos/lazy-frames/app/ui/public/lazy-frame.tsx`.
+
+**Testing a clientEntry IntersectionObserver.** `app/ui/lazy-frame.test.browser.tsx` replaces `window.IntersectionObserver` with a fake that records instances and observed nodes, renders the entry through `remix/component/test`, and calls the recorded callback inside `result.act(...)`. Assert no Frame/request before intersection, one instance per `rootMargin`, retention after `isIntersecting: false`, disconnect on `cleanup()`, and computed `animationPlayState` (`paused` → `running`) instead of searching generated CSS text. `exactOptionalPropertyTypes` rejects `name={undefined}` / `fallback={undefined}` on `<Frame>`; spread only defined props. `handle.update()` returns a promise, so `no-floating-promises` requires `void handle.update()` in the observer callbacks.
+
+### Trap: `name` Is Load-Bearing For Auth Failure
+
+`name` makes the frame request carry `X-Remix-Target`, which decides how an expired session fails:
+
+- **with `name`**: `requireAuth` takes its sub-frame branch (`X-Remix-Frame: true` plus non-null `X-Remix-Target`) and returns a 401 fragment; `resolveFrameResponse` sees 401 and does a full-page login redirect.
+- **without `name`**: the route 302s, `fetch` follows it, and `response.redirected && options?.target` is false — so the login **document** is returned as frame content and injected into the page.
+
+Nothing else addresses these names, so `name` reads as removable. Comment it.
+
+### Client-Entry Boundary
+
+The built-in lazy fallback is server-rendered and never crosses a client-entry props boundary, so a `css()` mixin on it hydrates normally. The scoped `LazyFrame` is itself a client entry: its `children` and `fallback` are serialized client-entry props. Elements carrying `css()` mixins (including mix arrays) hydrate since #12125; do not pass `on`/`ref`/custom mixins or nest another client entry that cannot cross. The general clientEntry serialization rules live in `references/remix3-frame-cliententry/cliententry-lifecycle.md` constraint 5.
+
+### Measuring Frame Fan-Out Server-Side
+
+Prove the eager cost without a browser: fetch the fragment through the shared test router (`app/test-router.ts`) with an admin cookie and count what the server resolved — frame markers, the nested route's srcs, and inlined payload text. The server log shows the parent fragment request immediately followed by the nested ones. Expect several `user-detail/*` requests for one recent-activity request before the change, and none after.
+
+That same fetch is the regression test: assert the fragment ships placeholders and none of the resolved payload. Assert on the payload the controller owns, not on frame-marker internals, or the guard passes vacuously when the runtime renames them.
+
+### Verifying Browser Behavior
+
+`app/actions/admin/fragments/lazy-frames.test.e2e.ts` covers both layers. It counts the `/admin/fragments/stats` and `/admin/fragments/recent-activity` requests: 0 while the dashboard is at the top of its scroller, 1 each after `System & Aktivität` is scrolled into view, and still 1 after scrolling to the bottom and back. It also counts user-detail requests per disclosure: 0 while collapsed (and no loaded content in the DOM), exactly 1 after opening, still 1 after closing and reopening — retention, because the loaded frame is not remounted.
+
+The dashboard test waits for the notification bell's `/notifications/unread-count` response as a real shell-hydration signal (a fixed delay would let slow hydration make the zero-request assertion vacuous), then asserts the stats fallback's box starts below the scroller's clip. That geometry check is the premise: if a copy or font change brings the card into view, lazy loading is supposed to start and the test must be re-based.
+
+Scroll the app's page scroller, not the window: `[data-page-scroller]` (`app/ui/layout.tsx`) is the overflow container, and it clips the observed fallback. A frame just below that scroller's fold therefore stays deferred even though its rect is within one viewport of the window; `element.scrollIntoView({ block: 'start' })` on the section heading moves the right container. Pin the viewport in the test (1280×720) so the section stays below the fold and the zero-request assertion is not project-default dependent.
+
+`app/actions/admin/chatlog/chatlog-detail-frame.test.e2e.ts` drives a seeded chatlog through the test fixtures: it asserts no transcript request while the pane is closed, exactly one after a row click, a list that stays mounted, an unchanged `/admin/chatlog` URL, a remembered selection that reopens after a document reload, and a direct `?detail=` document that keeps its server-opened pane and loads exactly one transcript.
+
+The built-in lazy-loading behavior itself is covered by the vendor `@remix-run/component` frame tests. The scoped `LazyFrame` has its own browser suite (`app/ui/lazy-frame.test.browser.tsx`) for the app-owned observer/mounting contract; the recent-activity e2e also asserts the collapsed disclosure ships exactly one `[data-lazy-frame]` host.
+
+### Checked-in HTML Artifacts In The Gallery
+
+`app/actions/ui/controller.tsx` streams checked-in fragments through `openLazyFile()` + `createFileResponse()` at `/ui/html/:name`, and their stylesheets at `/ui/css/:name`. Do not put a `<style>` block in the static HTML: the CSP is nonce-gated (`style-src-elem 'self'` plus the request nonce), and a static file has no request nonce, so the browser blocks the style and posts a violation. Link the sibling CSS file instead. Since `@remix-run/fs` #12507 (source `5651744e`) the descriptor opens on the first `pull()` and `cancel()` destroys the read stream and waits for `close`, so an aborted or replaced response no longer leaks a file descriptor; the route's range/conditional tests remain the app-level guard.
+
+`app/ui/lazy-frame.demo.tsx` mounts `static-frame.html` with `Frame loading="lazy"` inside its own `overflow-y: auto` scroller. The clip matters: the built-in loading boundary is one viewport, so a frame merely below the page fold still loads; the scroll container keeps the fallback clipped until the user scrolls. `app/actions/ui/gallery-lazy-frame.test.e2e.ts` pins the zero-request state before scrolling and the single request after.
+
+### Cost
+
+A server-only fragment avoids a client entry, import map, and per-row serialized props. The server sends only the fallback plus frame metadata; nested user-detail work starts when the disclosure opens. The built-in fallback is server-rendered too: `/admin` ships two reserved-height slots instead of two resolved cards, and `/admin/chatlog` ships a hidden pane whose fallback is never observed until the pane opens. Keep the fallback element large enough to represent the pending content and avoid layout shifts.

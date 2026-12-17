@@ -164,7 +164,7 @@ export async function assertMobilePage(
  * `table.td`/`table.row` rules without boosts (the cell boosts were retired
  * after #12522). A regression resurfaces as 8px/12px padding, a 1px cell
  * divider, `white-space: nowrap`, or zebra card backgrounds. See learned
- * `remix3-css-and-layout/cascade-layer-overrides.md`.
+ * `remix3-css-and-layout/css-overrides-and-resets.md`.
  */
 export async function assertMobileCards(page: Page, tableSelector: string): Promise<void> {
   let styles = await page.locator(tableSelector).evaluate((table) => {

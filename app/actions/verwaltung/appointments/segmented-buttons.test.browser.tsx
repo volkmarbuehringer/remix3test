@@ -16,7 +16,7 @@ import { theme } from '../../../ui/theme/theme.ts'
 // square inner corners, rounded outer edges. `segmentedButton` has to win a
 // cascade-layer contest with the mixin's own non-important `border` shorthand —
 // see the learned delta `remix3` (§ UI > CSS & Layout)
-// (`references/cascade-layer-overrides.md`). When that override loses, the
+// (`references/remix3-css-and-layout/css-overrides-and-resets.md`). When that override loses, the
 // segments silently fall back to the mixin's border: two 1px lines per gap (a
 // doubled divider) in the wrong colour.
 //

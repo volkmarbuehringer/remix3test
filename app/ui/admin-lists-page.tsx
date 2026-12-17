@@ -359,7 +359,7 @@ const listsGridWrapStyle = css({
  * sync with `table.mobileCards` in mixins/admin-table.ts. The cell rules need
  * no boost (nested selectors out-specify the cell mixins in the shared `rmx`
  * layer); the row background and `min-width: 0` boosts are load-bearing. See
- * learned `remix3-css-and-layout/cascade-layer-overrides.md`.
+ * learned `remix3-css-and-layout/css-overrides-and-resets.md`.
  */
 const listsCardsStyle = css({
   '@media (max-width: 1199px), (hover: none)': {

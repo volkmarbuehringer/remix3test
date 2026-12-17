@@ -23,7 +23,7 @@ let result = await pool.query('SELECT id FROM users WHERE role = $1 ORDER BY id 
 
 ## `BIGINT`/`int8` columns come back as strings
 
-The raw-SQL consumption side (wrapping `Number()` around `BIGINT` values from `pool.query`/`db.exec`) is covered by `remix3 § Data > Database & Migrations` → `references/database-gotchas/database-errors.md`; this section is the schema/validation side (Zod, Mastra `outputSchema`).
+The raw-SQL consumption side (wrapping `Number()` around `BIGINT` values from `pool.query`/`db.exec`) is covered by `remix3 § Data > Database & Migrations` → `references/database-gotchas/database-errors-and-migrations.md`; this section is the schema/validation side (Zod, Mastra `outputSchema`).
 
 node-postgres returns `BIGINT` (`int8`) as a **string**, not a number, because the value can exceed the JS safe-integer range. `int4` still comes back as a number. This silently breaks strict numeric schemas — the classic case is a Zod/Mastra `outputSchema` expecting `z.number()` for `created_at`/`updated_at`/`date`/`disabled_at`:
 
