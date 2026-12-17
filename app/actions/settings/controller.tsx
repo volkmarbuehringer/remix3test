@@ -802,7 +802,7 @@ const dangerZoneCss = css({
 })
 
 const dangerTitleCss = css({
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
 })
 
 // Full-width panels (password change + danger zone) on the desktop two-column
@@ -988,7 +988,7 @@ const hintTextCss = css({
 })
 
 const warningTextCss = css({
-  color: theme.colors.action.danger.border,
+  color: theme.surface.dangerText,
   fontSize: theme.fontSize.xs,
   margin: '0 0 1rem',
 })

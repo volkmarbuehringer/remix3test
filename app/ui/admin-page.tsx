@@ -111,7 +111,7 @@ const kpiHintStyle = css({
 })
 
 const kpiValueDangerStyle = css({
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
 })
 
 const kpiValueSuccessStyle = css({

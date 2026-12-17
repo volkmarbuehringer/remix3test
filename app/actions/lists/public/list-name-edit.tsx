@@ -131,7 +131,7 @@ class ListNameEditController implements Mixable<HTMLElement> {
         } else if (response.status === 409) {
           // Conflict — briefly flash red and abort
           span.style.color = ''
-          span.style.color = theme.colors.action.danger.background
+          span.style.color = theme.surface.dangerText
           this.#errorTimer = setTimeout(() => {
             span.style.color = ''
           }, 2000)
@@ -142,7 +142,7 @@ class ListNameEditController implements Mixable<HTMLElement> {
         if (err instanceof DOMException && err.name === 'AbortError') return
         this.#cancelEdit()
         span.style.color = ''
-        span.style.color = theme.colors.action.danger.background
+        span.style.color = theme.surface.dangerText
         this.#errorTimer = setTimeout(() => {
           span.style.color = ''
         }, 2000)

@@ -1058,7 +1058,7 @@ const listActionLabelStyle = css({
 })
 
 const listMenuDeleteStyle = css({
-  color: theme.colors.action.danger.border,
+  color: theme.surface.dangerText,
   ':hover': {
     background: theme.colors.action.danger.background,
     color: theme.colors.action.danger.foreground,

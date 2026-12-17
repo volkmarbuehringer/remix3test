@@ -22,7 +22,7 @@ import { WizardSteps } from './appointments-new-steps.tsx'
 import { FormErrorFocus } from './form-error-focus.browser.tsx'
 
 const inlineErrorStyle = css({
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
   fontSize: theme.fontSize.xs,
   marginTop: theme.space.xs,
 })
@@ -31,9 +31,9 @@ const formErrorBanner = css({
   padding: `${theme.space.xs} ${theme.space.sm}`,
   marginBottom: theme.space.sm,
   background: `${theme.colors.action.danger.background}15`,
-  border: `1px solid ${theme.colors.action.danger.background}`,
+  border: `1px solid ${theme.colors.action.danger.border}`,
   borderRadius: theme.radius.md,
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
   fontSize: theme.fontSize.sm,
   // Focus target for FormErrorFocus when no individual field caused the error.
   outline: 'none',

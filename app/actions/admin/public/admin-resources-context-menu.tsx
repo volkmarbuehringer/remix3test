@@ -30,7 +30,7 @@ export const AdminResourcesContextMenu = clientEntry(
           <Glyph name="edit" width={14} height={14} /> Bearbeiten
         </MenuItem>
         <Separator />
-        <MenuItem name="delete" mix={css({ color: theme.colors.action.danger.background })}>
+        <MenuItem name="delete" mix={css({ color: theme.surface.dangerText })}>
           <Glyph name="trash" width={14} height={14} /> Löschen
         </MenuItem>
       </>

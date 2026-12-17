@@ -43,7 +43,7 @@ const noteStyle = css({
 
 const inlineErrorStyle = css({
   fontSize: theme.fontSize.xs,
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
 })
 
 export function AdminOfferingsWeekPage(handle: Handle<AdminOfferingsWeekPageProps>) {

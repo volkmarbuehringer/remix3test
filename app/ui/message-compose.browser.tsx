@@ -275,7 +275,7 @@ const composeCounterStyle = css({
   color: theme.colors.text.muted,
   fontVariantNumeric: 'tabular-nums',
   '&[data-over-limit="true"]': {
-    color: theme.colors.action.danger.background,
+    color: theme.surface.dangerText,
     fontWeight: theme.fontWeight.semibold,
   },
 })
@@ -290,7 +290,7 @@ const composeWarningStyle = css({
 
 const fieldErrorStyle = css({
   marginTop: theme.space.xs,
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
   fontSize: theme.fontSize.xs,
 })
 

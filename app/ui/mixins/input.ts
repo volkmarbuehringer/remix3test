@@ -27,9 +27,9 @@ export const input = {
   }),
 
   error: css({
-    borderColor: theme.colors.action.danger.background,
+    borderColor: theme.colors.action.danger.border,
     '&:focus': {
-      borderColor: theme.colors.action.danger.background,
+      borderColor: theme.colors.action.danger.border,
       boxShadow: `0 0 0 3px ${theme.colors.action.danger.background}33`,
     },
   }),

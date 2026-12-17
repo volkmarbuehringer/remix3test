@@ -101,7 +101,7 @@ function customerApprovalCard(options: CustomerApprovalCardOptions): HTMLElement
   if (options.threadId) form.appendChild(hiddenInput('threadId', options.threadId))
 
   let title = document.createElement('div')
-  title.style.cssText = `font-weight:600;font-size:1rem;margin-bottom:0.75rem;color:${theme.colors.action.danger.background}`
+  title.style.cssText = `font-weight:600;font-size:1rem;margin-bottom:0.75rem;color:${theme.surface.dangerText}`
   title.textContent = options.title
   form.appendChild(title)
 
@@ -168,7 +168,7 @@ function supportApprovalCard(options: SupportApprovalCardOptions): HTMLElement {
   warning.style.fontWeight = '600'
   warning.style.marginBottom = '8px'
   warning.style.fontSize = '0.875rem'
-  warning.style.color = theme.colors.action.danger.background
+  warning.style.color = theme.surface.dangerText
   form.appendChild(warning)
 
   let actions = document.createElement('div')

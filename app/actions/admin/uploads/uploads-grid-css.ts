@@ -827,7 +827,7 @@ export const validationErrorCss = css({
   margin: 0,
   marginTop: theme.space.xs,
   fontSize: theme.fontSize.sm,
-  color: theme.colors.action.danger.foreground,
+  color: theme.surface.dangerText,
   // Same hidden-state guard as `pendingListCss`, so the reserved validation slot
   // never keeps a flex line in the form.
   '&[hidden]': { display: 'none' },

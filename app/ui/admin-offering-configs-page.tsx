@@ -287,7 +287,7 @@ const fieldHintStyle = css({
 })
 
 const fieldErrorStyle = css({
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
   fontSize: theme.fontSize.xs,
   marginTop: theme.space.xs,
 })
@@ -394,7 +394,7 @@ const daySeparatorStyle = css({
 const dayErrorStyle = css({
   marginTop: '2px',
   marginLeft: '26px',
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
   fontSize: theme.fontSize.xs,
 })
 

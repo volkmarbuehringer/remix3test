@@ -31,8 +31,8 @@ interface PasswordComplexityChecklistProps {
   fieldName: string
 }
 
-const MET_COLOR = '#16a34a'
-const UNMET_COLOR = '#6b7280'
+const MET_COLOR = theme.colors.success.foreground
+const UNMET_COLOR = theme.colors.text.muted
 
 const CRITERIA: [label: string, met: (value: string) => boolean][] = [
   ['Mindestens 10 Zeichen', (v) => v.length >= 10],

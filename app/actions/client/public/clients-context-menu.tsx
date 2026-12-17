@@ -43,7 +43,7 @@ export const ClientsContextMenu = clientEntry(
             <MenuItem name="activate">Aktivieren</MenuItem>
           )}
           <Separator />
-          <MenuItem name="delete" mix={css({ color: theme.colors.action.danger.background })}>
+          <MenuItem name="delete" mix={css({ color: theme.surface.dangerText })}>
             <Glyph name="trash" width={14} height={14} /> Löschen
           </MenuItem>
         </>

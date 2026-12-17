@@ -29,7 +29,7 @@ const triggerGlyphCss = css({
 })
 
 const deleteItemCss = css({
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
 })
 
 interface AdminOfferingsRowMenuProps {

@@ -97,7 +97,7 @@ class AgentEventsStreamController implements Mixable<HTMLElement> {
     if (!input || !counter) return
     let len = input.value.length
     counter.textContent = `${len} / ${MAX_MESSAGE_LENGTH}`
-    counter.style.color = len >= MAX_MESSAGE_LENGTH ? theme.colors.action.danger.background : ''
+    counter.style.color = len >= MAX_MESSAGE_LENGTH ? theme.surface.dangerText : ''
   }
 
   #hideConfirmGate(): void {
@@ -144,8 +144,7 @@ class AgentEventsStreamController implements Mixable<HTMLElement> {
 
     let message = document.createElement('span')
     message.textContent = text
-    message.style.color =
-      kind === 'error' ? theme.colors.action.danger.background : theme.colors.text.primary
+    message.style.color = kind === 'error' ? theme.surface.dangerText : theme.colors.text.primary
     message.style.wordBreak = 'break-word'
 
     row.appendChild(glyph)

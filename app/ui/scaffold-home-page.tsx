@@ -31,7 +31,7 @@ function HeroSection() {
         <h1 mix={heroTitleCss}>
           Verwaltung,
           <br />
-          <span mix={heroTitleGradCss}>die begeistert</span>
+          <span mix={heroTitleAccentCss}>die begeistert</span>
         </h1>
         <div mix={heroDividerCss} />
         <p mix={heroDescCss}>
@@ -317,13 +317,12 @@ const heroTitleCss = css({
   },
 })
 
-const heroTitleGradCss = css({
-  background: `linear-gradient(135deg, ${accentText.indigo}, ${accentText.indigoSoft}, ${accentText.amber})`,
-  backgroundSize: '200% 200%',
-  WebkitBackgroundClip: 'text',
-  WebkitTextFillColor: 'transparent',
-  backgroundClip: 'text',
-  animation: 'gradientShift 6s ease-in-out infinite',
+// Keep the headline a solid colour. A gradient-clipped span is lost after
+// client-style adoption when the gradient is built from CSS variables (the
+// adopted rule drops the `background` shorthand), which left this line
+// transparent while the rest of the heading remained visible.
+const heroTitleAccentCss = css({
+  color: accentText.indigo,
 })
 
 const heroDividerCss = css({

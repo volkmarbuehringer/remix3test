@@ -26,16 +26,16 @@ const lightSurface = {
 const lightColors = {
   text: {
     primary: '#313539',
-    secondary: '#5a5e62',
-    muted: '#94989c',
-    link: '#2dacf9',
+    secondary: '#4b5054',
+    muted: '#5b6064',
+    link: '#0369a1',
   },
   border: {
     subtle: '#e8ecf0',
     default: '#d0d4d8',
     strong: '#a0a4a8',
   },
-  focus: { ring: '#2dacf9' },
+  focus: { ring: '#0369a1' },
   overlay: { scrim: 'rgba(0, 0, 0, 0.28)' },
   brand: {
     accent: BRAND_LIGHT_ACCENT,
@@ -46,7 +46,7 @@ const lightColors = {
       background: '#475569',
       backgroundHover: '#334155',
       backgroundActive: '#1e293b',
-      foreground: 'rgb(255 255 255 / 0.92)',
+      foreground: '#ffffff',
       border: '#475569',
     },
     secondary: {
@@ -60,7 +60,7 @@ const lightColors = {
       background: '#dc2626',
       backgroundHover: '#b91c1c',
       backgroundActive: '#991b1b',
-      foreground: 'rgb(255 255 255 / 0.92)',
+      foreground: '#ffffff',
       border: '#dc2626',
     },
   },
@@ -175,8 +175,8 @@ const darkSurface = {
 const darkColors = {
   text: {
     primary: '#dee2e6',
-    secondary: '#a0a4a8',
-    muted: '#6c7074',
+    secondary: '#b8bcc0',
+    muted: '#a6aab0',
     link: '#5bc0ff',
   },
   border: {
@@ -206,10 +206,10 @@ const darkColors = {
       border: '#3d4145',
     },
     danger: {
-      background: '#ef4444',
-      backgroundHover: '#dc2626',
-      backgroundActive: '#b91c1c',
-      foreground: '#1e2226',
+      background: '#dc2626',
+      backgroundHover: '#b91c1c',
+      backgroundActive: '#991b1b',
+      foreground: '#ffffff',
       border: '#ef4444',
     },
   },

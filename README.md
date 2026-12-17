@@ -29,6 +29,8 @@ A full-featured Remix 3 web application — no React, built with Remix UI compon
 
 **UI Gallery** — A development-only living style guide at `/ui` that auto-discovers `*.demo.tsx` (or `.demo.ts` for non-JSX components) files under `app/ui`, server-renders them through the real document shell, theme, asset server, and client-entry runtime, and returns 404 outside development/test. Add a demo by dropping a component-default-export file next to the UI it documents.
 
+**Design system** — [DESIGN.md](./DESIGN.md) is the contributor guide for the theme tokens, typography, spacing, component patterns and accessibility rules. The `/ui` gallery is its executable showcase; `npm run lint` enforces the token contract and [app/ui/theme/contrast.test.ts](./app/ui/theme/contrast.test.ts) guards the WCAG ratios.
+
 **Authentication** — Register, log in, and log out backed by cookie-based sessions. Rate-limited to prevent abuse. Two roles — customer and admin — control access to different parts of the application.
 
 All of this is wired together by a middleware pipeline that handles session management, authentication, CSRF protection, database context, and rendering. The app uses PostgreSQL for persistence, with automatic migration and seeding on first startup so you can be up and running with demo data in seconds.

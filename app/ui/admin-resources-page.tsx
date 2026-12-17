@@ -123,7 +123,7 @@ const panelIdStyle = css({
 })
 
 const fieldErrorStyle = css({
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
   fontSize: theme.fontSize.xs,
   marginTop: theme.space.xs,
 })

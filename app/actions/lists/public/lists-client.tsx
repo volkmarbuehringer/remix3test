@@ -1641,7 +1641,7 @@ export const ListsClient = clientEntry(
         case 'dirty':
           return theme.colors.warning.foreground
         default:
-          return theme.colors.action.danger.background
+          return theme.surface.dangerText
       }
     }
 

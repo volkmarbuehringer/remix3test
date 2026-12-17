@@ -197,7 +197,7 @@ const statusPillActiveStyle = css({
 const statusPillDisabledStyle = css({
   background: theme.surface.lvl0,
   borderColor: theme.colors.action.danger.border,
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
 })
 
 const statusDotStyle = css({

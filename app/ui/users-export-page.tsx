@@ -52,7 +52,7 @@ const inputStyle = css({
 
 const fieldErrorStyle = css({
   fontSize: theme.fontSize.sm,
-  color: theme.colors.action.danger.foreground,
+  color: theme.surface.dangerText,
 })
 
 const submitStyle = css({

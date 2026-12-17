@@ -1,0 +1,469 @@
+# Design system audit — 2026-12-17
+
+Scope: the typed theme and token contract (`app/theme.tsx`, `app/ui/theme/`), the
+shared UI primitives, every `css()` mixin that bypasses them, the style-related
+scripts, and the rendered pages. The running app at `http://localhost:44100` was
+captured with Playwright at 1440×900 and 390×844 in light and dark mode (`/`,
+`/auth/login`, `/ui`, `/scroll-restoration`, 404, `/admin`, `/admin/users`,
+`/admin/lists`, `/admin/uploads`, `/lists`, `/verwaltung`, `/settings`,
+`/appointments/new`, `/appointment`). Screenshots and the helper scripts are in
+`tmp/design-audit/` (gitignored).
+
+Method: source and docs read; computed styles and the post-hydration constructed
+stylesheet inspected for style loss; WCAG 2.x relative-luminance contrast
+calculated from the actual token values; token usage counted with grep. This is
+not a screen-reader or full WCAG conformance audit.
+
+> **Fix pass (2026-12-17).** The P0 hero bug, the P1 text-token contrast
+> failures, the danger-text/danger-button cleanup and the password/error-page
+> contrast issues were fixed after this audit. The brand/action consolidation
+> and the P2/P3 items remain open. See the [fix pass](#fix-pass--2026-12-17)
+> below and [DESIGN.md](../DESIGN.md) for the contributor guide.
+
+## Verdict
+
+**Overall 6.5/10.** The product interior is more considered than that average
+suggests: there is a real typed contract, a complete light/dark pair, a
+self-hosted font stack, sensible geometry tokens, and mostly disciplined use of
+them. The theme is not, however, the single source of truth for the _brand_:
+the declared brand accent is red and unused, the visible brand is indigo, the
+shared button uses a third (upstream) palette, and the app's primary action
+tokens are slate. The biggest user-facing risk is not the palette split but
+contrast: the `text.muted`, light `text.link`/`focus.ring`, and danger-as-text
+values fail WCAG AA at high usage counts. One headline line on the landing page
+is invisible after hydration.
+
+| Dimension             | Score | Main evidence                                                                                                       |
+| --------------------- | ----- | ------------------------------------------------------------------------------------------------------------------- |
+| Color consistency     | 5/10  | Three primaries visible at once; dead red brand tokens; duplicate indigo palettes; hardcoded status/error pages.    |
+| Typography hierarchy  | 7/10  | Clear scale and mono identity, but 108 raw `fontSize` declarations, two un-tokenized typefaces, uneven page titles. |
+| Spacing rhythm        | 7/10  | 576 `theme.space` uses; home and nav still use ad-hoc rem/px values and there are no breakpoint tokens.             |
+| Component consistency | 6/10  | Shared Button/Input/Table exist; two button implementations, three primary tones, fixed theme-toggle glyph.         |
+| Responsive behavior   | 8/10  | Mobile nav, grid-to-card table layout, 44px touch rules and responsive tests all work; 16 un-tokenized breakpoints. |
+| Dark mode             | 8/10  | Complete token pairs, no-flash bootstrap, cookie + OS preference, good dark screenshots; 429/500 pages stay light.  |
+| Animation             | 7/10  | Purposeful app motion, global reduced-motion guard and JS checks; animated gradient/pulse/float on the landing.     |
+| Accessibility         | 4/10  | Systemic text contrast failures, weak focus ring, danger text/button failures, low-contrast borders.                |
+| Information density   | 7/10  | Dense admin console is coherent; 10–12px metadata plus failing contrast makes density expensive.                    |
+| Polish                | 6/10  | Strong loading/empty/toast/dialog states, but invisible hero line, mixed-language auth, breadcrumb-as-title pages.  |
+
+## Findings
+
+| #   | Severity | Finding                                                                                                           |
+| --- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| 1   | **P0**   | The second line of the landing-page hero is invisible after hydration.                                            |
+| 2   | **P1**   | Contrast tokens fail WCAG AA systemically (`muted`, light `link`/`focus`, danger text/buttons).                   |
+| 3   | **P1**   | Brand and primary-action colors have three sources of truth and no single visible primary.                        |
+| 4   | P2       | Typography, page-title hierarchy and locale drift (Inter vs mono, raw sizes, English auth under `lang=de`).       |
+| 5   | P2       | No breakpoint or motion tokens; 16 breakpoints and 15 duration values are inlined.                                |
+| 6   | P2       | The conformance guard catches `var()` references but not raw colors; error pages and widgets bypass dark mode.    |
+| 7   | P3       | Design-system docs and the `/ui` gallery are not foundations-level; a stale bookstore spec is the only token doc. |
+| 8   | P3       | Theme toggle shows a permanent moon glyph and a generic label; state is not announced.                            |
+
+---
+
+### P0 — the landing hero's second line is invisible after hydration
+
+The `h1` on `/` renders two lines: “Verwaltung,” and a gradient span “die
+begeistert” ([app/ui/scaffold-home-page.tsx:31-35](../app/ui/scaffold-home-page.tsx#L31-L35)).
+The gradient rule lives at
+[app/ui/scaffold-home-page.tsx:320-327](../app/ui/scaffold-home-page.tsx#L320-L327):
+
+```ts
+background: `linear-gradient(135deg, ${accentText.indigo}, ${accentText.indigoSoft}, ${accentText.amber})`,
+WebkitBackgroundClip: 'text',
+WebkitTextFillColor: 'transparent',
+backgroundClip: 'text',
+```
+
+The server-rendered stylesheet contains the declaration. After client boot, the
+style is re-adopted into a constructed stylesheet and the **`background`
+declaration is missing**; the resulting computed style is
+`-webkit-text-fill-color: transparent` + `background-clip: text` +
+`background-image: none`, so the text paints nothing. The same gradient works
+when set as an inline style, and all three `--home-accent-*` variables are
+present on the span. The other `var()` backgrounds I inspected (article cards,
+the sidebar) survive; the
+other gradient with theme variables
+([app/ui/lazy-frame.demo.tsx:94](../app/ui/lazy-frame.demo.tsx#L94)) should be
+checked for the same pattern. This is reproducible in both themes and at
+390px (`home-light-desktop.png`, `home-dark-desktop.png`,
+`home-light-mobile.png`).
+
+Fix: do not rely on a `background` shorthand whose gradient contains `var()`
+under this style-adoption path. Use literal/`light-dark()` color stops (the
+browser floor supports `light-dark()`) or the longhand `backgroundImage`, and
+verify `getComputedStyle(span).backgroundImage` after hydration. Removing the
+gradient (see the AI-slop section) fixes this and the aesthetic issue at once.
+Add a browser test that asserts the line is painted after hydration.
+
+### P1 — contrast tokens fail WCAG AA
+
+Measured against the actual token pairs (light surface set `lvl0`–`lvl4`,
+normal-text threshold 4.5:1, non-text UI threshold 3:1):
+
+| Pair / use                                       | Light (lvl0 → lvl4)                             | Dark (lvl0 → lvl4)            | Impact                                                        |
+| ------------------------------------------------ | ----------------------------------------------- | ----------------------------- | ------------------------------------------------------------- |
+| `theme.colors.text.muted` on surface levels      | **2.79 → 2.23**                                 | **2.30 → 3.21**               | 181 call sites; mostly 10–12px metadata, placeholders, footer |
+| `theme.colors.text.link` on surface levels       | **2.41 → 1.92**                                 | 5.69 → 7.95                   | 6 direct uses, including markdown and content links           |
+| `theme.colors.focus.ring` on surface levels      | **2.41 → 1.92**                                 | 5.69 → 7.95                   | 66 uses; below the 3:1 focus-indicator contrast               |
+| `action.danger.background` used as **text**      | 4.64 → **3.71**                                 | **3.05 → 4.25**               | ~20 sites; the wrong token for text                           |
+| Danger button states (`foreground`/`background`) | theme 4.28; hardcoded base 4.83, hover **3.76** | **4.25**                      | Fails at least one state; hardcoded style ignores dark tokens |
+| `border.default` / `border.subtle` on surfaces   | **1.00–1.43**                                   | **1.00–1.56**                 | Inputs/tables rely on ~1.4:1 boundaries                       |
+| Password checklist (`#16a34a` / `#6b7280`)       | green **3.17**, gray 4.65                       | green **3.48**, gray **2.37** | 12px hardcoded text; should be success/muted tokens           |
+
+Where these come from:
+
+- The light token values are [app/theme.tsx:30-38](../app/theme.tsx#L30-L38);
+  the dark values are [app/theme.tsx:179-187](../app/theme.tsx#L179-L187).
+- The repeated `text.muted` and danger-as-text uses include
+  [app/ui/auth-card.tsx:93-99](../app/ui/auth-card.tsx#L93-L99),
+  [app/ui/auth-card.tsx:145-147](../app/ui/auth-card.tsx#L145-L147),
+  the delete menu items ([app/actions/client/public/clients-context-menu.tsx:46](../app/actions/client/public/clients-context-menu.tsx#L46))
+  and [app/ui/mixins/admin-table.ts:312](../app/ui/mixins/admin-table.ts#L312).
+- The shared danger button hardcodes its palette in
+  [app/ui/theme/button.ts:75-89](../app/ui/theme/button.ts#L75-L89). Its own
+  outline-tone comment records “~3.1:1 (dark) / ~4.6:1 (light)” at
+  [app/ui/theme/button.ts:104-113](../app/ui/theme/button.ts#L104-L113) — the
+  dark value is below AA, and the light value falls to 3.71 on higher surfaces.
+- Inputs use `border.default` and `text.muted` placeholders in
+  [app/ui/mixins/input.ts:4-30](../app/ui/mixins/input.ts#L4-L30).
+- The password checklist colors are hardcoded at
+  [app/ui/password-complexity.browser.tsx:34-35](../app/ui/password-complexity.browser.tsx#L34-L35).
+
+The landing's _own_ text-safe variables pass AA — indigo 6.05/5.75, amber
+4.83/7.95, emerald 5.27/7.52, muted 5.56/4.89 on `lvl0`
+([app/ui/home-colors.ts:1-20](../app/ui/home-colors.ts#L1-L20),
+[app/ui/home-styles.tsx:11-24](../app/ui/home-styles.tsx#L11-L24)). That
+approach should be reused for the product tokens.
+
+Recommended fix direction:
+
+- Retune the tokens rather than chasing 181 call sites. The light muted value
+  needs to land at ≥4.5:1 on every surface it appears on (`lvl4` is the hardest
+  in the light set); because `lvl0`–`lvl4` are very close, there is little room
+  between `secondary` and `muted`. Either use `secondary` for small metadata and
+  reserve `muted` for large/decorative text, or reduce the surface ramp while
+  darkening the text ramp.
+- Use a darker light-mode blue for link + focus; `#0369a1` measures 5.71 on
+  `lvl0` and 4.56 on `lvl4` (candidate, not a mandate). The dark link/focus
+  values already pass.
+- Use the existing `surface.dangerText` values for danger text
+  ([app/theme.tsx:59-65](../app/theme.tsx#L59-L65) light and
+  [app/theme.tsx:208-214](../app/theme.tsx#L208-L214) dark, 7.99/6.04 on
+  `lvl0`), or promote them to a semantic `colors.feedback.danger.text` token.
+  Replace the ~20 `action.danger.background`-as-text sites.
+- Set a danger-button foreground/background pair that passes in default, hover,
+  active and both themes; the hardcoded `dangerStyle` is not theme-aware.
+- Treat the shared input boundary as a design decision: all border tokens are
+  below the 3:1 non-text threshold, so either add a stronger control-border
+  token or document why the label/background makes the boundary perceivable.
+- Add a token-pair contrast test to CI so these ratios cannot regress.
+
+### P1 — brand and primary-action colors have three sources of truth
+
+The theme defines a brand accent in red (`#c73d2a` / `#d64d3a`) at
+[app/theme.tsx:5-8](../app/theme.tsx#L5-L8) and
+[app/theme.tsx:40-42](../app/theme.tsx#L40-L42), with a dark counterpart at
+[app/theme.tsx:189-191](../app/theme.tsx#L189-L191). No application code reads
+`theme.colors.brand.*` — it is dead tokens as far as the rendered product is
+concerned. The visible brand is indigo:
+
+- The logo is an indigo gradient and the primary nav CTA uses `indigo[600]` in
+  [app/ui/main-nav.tsx:17-21](../app/ui/main-nav.tsx#L17-L21) and
+  [app/ui/main-nav.tsx:383](../app/ui/main-nav.tsx#L383).
+- The landing imports a second indigo palette in
+  [app/ui/home-colors.ts:1-20](../app/ui/home-colors.ts#L1-L20) and repeats its
+  dark-mode values in [app/ui/home-styles.tsx:11-24](../app/ui/home-styles.tsx#L11-L24).
+  Its comment says the landing stays “visually distinct from the app chrome”.
+- The theme's primary action is slate (`#475569` light / `#64748b` dark), while
+  the shared button wraps upstream's `light-dark(#101010, #ececec)` primary
+  ([app/ui/theme/upstream-button.ts:113-155](../app/ui/theme/upstream-button.ts#L113-L155))
+  and hardcodes the danger palette.
+
+One admin screen therefore shows a purple “Neuer Termin” CTA, a slate active
+filter/“Suchen” (theme `action.primary`), and a near-black “Neu anlegen”
+(upstream primary) — computed in the rendered admin page as `rgb(79,70,229)`,
+`rgb(71,85,105)` and `rgb(16,16,16)`. “Primary” is not an identifiable role.
+
+Decide the brand and make it single-sourced:
+
+- If indigo is the brand, put it under `theme.colors.brand`/`action` (replacing
+  the red values), make the logo/nav/landing read those tokens, and make the
+  shared Button consume the theme's action tokens instead of its own palette.
+  Remove the local `indigo` constants and duplicate CSS variables.
+- If the product's red/slate/mono identity is the brand, bring the landing and
+  nav back to it; otherwise record the marketing surface as a deliberate second
+  theme with its own token file and name.
+- Do not leave `brand` tokens with no consumers: either use them or remove them.
+
+### P2 — typography, page-title hierarchy and locale
+
+- **Raw sizes bypass the scale.** 108 `fontSize:` declarations outside
+  `app/theme.tsx` and the landing use literals or `rem` values; the set includes
+  print templates and demos. Examples:
+  [app/ui/mixins/admin-table.ts:203](../app/ui/mixins/admin-table.ts#L203)
+  `0.7rem`, [app/assets/error-card.browser.tsx:63](../app/assets/error-card.browser.tsx#L63)
+  `12px`, and the agent-chat forms. The theme has eight sizes but no semantic
+  heading/body/caption styles; the raw rem sizes scale with the root font size
+  while the token `px` sizes do not, so text-resize behavior is inconsistent.
+- **Two typefaces, one not tokenized.** Both `fontFamily.sans` and
+  `fontFamily.mono` resolve to JetBrains Mono
+  ([app/theme.tsx:104-107](../app/theme.tsx#L104-L107)), while the landing
+  hardcodes Inter at
+  [app/ui/scaffold-home-page.tsx:247](../app/ui/scaffold-home-page.tsx#L247).
+  The dual voice (technical mono product, readable sans marketing) may be
+  deliberate, but the shared tokens cannot express it. Add an explicit
+  display/body font role or use one family.
+- **Page titles are not systematic.** Admin pages show a large title; the
+  settings route hides its `h1` (`titleHidden` at
+  [app/actions/settings/controller.tsx:438-443](../app/actions/settings/controller.tsx#L438-L443))
+  and relies on the breadcrumb; auth pages show a breadcrumb “Login” above a
+  separate card `h1` “Sign in to newapp”. `PageSection`'s `titleHidden` contract
+  says it should be used only when an equivalent visible title exists
+  ([app/ui/page-primitives.tsx:9-12](../app/ui/page-primitives.tsx#L9-L12)).
+  Pick one visible page-title pattern per route type.
+- **Locale is mixed under a German document.** `<html lang="de">` at
+  [app/ui/document.tsx:75](../app/ui/document.tsx#L75), but the auth pages are
+  English ([app/actions/auth/pages.tsx:58-102](../app/actions/auth/pages.tsx#L58-L102))
+  and the breadcrumb labels are English
+  ([app/ui/navigation.ts:77-78](../app/ui/navigation.ts#L77-L78)). This fails
+  the language-of-page expectation for assistive tech and makes the auth flow
+  feel like a different product. Localize it or set `lang="en"` for those
+  routes and translate their breadcrumbs.
+
+### P2 — no breakpoint or motion tokens
+
+The contract has no breakpoint or motion groups
+([app/ui/theme/contract.ts:20-60](../app/ui/theme/contract.ts#L20-L60)). The
+app uses 16 distinct media-query widths (`768px` ×48, `900px` ×15, `720px`
+×11, `1100px` ×6, `960px` ×5, `1199px` ×5, `1024px` ×4, then one-off values
+down to `420px`). Animation/transition durations are similarly ad hoc:
+`150ms` ×22, `0.2s` ×9, `0.15s` ×8, `200ms` ×6, `120ms` ×5, plus `400ms`,
+`1s`, `1.5s`, `2s`, `5s`, `6s`. Responsive behavior in the captured pages is
+good, and the global reduced-motion guard
+([app/ui/document.tsx:159-169](../app/ui/document.tsx#L159-L169)) plus the
+landing's own guard do their job; this is a systemization gap, not a behavior
+failure.
+
+Add a small non-CSS token module (media queries cannot reference custom
+properties as breakpoints) with named breakpoints and motion duration/easing
+tokens, then migrate the hot rules. A sane target is 4–5 breakpoints and 3–4
+durations.
+
+### P2 — the conformance guard misses the colors that actually drift
+
+[scripts/check-theme-conformance.ts:9-14](../scripts/check-theme-conformance.ts#L9-L14)
+only rejects raw `var(--rmx-*)` and non-theme `var(--*)` references. It never
+looks for `#hex`, `rgb()`/`rgba()`/`hsl()`; it skips the whole `app/ui/theme/`
+directory (`:20`) and `app/theme.tsx` (`:30`), which is how
+[app/ui/theme/button.ts:75-89](../app/ui/theme/button.ts#L75-L89) can hardcode
+reds while the guard reports OK.
+
+Shipped UI that still owns literal palettes:
+
+- **Error pages:** the 429 response at
+  [app/middleware/global-rate-limit.ts:60-92](../app/middleware/global-rate-limit.ts#L60-L92)
+  and the 500 fallback at
+  [app/utils/server-handler.ts:37-64](../app/utils/server-handler.ts#L37-L64)
+  are complete HTML documents with the light palette only; in dark mode they
+  flash a white page.
+- **State widgets:** password checklist colors
+  ([app/ui/password-complexity.browser.tsx:34-35](../app/ui/password-complexity.browser.tsx#L34-L35)),
+  connection status dots
+  ([app/ui/connection-indicator.browser.tsx:145-151](../app/ui/connection-indicator.browser.tsx#L145-L151)),
+  and the appointment grid's semantic columns
+  ([app/ui/appointment-grid-styles.ts:155-157](../app/ui/appointment-grid-styles.ts#L155-L157)).
+- **Overlays:** the confirm dialog and command palette hardcode
+  `rgba(0,0,0,0.4/0.45)` instead of the theme's
+  `colors.overlay.scrim` ([app/ui/confirm-delete.browser.tsx:79](../app/ui/confirm-delete.browser.tsx#L79),
+  [app/ui/command-palette-dialog.browser.tsx:16](../app/ui/command-palette-dialog.browser.tsx#L16)).
+- **A divider:** [app/actions/admin/uploads/uploads-grid-css.ts:547](../app/actions/admin/uploads/uploads-grid-css.ts#L547)
+  uses `rgba(255,255,255,0.3)` on a joined button.
+
+Extend the lint to flag color literals outside the theme with an explicit
+allowlist for print/PDF, demos and the marketing palette; or add a stylelint
+rule alongside oxlint. Convert the error pages to the theme/`light-dark()`
+palette and make them follow `color-scheme`. This guard is a good first line —
+it just needs to cover the failure mode that is actually happening.
+
+### P3 — documentation and the `/ui` gallery are not foundations-level
+
+The `/ui` gallery is a good idea and the README calls it a “living style guide”
+([README.md:30](../README.md#L30)), but it auto-discovers only five component
+demos (Button, Counter, Glyphs, Page primitives, Lazy frame). There is no color
+role map, type specimen, spacing/radius scale, state matrix or dark-mode
+foundations page, and no `DESIGN.md` for this app. The only token spec under
+`docs/` is the bookstore example
+([docs/superpowers/specs/2026-05-16-bookstore-theme-tokens-design.md](superpowers/specs/2026-05-16-bookstore-theme-tokens-design.md)),
+which describes a different palette (`#3498db` primary, no dark mode) and can
+mislead the next contributor.
+
+Write a short `DESIGN.md` that records: the token groups and their allowed
+uses; the brand decision (indigo marketing vs red/slate product); the
+display-vs-mono type roles; the contrast rule and tested pairs; and the
+allowlisted exceptions (print, showcase, marketing). Add foundation demos to
+`/ui` (color roles, type scale, spacing, focus/disabled/error states, both
+themes). A `design-tokens.json` snapshot of light/dark values would make the
+system consumable outside the app; the current `/ui` gallery is a component
+showcase, not a token catalogue.
+
+### P3 — theme toggle state and other smaller consistency notes
+
+- The toggle always renders `Glyph name="moon"`
+  ([app/ui/theme-toggle.browser.tsx:86-103](../app/ui/theme-toggle.browser.tsx#L86-L103))
+  with a generic “Design umschalten” label. In dark mode it still shows a moon,
+  and there is no `aria-pressed`/current-state announcement. There is no sun
+  glyph in the preset, so add one or expose state on the button.
+- The primary nav mixes product labels with developer labels (`TermineUI`) and
+  the admin nav exposes `Client-Test (Service)`; ADR-007 says showcase
+  surfaces stay but should be visibly labeled. The mixed-language auth pages
+  and “Termine sync” are the same class of content-system drift as the locale
+  finding above.
+- `theme.colors.brand.*` should not be the only unused semantic group; audit
+  the theme contract for other low- or zero-consumer tokens (the `control`
+  heights are used only six times, for example) before adding more.
+
+## AI-slop check
+
+The pattern is concentrated on the landing page; the product interior does not
+read as generated.
+
+Flagged:
+
+- **Animated gradient-clipped hero text** plus a gradient divider and gradient
+  app icon — the default AI-SaaS hero treatment. This is also the P0 bug; the
+  fix is to remove it.
+- **Indigo/violet default palette** (Tailwind indigo 50–900) unrelated to the
+  theme's declared red brand and slate action palette.
+- **Glass navigation:** `backdropFilter: blur(12px)` with a translucent surface
+  at [app/ui/main-nav.tsx:281](../app/ui/main-nav.tsx#L281), for decoration
+  rather than a functional need.
+- **Floating pill badges over a mock dashboard** (traffic-light dots, progress
+  bars, “KI-gestützt” and “Termine sync” chips), a generic three-feature-card
+  grid with colored icon tiles, and a checkmark trust row.
+- **Inter** as the landing face while the product's identity is JetBrains
+  Mono — the generic choice sidesteps the app's most distinctive visual asset.
+
+Not flagged:
+
+- No stock photography, blurred glass cards everywhere, carousels or
+  scroll-triggered animation in the product. The interior's monospace,
+  slate/red, dense-grid identity is distinctive and coherent.
+- The landing's copy is specific German product copy, not generic English
+  filler, and its text-safe color variables pass AA.
+
+Fix: deleting the animated gradient (also fixing P0), replacing the blur with
+a solid header, removing or grounding the floating badges, and choosing one
+accent that also appears in the product would do more for distinctiveness than
+new decorative elements. Alternatively, commit to the landing as a separate
+marketing brand with its own named tokens and a sentence in `DESIGN.md` saying
+so.
+
+## What is solid
+
+- The typed contract, light/dark runtime, reset and CSS custom properties are a
+  real foundation; 428 `fontSize`, 576 `space`, 254 `radius`, 155
+  `border.default` and 66 `focus.ring` references show the system is used.
+- The no-flash theme bootstrap, cookie + localStorage persistence, OS
+  preference fallback and `color-scheme` handling are complete
+  ([app/ui/document.tsx](../app/ui/document.tsx), [app/ui/theme-bootstrap.ts](../app/ui/theme-bootstrap.ts)).
+- The theme toggle, view transitions, scoped frame transition, reduced-motion
+  guard and their browser tests are thoughtful.
+- The shared input mixin, admin-table, glyph set, tooltip/menu wrappers,
+  confirm dialog, toast host, pending submit states and empty states give the
+  interior a consistent interaction vocabulary.
+- Responsive behavior is tested and visibly works: the nav becomes a drawer,
+  admin tables become labelled cards, and 44px touch rules appear on hoverless
+  devices.
+- Focus-visible styles are present on most interactive elements, icon buttons
+  carry aria-labels, and the app uses self-hosted fonts with no third-party
+  tracker requests.
+- The `/ui` gallery and the conformance script are the right foundations to
+  build on; they need coverage, not replacement.
+
+## Suggested order
+
+1. **Fix P0 and the contrast system.** Remove or rework the hero gradient; retune
+   muted/link/focus/danger tokens; replace danger-background-as-text with the
+   danger-text tokens; fix danger button states; add a contrast test. Verify the
+   hero line is painted in light, dark and mobile after hydration.
+2. **Decide the brand and wire the shared Button to it.** Choose indigo or the
+   red/slate identity; make it an actual token group; remove duplicate palettes;
+   make primary actions one visual role.
+3. **Make typography and title patterns systematic.** Add semantic type roles
+   and explicit font-family roles; fix the page-title/breadcrumb duplication;
+   set the auth language correctly.
+4. **Tokenize breakpoints and motion; widen the conformance guard.** Bring the
+   429/500 pages and state widgets into the theme; add foundation demos and a
+   `DESIGN.md`.
+
+## Verification evidence
+
+- Rendered captures: `tmp/design-audit/home-light-desktop.png`,
+  `home-dark-desktop.png`, `home-light-mobile.png`, `login-light-desktop.png`,
+  `admin-users-light.png`, `admin-users-dark.png`, `admin-users-light-mobile.png`,
+  `settings-light.png`, `lists-dark.png`, `gallery-light-desktop.png`.
+- Contrast values were computed from the literal token values in
+  [app/theme.tsx](../app/theme.tsx) (WCAG 2.x relative luminance); the
+  hero's post-hydration computed style and constructed-stylesheet rule were
+  inspected directly in Chromium. No application code was changed during the
+  audit itself; the follow-up fix pass is recorded below. The screenshots and
+  helper scripts under `tmp/design-audit/` are local evidence only.
+
+## Fix pass — 2026-12-17
+
+**Hero (P0, resolved).** The gradient-clipped span was replaced with a solid
+`accentText.indigo` heading accent in
+[app/ui/scaffold-home-page.tsx](../app/ui/scaffold-home-page.tsx); the
+`gradientShift` keyframes used only by that span were removed from
+[app/ui/home-styles.tsx](../app/ui/home-styles.tsx). After client boot the
+span now computes `color: rgb(79, 70, 229)` and
+`-webkit-text-fill-color: rgb(79, 70, 229)` with no background image, and the
+second line is visible. The fixed capture is
+`tmp/design-audit/hero-title-fixed.png`.
+
+**Text contrast (P1, resolved for the core tokens).** The light and dark values
+in [app/theme.tsx](../app/theme.tsx) are now:
+
+| Token                                   | Before (light / dark)      | After (light / dark)  |
+| --------------------------------------- | -------------------------- | --------------------- |
+| `colors.text.secondary`                 | `#5a5e62` / `#a0a4a8`      | `#4b5054` / `#b8bcc0` |
+| `colors.text.muted`                     | `#94989c` / `#6c7074`      | `#5b6064` / `#a6aab0` |
+| `colors.text.link`                      | `#2dacf9` / `#5bc0ff`      | `#0369a1` / `#5bc0ff` |
+| `colors.focus.ring`                     | `#2dacf9` / `#5bc0ff`      | `#0369a1` / `#5bc0ff` |
+| `action.primary.foreground`             | rgba white 92%             | `#ffffff`             |
+| `action.danger.foreground`              | rgba white 92% / `#1e2226` | `#ffffff` / `#ffffff` |
+| `action.danger.background` (dark)       | `#ef4444`                  | `#dc2626`             |
+| `action.danger.backgroundHover` (dark)  | `#dc2626`                  | `#b91c1c`             |
+| `action.danger.backgroundActive` (dark) | `#b91c1c`                  | `#991b1b`             |
+
+The light secondary was darkened so the raised muted value retains a visible
+hierarchy. [app/ui/theme/contrast.test.ts](../app/ui/theme/contrast.test.ts)
+now asserts every text token on every surface level (4.5:1), the focus ring
+(3:1), the danger/success surface text, and every action foreground on all
+three interaction backgrounds.
+
+**Danger cleanup (P1, resolved for text/buttons).** All red text that used
+`colors.action.danger.background` was moved to `theme.surface.dangerText`; the
+solid danger button now reads the theme's danger action tokens; the outline
+danger button uses `surface.dangerText` plus `action.danger.border`; input and
+error borders use the danger border token. Two latent white-on-light bugs
+(`users-export-page` field errors and the uploads validation error) and the
+two places using `action.danger.border` as text were corrected in the same
+pass. The password checklist now uses the success foreground and muted text
+tokens, and the standalone 429/500 fallback pages use `light-dark()` with the
+retuned palette values.
+
+**Verification at the end of the pass:** `npm run typecheck`, `npm run lint`
+(including the theme-conformance script), `npm run format`, the new contrast
+test, the password-checklist browser test (Chromium + Firefox) and the hero
+render check passed. Full suites: server 241 files / 416 suites / 2,648 tests
+(2,646 pass, 1 skipped, 1 todo, 0 fail); browser 92 files / 146 suites / 1,412
+tests (1,412 pass, 0 fail); e2e 69 files / 73 suites / 364 tests (364 pass,
+0 fail).
+
+**Still open:** brand/action consolidation (theme brand red, indigo marketing
+and nav palettes, upstream shared-Button palette), strict control-border
+contrast, typography/locale/page-title drift, breakpoint/motion tokens, the
+literal-colour conformance guard and the theme-toggle state affordance.
+[DESIGN.md](../DESIGN.md) records these as explicit contributor guidance.

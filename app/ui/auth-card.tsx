@@ -143,7 +143,7 @@ export const fieldLabelCss = css({
 })
 
 export const fieldErrorCss = css({
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
   fontSize: theme.fontSize.xs,
 })
 

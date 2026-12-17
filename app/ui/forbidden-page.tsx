@@ -66,7 +66,7 @@ const titleCss = css({
   fontSize: theme.fontSize.xxl,
   fontWeight: theme.fontWeight.bold,
   margin: 0,
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
 })
 
 const messageCss = css({

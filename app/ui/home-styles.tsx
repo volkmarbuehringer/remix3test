@@ -25,7 +25,6 @@ export function HomeStyles() {
       @keyframes fadeSlideUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
       @keyframes pulse-dim { 0%,100%{opacity:.6} 50%{opacity:1} }
       @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
-      @keyframes gradientShift { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
           animation: none !important;

@@ -61,7 +61,7 @@ const dayRowStyle = css({
 const inlineErrorStyle = css({
   flexBasis: '100%',
   fontSize: theme.fontSize.xs,
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
 })
 
 const timeSelectStyle = css({

@@ -105,7 +105,7 @@ const claimButtonStyle = css({
 })
 
 const errorStyle = css({
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
   fontSize: theme.fontSize.sm,
   padding: theme.space.md,
   background: theme.surface.lvl1,

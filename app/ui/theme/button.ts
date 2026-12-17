@@ -73,20 +73,20 @@ export function buttonLink(options: ButtonOptions = {}): AnchorButtonMixin {
 export default button
 
 const dangerStyle: CSSMixinDescriptor = css({
-  background: '#DC2626',
+  background: theme.colors.action.danger.background,
   border: 0,
   '--rmx-button-shadow':
     '0 16px 16px -8px rgba(220, 38, 38, 0.12), 0 8px 8px -4px rgba(220, 38, 38, 0.1), 0 4px 4px -2px rgba(220, 38, 38, 0.08), 0 2px 2px -1px rgba(220, 38, 38, 0.06), inset 0 0 4px 2px #DC2626, inset 0 0 4px 2px rgba(255, 255, 255, 0.1), inset 0 0 12px -6px rgba(255, 255, 255, 0.75)',
-  color: '#FFFFFF',
+  color: theme.colors.action.danger.foreground,
   textShadow: '0 1px 1px rgba(0, 0, 0, 0.3)',
   '&:hover:not(:disabled):not([aria-disabled="true"])': {
-    background: '#EF4444',
+    background: theme.colors.action.danger.backgroundHover,
     '--rmx-button-shadow':
       '0 18px 18px -10px rgba(220, 38, 38, 0.16), 0 8px 8px -4px rgba(220, 38, 38, 0.12), 0 4px 4px -2px rgba(220, 38, 38, 0.1), 0 2px 2px -1px rgba(220, 38, 38, 0.08), inset 0 0 4px 2px #DC2626, inset 0 0 4px 2px rgba(255, 255, 255, 0.13), inset 0 0 12px -6px rgba(255, 255, 255, 0.85)',
   },
   '&:active:not(:disabled):not([aria-disabled="true"]), &[aria-pressed="true"]:not(:disabled):not([aria-disabled="true"])':
     {
-      background: '#B91C1C',
+      background: theme.colors.action.danger.backgroundActive,
       '--rmx-button-shadow':
         '0 2px 2px -1px rgba(220, 38, 38, 0.14), inset 0 0 4px 2px #991B1B, inset 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 0 10px -6px rgba(255, 255, 255, 0.55)',
       textShadow: '0 1px 1px rgba(0, 0, 0, 0.3)',
@@ -100,15 +100,14 @@ const dangerStyle: CSSMixinDescriptor = css({
  * Outline danger tone: a destructive action that stays visible but does not
  * dominate the page the way the solid red primary shadow does.
  *
- * Colours are theme tokens, not hex: a hardcoded light-mode red leaves the
- * label at ~2.4:1 on the dark surface (#363a3e) — below WCAG AA. The mode-aware
- * danger action token lifts that to ~3.1:1 (dark) / ~4.6:1 (light), and matches
- * the danger-accent treatment already used for row-action icons and menu items.
+ * The label uses the mode-aware danger text token (7.99:1 light / 6.04:1 dark
+ * on `surface.lvl0`) and the border uses the danger border token, so the
+ * outline remains a legible destructive affordance in both themes.
  */
 const dangerOutlineStyle: CSSMixinDescriptor = css({
   background: 'transparent',
-  border: `1px solid ${theme.colors.action.danger.background}`,
-  color: theme.colors.action.danger.background,
+  border: `1px solid ${theme.colors.action.danger.border}`,
+  color: theme.surface.dangerText,
   '--rmx-button-shadow': 'none',
   '&:hover:not(:disabled):not([aria-disabled="true"])': {
     background: theme.colors.action.danger.background,

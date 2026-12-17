@@ -25,7 +25,7 @@ const titleStyle = css({
   fontWeight: 600,
   fontSize: '0.875rem',
   marginBottom: '0.75rem',
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
 })
 
 const actionsStyle = css({ display: 'flex', gap: '0.5rem' })

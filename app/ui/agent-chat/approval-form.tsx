@@ -29,7 +29,7 @@ const titleStyle = css({
   fontWeight: 600,
   fontSize: '1rem',
   marginBottom: '0.75rem',
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
 })
 
 const descriptionStyle = css({

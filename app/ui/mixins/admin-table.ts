@@ -309,7 +309,7 @@ export const table = {
     },
   }),
   actionSegDanger: css({
-    color: theme.colors.action.danger.background,
+    color: theme.surface.dangerText,
     borderRight: 'none',
     '&:hover': {
       background: theme.colors.action.danger.background,

@@ -3,6 +3,7 @@ import * as assert from 'remix/assert'
 import { render } from 'remix/component/test'
 
 import { PasswordComplexityChecklist } from './password-complexity.browser.tsx'
+import { theme } from './theme/theme.ts'
 
 // ---------------------------------------------------------------------------
 // PasswordComplexityChecklist — the live checklist under the password inputs.
@@ -77,7 +78,7 @@ describe('PasswordComplexityChecklist', () => {
       '○ Mindestens eine Zahl (0-9)',
       '○ Mindestens ein Sonderzeichen',
     ])
-    assert.deepEqual(ruleColors(), Array(3).fill('rgb(107, 114, 128)'))
+    assert.deepEqual(ruleColors(), Array(3).fill(theme.colors.text.muted))
   })
 
   it('ticks the length rule at ten characters', () => {
@@ -86,7 +87,7 @@ describe('PasswordComplexityChecklist', () => {
     type('pw', 'abcdefghij')
 
     assert.match(ruleTexts()[0]!, /^✓/)
-    assert.equal(ruleColors()[0], 'rgb(22, 163, 74)')
+    assert.equal(ruleColors()[0], theme.colors.success.foreground)
     assert.match(ruleTexts()[1]!, /^○/)
     assert.match(ruleTexts()[2]!, /^○/)
   })
@@ -104,7 +105,7 @@ describe('PasswordComplexityChecklist', () => {
       '✓ Mindestens eine Zahl (0-9)',
       '✓ Mindestens ein Sonderzeichen',
     ])
-    assert.deepEqual(ruleColors(), Array(3).fill('rgb(22, 163, 74)'))
+    assert.deepEqual(ruleColors(), Array(3).fill(theme.colors.success.foreground))
   })
 
   it('ignores input events from other fields in the form', () => {

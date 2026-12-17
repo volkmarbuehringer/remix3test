@@ -57,12 +57,13 @@ export function globalRateLimit(options?: {
             <html lang="de">
               <head>
                 <meta charset="utf-8" />
+                <meta name="color-scheme" content="light dark" />
                 <title>Zu viele Anfragen — newapp</title>
                 <style${nonceAttribute}>
                   body {
                     font-family: 'JetBrains Mono', ui-monospace, monospace;
-                    background: #f7fbff;
-                    color: #313539;
+                    background: light-dark(#f7fbff, #363a3e);
+                    color: light-dark(#313539, #dee2e6);
                     display: flex;
                     align-items: center;
                     justify-content: center;
@@ -70,7 +71,7 @@ export function globalRateLimit(options?: {
                     margin: 0;
                   }
                   .card {
-                    background: #ffffff;
+                    background: light-dark(#ffffff, #313539);
                     padding: 2rem;
                     border-radius: 8px;
                     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
@@ -82,12 +83,12 @@ export function globalRateLimit(options?: {
                     margin: 0 0 0.5rem;
                   }
                   p {
-                    color: #5a5e62;
+                    color: light-dark(#4b5054, #b8bcc0);
                     margin: 0 0 1rem;
                   }
                   .retry {
                     font-size: 0.75rem;
-                    color: #94989c;
+                    color: light-dark(#5b6064, #a6aab0);
                   }
                 </style>
               </head>

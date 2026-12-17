@@ -223,7 +223,7 @@ class SupportAgentStreamController implements Mixable<HTMLElement> {
     row.style.cssText = 'display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;'
     let msgEl = document.createElement('span')
     msgEl.textContent = message
-    msgEl.style.cssText = `font-size:0.8125rem;color:${theme.colors.action.danger.background};font-style:italic;`
+    msgEl.style.cssText = `font-size:0.8125rem;color:${theme.surface.dangerText};font-style:italic;`
     row.appendChild(msgEl)
 
     let retryBtn = document.createElement('button')
@@ -368,7 +368,7 @@ class SupportAgentStreamController implements Mixable<HTMLElement> {
     let el = document.createElement('div')
     el.textContent = text
     el.style.fontSize = '0.8125rem'
-    el.style.color = isError ? theme.colors.action.danger.background : theme.colors.text.muted
+    el.style.color = isError ? theme.surface.dangerText : theme.colors.text.muted
     el.style.padding = '0.25rem 0'
     el.style.fontStyle = 'italic'
 

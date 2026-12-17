@@ -19,7 +19,7 @@ import { routes } from '../../routes.ts'
 // ---------------------------------------------------------------------------
 
 const requiredStarStyle = css({
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
   fontSize: theme.fontSize.xs,
   fontWeight: theme.fontWeight.bold,
 })
@@ -35,16 +35,16 @@ const selectStyle = css({
 })
 
 const inputErrorStyle = css({
-  borderColor: theme.colors.action.danger.background,
+  borderColor: theme.colors.action.danger.border,
   '&:focus': {
-    borderColor: theme.colors.action.danger.background,
+    borderColor: theme.colors.action.danger.border,
   },
 })
 
 const fieldErrorStyle = css({
   marginTop: theme.space.xs,
   fontSize: theme.fontSize.xxs,
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
 })
 
 // ---------------------------------------------------------------------------

@@ -94,7 +94,7 @@ export const dueBadgeStyle = css({
 
 // Overdue due-dates read as a warning tint on the badge itself.
 export const overdueBadgeStyle = css({
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
   borderColor: theme.colors.action.danger.border,
   backgroundColor: theme.colors.action.danger.background + '0f',
 })
@@ -162,7 +162,7 @@ export const priorityBadge = (p: ItemPriority) => {
   switch (p) {
     case 'high':
       return css({
-        color: theme.colors.action.danger.background,
+        color: theme.surface.dangerText,
         borderColor: theme.colors.action.danger.border,
         backgroundColor: theme.colors.action.danger.background + '0f',
       })
@@ -507,7 +507,7 @@ export const countTextStyle = css({
 // "Alle löschen" is a destructive menu action, so keep its text in the danger
 // colour until the shared confirmation dialog takes over.
 export const dangerTextStyle = css({
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
 })
 
 // The two checkbox columns do different jobs, so size and accent colour —
@@ -572,7 +572,7 @@ export const bulkNoticeStyle = css({
 export const bulkErrorStyle = css({
   padding: `${theme.space.xs} ${theme.space.md}`,
   fontSize: theme.fontSize.xs,
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
   backgroundColor: theme.surface.lvl1,
   borderBottom: `1px solid ${theme.colors.border.default}`,
 })
@@ -1167,7 +1167,7 @@ export const iconActionLastStyle = css({
 
 // Danger (delete) button — mirrors /admin/lists' iconActionDangerStyle.
 export const iconActionDangerStyle = css({
-  color: theme.colors.action.danger.background,
+  color: theme.surface.dangerText,
   '&:hover': {
     background: theme.colors.action.danger.background,
     color: theme.colors.action.danger.foreground,
