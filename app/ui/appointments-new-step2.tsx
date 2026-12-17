@@ -138,9 +138,9 @@ const timeChip = css({
   cursor: 'pointer',
   transition: 'border-color 150ms ease, background 150ms ease',
   '&:has(input:checked)': {
-    borderColor: theme.colors.action.primary.background,
-    background: `${theme.colors.action.primary.background}15`,
-    color: theme.colors.action.primary.background,
+    borderColor: theme.colors.brand.accent,
+    background: theme.colors.brand.subtle,
+    color: theme.colors.brand.accent,
     fontWeight: theme.fontWeight.semibold,
   },
   '&:has(input:focus-visible)': {

@@ -43,7 +43,7 @@ const cardLinkStyle = css({
   color: 'inherit',
   textDecoration: 'none',
   '&:focus-visible': {
-    outline: `2px solid ${theme.colors.action.primary.background}`,
+    outline: `2px solid ${theme.colors.focus.ring}`,
     outlineOffset: '2px',
   },
 })
@@ -138,7 +138,7 @@ const titleRowStyle = css({
 })
 
 const iconStyle = css({
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   flexShrink: 0,
 })
 
@@ -159,7 +159,7 @@ const navActionStyle = css({
   alignItems: 'center',
   gap: theme.space.xs,
   marginTop: 'auto',
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   fontWeight: 600,
   fontSize: '0.875rem',
 })

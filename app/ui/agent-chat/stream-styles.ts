@@ -108,7 +108,7 @@ export const agentEventsStreamStyles = css({
   },
   '.ae-badge': { flex: '0 0 1rem', textAlign: 'center', fontWeight: 600 },
   '.ae-badge-success': { color: theme.colors.success.foreground },
-  '.ae-badge-active': { color: theme.colors.action.primary.background },
+  '.ae-badge-active': { color: theme.colors.brand.accent },
   '.ae-badge-error': { color: theme.surface.dangerText },
   '.ae-badge-info': { color: theme.colors.text.muted },
   '.ae-time': {

@@ -165,7 +165,7 @@ const recentLinkStyle = css({
   textOverflow: 'ellipsis',
   '&:hover': {
     background: theme.surface.lvl2,
-    color: theme.colors.action.primary.background,
+    color: theme.colors.brand.accent,
   },
 })
 

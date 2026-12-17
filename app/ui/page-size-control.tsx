@@ -184,7 +184,7 @@ const pageSizeSelectCss = css({
   fontVariantNumeric: 'tabular-nums',
   cursor: 'pointer',
   '&:focus': {
-    borderColor: theme.colors.action.primary.background,
+    borderColor: theme.colors.focus.ring,
     boxShadow: `0 0 0 3px ${theme.colors.focus.ring}`,
   },
 })
@@ -206,7 +206,7 @@ const pageSizeCustomCss = css({
   fontFamily: theme.fontFamily.sans,
   fontVariantNumeric: 'tabular-nums',
   '&:focus': {
-    borderColor: theme.colors.action.primary.background,
+    borderColor: theme.colors.focus.ring,
     boxShadow: `0 0 0 3px ${theme.colors.focus.ring}`,
   },
   '&::placeholder': {

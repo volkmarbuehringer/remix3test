@@ -161,7 +161,7 @@ const exampleChipStyle = css({
   cursor: 'pointer',
   '&:hover': {
     borderColor: theme.colors.action.primary.background,
-    color: theme.colors.action.primary.background,
+    color: theme.colors.brand.accent,
     background: theme.surface.lvl1,
   },
 })

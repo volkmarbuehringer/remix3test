@@ -56,7 +56,7 @@ const cardOverlayStyle = css({
   zIndex: 0,
   borderRadius: theme.radius.lg,
   '&:focus-visible': {
-    outline: '2px solid ' + theme.colors.action.primary.background,
+    outline: '2px solid ' + theme.colors.focus.ring,
     outlineOffset: '2px',
   },
 })
@@ -69,7 +69,7 @@ const titleRowStyle = css({
 })
 
 const iconStyle = css({
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   flexShrink: 0,
 })
 
@@ -125,7 +125,7 @@ const cardActionStyle = css({
   alignItems: 'center',
   gap: theme.space.xs,
   marginTop: 'auto',
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   fontWeight: 600,
   fontSize: '0.875rem',
 })
@@ -155,8 +155,8 @@ const searchInputStyle = css({
   '&::placeholder': { color: theme.colors.text.muted },
   '&:focus-visible': {
     outline: 'none',
-    borderColor: theme.colors.action.primary.background,
-    boxShadow: '0 0 0 2px ' + theme.colors.action.primary.background,
+    borderColor: theme.colors.focus.ring,
+    boxShadow: '0 0 0 2px ' + theme.colors.focus.ring,
   },
 })
 
@@ -243,7 +243,7 @@ const kpiTileLinkStyle = css({
     borderColor: theme.colors.action.primary.background,
   },
   '&:focus-visible': {
-    outline: '2px solid ' + theme.colors.action.primary.background,
+    outline: '2px solid ' + theme.colors.focus.ring,
     outlineOffset: '2px',
   },
 })
@@ -294,7 +294,7 @@ const exportRowStyle = css({
 })
 
 const exportLinkStyle = css({
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   textDecoration: 'none',
   fontWeight: 600,
   fontSize: '0.875rem',

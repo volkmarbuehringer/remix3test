@@ -208,7 +208,7 @@ const nameLinkStyle = css({
   color: theme.colors.text.primary,
   fontWeight: theme.fontWeight.medium,
   textDecoration: 'none',
-  '&:hover': { color: theme.colors.action.primary.background, textDecoration: 'underline' },
+  '&:hover': { color: theme.colors.brand.accent, textDecoration: 'underline' },
 })
 
 /**
@@ -407,7 +407,7 @@ const selectStyle = css({
   color: theme.colors.text.primary,
   outline: 'none',
   '&:focus': {
-    borderColor: theme.colors.action.primary.background,
+    borderColor: theme.colors.focus.ring,
     boxShadow: `0 0 0 2px ${theme.colors.focus.ring}`,
   },
 })
@@ -422,7 +422,7 @@ const timeSelectStyle = css({
   color: theme.colors.text.primary,
   outline: 'none',
   '&:focus': {
-    borderColor: theme.colors.action.primary.background,
+    borderColor: theme.colors.focus.ring,
     boxShadow: `0 0 0 2px ${theme.colors.focus.ring}`,
   },
 })

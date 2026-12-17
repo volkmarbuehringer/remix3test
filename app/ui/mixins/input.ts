@@ -21,7 +21,7 @@ export const input = {
 
   focus: css({
     '&:focus': {
-      borderColor: theme.colors.action.primary.background,
+      borderColor: theme.colors.focus.ring,
       boxShadow: `0 0 0 3px ${theme.colors.focus.ring}`,
     },
   }),

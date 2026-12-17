@@ -1,4 +1,3 @@
-import { indigo } from './home-colors.ts'
 import { getCspNonce } from '../middleware/security-headers.ts'
 
 /**
@@ -9,15 +8,11 @@ export function HomeStyles() {
   return () => (
     <style nonce={getCspNonce()}>{`
       :root {
-        --home-accent-indigo: ${indigo[600]};
-        --home-accent-indigo-soft: ${indigo[400]};
         --home-accent-amber: #b45309;
         --home-accent-emerald: #047857;
         --home-text-muted: #5f6672;
       }
       [data-theme="dark"] {
-        --home-accent-indigo: #a5b4fc;
-        --home-accent-indigo-soft: #c7d2fe;
         --home-accent-amber: #fcd34d;
         --home-accent-emerald: #6ee7b7;
         --home-text-muted: #a3aab2;

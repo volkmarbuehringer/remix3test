@@ -8,6 +8,7 @@ const TEXTS = ['primary', 'secondary', 'muted', 'link'] as const
 const ACTIONS = ['primary', 'secondary', 'danger'] as const
 const STATUS_ACTIONS = ['success', 'warning'] as const
 const ACTION_STATES = ['background', 'backgroundHover', 'backgroundActive'] as const
+const BRAND_SOLID_STATES = ['background', 'backgroundHover', 'backgroundActive'] as const
 
 const TEXT_AA = 4.5
 const NON_TEXT_AA = 3
@@ -108,6 +109,39 @@ describe('theme contrast', () => {
         )
       })
 
+      it('keeps the brand accent readable and its solid fill accessible', () => {
+        for (let surface of SURFACES) {
+          assertContrast(
+            `${mode} brand.accent on surface.${surface}`,
+            values.colors.brand.accent,
+            values.surface[surface],
+            TEXT_AA,
+          )
+          assertContrast(
+            `${mode} brand.border on surface.${surface}`,
+            values.colors.brand.border,
+            values.surface[surface],
+            NON_TEXT_AA,
+          )
+        }
+
+        assertContrast(
+          `${mode} brand.accent on brand.subtle`,
+          values.colors.brand.accent,
+          values.colors.brand.subtle,
+          TEXT_AA,
+        )
+
+        for (let state of BRAND_SOLID_STATES) {
+          assertContrast(
+            `${mode} brand.foreground on brand.${state}`,
+            values.colors.brand.foreground,
+            values.colors.brand[state],
+            TEXT_AA,
+          )
+        }
+      })
+
       it('keeps action foregrounds at WCAG AA in every interaction state', () => {
         for (let actionName of ACTIONS) {
           let action = values.colors.action[actionName]
@@ -120,6 +154,26 @@ describe('theme contrast', () => {
             )
           }
         }
+
+        // Primary actions are the solid brand fill; the two token groups must
+        // not drift into separate palettes again.
+        for (let state of BRAND_SOLID_STATES) {
+          assert.equal(
+            values.colors.action.primary[state],
+            values.colors.brand[state],
+            `${mode} action.primary.${state} must match brand.${state}`,
+          )
+        }
+        assert.equal(
+          values.colors.action.primary.foreground,
+          values.colors.brand.foreground,
+          `${mode} action.primary.foreground must match brand.foreground`,
+        )
+        assert.equal(
+          values.colors.action.primary.border,
+          values.colors.brand.border,
+          `${mode} action.primary.border must match brand.border`,
+        )
 
         for (let statusName of STATUS_ACTIONS) {
           let status = values.colors[statusName]

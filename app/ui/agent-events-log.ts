@@ -59,7 +59,7 @@ export function kindColor(kind: RowKind): string {
       // `*.background` is a fill; success's pale tint is not readable as ink.
       return theme.colors.success.foreground
     case 'active':
-      return theme.colors.action.primary.background
+      return theme.colors.brand.accent
     case 'error':
       return theme.surface.dangerText
     default:

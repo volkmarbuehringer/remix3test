@@ -178,7 +178,7 @@ export const toggleButtonCss = css({
     background: theme.surface.lvl1,
   },
   '&:focus-visible': {
-    outline: `2px solid ${theme.colors.action.primary.background}`,
+    outline: `2px solid ${theme.colors.focus.ring}`,
     outlineOffset: -2,
   },
 })

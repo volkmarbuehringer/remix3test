@@ -99,7 +99,7 @@ const titleTextStyle = css({
   color: theme.colors.text.primary,
   textDecoration: 'none',
   '&:hover': {
-    color: theme.colors.action.primary.background,
+    color: theme.colors.brand.accent,
     textDecoration: 'underline',
   },
   '&:focus-visible': {
@@ -109,7 +109,7 @@ const titleTextStyle = css({
 })
 
 const descLinkStyle = css({
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   fontWeight: theme.fontWeight.medium,
   textDecoration: 'none',
   fontSize: theme.fontSize.xs,
@@ -142,7 +142,7 @@ const ownerLinkStyle = css({
   color: theme.colors.text.secondary,
   textDecoration: 'none',
   '&:hover': {
-    color: theme.colors.action.primary.background,
+    color: theme.colors.brand.accent,
     textDecoration: 'underline',
   },
 })
@@ -261,7 +261,7 @@ const detailsCheckStyle = css({
 
 const summaryStyle = css({
   cursor: 'pointer',
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   fontWeight: theme.fontWeight.medium,
   fontSize: theme.fontSize.xs,
   marginTop: '2px',

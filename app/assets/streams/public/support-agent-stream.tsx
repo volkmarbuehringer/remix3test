@@ -425,7 +425,7 @@ class SupportAgentStreamController implements Mixable<HTMLElement> {
       link.href = 'data:application/pdf;base64,' + view.data
       link.download = view.filename
       link.textContent = '📄 ' + view.filename
-      link.style.color = theme.colors.action.primary.background
+      link.style.color = theme.colors.brand.accent
       link.style.fontWeight = '600'
       link.style.textDecoration = 'none'
       card.appendChild(link)

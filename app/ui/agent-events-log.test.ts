@@ -63,7 +63,7 @@ describe('agent-events-log', () => {
 
   it('kindColor maps kinds to readable theme inks', () => {
     assert.equal(kindColor('success'), theme.colors.success.foreground)
-    assert.equal(kindColor('active'), theme.colors.action.primary.background)
+    assert.equal(kindColor('active'), theme.colors.brand.accent)
     assert.equal(kindColor('error'), theme.surface.dangerText)
     assert.equal(kindColor('info'), theme.colors.text.muted)
   })

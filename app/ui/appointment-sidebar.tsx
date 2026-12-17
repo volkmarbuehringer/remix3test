@@ -161,7 +161,7 @@ const sidebarHeaderStyle = css({
 })
 
 const appTitleStyle = css({
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   fontSize: theme.fontSize.xl,
   fontWeight: theme.fontWeight.bold,
   letterSpacing: theme.letterSpacing.tight,

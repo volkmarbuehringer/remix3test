@@ -85,7 +85,7 @@ const conversationLinkStyle = css({
   // Lets the link ellipsize instead of overflowing once the table becomes a
   // stacked card on phones (the cell is a flex row there).
   minWidth: 0,
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   textDecoration: 'none',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -106,7 +106,7 @@ const emptyStateStyle = css({
 
 /** Inline link that clears an active source filter from the empty state. */
 const emptyStateLinkStyle = css({
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   textDecoration: 'none',
   fontWeight: theme.fontWeight.semibold,
   '&:hover': { textDecoration: 'underline' },

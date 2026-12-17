@@ -120,7 +120,7 @@ const userNameLinkStyle = css({
   color: theme.colors.text.primary,
   fontWeight: theme.fontWeight.medium,
   textDecoration: 'none',
-  '&:hover': { color: theme.colors.action.primary.background, textDecoration: 'underline' },
+  '&:hover': { color: theme.colors.brand.accent, textDecoration: 'underline' },
 })
 
 const emailLineStyle = css({

@@ -11,17 +11,18 @@ full measurements and remaining decisions, is
   the whole product, including labels and notices. Neutral slate surfaces,
   restrained radii, small type and dense tables are deliberate. Status colour
   is reserved for state, not decoration.
-- **Marketing:** the public landing page uses Inter and an indigo/amber/emerald
-  palette. It is intentionally more open and expressive than the product
-  interior. Its decorative palette and text-safe accent variables live in
-  [app/ui/home-colors.ts](app/ui/home-colors.ts) and
-  [app/ui/home-styles.tsx](app/ui/home-styles.tsx); its CTA currently uses the
-  same indigo family as the logo and the authenticated nav CTAs.
-- **Two surfaces, one brand:** indigo is the visible brand accent in the logo,
-  the landing and global CTAs. Product actions use the neutral action hierarchy
-  (slate/black controls) plus the semantic success/warning/danger groups. The
-  theme's `brand` group is still a legacy red value and is not used; see
-  [Open decisions](#open-decisions) before relying on it.
+- **Marketing:** the public landing page uses Inter and the shared indigo brand
+  with amber/emerald marketing accents. It is intentionally more open and
+  expressive than the product interior. Its decorative accent constants and
+  text-safe variables live in [app/ui/home-colors.ts](app/ui/home-colors.ts)
+  and [app/ui/home-styles.tsx](app/ui/home-styles.tsx); brand indigo comes from
+  the theme, not a local palette.
+- **Two surfaces, one brand:** indigo is the single brand accent (`colors.brand`)
+  and the solid primary-action role (`colors.action.primary` mirrors it). The
+  logo, landing and global CTAs read those tokens, and product primary actions
+  use the same indigo instead of separate slate/black/indigo primaries.
+  Secondary actions stay neutral and red is reserved for danger/error
+  semantics — never as a brand accent.
 
 ## Theme implementation
 
@@ -78,20 +79,29 @@ a neutral or tinted surface; `colors.action.danger.background` is a fill;
 `colors.action.danger.border` is for outlines and error borders. Do not use an
 `action.*.background` token as a text colour.
 
-### Status and action colour
+### Brand and primary action
 
-| Role                         | Light                                                                                            | Dark                              |
-| ---------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------- |
-| Success fill / text / border | `#f0fdf4` / `#166534` / `#bbf7d0`                                                                | `#052e16` / `#86efac` / `#166534` |
-| Warning fill / text / border | `#fef3c7` / `#92400e` / `#fde68a`                                                                | `#451a03` / `#fcd34d` / `#78350f` |
-| Danger fill / text / border  | `surface.dangerBg` `#fef2f2` / `surface.dangerText` `#991b1b` / `surface.dangerBorder` `#fecaca` | `#3b1111` / `#fca5a5` / `#7f1d1d` |
+`colors.brand` is the single indigo source. `colors.action.primary` mirrors its
+solid fill states (`app/ui/theme/contrast.test.ts` asserts the two groups stay
+aligned), while `brand.accent` is the text-safe ink for accent text and icons.
+
+| Role                 | Token                      | Light     | Dark      |
+| -------------------- | -------------------------- | --------- | --------- |
+| Text-safe accent     | `colors.brand.accent`      | `#4f46e5` | `#a5b4fc` |
+| Text-safe hover      | `colors.brand.accentHover` | `#4338ca` | `#c7d2fe` |
+| Solid fill           | `colors.brand.background`  | `#4f46e5` | `#818cf8` |
+| Solid hover          | `brand.backgroundHover`    | `#4338ca` | `#a5b4fc` |
+| Solid active         | `brand.backgroundActive`   | `#3730a3` | `#c7d2fe` |
+| On solid             | `colors.brand.foreground`  | `#ffffff` | `#151515` |
+| Solid border         | `colors.brand.border`      | `#4f46e5` | `#818cf8` |
+| Tinted brand surface | `colors.brand.subtle`      | `#eef2ff` | `#25294a` |
 
 Action groups (`colors.action.primary`, `.secondary`, `.danger`) carry
 `background`, `backgroundHover`, `backgroundActive`, `foreground` and
-`border`. The primary action is a dark slate; the secondary action is a light
-surface; the danger action is red. Every foreground/state pair is asserted by
-the contrast test. Success and warning are sibling groups
-(`colors.success`, `colors.warning`).
+`border`. The primary action is the indigo brand solid; the secondary action is
+a light surface; the danger action is red. Every foreground/state pair and
+brand accent pair is asserted by the contrast test. Success and warning are
+sibling groups (`colors.success`, `colors.warning`).
 
 Solid danger controls use the theme's danger action tokens. The outline danger
 tone uses `surface.dangerText` for its label and `action.danger.border` for its
@@ -99,8 +109,18 @@ border, switching to the solid danger tokens on hover/active. Error banners may
 use the solid danger fill with `action.danger.foreground`; inline field errors
 use `surface.dangerText`.
 
-The brand accent and the legacy `brand.*` token group are intentionally not
-part of the action table. See [Open decisions](#open-decisions).
+Keep the brand and action roles distinct where the property is not a solid
+control: use `brand.accent` for brand-coloured text/icons and `brand.subtle` for
+tinted surfaces. Never use an `action.*.background` token as text colour (use
+`brand.accent` or `surface.dangerText`).
+
+### Status colour
+
+| Role                         | Light                                                                                            | Dark                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------- |
+| Success fill / text / border | `#f0fdf4` / `#166534` / `#bbf7d0`                                                                | `#052e16` / `#86efac` / `#166534` |
+| Warning fill / text / border | `#fef3c7` / `#92400e` / `#fde68a`                                                                | `#451a03` / `#fcd34d` / `#78350f` |
+| Danger fill / text / border  | `surface.dangerBg` `#fef2f2` / `surface.dangerText` `#991b1b` / `surface.dangerBorder` `#fecaca` | `#3b1111` / `#fca5a5` / `#7f1d1d` |
 
 ## Typography
 
@@ -188,13 +208,15 @@ There is no breakpoint token module yet; new work should prefer 480/640/768/
   [app/ui/theme/button.ts](app/ui/theme/button.ts). The mixin emits
   `type="button"` on untyped native buttons; do not nest a button inside an
   anchor.
-- Tones: `primary`, `secondary`, `ghost`, `danger`, `dangerOutline`; sizes:
-  `md`, `lg`. Danger uses the theme danger action tokens; the outline tone uses
-  the danger text and border tokens.
-- The shared Button's neutral/primary surface comes from the upstream
-  `@remix-run/ui` button mixin; the app supplies the danger override. The theme
-  `action.primary` palette drives custom action controls and `buttonLink`s. This
-  split is the remaining brand/action open item.
+- Tones: `neutral`, `primary`, `secondary`, `ghost`, `danger`,
+  `dangerOutline`; sizes: `md`, `lg`. The app owns the button CSS: `primary`
+  reads `action.primary` (the indigo brand solid), `neutral`/`secondary` read
+  `action.secondary`, `ghost` uses text/surface tokens, `danger` reads
+  `action.danger`, and `dangerOutline` uses `surface.dangerText` plus
+  `action.danger.border`. No upstream palette is layered underneath.
+- The shared Button and custom action controls read the same `action.*` tokens,
+  so `primary` has one visual role across native buttons, `buttonLink`s and
+  bespoke controls.
 - Use the action tokens for filled controls. Do not invent a new red/green
   button colour; use `danger`, `success`/`warning` surfaces, or a status badge.
 
@@ -297,7 +319,10 @@ pointer/coarse input use a 44px target where the interaction requires it.
 - Add a token to `contract.ts` and both `Theme`/`DarkTheme` values together;
   the runtime throws when a contract leaf or value is missing. Update
   [app/ui/theme/contrast.test.ts](app/ui/theme/contrast.test.ts) when a new
-  token joins the tested text or action groups.
+  token joins the tested text, brand or action groups.
+- Keep indigo single-sourced in `app/theme.tsx` (`brand` + `action.primary`).
+  Do not add hex indigo constants or local `--home-accent-indigo` variables in
+  nav or marketing components.
 - Raw colour literals are still present in print/PDF code, the marketing
   palette, demo fixtures and standalone 429/500 error HTML. Those are explicit
   exceptions; do not copy the pattern into product UI. Extending the
@@ -316,12 +341,6 @@ pointer/coarse input use a 44px target where the interaction requires it.
 
 These are tracked in the audit and are intentionally not hidden by this guide:
 
-- **Brand consolidation.** The visible brand is indigo; the theme's `brand.*`
-  group still contains legacy red values with no consumers, and indigo CTA
-  fills are defined in the marketing/nav code. The shared Button's neutral and
-  primary palettes come from upstream rather than `action.*`. Pick one brand
-  source, add the solid brand action tokens, and wire the shared Button to the
-  theme.
 - **Control-border contrast.** `border.default`/`border.subtle` are
   intentionally light (≈1.0–1.4:1 on light surfaces); strict WCAG 1.4.11
   compliance for form boundaries needs a stronger control-border token and/or
@@ -340,7 +359,10 @@ These are tracked in the audit and are intentionally not hidden by this guide:
 The audit report contains the measurements, affected files and rationale behind
 each item. The 2026-12-17 fix pass resolved the invisible gradient headline,
 the text-token contrast failures, the danger-text/button cleanup, and the
-contrast of the password checklist and fallback error pages.
+contrast of the password checklist and fallback error pages. The follow-up
+brand/action pass selected indigo as the single brand and primary-action accent,
+added `colors.brand`, removed the legacy red and duplicate local indigo
+palettes, and moved the shared Button onto the theme's `action.*` tokens.
 
 ## Where to look
 

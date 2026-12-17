@@ -41,7 +41,7 @@ export const table = {
     color: theme.colors.text.primary,
     outline: 'none',
     '&:focus': {
-      borderColor: theme.colors.action.primary.background,
+      borderColor: theme.colors.focus.ring,
       boxShadow: `0 0 0 2px ${theme.colors.focus.ring}`,
     },
     '&::placeholder': { color: theme.colors.text.muted },
@@ -63,7 +63,7 @@ export const table = {
     color: theme.colors.text.primary,
     outline: 'none',
     '&:focus': {
-      borderColor: theme.colors.action.primary.background,
+      borderColor: theme.colors.focus.ring,
       boxShadow: `0 0 0 2px ${theme.colors.focus.ring}`,
     },
   }),
@@ -208,7 +208,7 @@ export const table = {
     display: 'inline-block',
     fontSize: '0.8rem',
     lineHeight: '1',
-    color: theme.colors.action.primary.background,
+    color: theme.colors.brand.accent,
     fontWeight: theme.fontWeight.bold,
   }),
   /** `<abbr>` inside a sort header: browsers underline it by default, but the
@@ -274,7 +274,7 @@ export const table = {
    * container owns the outer border, radius and shadow; each segment is a flat
    * square that draws only the divider to its right. This reads as one control
    * instead of three floating buttons and keeps the Aktionen column narrow. The
-   * segments intentionally do not carry the vendor `button()` mixin, so its pill
+   * segments intentionally do not carry the shared `button()` mixin, so its pill
    * radius cannot win over the flat group shape (see segmented.ts for the same
    * cascade caveat on the filter chips).
    */
@@ -724,7 +724,7 @@ export const table = {
     color: theme.colors.text.primary,
     outline: 'none',
     '&:focus': {
-      borderColor: theme.colors.action.primary.background,
+      borderColor: theme.colors.focus.ring,
       boxShadow: `0 0 0 2px ${theme.colors.focus.ring}`,
     },
   }),
@@ -782,7 +782,7 @@ export const table = {
   minWidth0: css({ minWidth: 0 }),
   /** Highlights the currently-edited row in the table */
   editingRow: css({
-    outline: `2px solid ${theme.colors.action.primary.background}`,
+    outline: `2px solid ${theme.colors.brand.accent}`,
     outlineOffset: '-2px',
     backgroundColor: theme.surface.lvl0,
   }),

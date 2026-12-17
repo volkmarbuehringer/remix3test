@@ -17,8 +17,9 @@ not a screen-reader or full WCAG conformance audit.
 > **Fix pass (2026-12-17).** The P0 hero bug, the P1 text-token contrast
 > failures, the danger-text/danger-button cleanup and the password/error-page
 > contrast issues were fixed after this audit. The brand/action consolidation
-> and the P2/P3 items remain open. See the [fix pass](#fix-pass--2026-12-17)
-> below and [DESIGN.md](../DESIGN.md) for the contributor guide.
+> was completed in the [follow-up pass](#brandaction-fix-pass--2026-12-17-follow-up);
+> the P2/P3 items remain open. See the [fix pass](#fix-pass--2026-12-17) below
+> and [DESIGN.md](../DESIGN.md) for the contributor guide.
 
 ## Verdict
 
@@ -462,8 +463,58 @@ render check passed. Full suites: server 241 files / 416 suites / 2,648 tests
 tests (1,412 pass, 0 fail); e2e 69 files / 73 suites / 364 tests (364 pass,
 0 fail).
 
-**Still open:** brand/action consolidation (theme brand red, indigo marketing
-and nav palettes, upstream shared-Button palette), strict control-border
-contrast, typography/locale/page-title drift, breakpoint/motion tokens, the
-literal-colour conformance guard and the theme-toggle state affordance.
-[DESIGN.md](../DESIGN.md) records these as explicit contributor guidance.
+**Still open at the end of this pass:** brand/action consolidation, strict
+control-border contrast, typography/locale/page-title drift, breakpoint/motion
+tokens, the literal-colour conformance guard and the theme-toggle state
+affordance. [DESIGN.md](../DESIGN.md) records these as explicit contributor
+guidance.
+
+## Brand/action fix pass — 2026-12-17 (follow-up)
+
+**Decision: indigo is the single brand and primary-action accent; red stays
+semantic danger only.** This removes the three-way palette split without making
+primary actions look destructive, and gives the product one identifiable
+primary role.
+
+- **Contract and values.** [app/ui/theme/contract.ts](../app/ui/theme/contract.ts)
+  now declares `colors.brand` (`accent`, `accentHover`, `background`,
+  `backgroundHover`, `backgroundActive`, `foreground`, `border`, `subtle`).
+  [app/theme.tsx](../app/theme.tsx) replaces the legacy red brand values with one
+  shared light/dark indigo palette; `colors.action.primary` mirrors the brand
+  solid states so the two groups cannot drift. The dark solid uses light indigo
+  with a dark foreground (`#818cf8` / `#151515`) so the fill stays distinct on
+  dark surfaces while every state passes AA.
+- **Consumers.** [app/ui/main-nav.tsx](../app/ui/main-nav.tsx) drops its local
+  `indigo` constant; the logo gradient/text and nav CTAs read `brand.*` and
+  `action.primary.*`. [app/ui/home-colors.ts](../app/ui/home-colors.ts),
+  [app/ui/home-styles.tsx](../app/ui/home-styles.tsx) and
+  [app/ui/scaffold-home-page.tsx](../app/ui/scaffold-home-page.tsx) drop the
+  duplicate `indigo` palette and `--home-accent-indigo*` variables; the landing
+  hero, labels and tinted tiles use the theme brand/action tokens, while amber,
+  emerald and rose remain marketing-only decorative accents. Accent text that
+  previously borrowed `action.primary.background` as ink now uses the
+  text-safe `brand.accent`; the selected radio-card tint (`${var}15`, invalid
+  CSS) now uses `brand.subtle`.
+- **Shared Button.** [app/ui/theme/button.ts](../app/ui/theme/button.ts) is now
+  app-owned CSS with no upstream palette underneath (the separate
+  `upstream-button.ts` wrapper was removed). `primary` reads `action.primary`,
+  `neutral`/`secondary` read `action.secondary`, `ghost` reads text/surface
+  tokens, `danger` reads `action.danger`, and `dangerOutline` reads
+  `surface.dangerText` + `action.danger.border`; focus uses `focus.ring`. The
+  native `type="button"` default and anchor `buttonLink()` host behavior are
+  preserved.
+- **Guards.** `app/ui/theme/contrast.test.ts` now asserts brand accent contrast
+  on every surface, brand foreground contrast on every solid state, brand
+  border non-text contrast, and exact `brand`/`action.primary` equality.
+  `app/ui/theme/button.test.browser.tsx` asserts every Button tone's computed
+  colours resolve from the theme tokens in light and dark mode, including
+  `buttonLink()`.
+
+**Verification:** typecheck, lint and format clean. Full suites: server 241 files
+/ 416 suites / 2,650 tests (2,648 pass, 1 skipped, 1 todo, 0 fail); browser 92
+files / 147 suites / 1,414 tests (1,414 pass, 0 fail); e2e 69 files / 73 suites /
+364 tests (364 pass, 0 fail).
+
+**Remaining open:** strict control-border contrast, typography/locale/page-title
+drift, breakpoint/motion tokens, the literal-colour conformance guard and the
+theme-toggle state affordance.

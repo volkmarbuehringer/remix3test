@@ -14,12 +14,6 @@ import { CommandPaletteHost, type CommandPaletteItem } from './command-palette.b
 import { NotificationBell } from './notification-bell.browser.tsx'
 import { ThemeToggle } from './theme-toggle.browser.tsx'
 
-const indigo = {
-  500: '#6366f1',
-  600: '#4f46e5',
-  700: '#4338ca',
-}
-
 export function MainNav() {
   return () => {
     let user = getCurrentUserSafely()
@@ -102,8 +96,8 @@ export function MainNav() {
               <svg width="24" height="24" viewBox="0 0 28 28" fill="none" mix={logoSvgCss}>
                 <defs>
                   <linearGradient id="logo-grad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color={indigo[500]} />
-                    <stop offset="100%" stop-color={indigo[700]} />
+                    <stop offset="0%" stop-color={theme.colors.brand.accent} />
+                    <stop offset="100%" stop-color={theme.colors.brand.accentHover} />
                   </linearGradient>
                 </defs>
                 <rect width="28" height="28" rx="8" fill="url(#logo-grad)" />
@@ -316,7 +310,7 @@ const logoNameCss = css({
 })
 
 const logoAccentCss = css({
-  color: indigo[500],
+  color: theme.colors.brand.accent,
 })
 
 const navLinksCss = css({
@@ -374,16 +368,19 @@ const navBtnCss = css({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '0.375rem',
-  color: 'white',
+  color: theme.colors.action.primary.foreground,
   textDecoration: 'none',
   fontSize: '0.8125rem',
   fontWeight: 600,
   padding: '0.375rem 1rem',
   borderRadius: theme.radius.md,
-  background: indigo[600],
+  background: theme.colors.action.primary.background,
   marginLeft: theme.space.sm,
   transition: 'background-color 200ms ease, transform 200ms ease',
-  '&:hover': { background: indigo[700], transform: 'translateY(-1px)' },
+  '&:hover': {
+    background: theme.colors.action.primary.backgroundHover,
+    transform: 'translateY(-1px)',
+  },
 })
 
 // The top-level nav switches to the drawer at 900px rather than at the
@@ -509,15 +506,15 @@ const drawerCtaCss = css({
   display: 'inline-flex',
   alignItems: 'center',
   gap: '0.375rem',
-  color: 'white',
+  color: theme.colors.action.primary.foreground,
   textDecoration: 'none',
   fontSize: '1.125rem',
   fontWeight: 600,
   padding: '0.75rem 2rem',
   borderRadius: theme.radius.md,
-  background: indigo[600],
+  background: theme.colors.action.primary.background,
   transition: 'background 200ms ease',
-  '&:hover': { background: indigo[700] },
+  '&:hover': { background: theme.colors.action.primary.backgroundHover },
 })
 
 const drawerLinkCss = css({

@@ -133,11 +133,16 @@ describe('Home page — landing surface', () => {
     let html = await response.text()
     let headStart = html.indexOf('<head>')
     let headEnd = html.indexOf('</head>')
-    let definition = html.indexOf('--home-accent-indigo:')
+    let homeVariable = html.indexOf('--home-accent-amber:')
+    let brandVariable = html.indexOf('--rmx-color-brand-accent:')
     assert.ok(headStart !== -1 && headEnd > headStart, 'document should have a head')
     assert.ok(
-      definition > headStart && definition < headEnd,
+      homeVariable > headStart && homeVariable < headEnd,
       'home style variables should be defined inside <head>',
+    )
+    assert.ok(
+      brandVariable > headStart && brandVariable < headEnd,
+      'the shared brand tokens should be emitted inside <head>',
     )
     assert.ok(
       !html.slice(headEnd).includes('<style>'),

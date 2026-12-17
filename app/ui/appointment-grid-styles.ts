@@ -57,13 +57,13 @@ export const dayDateStyle = css({
 })
 
 export const todayDayNameStyle = css({
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   fontSize: theme.fontSize.xs,
   fontWeight: theme.fontWeight.bold,
 })
 
 export const todayDayDateStyle = css({
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   fontSize: theme.fontSize.xxs,
   fontWeight: theme.fontWeight.semibold,
 })

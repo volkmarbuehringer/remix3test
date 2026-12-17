@@ -5,7 +5,7 @@ import { theme } from '../theme/theme.ts'
  * Position styles for one button inside a joined segmented group (the period and
  * status switchers on the admin appointment and offering pages).
  *
- * They must be applied to the `<button>` itself and listed **after** the vendor
+ * They must be applied to the `<button>` itself and listed **after** the shared
  * `button()` mixin in the `mix` array. The `border-*` declarations stay
  * `!important`: the mixin's non-important `border` shorthand can otherwise win
  * on whichever segment its selector matches most strongly. Cascade mechanics,

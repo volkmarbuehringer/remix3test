@@ -159,12 +159,12 @@ const expandBtnStyle = css({
   margin: `${theme.space.xs} 0 0`,
   border: 'none',
   background: 'none',
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   fontSize: theme.fontSize.xs,
   cursor: 'pointer',
   textDecoration: 'underline',
   textDecorationColor: theme.colors.border.default,
-  '&:hover': { textDecorationColor: theme.colors.action.primary.background },
+  '&:hover': { textDecorationColor: theme.colors.brand.accent },
 })
 
 const senderCellStyle = css({
@@ -239,7 +239,7 @@ const composeFooterStyle = css({
   borderTop: '1px solid ' + theme.colors.border.default,
   // Phones: a right-aligned button after a full-width hint reads as an orphan.
   // Stack the hint over a full-width send button instead. The width override
-  // beats the vendor button's `width: max-content` (same layer caveat as the
+  // beats the shared button's `width: max-content` (same layer caveat as the
   // other !important overrides in this file).
   '@media (max-width: 480px)': {
     flexDirection: 'column',

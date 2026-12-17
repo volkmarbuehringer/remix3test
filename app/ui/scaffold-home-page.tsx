@@ -4,7 +4,7 @@ import { theme } from '../ui/theme/theme.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 import { legal, routes } from '../routes.ts'
 import { MainNav } from './main-nav.tsx'
-import { accentText, amber, emerald, indigo, rose } from './home-colors.ts'
+import { accentText, amber, emerald, rose } from './home-colors.ts'
 
 export function HomePage() {
   return () => (
@@ -71,8 +71,8 @@ function HeroSection() {
             <StatBar
               label="Termine heute"
               value="8"
-              color={indigo[500]}
-              textColor={accentText.indigo}
+              color={theme.colors.brand.background}
+              textColor={theme.colors.brand.accent}
             />
             <StatBar label="Offen" value="3" color={amber} textColor={accentText.amber} />
             <StatBar label="Erledigt" value="5" color={emerald} textColor={accentText.emerald} />
@@ -122,21 +122,21 @@ function AiSection() {
         glyph: 'chat' as const,
         title: 'Buchen im Gespräch',
         desc: 'Kundinnen und Kunden nennen Wunsch und Zeitraum in normaler Sprache — die Assistenz findet Leistung, Ressource und freien Slot.',
-        accent: indigo[500],
-        text: accentText.indigo,
+        tint: theme.colors.brand.subtle,
+        text: theme.colors.brand.accent,
       },
       {
         glyph: 'zap' as const,
         title: 'Abläufe im Hintergrund',
         desc: 'Bestätigungen, Erinnerungen und Absagen laufen als Workflows weiter und landen als Benachrichtigung im Postfach.',
-        accent: amber,
+        tint: `${amber}1a`,
         text: accentText.amber,
       },
       {
         glyph: 'shield' as const,
         title: 'Freigabe vor kritischen Aktionen',
         desc: 'Löschen oder Sperren wartet auf deine Bestätigung, bevor die Assistenz etwas Unumkehrbares ausführt.',
-        accent: emerald,
+        tint: `${emerald}1a`,
         text: accentText.emerald,
       },
     ]
@@ -155,7 +155,7 @@ function AiSection() {
         <div mix={aiGridCss}>
           {features.map((f) => (
             <article key={f.title} mix={aiCardCss}>
-              <div mix={[aiIconCss, css({ background: `${f.accent}1a`, color: f.text })]}>
+              <div mix={[aiIconCss, css({ background: f.tint, color: f.text })]}>
                 <Glyph name={f.glyph} width={20} height={20} />
               </div>
               <h3 mix={aiCardTitleCss}>{f.title}</h3>
@@ -181,21 +181,21 @@ function ValueStrip() {
         glyph: 'zap' as const,
         title: 'Blitzschnell',
         desc: 'Ohne Neuladen, ohne Wartezeit',
-        accent: indigo[500],
-        text: accentText.indigo,
+        tint: theme.colors.brand.subtle,
+        text: theme.colors.brand.accent,
       },
       {
         glyph: 'shield' as const,
         title: 'Sicher & DSGVO',
         desc: 'Europäische Server, volle Kontrolle',
-        accent: emerald,
+        tint: `${emerald}1a`,
         text: accentText.emerald,
       },
       {
         glyph: 'calendar' as const,
         title: 'Termine',
         desc: 'Intelligente Planung & Erinnerungen',
-        accent: amber,
+        tint: `${amber}1a`,
         text: accentText.amber,
       },
     ]
@@ -203,7 +203,7 @@ function ValueStrip() {
       <div mix={valueStripCss}>
         {items.map((it) => (
           <div key={it.title} mix={valueStripItemCss}>
-            <div mix={[valueStripIconCss, css({ background: `${it.accent}1a`, color: it.text })]}>
+            <div mix={[valueStripIconCss, css({ background: it.tint, color: it.text })]}>
               <Glyph name={it.glyph} width={18} height={18} />
             </div>
             <div mix={valueStripTextCss}>
@@ -287,21 +287,21 @@ const heroLabelCss = css({
   gap: '0.5rem',
   padding: '0.25rem 0.75rem',
   borderRadius: theme.radius.full,
-  background: `${indigo[500]}0d`,
-  color: accentText.indigo,
+  background: theme.colors.brand.subtle,
+  color: theme.colors.brand.accent,
   fontSize: '0.75rem',
   fontWeight: 600,
   letterSpacing: '0.04em',
   textTransform: 'uppercase',
   width: 'fit-content',
-  border: `1px solid ${indigo[500]}20`,
+  border: `1px solid ${theme.colors.border.default}`,
 })
 
 const heroLabelDotCss = css({
   width: '6px',
   height: '6px',
   borderRadius: '50%',
-  background: indigo[500],
+  background: theme.colors.brand.background,
   animation: 'pulse-dim 2s ease-in-out infinite',
 })
 
@@ -322,14 +322,14 @@ const heroTitleCss = css({
 // adopted rule drops the `background` shorthand), which left this line
 // transparent while the rest of the heading remained visible.
 const heroTitleAccentCss = css({
-  color: accentText.indigo,
+  color: theme.colors.brand.accent,
 })
 
 const heroDividerCss = css({
   width: '60px',
   height: '3px',
   borderRadius: '2px',
-  background: `linear-gradient(90deg, ${indigo[500]}, ${indigo[300]})`,
+  background: theme.colors.brand.background,
 })
 
 const heroDescCss = css({
@@ -353,17 +353,17 @@ const heroBtnCss = css({
   gap: '0.5rem',
   padding: '0.75rem 1.5rem',
   borderRadius: theme.radius.lg,
-  background: indigo[600],
-  color: 'white',
+  background: theme.colors.action.primary.background,
+  color: theme.colors.action.primary.foreground,
   textDecoration: 'none',
   fontSize: '0.875rem',
   fontWeight: 600,
   transition: 'transform 200ms ease, box-shadow 200ms ease, background-color 200ms ease',
-  boxShadow: `0 4px 14px ${indigo[500]}40`,
+  boxShadow: theme.shadow.sm,
   '&:hover': {
     transform: 'translateY(-2px)',
-    boxShadow: `0 8px 25px ${indigo[500]}60`,
-    background: indigo[700],
+    boxShadow: theme.shadow.md,
+    background: theme.colors.action.primary.backgroundHover,
   },
 })
 
@@ -432,7 +432,7 @@ const heroMockupCss = css({
   overflow: 'hidden',
   border: `1px solid ${theme.colors.border.subtle}`,
   background: theme.surface.lvl1,
-  boxShadow: `0 20px 60px ${indigo[500]}20`,
+  boxShadow: theme.shadow.lg,
   transform: 'perspective(1000px) rotateY(-3deg) rotateX(2deg)',
   transition: 'transform 400ms ease',
   '&:hover': { transform: 'perspective(1000px) rotateY(0deg) rotateX(0deg)' },
@@ -569,21 +569,20 @@ const heroFloatingBadge2Css = css({
   boxShadow: theme.shadow.sm,
   fontSize: '0.75rem',
   fontWeight: 600,
-  color: accentText.indigo,
+  color: theme.colors.brand.accent,
   animation: 'float 6s ease-in-out infinite 1s',
   '@media (max-width: 1024px)': {
     left: 0,
   },
 })
 
-// Decorative accent glyphs inside the hero floating badges. Static palette
-// values (not theme variables) because they are aria-hidden decoration.
+// Decorative accent glyphs inside the hero floating badges (aria-hidden).
 const heroBadge1GlyphCss = css({
   color: emerald,
 })
 
 const heroBadge2GlyphCss = css({
-  color: indigo[500],
+  color: theme.colors.brand.accent,
 })
 
 // ── KI-Assistenz ──
@@ -608,13 +607,13 @@ const aiEyebrowCss = css({
   width: 'fit-content',
   padding: '0.125rem 0.625rem',
   borderRadius: theme.radius.full,
-  background: `${indigo[500]}0d`,
-  color: accentText.indigo,
+  background: theme.colors.brand.subtle,
+  color: theme.colors.brand.accent,
   fontSize: theme.fontSize.xs,
   fontWeight: 600,
   letterSpacing: '0.04em',
   textTransform: 'uppercase',
-  border: `1px solid ${indigo[500]}20`,
+  border: `1px solid ${theme.colors.border.default}`,
 })
 
 const aiTitleCss = css({

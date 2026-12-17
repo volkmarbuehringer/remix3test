@@ -439,7 +439,7 @@ const addButtonStyle = css({
   background: 'none',
   border: 0,
   borderTop: `1px solid ${theme.colors.border.subtle}`,
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   cursor: 'pointer',
   font: 'inherit',
   fontSize: theme.fontSize.sm,

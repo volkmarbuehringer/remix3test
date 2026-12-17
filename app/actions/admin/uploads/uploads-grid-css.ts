@@ -30,7 +30,7 @@ export const submitCss = css({
   padding: '0.5rem 1.5rem',
   fontSize: theme.fontSize.sm,
   fontWeight: theme.fontWeight.semibold,
-  color: 'white',
+  color: theme.colors.action.primary.foreground,
   background: theme.colors.action.primary.background,
   border: 'none',
   borderRadius: theme.radius.md,
@@ -600,7 +600,7 @@ export const filenameLinkCss = css({
   textDecoration: 'none',
   '&:hover': { textDecoration: 'underline' },
   '&:focus-visible': {
-    outline: `2px solid ${theme.colors.action.primary.background}`,
+    outline: `2px solid ${theme.colors.focus.ring}`,
     outlineOffset: '2px',
     borderRadius: theme.radius.sm,
   },
@@ -730,7 +730,7 @@ export const dropzoneCss = css({
   // `:has()` keeps the ring on the visible box; `:focus-visible` keeps it off for
   // mouse clicks.
   '&:has(input:focus-visible)': {
-    outline: `2px solid ${theme.colors.action.primary.background}`,
+    outline: `2px solid ${theme.colors.focus.ring}`,
     outlineOffset: '2px',
   },
   '&[data-dragover="true"]': {
@@ -750,7 +750,7 @@ export const dropzoneLabelCss = css({
   padding: '0.35rem 0.8rem',
   fontSize: theme.fontSize.sm,
   fontWeight: theme.fontWeight.semibold,
-  color: 'white',
+  color: theme.colors.action.primary.foreground,
   background: theme.colors.action.primary.background,
   borderRadius: theme.radius.md,
   cursor: 'pointer',

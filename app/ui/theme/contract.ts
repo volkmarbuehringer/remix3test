@@ -8,6 +8,8 @@ type ThemeVariableGroup<key extends string> = Readonly<Record<key, string>>
 type ThemeActionVariableGroup = ThemeVariableGroup<
   'background' | 'backgroundHover' | 'backgroundActive' | 'foreground' | 'border'
 >
+type ThemeBrandVariableGroup = ThemeActionVariableGroup &
+  ThemeVariableGroup<'accent' | 'accentHover' | 'subtle'>
 
 type ThemeVariableNames = {
   readonly space: ThemeVariableGroup<'none' | 'px' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl'>
@@ -39,6 +41,7 @@ type ThemeVariableNames = {
     readonly border: ThemeVariableGroup<'subtle' | 'default' | 'strong'>
     readonly focus: ThemeVariableGroup<'ring'>
     readonly overlay: ThemeVariableGroup<'scrim'>
+    readonly brand: ThemeBrandVariableGroup
     readonly action: {
       readonly primary: ThemeActionVariableGroup
       readonly secondary: ThemeActionVariableGroup
@@ -146,6 +149,16 @@ const themeVariableNamesSource: ThemeVariableNames = {
     },
     overlay: {
       scrim: '--rmx-color-overlay-scrim',
+    },
+    brand: {
+      accent: '--rmx-color-brand-accent',
+      accentHover: '--rmx-color-brand-accent-hover',
+      background: '--rmx-color-brand-background',
+      backgroundHover: '--rmx-color-brand-background-hover',
+      backgroundActive: '--rmx-color-brand-background-active',
+      foreground: '--rmx-color-brand-foreground',
+      border: '--rmx-color-brand-border',
+      subtle: '--rmx-color-brand-subtle',
     },
     action: {
       primary: {

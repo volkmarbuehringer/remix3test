@@ -533,5 +533,5 @@ const hintCss = css({
 })
 
 const footerLinkCss = css({
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
 })

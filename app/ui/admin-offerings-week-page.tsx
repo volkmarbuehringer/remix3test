@@ -83,7 +83,7 @@ export function AdminOfferingsWeekPage(handle: Handle<AdminOfferingsWeekPageProp
                   href={routes.verwaltung.offeringConfigs.index.href()}
                   data-rmx-target={getSelfFrameTarget()}
                   mix={css({
-                    color: theme.colors.action.primary.background,
+                    color: theme.colors.brand.accent,
                     textDecoration: 'underline',
                     '&:hover': { color: theme.colors.text.primary },
                   })}

@@ -71,7 +71,7 @@ const activityTimeStyle = css({
 
 const detailBtnStyle = css({
   fontSize: theme.fontSize.xs,
-  color: theme.colors.action.primary.background,
+  color: theme.colors.brand.accent,
   cursor: 'pointer',
   display: 'inline-block',
   padding: '4px 0',

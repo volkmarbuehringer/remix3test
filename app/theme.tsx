@@ -1,11 +1,32 @@
 import { createTheme } from './ui/theme/theme.ts'
 
-// ── Brand palette (standalone so theme values can reference it) ──
+// ── Brand palette (single source for brand accents and primary actions) ──
+//
+// Indigo is the app's one brand accent. `accent`/`accentHover` are text-safe on
+// every neutral surface in their mode; the solid action values are paired with
+// `foreground` and asserted by `contrast.test.ts`.
 
-const BRAND_LIGHT_ACCENT = '#c73d2a'
-const BRAND_LIGHT_ACCENT_HOVER = '#a83222'
-const BRAND_DARK_ACCENT = '#d64d3a'
-const BRAND_DARK_ACCENT_HOVER = '#c73d2a'
+const lightBrand = {
+  accent: '#4f46e5',
+  accentHover: '#4338ca',
+  background: '#4f46e5',
+  backgroundHover: '#4338ca',
+  backgroundActive: '#3730a3',
+  foreground: '#ffffff',
+  border: '#4f46e5',
+  subtle: '#eef2ff',
+}
+
+const darkBrand = {
+  accent: '#a5b4fc',
+  accentHover: '#c7d2fe',
+  background: '#818cf8',
+  backgroundHover: '#a5b4fc',
+  backgroundActive: '#c7d2fe',
+  foreground: '#151515',
+  border: '#818cf8',
+  subtle: '#25294a',
+}
 
 // ── Light mode ──
 
@@ -37,17 +58,14 @@ const lightColors = {
   },
   focus: { ring: '#0369a1' },
   overlay: { scrim: 'rgba(0, 0, 0, 0.28)' },
-  brand: {
-    accent: BRAND_LIGHT_ACCENT,
-    accentHover: BRAND_LIGHT_ACCENT_HOVER,
-  },
+  brand: lightBrand,
   action: {
     primary: {
-      background: '#475569',
-      backgroundHover: '#334155',
-      backgroundActive: '#1e293b',
-      foreground: '#ffffff',
-      border: '#475569',
+      background: lightBrand.background,
+      backgroundHover: lightBrand.backgroundHover,
+      backgroundActive: lightBrand.backgroundActive,
+      foreground: lightBrand.foreground,
+      border: lightBrand.border,
     },
     secondary: {
       background: '#ffffff',
@@ -186,17 +204,14 @@ const darkColors = {
   },
   focus: { ring: '#5bc0ff' },
   overlay: { scrim: 'rgba(0, 0, 0, 0.7)' },
-  brand: {
-    accent: BRAND_DARK_ACCENT,
-    accentHover: BRAND_DARK_ACCENT_HOVER,
-  },
+  brand: darkBrand,
   action: {
     primary: {
-      background: '#64748b',
-      backgroundHover: '#475569',
-      backgroundActive: '#334155',
-      foreground: '#ffffff',
-      border: '#64748b',
+      background: darkBrand.background,
+      backgroundHover: darkBrand.backgroundHover,
+      backgroundActive: darkBrand.backgroundActive,
+      foreground: darkBrand.foreground,
+      border: darkBrand.border,
     },
     secondary: {
       background: '#2d3135',
