@@ -6,7 +6,7 @@
 **Revalidated:** 2026-12-16 against preview release `v0.0.20261216-main-55862949` / source `55862949` (#12543 adds fetch-mode browser HMR via `runner.fetch(request)` and `publicUrl`; the app serves `/__remix_hmr` same-origin from its proxy and `npm run hmr:bun` adopts `@remix-run/bun-hmr` with `remix/component-hmr/bun-hmr`; #12558 moves the proxy to `serve()` with async shutdown; #12559 makes the node-hmr child exit on graceful shutdown via `process.channel?.unref()` and the signal-listener check; #12472 moves the proxy `listen()` before the child spawn; #12471 adds the 30 s SSE heartbeat; the 2026-11-13 findings below were checked against `v0.20261113.33720-main-5af14d52` / source `5af14d52`: `@remix-run/node-hmr` 1.0.0, `@remix-run/assets` and `@remix-run/component-hmr` from that release; `hmr.ts` delegates to `createHmrReadyFetch()`; #12290 fixes nested-closure forward references).
 **Context:** This app adopted the opt-in HMR dev server from `@remix-run/node-hmr` + `@remix-run/component-hmr`, with a Bun twin from `@remix-run/bun-hmr` + `remix/component-hmr/bun-hmr`. `npm run hmr` runs `hmr.ts` (spawns `server.ts`) and `npm run hmr:bun` runs `hmr.bun.ts` (spawns `server.bun.ts`), each behind a readiness-gated loopback proxy on `:44100` with child on `:44101`. Browser HMR is fetch-mode on the proxy itself at `/__remix_hmr`, so there is no separate event port or CORS/CSP exception. These are the app-specific pitfalls hit while wiring and smoke-testing it; re-grep the installed `@remix-run/node-hmr` / `@remix-run/bun-hmr` / `@remix-run/assets` before trusting a line number after a bump.
 
-## Current API anchors (release `v0.0.20261216-main-971f531e`)
+## Current API anchors (release `v0.0.20261216-main-a088fee0`)
 
 - `run(entry, options)` overloads at `@remix-run/node-hmr/dist/index.d.ts:160-167`; `RunOptions` at `:4` with `browserHmrChannel` at `:11`, plus `cwd`/`entryArgs`/`env`/`nodeArgs`/`watch`; fetch mode narrows the result to include required `fetch(request)` (`:160-166`), and `NodeHmrRunner.fetch?` is present only when the runner owns HTTP endpoints.
 - `createHmrReadyFetch(runner, fetch, options)` at `dist/index.d.ts:148`; `dist/index.js:16-17` uses `shouldRetrySafeUnavailableRequest` (`:78`) for GET/HEAD on `502/503/504` **or** a thrown error.
@@ -85,7 +85,7 @@ hmrRunner = run('server.ts', {
 })
 ```
 
-`hmr.bun.ts` passes the same env to `run('server.bun.ts', { transforms: ['remix/component-hmr/bun-hmr'], browserHmrChannel: 'fetch' })`. The assignment runs after `await serve(...)` returns in §2a. `HMR_PROXY_PORT` uses `hmrProxyServer.port` so an ephemeral `PORT=0` reports the actual bound port to the child. The app uses `remix/component-hmr/node` directly on Node; the pre-`971f531e` local no-source-map hook is retired (§6).
+`hmr.bun.ts` passes the same env to `run('server.bun.ts', { transforms: ['remix/component-hmr/bun-hmr'], browserHmrChannel: 'fetch' })`. The assignment runs after `await serve(...)` returns in §2a. `HMR_PROXY_PORT` uses `hmrProxyServer.port` so an ephemeral `PORT=0` reports the actual bound port to the child. The app uses `remix/component-hmr/node` directly on Node; the pre-`a088fee0` local no-source-map hook is retired (§6).
 
 ### 2a. Listen before spawning the child; serve HMR same-origin (#12472, #12558, #12543)
 
@@ -247,7 +247,7 @@ Since #12471 (source `0bf53f10`) the parent's browser HMR EventSource writes an 
 
 ## `component-hmr/node` source maps — no local hook
 
-The pre-`971f531e` app-owned `component-hmr-server.ts` no-source-map hook is retired; `@remix-run/component-hmr` 1.0.3 at that pin precomputes source-map positions and costs ~0.3 s across all app modules, so `hmr.ts` uses `remix/component-hmr/node`. Do not reintroduce a local hook unless the vendor mapper regresses.
+The pre-`a088fee0` app-owned `component-hmr-server.ts` no-source-map hook is retired; `@remix-run/component-hmr` 1.0.3 at that pin precomputes source-map positions and costs ~0.3 s across all app modules, so `hmr.ts` uses `remix/component-hmr/node`. Do not reintroduce a local hook unless the vendor mapper regresses.
 
 ## Smoke-Testing the HMR Loop
 
