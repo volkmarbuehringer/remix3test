@@ -274,6 +274,7 @@ Rendering, `css()`/`@remix-run/ui`, theme tokens, motion, frames, and client ent
 | Understanding the six ways styling drifts, or the app's theme files | `references/remix3-theme-conformance/theme-conformance.md` |
 | Choosing/importing a token, or a token that does not exist yet | `references/remix3-theme-conformance/theme-conformance.md` |
 | A low-contrast or invisible label, badge, glyph, or destructive-outline button; vendor `light-dark(...)` palettes ignore the app `data-theme` toggle | `references/remix3-theme-conformance/theme-conformance.md` |
+| A gradient-clipped heading/text is visible in server HTML but disappears after hydration; a `background: linear-gradient(…, var(...))` rule loses its background in the adopted sheet | `references/remix3-theme-conformance/theme-conformance.md` |
 | Building style strings by hand in `clientEntry`/browser DOM code (incl. `var(${theme.…})` re-wrapping) | `references/remix3-theme-conformance/theme-conformance.md` |
 | What `npm run lint` enforces, a past light/dark incident, or the `theme.<group>.<key>` → `--rmx-*` mapping | `references/remix3-theme-conformance/theme-conformance.md` |
 | Adding an icon/glyph missing from the theme set, or a `GlyphValues` type error | `references/remix3-theme-conformance/theme-conformance.md` |

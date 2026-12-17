@@ -72,6 +72,17 @@ If the required semantic color has no token, **add it to the theme** — do not 
 2. Add matching values to both `Theme` and `DarkTheme` in `app/theme.tsx`.
 3. Then reference `theme.colors.<group>.<key>`.
 
+### A `var()` gradient in the `background` shorthand can disappear after hydration
+
+**Extracted:** 2026-12-17
+**Context:** A Remix 3 SSR class built with `css()` renders gradient-clipped text: `background: linear-gradient(…, var(…))`, `background-clip: text`, `-webkit-text-fill-color: transparent`.
+
+This is not one of the six token-drift cases: the declaration is valid and the variables resolve on the element. After client style adoption at pin `a088fee0` (`remix` 3.5.0, `@remix-run/component` 1.5.0), the constructed rule for the class is missing its `background` declaration while keeping `background-clip: text`, `-webkit-text-fill-color: transparent` and any animation. The element computes `background-image: none`; the transparent fill then makes the heading/label invisible while the rest of the page renders. The gradient works when applied as an inline style, and plain single-value `background: var(…)` / `background-color` rules survive; the observed trigger was the gradient-function value containing `var()` in the shorthand.
+
+Detect it by comparing the SSR `<style>` rule with the constructed rule in `document.adoptedStyleSheets` (one shared `@layer rmx` block; see `remix3-css-and-layout` → `references/remix3-css-and-layout/css-overrides-and-resets.md`), then reading `getComputedStyle(el).backgroundImage` (`none`) and `getPropertyValue('-webkit-text-fill-color')` (transparent). Source grep and the SSR HTML both look correct.
+
+The verified fix is a solid colour for the text (the landing hero uses `accentText.indigo` in `app/ui/scaffold-home-page.tsx`; the `gradientShift` keyframes were removed from `app/ui/home-styles.tsx`). If a gradient must remain, re-verify after hydration; do not trust a server-only render or a screenshot of the SSR HTML. Add a browser assertion after client boot. Re-test on each Remix preview bump; if the adopted rule retains the declaration, drop this delta and the solid-colour workaround. `app/ui/lazy-frame.demo.tsx` has the same theme-gradient pattern and is worth checking if it becomes critical.
+
 ## Enforcement and Key Tokens
 
 **Source:** `remix3-theme-object-conformance`, `remix3-theme-css-variable-prefix`
@@ -264,4 +275,5 @@ getComputedStyle(document.documentElement).colorScheme // 'dark'
 - A theme toggle sets `data-theme` but vendor or `light-dark()` colors stay on the OS scheme.
 - Adding an explicit light theme where the old code removed the attribute, or auditing a vendor component that hardcodes `light-dark(...)`.
 - A low-contrast/invisible label, badge, glyph, or destructive-outline button; verify by measurement with composited ink alpha and ancestor `opacity`, not by lint.
+- A gradient-clipped heading or label is visible in server HTML but disappears after hydration; computed `background-image` is `none` while the text fill is transparent.
 - Writing a browser test for inline head-script theme selection.
