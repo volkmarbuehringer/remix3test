@@ -73,7 +73,7 @@ export interface ListSummary {
 
 export type SidebarSort = 'recent' | 'name' | 'count'
 
-export interface ListSummaryResult extends ListResult<ListSummary[]> {
+interface ListSummaryResult extends ListResult<ListSummary[]> {
   total: number
 }
 

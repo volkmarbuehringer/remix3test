@@ -28,7 +28,7 @@ const ipLimiter = createRateLimiter({ windowMs: 60_000, perKey: true, maxAttempt
 
 export type LoginBlockReason = 'short' | 'medium' | 'long' | 'ip'
 
-export interface LoginRateLimitBlock {
+interface LoginRateLimitBlock {
   reason: LoginBlockReason
   retryAfterSeconds: number
 }

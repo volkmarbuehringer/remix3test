@@ -13,7 +13,7 @@ interface CspViolation {
   disposition: string
 }
 
-export interface CspViolationCollector {
+interface CspViolationCollector {
   /** Violations recorded in the current document since its load (or last `clear`). */
   collect(): Promise<CspViolation[]>
   /** Empties the buffer without navigating, for multi-step same-document flows. */

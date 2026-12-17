@@ -29,7 +29,7 @@ export const VIEWPORT_COOKIE = 'viewport'
  */
 export const VIEWPORT_SESSION_KEY = 'viewportClass'
 
-export type ViewportClass = 'mobile' | 'desktop'
+type ViewportClass = 'mobile' | 'desktop'
 
 /** True when `value` is the mobile viewport class. */
 export function isMobileViewport(value: unknown): boolean {

@@ -1,12 +1,12 @@
 /** Worker runner shape shared by `remix/node-hmr` and `remix/bun-hmr`. */
-export interface HmrRunner {
+interface HmrRunner {
   close(): Promise<void>
   readonly generation: number
   ready(): Promise<void>
 }
 
 /** Wraps a fetch handler so requests wait for the current HMR generation to be ready. */
-export type CreateReadyFetch = (
+type CreateReadyFetch = (
   runner: HmrRunner,
   fetch: (request: Request) => Response | Promise<Response>,
 ) => (request: Request) => Promise<Response>
@@ -25,7 +25,7 @@ export class HmrReadyTimeoutError extends Error {
   }
 }
 
-export interface HmrFetchOptions {
+interface HmrFetchOptions {
   readyTimeoutMs: number
 }
 
@@ -46,7 +46,7 @@ export function readyWithTimeout(runner: HmrRunner, timeoutMs: number): Promise<
 }
 
 /** Wraps a runner so `ready()` rejects after `timeoutMs` instead of waiting forever. */
-export function withReadyTimeout(runner: HmrRunner, timeoutMs: number): HmrRunner {
+function withReadyTimeout(runner: HmrRunner, timeoutMs: number): HmrRunner {
   return {
     get generation() {
       return runner.generation

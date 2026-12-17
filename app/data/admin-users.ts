@@ -34,7 +34,7 @@ export const USERS_SORTABLE_FIELDS = ['id', 'name', 'email', 'role', 'created_at
 export const USERS_EXPORT_LIMIT = 10_000
 
 /** The users grid's view state, parsed once for the page and its exports. */
-export interface UsersQuery {
+interface UsersQuery {
   filter: string | undefined
   status: UserStatus | undefined
   column: string
@@ -162,7 +162,7 @@ function buildUsersFilterPredicate(
   return filterPredicate ?? statusPredicate
 }
 
-export interface LoadUsersPageOptions {
+interface LoadUsersPageOptions {
   offset: number
   column: string
   direction: 'asc' | 'desc'
@@ -171,7 +171,7 @@ export interface LoadUsersPageOptions {
   pageSize: number
 }
 
-export interface UsersPageResult {
+interface UsersPageResult {
   rows: SafeUser[]
   hasMore: boolean
   total: number

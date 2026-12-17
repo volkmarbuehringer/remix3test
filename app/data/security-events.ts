@@ -3,7 +3,7 @@ import type { Database } from 'remix/data-table'
 import { isDevelopment, isTest } from '../config.ts'
 import { EMAIL_MAX_LENGTH } from '../utils/input-limits.ts'
 
-export interface SecurityEventEntry {
+interface SecurityEventEntry {
   /** e.g. login_success, login_failed, login_locked, api_token_issued, logout. */
   event_type: string
   /** Nullable: a failed login for an unknown email has no user row. */

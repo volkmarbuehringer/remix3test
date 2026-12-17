@@ -9,7 +9,7 @@
  * version. Kept separate from the CLI so the parser can be tested directly.
  */
 
-export type ChangelogSection = { version: string; body: string }
+type ChangelogSection = { version: string; body: string }
 
 /** Newest-first `## vX.Y.Z` sections; pre-heading prose is ignored. */
 export function parseChangelogSections(text: string): ChangelogSection[] {

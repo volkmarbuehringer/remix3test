@@ -33,7 +33,7 @@ export type ServiceClientSortField = (typeof SERVICE_CLIENT_SORT_FIELDS)[number]
 export type ServiceClientSortOrder = 'asc' | 'desc'
 export type ServiceClientStatusFilter = 'active' | 'inactive'
 
-export interface ServiceClientsPage {
+interface ServiceClientsPage {
   clients: ServiceClient[]
   pagination: {
     page: number
@@ -66,7 +66,7 @@ export class ClientsServiceError extends Error {
 }
 
 /** Per-call cancellation hook; combines with the service's own timeout. */
-export interface ClientsServiceRequestOptions {
+interface ClientsServiceRequestOptions {
   signal?: AbortSignal | undefined
 }
 

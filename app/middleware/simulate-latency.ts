@@ -17,7 +17,7 @@ const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const BYPASS_PATH_PREFIXES = ['/assets/', '/uploads/'] as const
 const FAILURE_RATE = 0.1
 
-export interface SimulateLatencyOptions {
+interface SimulateLatencyOptions {
   /** Defaults to development mode with `SIMULATE_LATENCY=1`. */
   enabled?: boolean | undefined
   /** Injectable randomness so tests can pin delays and failure decisions. */

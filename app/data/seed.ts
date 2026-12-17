@@ -5,7 +5,7 @@ import { appointofferings, clients, messages, offeringConfigs, resources, users 
 import { hashPassword } from '../utils/password-hash.ts'
 import { requireEnv } from '../config.ts'
 
-export interface SeedOptions {
+interface SeedOptions {
   /**
    * Seed the demo dataset (customer account, messages, clients, resources,
    * offerings). Defaults to {@link shouldSeedDemoData}.

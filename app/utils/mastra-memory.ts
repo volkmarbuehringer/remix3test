@@ -47,7 +47,7 @@ interface MemoryHandle {
 }
 
 // Accept any agent that has a getMemory() method returning something with the right shape
-export type AgentHandle = { getMemory: () => Promise<unknown> }
+type AgentHandle = { getMemory: () => Promise<unknown> }
 
 /**
  * Narrows an agent value to the structural {@link AgentHandle}, verifying the

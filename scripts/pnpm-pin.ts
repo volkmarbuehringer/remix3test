@@ -19,7 +19,7 @@ const ACTION_SETUP_RE = /pnpm\/action-setup@v\d+/
 const WORKFLOW_VERSION_RE = /(pnpm\/action-setup@v\d+[\s\S]*?\n\s+version:\s*)(\S+)/
 const DOCKERFILE_VERSION_RE = /(npm install -g pnpm@)(\S+)/
 
-export type PnpmPinMismatch = {
+type PnpmPinMismatch = {
   file: string
   expected: string
   actual: string | undefined

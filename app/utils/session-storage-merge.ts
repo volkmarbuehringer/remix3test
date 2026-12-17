@@ -3,7 +3,7 @@ import { createSession, type Session, type SessionStorage } from 'remix/session'
 
 type SessionData = Session['data']
 
-export type MergeSessionWritesOptions = {
+type MergeSessionWritesOptions = {
   /**
    * Keys written with `session.flash()`. The Session API exposes flash values by
    * key but does not enumerate them, so the merge has to be told which keys to

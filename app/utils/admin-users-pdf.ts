@@ -23,7 +23,7 @@ const SORT_LABELS: Record<string, string> = {
   created_at: 'Erstellt',
 }
 
-export interface BuildAdminUsersPdfOptions {
+interface BuildAdminUsersPdfOptions {
   rows: SafeUser[]
   /** Total rows matching the filter, before the export row cap. */
   total: number

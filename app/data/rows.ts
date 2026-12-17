@@ -61,7 +61,7 @@ function statementText(statement: string | SqlStatement): string {
   return typeof statement === 'string' ? statement : statement.text
 }
 
-export interface QueryOptions {
+interface QueryOptions {
   /** Explicit signal; defaults to the current request's signal, if any. */
   signal?: AbortSignal | undefined
 }

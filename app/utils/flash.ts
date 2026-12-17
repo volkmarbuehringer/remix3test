@@ -18,7 +18,7 @@ export type FlashWriter = {
 }
 
 /** The session surface the banner reads through. */
-export type FlashReader = {
+type FlashReader = {
   get(key: string): unknown
 }
 

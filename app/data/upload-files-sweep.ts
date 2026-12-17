@@ -25,7 +25,7 @@ const log = createLogger('[upload-files-sweep]')
  * paths, `temporaryFiles` counts abandoned `.upload` staging files, and `rows`
  * counts `upload_files` rows whose published files were missing.
  */
-export type UploadFileSweepResult = {
+type UploadFileSweepResult = {
   rows: number
   files: number
   temporaryFiles: number
@@ -45,7 +45,7 @@ type UploadFileSweepSkipReason =
   /** More rows look orphaned than the mass-delete guard allows. */
   | 'mass-delete-guard'
 
-export type UploadFileSweepOptions = {
+type UploadFileSweepOptions = {
   /** Clock override for tests; defaults to `Date.now()`. */
   now?: number
   /** Age below which rows/files are left alone; defaults to one hour. */

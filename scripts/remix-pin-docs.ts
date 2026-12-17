@@ -12,7 +12,7 @@ type PinChange = {
 }
 
 /** Installed guide chapters that differ between two installs. */
-export type GuideDelta = {
+type GuideDelta = {
   /** Chapter ids (`01`, `02`, …) whose bytes changed. */
   changed: string[]
   /** Chapter ids whose bytes are identical (or were absent on both sides). */

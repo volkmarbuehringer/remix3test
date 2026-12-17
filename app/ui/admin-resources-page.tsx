@@ -567,26 +567,15 @@ export function AdminResourcesPage(handle: Handle<AdminResourcesPageProps>) {
             <div mix={table.twoColumn}>
               {gridSection}
               <div mix={table.stickyPanel}>
-                {editRow ? (
-                  <AdminResourcesEditPanel
-                    row={editRow}
-                    offset={String(offset)}
-                    sort={sortColumn}
-                    order={sortDirection}
-                    filter={filter}
-                    formValues={formValues}
-                    fieldErrors={fieldErrors}
-                  />
-                ) : (
-                  <AdminResourcesCreatePanel
-                    offset={String(offset)}
-                    sort={sortColumn}
-                    order={sortDirection}
-                    filter={filter}
-                    formValues={formValues}
-                    fieldErrors={fieldErrors}
-                  />
-                )}
+                <AdminResourcesPanel
+                  row={editRow}
+                  offset={String(offset)}
+                  sort={sortColumn}
+                  order={sortDirection}
+                  filter={filter}
+                  formValues={formValues}
+                  fieldErrors={fieldErrors}
+                />
               </div>
             </div>
           </div>
@@ -602,10 +591,10 @@ export function AdminResourcesPage(handle: Handle<AdminResourcesPageProps>) {
   }
 }
 
-// ── Inline Edit Panel ──
+// ── Inline Edit/Create Panel ──
 
-interface EditPanelProps {
-  row: Resource
+interface ResourcePanelProps {
+  row?: Resource | null | undefined
   offset?: string | undefined
   sort?: string | undefined
   order?: string | undefined
@@ -614,7 +603,11 @@ interface EditPanelProps {
   fieldErrors?: Record<string, string> | undefined
 }
 
-function AdminResourcesEditPanel(handle: Handle<EditPanelProps>) {
+/**
+ * Shared edit/create panel shell. `row` selects the edit flow (PUT to the row's
+ * update route, row-seeded fields); without one the same shell posts a create.
+ */
+function AdminResourcesPanel(handle: Handle<ResourcePanelProps>) {
   return () => {
     let {
       row,
@@ -625,92 +618,36 @@ function AdminResourcesEditPanel(handle: Handle<EditPanelProps>) {
       formValues,
       fieldErrors,
     } = handle.props
+    let editing = row != null
     return (
       <AdminFormPanel
-        method="PUT"
-        action={routes.verwaltung.resources.update.href({ id: row.id })}
+        method={editing ? 'PUT' : 'POST'}
+        action={
+          row
+            ? routes.verwaltung.resources.update.href({ id: row.id })
+            : routes.verwaltung.resources.create.href()
+        }
         frameTarget={getSelfFrameTarget()}
+        {...(editing ? {} : { agentForm: true })}
         novalidate
         state={{ offset, sort, order, filter }}
-        title="Ressource bearbeiten"
-        headerId={<span mix={panelIdStyle}>#{row.id}</span>}
+        title={editing ? 'Ressource bearbeiten' : 'Neue Ressource'}
+        headerId={row ? <span mix={panelIdStyle}>#{row.id}</span> : undefined}
       >
         <div mix={table.panelBody}>
           <ResourceFields
-            idPrefix="ar"
-            mode="edit"
+            idPrefix={editing ? 'ar' : 'ar-c'}
+            mode={editing ? 'edit' : 'create'}
             values={{
-              name: formValues?.name ?? row.name ?? '',
-              description: formValues?.description ?? row.description ?? '',
-              capabilities: formValues?.capabilities ?? row.capabilities ?? '',
+              name: formValues?.name ?? row?.name ?? '',
+              description: formValues?.description ?? row?.description ?? '',
+              capabilities: formValues?.capabilities ?? row?.capabilities ?? '',
             }}
             fieldErrors={fieldErrors}
           />
 
           <div mix={table.actions}>
-            <PendingSubmitButton>Speichern</PendingSubmitButton>
-            <a
-              href={buildCancelUrl(
-                routes.verwaltung.resources.index.href(),
-                offset,
-                sort,
-                order,
-                filter,
-              )}
-              mix={[
-                table.spacer,
-                table.linkPlain,
-                buttonLink({ tone: 'secondary' }),
-                css({ width: '100%' }),
-              ]}
-            >
-              Abbrechen
-            </a>
-          </div>
-        </div>
-      </AdminFormPanel>
-    )
-  }
-}
-
-// ── Inline Create Panel ──
-
-interface CreatePanelProps {
-  offset?: string | undefined
-  sort?: string | undefined
-  order?: string | undefined
-  filter?: string | undefined
-  formValues?: Record<string, string> | undefined
-  fieldErrors?: Record<string, string> | undefined
-}
-
-function AdminResourcesCreatePanel(handle: Handle<CreatePanelProps>) {
-  return () => {
-    let { offset = '', sort = '', order = '', filter = '', formValues, fieldErrors } = handle.props
-    return (
-      <AdminFormPanel
-        method="POST"
-        action={routes.verwaltung.resources.create.href()}
-        frameTarget={getSelfFrameTarget()}
-        agentForm
-        novalidate
-        state={{ offset, sort, order, filter }}
-        title="Neue Ressource"
-      >
-        <div mix={table.panelBody}>
-          <ResourceFields
-            idPrefix="ar-c"
-            mode="create"
-            values={{
-              name: formValues?.name ?? '',
-              description: formValues?.description ?? '',
-              capabilities: formValues?.capabilities ?? '',
-            }}
-            fieldErrors={fieldErrors}
-          />
-
-          <div mix={table.actions}>
-            <PendingSubmitButton>Anlegen</PendingSubmitButton>
+            <PendingSubmitButton>{editing ? 'Speichern' : 'Anlegen'}</PendingSubmitButton>
             <a
               href={buildCancelUrl(
                 routes.verwaltung.resources.index.href(),

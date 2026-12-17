@@ -12,14 +12,14 @@ import { apiTokens } from './schema.ts'
  * combined password + disabled edit). Every standalone password change must
  * leave the default on so old sessions and bearer tokens die with the password.
  */
-export interface SetUserPasswordOptions {
+interface SetUserPasswordOptions {
   id: number
   passwordHash: string
   now?: number
   bumpTokenVersion?: boolean
 }
 
-export type SetUserPasswordResult = { updated: true; tokenVersion: number } | { updated: false }
+type SetUserPasswordResult = { updated: true; tokenVersion: number } | { updated: false }
 
 /**
  * Replace a user's password and invalidate every other credential derived from

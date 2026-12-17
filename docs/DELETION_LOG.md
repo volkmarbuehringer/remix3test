@@ -1,5 +1,129 @@
 # Code Deletion Log
 
+## [2026-12-17] Mixable-controller export hygiene & resource panel consolidation
+
+Post-drift audit since the 2026-12-12 pass (`5747957`), starting from a clean
+working tree at `da84014` (the window adds the Mixable controller conversions,
+security remediation, and the lists clear-all fix). Detection: `knip` 6.56.0
+(normal graph plus `--include-entry-exports`), `depcheck` 1.4.7,
+`npm run typecheck:unused`, `oxlint -D no-unused-vars`, a whole-repo
+self-only-export scan, and `jscpd` 4.3.0 (`--min-tokens 70`: 156 exact clones /
+3,035 duplicated lines / 2.98% across 690 files before the pass). The normal
+knip scan, both unused-locals TypeScript targets, and oxlint are clean; the
+drift is 45 module-internal `export` keywords that knip's entry graph cannot
+see (public/browser entries and exported signatures) plus one repeated panel
+shell.
+
+### Unused Exports Privatized (45 symbols; export keyword only, symbol stays live)
+
+41 types/interfaces:
+
+- `app/actions/client/service-grid-state.ts` — `ServiceClientHrefOverrides`
+- `app/data/admin-users.ts` — `UsersQuery`, `LoadUsersPageOptions`, `UsersPageResult`
+- `app/data/clients-service.ts` — `ServiceClientsPage`, `ClientsServiceRequestOptions`
+- `app/data/lists.ts` — `ListSummaryResult`
+- `app/data/rows.ts` — `QueryOptions`
+- `app/data/security-events.ts` — `SecurityEventEntry`
+- `app/data/seed.ts` — `SeedOptions`
+- `app/data/upload-files-sweep.ts` — `UploadFileSweepResult`, `UploadFileSweepOptions`
+- `app/data/user-credentials.ts` — `SetUserPasswordOptions`, `SetUserPasswordResult`
+- `app/middleware/simulate-latency.ts` — `SimulateLatencyOptions`
+- `app/utils/admin-users-pdf.ts` — `BuildAdminUsersPdfOptions`
+- `app/utils/agent-sse.ts` — `AbortScope`
+- `app/utils/flash.ts` — `FlashReader`
+- `app/utils/list-pdf.ts` — `ListPdfOptions`
+- `app/utils/log-event.ts` — `LogLevel`, `LogSink`
+- `app/utils/login-rate-limit.ts` — `LoginRateLimitBlock`
+- `app/utils/mastra-memory.ts` — `AgentHandle`
+- `app/utils/session-files.ts` — `SessionPruneResult`, `SessionPruneOptions`
+- `app/utils/session-storage-merge.ts` — `MergeSessionWritesOptions`
+- `app/utils/uploads-pdf.ts` — `BuildUploadsPdfOptions`
+- `app/utils/viewport-class.ts` — `ViewportClass`
+- `app/utils/webhook-signature.ts` — `WebhookSignatureResult`
+- `hmr-ready.ts` — `HmrRunner`, `CreateReadyFetch`, `HmrFetchOptions`
+- `scripts/changelog-sections.ts` — `ChangelogSection`
+- `scripts/pnpm-pin.ts` — `PnpmPinMismatch`
+- `scripts/preview-release-order.ts` — `PreviewReleaseTimestamps`
+- `scripts/remix-pin-docs.ts` — `GuideDelta`
+- `scripts/update-remix-failure.ts` — `TailBuffer`
+- `test/csp.ts` — `CspViolationCollector`
+- `test/frame-probe.ts` — `FrameProbeOptions`
+- `test/responsive.ts` — `MobilePageOptions`, `MobileLayoutMetrics`
+
+3 classes (only instantiated in their own module; still named in the learned
+`interactivity-runtime` reference):
+
+- `app/ui/appointment-grid.browser.tsx` — `AppointmentGridGestureController`,
+  `AppointmentTypeDragController`, `AppointmentDraftEditController`
+
+1 function:
+
+- `hmr-ready.ts` — `withReadyTimeout` (called only by `createHmrFetch` in the
+  same module; its tests exercise `createHmrFetch`/`readyWithTimeout`).
+
+### Duplicate Code Consolidated
+
+- `app/ui/admin-resources-page.tsx` — `AdminResourcesEditPanel` and
+  `AdminResourcesCreatePanel` merged into one `AdminResourcesPanel` selected by
+  `row`: same `AdminFormPanel` method/action/title/headerId, same conditional
+  `agentForm` create marker, same `ResourceFields` ids/modes/values, and the
+  same cancel link. Removes the 66-line / 420-token exact clone; jscpd drops
+  from 156 clones / 3,035 lines to 155 / 2,970 (2.92%).
+
+### Kept Deliberately (verified, not removed)
+
+- The remaining 19 `knip --include-entry-exports` hits are the documented
+  dynamic/runner entries: six demo exports (five defaults, `counter.demo.tsx`
+  `Counter`), the Playwright config default, four `scripts/bun-hmr-jsx/jsx-runtime.ts`
+  exports (`Fragment`, `jsx`, `jsxs`, `jsxDEV`; consumed by Bun's JSX transform),
+  five oxlint-plugin defaults (`.oxlintrc.json` `jsPlugins`),
+  `test/dom.ts#nextDomMutation` (retained per the `remix3-testing` reference and
+  pin history), and `test/setup.ts` `globalSetup`/`globalTeardown` (`remix.json`
+  `test.setup`).
+- `app/config.ts` `NodeEnv` — remains the exported type of `nodeEnv` and the
+  documented env vocabulary referenced by the `typescript-gotchas` learned delta.
+- `@fission-ai/openspec` — only `depcheck` hit; CLI binary invoked by the
+  `.opencode/commands/opsx-*` runbooks and already ignored in `knip.json`.
+- `app/data/rows.ts` `int8|int8Aggregate` — intentional semantic alias, kept
+  via `knip.json` `ignoreIssues`.
+
+### Remaining (manual review — measured, deferred)
+
+- `app/ui/admin-appointments-page.tsx` ↔ `admin-offerings-page.tsx` (351 clone
+  lines / 8 blocks) and `app/actions/client/grid-page.tsx` ↔
+  `client/service-page.tsx` (284 / 7). The two client pages back separate live
+  routes (`admin.clients` direct-DB vs `admin.clientsService` Go webservice) with
+  different state/link contracts.
+- `app/actions/auth/pages.tsx` self-clone (249 / 5; repeated password fields),
+  `app/actions/lists/controller.tsx` self-clone (207 / 11), and
+  `app/data/lists.ts` merge/copy/move transaction scaffolding (150 / 8).
+- The previously logged families — `admin-offerings-create` ↔ `-edit`,
+  `lock-user-workflow` ↔ `unlock-user-workflow`, `question-form` ↔
+  `support-question-form`, `agent-chat-durable` ↔ `agent-chat`, the PDF skeleton,
+  and admin grid headers — are unchanged and remain below the repo's
+  behavior-safe merge bar.
+
+### Impact
+
+- Files deleted: 0; dependencies removed: 0
+- Exported symbols privatized: 45 across 32 files (export keyword only)
+- Duplicate panel components consolidated: 2 → 1
+- Code diff: +78 / −143 across 33 code files, excluding this log
+- Runtime behavior changed: none
+
+### Verification
+
+- `npm run typecheck` — clean (both `tsconfig.json` and `tsconfig.bun.json`)
+- `npm run typecheck:unused` — clean
+- `npm run lint` — clean (oxlint `--max-warnings=0` + theme conformance OK)
+- `npm run format` — clean on all 1,011 files
+- `npm run knip` — clean; `knip --include-entry-exports` reports only the 19
+  documented dynamic/runner entries above (expected exit 1 for that audit mode)
+- `depcheck` — only the known `@fission-ai/openspec` false positive
+- `oxlint -D no-unused-vars --max-warnings=0` — clean
+- Targeted: `app/actions/verwaltung/resources.test.ts` 35 pass; `app/ui/verwaltung-page.test.browser.tsx` 10 pass (chromium + firefox); `app/actions/verwaltung/resources-ux.test.e2e.ts` 4 pass (chromium)
+- Full `npm test` — exit 0: server 240 files / 2,644 tests (2,642 pass / 0 fail / 1 skip / 1 todo); browser 92 files / 1,412 tests (all pass); e2e 69 files / 364 tests (all pass, Chromium + Firefox)
+
 ## [2026-12-12] Post-drift export hygiene & schema timestamp consolidation
 
 Post-drift audit since the 2026-11-07 pass (`01f3f62`), starting from a clean

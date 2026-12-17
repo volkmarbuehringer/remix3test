@@ -16,7 +16,7 @@ export interface ServiceClientListState {
   status?: ServiceClientStatusFilter | undefined
 }
 
-export interface ServiceClientHrefOverrides {
+interface ServiceClientHrefOverrides {
   page?: number | undefined
   sort?: ServiceClientSortField | undefined
   order?: ServiceClientSortOrder | undefined

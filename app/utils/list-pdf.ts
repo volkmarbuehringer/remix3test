@@ -95,7 +95,7 @@ function truncationNote(listCount: number, exported: number, shortened: boolean)
   return notes.join('')
 }
 
-export interface ListPdfOptions {
+interface ListPdfOptions {
   /** Describes the exported view (filter/sort) under the document header. */
   viewLabel?: string | undefined
   /** Items before the view filter, so a filtered export can state "X von Y". */

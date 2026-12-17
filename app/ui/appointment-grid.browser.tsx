@@ -168,7 +168,7 @@ type DraftState = {
  * browser-only `ref` descriptor captures the live grid body; all other
  * browser work happens from pointer/event callbacks after a gesture starts.
  */
-export class AppointmentGridGestureController implements Mixable<HTMLElement> {
+class AppointmentGridGestureController implements Mixable<HTMLElement> {
   readonly #ctx: AppointmentGridGestureContext
   #preview: LayoutResult | null = null
   #dragState: DragState | null = null
@@ -895,7 +895,7 @@ export class AppointmentGridGestureController implements Mixable<HTMLElement> {
  * `handle.signal`, so disposal/cancellation removes them without ever touching
  * `document` during setup or `[toMixin]()`.
  */
-export class AppointmentTypeDragController implements Mixable<HTMLElement> {
+class AppointmentTypeDragController implements Mixable<HTMLElement> {
   readonly #ctx: AppointmentTypeDragContext
   #typeDragPreview: TypeDragPreview | null = null
   #documentEvents: AbortController | null = null
@@ -1055,7 +1055,7 @@ export class AppointmentTypeDragController implements Mixable<HTMLElement> {
  * keep their identity across renders; no custom mixin factory is created while
  * rendering.
  */
-export class AppointmentDraftEditController implements Mixable<HTMLElement> {
+class AppointmentDraftEditController implements Mixable<HTMLElement> {
   readonly #ctx: AppointmentDraftEditContext
   #draftInput: HTMLTextAreaElement | null = null
   #renameInputs = new Map<number, HTMLTextAreaElement>()

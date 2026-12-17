@@ -32,7 +32,7 @@ const KIND_LABELS: Record<UploadKind, string> = {
   text: 'Text',
 }
 
-export interface BuildUploadsPdfOptions {
+interface BuildUploadsPdfOptions {
   rows: UploadRow[]
   /** Total rows matching the filter, before the export row cap. */
   total: number

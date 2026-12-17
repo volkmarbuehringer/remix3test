@@ -5,7 +5,7 @@
  * recovery behavior. Wrap `router.fetch` with this helper to add abortable
  * latency and deterministic failure responses to frame requests only.
  */
-export interface FrameProbeOptions {
+interface FrameProbeOptions {
   /** Delay frame requests by this many milliseconds, or derive it per request. */
   delayMs?: number | ((request: Request) => number)
   /** Return true to answer with the simulated failure response instead of routing. */

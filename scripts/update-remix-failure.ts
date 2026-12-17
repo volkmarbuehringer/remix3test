@@ -9,7 +9,7 @@
 
 const TAIL_LINES = 20
 
-export type TailBuffer = {
+type TailBuffer = {
   push(chunk: string): void
   text(): string
 }

@@ -20,12 +20,12 @@ const DEFAULT_TEMP_RETENTION_MS = HOUR_MS
 const SESSION_FILE_NAME = /^[0-9a-f]{8,}$/
 const TEMP_FILE_SUFFIX = '.tmp'
 
-export type SessionPruneResult = {
+type SessionPruneResult = {
   sessions: number
   temporary: number
 }
 
-export type SessionPruneOptions = {
+type SessionPruneOptions = {
   now?: number
   retentionMs?: number
   tempRetentionMs?: number

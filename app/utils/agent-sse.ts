@@ -71,7 +71,7 @@ export function errorToText(error: unknown): string {
  * `abort()` and `cleanup()` are idempotent and both drop the request listener,
  * so a disconnect and a body cancel can race without leaking either.
  */
-export interface AbortScope {
+interface AbortScope {
   signal: AbortSignal
   abort(reason?: unknown): void
   cleanup(): void

@@ -3,7 +3,7 @@ import * as assert from 'remix/assert'
 
 export const MOBILE_VIEWPORT = { width: 390, height: 844 } as const
 
-export interface MobilePageOptions {
+interface MobilePageOptions {
   /** Path to load at the mobile viewport. */
   path: string
   /** Selector that proves the page's main content has rendered. */
@@ -16,7 +16,7 @@ export interface MobilePageOptions {
   minTargetSize?: number
 }
 
-export interface MobileLayoutMetrics {
+interface MobileLayoutMetrics {
   viewportWidth: number
   documentWidth: number
   scrollerWidth: number

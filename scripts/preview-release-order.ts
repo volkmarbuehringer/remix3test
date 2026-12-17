@@ -6,7 +6,7 @@
 // Order releases by their publish timestamp instead; the tag counter is not a
 // clock.
 
-export type PreviewReleaseTimestamps = {
+type PreviewReleaseTimestamps = {
   published_at?: string | null
   created_at?: string
 }

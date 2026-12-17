@@ -21,9 +21,7 @@ export const WEBHOOK_SIGNATURE_TOLERANCE_MS = 5 * 60 * 1000
 /** Delivery ids longer than this are rejected (they are indexed, not free text). */
 const MAX_DELIVERY_ID_LENGTH = 200
 
-export type WebhookSignatureResult =
-  | { ok: true; deliveryId: string }
-  | { ok: false; reason: string }
+type WebhookSignatureResult = { ok: true; deliveryId: string } | { ok: false; reason: string }
 
 /** Compute the `sha256=<hex>` header value for a timestamp + raw body. */
 export function webhookSignatureHeader(

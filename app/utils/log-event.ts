@@ -1,7 +1,7 @@
-export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
+type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
 /** The message-only sink `context.logger` exposes. */
-export type LogSink = ((message: string) => void) | undefined
+type LogSink = ((message: string) => void) | undefined
 
 /**
  * Emit one structured log line through the request logger.
