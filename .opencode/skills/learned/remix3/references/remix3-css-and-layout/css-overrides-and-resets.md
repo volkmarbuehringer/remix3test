@@ -95,6 +95,47 @@ Then confirm with `getComputedStyle` — a declaration that lost the cascade con
 
 ---
 
+## CSS Serialization Gotcha: shorthand + longhand in one `css()` descriptor
+
+**Extracted:** 2026-12-18
+**Context:** `/lists` item rows in `app/actions/lists/public/lists-view.tsx` combined `padding` with `paddingRight` in one `css()` descriptor. The adopted rule kept only `padding-right`; top/bottom/left computed `0`, rows collapsed to 29px, and the 36px row-menu box overlapped the rows above and below.
+
+### Problem
+
+When one `css()` descriptor sets both a shorthand and a longhand from the same property family, the shorthand can disappear from the emitted rule. Observed:
+
+```ts
+css({
+  padding: `${theme.space.sm} ${theme.space.md}`,
+  paddingRight: '12.5rem',
+})
+```
+
+produced only `padding-right: 12.5rem` in the `@layer rmx` class rule; `getComputedStyle(row).padding` was `0px 200px 0px 0px`. TypeScript and `css()` accept the descriptor, so only the adopted stylesheet / computed style reveals the loss.
+
+### Solution
+
+Write each side as an explicit longhand in the descriptor:
+
+```ts
+css({
+  paddingTop: theme.space.sm,
+  paddingBottom: theme.space.sm,
+  paddingLeft: theme.space.md,
+  paddingRight: '12.5rem',
+})
+```
+
+Add a geometry regression assertion (for `/lists`, `app/actions/lists/lists-compact-layout.test.e2e.ts` checks the kebab rect stays inside its row at 390 / 820 / 1440px). Verify the emitted class rule in `document.adoptedStyleSheets` and the computed value with `getComputedStyle()`; `document.styleSheets` does not show the generated rules (see § Verifying).
+
+### When to Use
+
+- A `css()` descriptor mixes a shorthand and a longhand of the same property (observed with `padding` + `paddingRight`; treat other combinations such as `margin` + `marginTop`, `border` + `borderColor` or `background` + `backgroundColor` as suspect and verify the adopted rule).
+- A computed side is unexpectedly `0`/missing even though the source sets the shorthand, or the shorthand side of a rule renders as if unpadded.
+- A row/control box is taller than its row and overlaps adjacent rows, or spacing applies only on the longhand side.
+
+---
+
 ## Element Resets (`hidden`, SVG, native select)
 
 Consolidated from: `hidden-attribute-display-override.md`, `svg-reset-inline-wrap.md`, `native-select-flex-contain.md`. Each section keeps the original app seams and traps; vendor API detail stays in the installed guides and package READMEs.
