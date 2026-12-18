@@ -163,28 +163,140 @@ export const metaFieldStyle = css({
   },
 })
 
+// Priority badges repeat on every list row, so keep the three flat descriptors
+// module-scoped instead of minting a fresh css() descriptor per item.
+const priorityBadgeHigh = css({
+  color: theme.surface.dangerText,
+  borderColor: theme.colors.action.danger.border,
+  backgroundColor: theme.colors.action.danger.background + '0f',
+})
+
+const priorityBadgeMedium = css({
+  color: theme.colors.warning.foreground,
+  borderColor: theme.colors.warning.border,
+  backgroundColor: theme.colors.warning.background,
+})
+
+const priorityBadgeDefault = css({
+  color: theme.colors.text.secondary,
+  borderColor: theme.colors.border.strong,
+  backgroundColor: theme.surface.lvl0,
+})
+
 export const priorityBadge = (p: ItemPriority) => {
-  switch (p) {
-    case 'high':
-      return css({
-        color: theme.surface.dangerText,
-        borderColor: theme.colors.action.danger.border,
-        backgroundColor: theme.colors.action.danger.background + '0f',
-      })
-    case 'medium':
-      return css({
-        color: theme.colors.warning.foreground,
-        borderColor: theme.colors.warning.border,
-        backgroundColor: theme.colors.warning.background,
-      })
-    default:
-      return css({
-        color: theme.colors.text.secondary,
-        borderColor: theme.colors.border.strong,
-        backgroundColor: theme.surface.lvl0,
-      })
-  }
+  if (p === 'high') return priorityBadgeHigh
+  if (p === 'medium') return priorityBadgeMedium
+  return priorityBadgeDefault
 }
+
+// Item rows render in a loop. Keep the large nested selector/media tree in one
+// module-scoped descriptor and separate the per-row parity/divider tone into
+// flat two-property descriptors below: #12595's css() fast path only handles
+// flat plain objects, while nested rules fall back to JSON.stringify + caching.
+export const listItemRowStyle = css({
+  position: 'relative',
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: theme.space.md,
+  alignItems: 'center',
+  // Dense rows: the comfortable `md` padding cost 49px per row, so more of the
+  // card's height goes to rows instead of whitespace. Keep padding as
+  // longhands: a `padding` shorthand alongside `paddingRight` in the same
+  // descriptor loses its top/bottom sides.
+  paddingTop: theme.space.sm,
+  paddingBottom: theme.space.sm,
+  paddingLeft: theme.space.md,
+  // Keep a right gutter for the overlay action cluster (edit, move, delete, up,
+  // down); the cluster itself is absolute and takes no layout space.
+  paddingRight: '12.5rem',
+  // Pointer reveal is gated on the row kebab (or the action cluster itself),
+  // not on the whole row. As soon as the cluster appears under a moving pointer
+  // it would otherwise steal clicks from the row content.
+  //
+  // Keyboard focus must still reveal the cluster, but `:focus-within` also
+  // matches a button a *mouse* click just focused. Moving a row down leaves the
+  // clicked row's DOM node in place, so its cluster stayed pinned open while
+  // the row that slid under the stationary cursor revealed its own — two
+  // toolbars visible at once. `:focus-visible` keeps pointer focus from pinning
+  // a cluster; it still matches the row and any descendant focused by keyboard.
+  '&:has([data-item-menu-button]:hover, [data-item-actions]:hover) [data-item-actions]': {
+    opacity: '1',
+    pointerEvents: 'auto',
+  },
+  '&:focus-visible [data-item-actions]': {
+    opacity: '1',
+    pointerEvents: 'auto',
+  },
+  '&:has(:focus-visible) [data-item-actions]': {
+    opacity: '1',
+    pointerEvents: 'auto',
+  },
+  '&[data-item-actions-open] [data-item-actions]': {
+    opacity: '1',
+    pointerEvents: 'auto',
+  },
+  '&[data-tooltip-open] [data-item-actions]': {
+    opacity: '1',
+    pointerEvents: 'auto',
+  },
+  '&:focus-visible': {
+    outline: `2px solid ${theme.colors.focus.ring}`,
+    outlineOffset: '-2px',
+  },
+  // On touch the hover cluster is replaced by the kebab + inline menu, so the
+  // right gutter is no longer needed and the menu can wrap below the row.
+  //
+  // The same release applies below 900px: a mouse user on a narrow window now
+  // gets the kebab too (see itemActionsStyle), and keeping the 12.5rem gutter
+  // would leave the label with 2px at 390px (measured).
+  [media.hoverNoneOrLower.lg]: {
+    paddingRight: theme.space.md,
+    rowGap: theme.space.xs,
+  },
+  '&[data-grabbed]': {
+    boxShadow: `inset 0 0 0 2px ${theme.colors.focus.ring}`,
+  },
+})
+
+// Flat per-row tones keep the dynamic half of the row style on the #12595
+// flat-object fast path.
+const listItemRowEven = css({
+  borderBottom: `1px solid ${theme.colors.border.subtle}`,
+  backgroundColor: theme.surface.lvl0,
+})
+
+const listItemRowOdd = css({
+  borderBottom: `1px solid ${theme.colors.border.subtle}`,
+  backgroundColor: theme.surface.lvl1,
+})
+
+const listItemRowEvenLast = css({
+  borderBottom: 'none',
+  backgroundColor: theme.surface.lvl0,
+})
+
+const listItemRowOddLast = css({
+  borderBottom: 'none',
+  backgroundColor: theme.surface.lvl1,
+})
+
+export const listItemRowToneStyle = (index: number, total: number) => {
+  let last = index >= total - 1
+  if (index % 2 === 0) return last ? listItemRowEvenLast : listItemRowEven
+  return last ? listItemRowOddLast : listItemRowOdd
+}
+
+// Completed labels and the forced-open edit actions are also per-row; reuse
+// one flat descriptor for each instead of allocating per item.
+export const listItemDoneStyle = css({
+  textDecoration: 'line-through',
+  color: theme.colors.text.muted,
+})
+
+export const rowActionsForcedStyle = css({
+  opacity: 1,
+  pointerEvents: 'auto',
+})
 
 // ── Editor surface: a single centered card with a header + body ──────────
 export const cardStyle = css({

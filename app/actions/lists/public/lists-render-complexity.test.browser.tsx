@@ -4,6 +4,7 @@ import * as assert from 'remix/assert'
 import { toMixin, type Mixable } from 'remix/component'
 
 import { renderListsEditor, type ListsEditorView } from './lists-view.tsx'
+import { listItemRowToneStyle } from './lists-styles.ts'
 import type { ListItem } from './lists-state.ts'
 
 // ---------------------------------------------------------------------------
@@ -226,5 +227,34 @@ describe('lists editor render complexity', () => {
       small.visibleItems,
       'visibleItems call count is independent of item count',
     )
+  })
+
+  it('keeps per-row tone descriptors flat and module-scoped', () => {
+    let even = listItemRowToneStyle(0, 4)
+    let evenAgain = listItemRowToneStyle(2, 4)
+    let odd = listItemRowToneStyle(1, 4)
+    let evenLast = listItemRowToneStyle(2, 3)
+    let oddLast = listItemRowToneStyle(3, 4)
+
+    assert.equal(even, evenAgain, 'same parity/last state reuses the same descriptor')
+    assert.notEqual(even, odd, 'alternating rows use distinct tone descriptors')
+    assert.notEqual(even, evenLast, 'the last row uses a no-divider descriptor')
+    assert.notEqual(odd, oddLast, 'the last odd row uses a no-divider descriptor')
+
+    // #12595's fast key path only handles flat plain objects. Each per-row
+    // tone descriptor must stay a two-property primitive object so a row never
+    // JSON.stringify's the nested selector/media tree.
+    for (let descriptor of [even, odd, evenLast, oddLast]) {
+      let styles = descriptor.args[0]
+      assert.deepEqual(
+        Object.keys(styles).toSorted(),
+        ['backgroundColor', 'borderBottom'],
+        'per-row tone descriptor is flat',
+      )
+      assert.ok(
+        Object.values(styles).every((value) => typeof value === 'string'),
+        'per-row tone values are primitives',
+      )
+    }
   })
 })

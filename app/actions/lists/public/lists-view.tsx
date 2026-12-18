@@ -52,6 +52,10 @@ import {
   metaEditorStyle,
   metaFieldStyle,
   priorityBadge,
+  listItemRowStyle,
+  listItemRowToneStyle,
+  listItemDoneStyle,
+  rowActionsForcedStyle,
   cardStyle,
   cardHeaderStyle,
   cardTitleWrapStyle,
@@ -1745,84 +1749,8 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                     data-grabbed={item.id === grabbedId ? '' : undefined}
                     data-item-actions-open={menuOpen ? '' : undefined}
                     mix={[
-                      css({
-                        position: 'relative',
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: theme.space.md,
-                        alignItems: 'center',
-                        // Dense rows: the comfortable `md` padding cost 49px
-                        // per row, so more of the card's height goes to rows
-                        // instead of whitespace. Keep padding as longhands:
-                        // a `padding` shorthand alongside `paddingRight` in
-                        // the same descriptor loses its top/bottom sides.
-                        paddingTop: theme.space.sm,
-                        paddingBottom: theme.space.sm,
-                        paddingLeft: theme.space.md,
-                        // Keep a right gutter for the overlay action cluster
-                        // (edit, move, delete, up, down); the cluster itself is
-                        // absolute and takes no layout space.
-                        paddingRight: '12.5rem',
-                        borderBottom:
-                          index < vis.length - 1
-                            ? `1px solid ${theme.colors.border.subtle}`
-                            : 'none',
-                        backgroundColor: index % 2 === 0 ? theme.surface.lvl0 : theme.surface.lvl1,
-                        // Pointer reveal is gated on the row kebab (or the
-                        // action cluster itself), not on the whole row. As soon
-                        // as the cluster appears under a moving pointer it
-                        // would otherwise steal clicks from the row content.
-                        //
-                        // Keyboard focus must still reveal the cluster, but
-                        // `:focus-within` also matches a button a *mouse*
-                        // click just focused. Moving a row down leaves the
-                        // clicked row's DOM node in place, so its cluster
-                        // stayed pinned open while the row that slid under the
-                        // stationary cursor revealed its own — two toolbars
-                        // visible at once. `:focus-visible` keeps pointer focus
-                        // from pinning a cluster; it still matches the row and
-                        // any descendant focused by keyboard.
-                        '&:has([data-item-menu-button]:hover, [data-item-actions]:hover) [data-item-actions]':
-                          {
-                            opacity: '1',
-                            pointerEvents: 'auto',
-                          },
-                        '&:focus-visible [data-item-actions]': {
-                          opacity: '1',
-                          pointerEvents: 'auto',
-                        },
-                        '&:has(:focus-visible) [data-item-actions]': {
-                          opacity: '1',
-                          pointerEvents: 'auto',
-                        },
-                        '&[data-item-actions-open] [data-item-actions]': {
-                          opacity: '1',
-                          pointerEvents: 'auto',
-                        },
-                        '&[data-tooltip-open] [data-item-actions]': {
-                          opacity: '1',
-                          pointerEvents: 'auto',
-                        },
-                        '&:focus-visible': {
-                          outline: `2px solid ${theme.colors.focus.ring}`,
-                          outlineOffset: '-2px',
-                        },
-                        // On touch the hover cluster is replaced by the
-                        // kebab + inline menu, so the right gutter is no longer
-                        // needed and the menu can wrap below the row.
-                        //
-                        // The same release applies below 900px: a mouse user on
-                        // a narrow window now gets the kebab too (see
-                        // itemActionsStyle), and keeping the 12.5rem gutter would
-                        // leave the label with 2px at 390px (measured).
-                        [media.hoverNoneOrLower.lg]: {
-                          paddingRight: theme.space.md,
-                          rowGap: theme.space.xs,
-                        },
-                        '&[data-grabbed]': {
-                          boxShadow: `inset 0 0 0 2px ${theme.colors.focus.ring}`,
-                        },
-                      }),
+                      listItemRowStyle,
+                      listItemRowToneStyle(index, vis.length),
                       on('keydown', (e) => handleRowKeyDown(e, index)),
                       on('click', (event) => {
                         view.setFocusedId(item.id)
@@ -2024,11 +1952,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                         <span
                           mix={[
                             multilineDisplayStyle,
-                            item.done === true &&
-                              css({
-                                textDecoration: 'line-through',
-                                color: theme.colors.text.muted,
-                              }),
+                            item.done === true && listItemDoneStyle,
                           ].filter(Boolean)}
                           title="Doppelklick zum Bearbeiten"
                         >
@@ -2104,7 +2028,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                         data-item-actions
                         mix={[
                           rowEditing ? itemEditActionsStyle : itemActionsStyle,
-                          rowEditing && css({ opacity: 1, pointerEvents: 'auto' }),
+                          rowEditing && rowActionsForcedStyle,
                         ].filter(Boolean)}
                       >
                         {rowEditing ? (
