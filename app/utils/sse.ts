@@ -78,6 +78,23 @@ interface Channel<EventMap extends Record<string, unknown>> {
   ): void
 }
 
+// ── Shutdown registry ──
+
+/**
+ * Every channel's shutdown closer, so a graceful server stop can end idle SSE
+ * responses instead of waiting for the drain timeout. HMR restarts are quick
+ * only if open streams from the old child end before the new child can start.
+ */
+const channelClosers = new Set<() => void>()
+
+/**
+ * Ends every live SSE response and clears its heartbeat timer. Connected
+ * clients see the stream close and reconnect against the next server process.
+ */
+export function closeAllSseChannels(): void {
+  for (let close of channelClosers) close()
+}
+
 // ── Channel factory ──
 
 export function createChannel<EventMap extends Record<string, unknown>>(
@@ -93,6 +110,7 @@ export function createChannel<EventMap extends Record<string, unknown>>(
   // channels that never use keys (appointments, admin messages).
   let GLOBAL = Symbol('global') as symbol
   let subscribers = new Map<string | typeof GLOBAL, Set<ReadableStreamDefaultController>>()
+  let heartbeats = new Map<ReadableStreamDefaultController, ReturnType<typeof setInterval>>()
   let live = 0
 
   function subscriberGroup(key: string | undefined): string | typeof GLOBAL {
@@ -106,6 +124,11 @@ export function createChannel<EventMap extends Record<string, unknown>>(
     controller: ReadableStreamDefaultController,
   ) {
     if (!set.delete(controller)) return
+    let keepAlive = heartbeats.get(controller)
+    if (keepAlive !== undefined) {
+      clearInterval(keepAlive)
+      heartbeats.delete(controller)
+    }
     live = Math.max(0, live - 1)
     recordSseConnection(-1)
     if (set.size === 0) subscribers.delete(group)
@@ -167,6 +190,7 @@ export function createChannel<EventMap extends Record<string, unknown>>(
               }
             }
           }, heartbeatMs)
+          heartbeats.set(controller, keepAlive)
         }
 
         // Clean up when the client disconnects
@@ -226,6 +250,26 @@ export function createChannel<EventMap extends Record<string, unknown>>(
       for (let subscriber of dead) drop(group, set, subscriber)
     }
   }
+
+  function closeAll(): void {
+    for (let set of subscribers.values()) {
+      for (let controller of set) {
+        let keepAlive = heartbeats.get(controller)
+        if (keepAlive !== undefined) clearInterval(keepAlive)
+        try {
+          controller.close()
+        } catch {
+          /* already closed */
+        }
+        live = Math.max(0, live - 1)
+        recordSseConnection(-1)
+      }
+    }
+    subscribers.clear()
+    heartbeats.clear()
+  }
+
+  channelClosers.add(closeAll)
 
   return { subscribe, broadcast }
 }

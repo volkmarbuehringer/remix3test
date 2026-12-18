@@ -15,6 +15,7 @@ import { createServerHandler, renderServerError } from './app/utils/server-handl
 import { configuredPublicOrigin } from './app/utils/public-origin.ts'
 import { multiInstanceWarning } from './app/utils/multi-instance.ts'
 import { setPendingRequestsSource } from './app/utils/metrics.ts'
+import { closeAllSseChannels } from './app/utils/sse.ts'
 import { startSessionMaintenance, stopSessionMaintenance } from './app/middleware/session.ts'
 
 await initializeAppDatabase()
@@ -133,6 +134,9 @@ async function shutdown(reason: string) {
   shuttingDown = true
   console.log(`[shutdown] ${reason}: draining connections`)
   stopSessionMaintenance()
+  // End idle SSE responses now: they never finish on their own and would
+  // otherwise pin the drain until the force-close timeout on every HMR restart.
+  closeAllSseChannels()
 
   let timer = setTimeout(() => {
     console.warn('[shutdown] drain timed out; closing remaining connections')

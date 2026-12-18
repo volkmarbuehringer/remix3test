@@ -2,7 +2,7 @@ import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 import { CacheControl, ContentType } from 'remix/headers'
 
-import { createChannel } from './sse.ts'
+import { closeAllSseChannels, createChannel } from './sse.ts'
 import { renderMetrics } from './metrics.ts'
 
 // ── Helpers ──
@@ -237,6 +237,28 @@ describe('createChannel', () => {
       // We can't directly check the interval, but we can verify
       // that no error is thrown (the interval is cleared on abort)
       assert.ok(intervalWasCleared)
+    })
+
+    it('closeAllSseChannels ends live responses and clears their heartbeats', async (t) => {
+      let setSpy = t.mock.method(globalThis, 'setInterval')
+      let clearSpy = t.mock.method(globalThis, 'clearInterval')
+      let channel = createChannel<{ e: void }>({ heartbeatMs: 60_000 })
+      let ac = new AbortController()
+      let response = channel.subscribe(new Request('http://localhost/test', { signal: ac.signal }))
+      let setResult = setSpy.mock.calls.at(-1)?.result
+
+      closeAllSseChannels()
+
+      assert.ok(
+        clearSpy.mock.calls.some((call) => call.arguments[0] === setResult),
+        'shutdown must clear the heartbeat interval',
+      )
+      // The response ends immediately instead of staying open until the drain timeout.
+      let text = await response.text()
+      assert.ok(text.includes('event: connected'))
+      // The subscriber was dropped; a later broadcast must not throw.
+      channel.broadcast('e')
+      assert.match(renderMetrics(), /sse_connections_active 0/)
     })
   })
 
