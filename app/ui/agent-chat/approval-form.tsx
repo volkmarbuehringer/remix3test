@@ -17,9 +17,9 @@ interface ChatApprovalFormProps {
 }
 
 const formStyle = css({
-  padding: '1rem',
+  padding: theme.space.lg,
   border: `2px solid ${theme.colors.action.danger.border}`,
-  borderRadius: '12px',
+  borderRadius: theme.radius.lg,
   background: theme.surface.lvl0,
   alignSelf: 'flex-start',
   width: '100%',
@@ -28,35 +28,35 @@ const formStyle = css({
 const titleStyle = css({
   fontWeight: theme.fontWeight.semibold,
   fontSize: theme.fontSize.lg,
-  marginBottom: '0.75rem',
+  marginBottom: theme.space.md,
   color: theme.surface.dangerText,
 })
 
 const descriptionStyle = css({
   fontSize: theme.fontSize.md,
   color: theme.colors.text.secondary,
-  marginBottom: '0.75rem',
+  marginBottom: theme.space.md,
   whiteSpace: 'pre-wrap',
 })
 
-const actionsStyle = css({ display: 'flex', gap: '0.75rem' })
+const actionsStyle = css({ display: 'flex', gap: theme.space.md })
 
 const approveStyle = css({
-  padding: '0.5rem 1.25rem',
+  padding: `${theme.space.sm} ${theme.space.xl}`,
   background: theme.colors.action.danger.background,
   color: theme.colors.action.danger.foreground,
   border: 'none',
-  borderRadius: '6px',
+  borderRadius: theme.radius.md,
   fontSize: theme.fontSize.md,
   cursor: 'pointer',
 })
 
 const declineStyle = css({
-  padding: '0.5rem 1.25rem',
+  padding: `${theme.space.sm} ${theme.space.xl}`,
   background: theme.surface.lvl1,
   color: 'inherit',
   border: `1px solid ${theme.colors.border.default}`,
-  borderRadius: '6px',
+  borderRadius: theme.radius.md,
   fontSize: theme.fontSize.md,
   cursor: 'pointer',
 })

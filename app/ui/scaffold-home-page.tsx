@@ -302,7 +302,7 @@ const heroLabelCss = css({
 const heroLabelDotCss = css({
   width: '6px',
   height: '6px',
-  borderRadius: '50%',
+  borderRadius: theme.radius.full,
   background: theme.colors.brand.background,
   animation: 'pulse-dim 2s ease-in-out infinite',
 })
@@ -330,7 +330,7 @@ const heroTitleAccentCss = css({
 const heroDividerCss = css({
   width: '60px',
   height: '3px',
-  borderRadius: '2px',
+  borderRadius: theme.radius.full,
   background: theme.colors.brand.background,
 })
 
@@ -436,7 +436,7 @@ const heroMockupCss = css({
   background: theme.surface.lvl1,
   boxShadow: theme.shadow.lg,
   transform: 'perspective(1000px) rotateY(-3deg) rotateX(2deg)',
-  transition: 'transform 400ms ease',
+  transition: `transform ${motion.duration.slow} ${motion.easing.standard}`,
   '&:hover': { transform: 'perspective(1000px) rotateY(0deg) rotateX(0deg)' },
 })
 
@@ -457,7 +457,7 @@ const mockupDotsCss = css({
 const mockupDotCss = css({
   width: '8px',
   height: '8px',
-  borderRadius: '50%',
+  borderRadius: theme.radius.full,
 })
 
 // Static window-dot accents for the hero mockup. Combined with mockupDotCss
@@ -505,15 +505,15 @@ const statBarLabelCss = css({
 const statBarTrackCss = css({
   flex: 1,
   height: '6px',
-  borderRadius: '3px',
+  borderRadius: theme.radius.full,
   background: theme.surface.lvl3,
   overflow: 'hidden',
 })
 
 const statBarFillCss = css({
   height: '100%',
-  borderRadius: '3px',
-  transition: 'width 1s ease',
+  borderRadius: theme.radius.full,
+  transition: `width ${motion.duration.slow} ${motion.easing.standard}`,
 })
 
 const statBarValueCss = css({

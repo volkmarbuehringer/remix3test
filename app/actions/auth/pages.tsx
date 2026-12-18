@@ -123,9 +123,9 @@ const brandMarkCss = css({
 })
 
 const brandDotCss = css({
-  width: '8px',
-  height: '8px',
-  borderRadius: '50%',
+  width: theme.space.sm,
+  height: theme.space.sm,
+  borderRadius: theme.radius.full,
   backgroundColor: theme.colors.action.primary.background,
   flexShrink: 0,
 })

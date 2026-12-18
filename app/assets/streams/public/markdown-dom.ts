@@ -10,7 +10,7 @@ function renderInline(tokens: InlineToken[], parent: HTMLElement) {
       }
       case 'bold': {
         let strong = document.createElement('strong')
-        strong.style.fontWeight = '700'
+        strong.style.fontWeight = theme.fontWeight.bold
         renderInline(token.children, strong)
         parent.appendChild(strong)
         break
@@ -25,8 +25,9 @@ function renderInline(tokens: InlineToken[], parent: HTMLElement) {
         let code = document.createElement('code')
         code.textContent = token.text
         code.style.cssText =
-          `font-family:${theme.fontFamily.mono};font-size:0.8em;` +
-          `background:${theme.surface.lvl2};padding:0 0.25rem;border-radius:4px;`
+          `font-family:${theme.fontFamily.mono};font-size:${theme.fontSize.xxs};` +
+          `background:${theme.surface.lvl2};padding:0 ${theme.space.xs};` +
+          `border-radius:${theme.radius.sm};`
         parent.appendChild(code)
         break
       }
@@ -53,23 +54,23 @@ export function renderMarkdownToDom(text: string): DocumentFragment {
     switch (block.type) {
       case 'paragraph': {
         let p = document.createElement('p')
-        p.style.margin = '0 0 0.5rem'
+        p.style.margin = `0 0 ${theme.space.sm}`
         renderInline(block.inline, p)
         fragment.appendChild(p)
         break
       }
       case 'heading': {
         let heading = document.createElement('div')
-        heading.style.fontWeight = '600'
-        heading.style.margin = '0.25rem 0 0.5rem'
+        heading.style.fontWeight = theme.fontWeight.semibold
+        heading.style.margin = `${theme.space.xs} 0 ${theme.space.sm}`
         renderInline(block.inline, heading)
         fragment.appendChild(heading)
         break
       }
       case 'list': {
         let list = document.createElement(block.ordered ? 'ol' : 'ul')
-        list.style.margin = '0 0 0.5rem'
-        list.style.paddingLeft = '1.25rem'
+        list.style.margin = `0 0 ${theme.space.sm}`
+        list.style.paddingLeft = theme.space.xl
         for (let item of block.items) {
           let li = document.createElement('li')
           renderInline(item, li)
@@ -81,8 +82,9 @@ export function renderMarkdownToDom(text: string): DocumentFragment {
       case 'code': {
         let pre = document.createElement('pre')
         pre.style.cssText =
-          `margin:0 0 0.5rem;padding:0.5rem;background:${theme.surface.lvl2};` +
-          `border-radius:6px;font-family:${theme.fontFamily.mono};font-size:0.75rem;` +
+          `margin:0 0 ${theme.space.sm};padding:${theme.space.sm};` +
+          `background:${theme.surface.lvl2};border-radius:${theme.radius.md};` +
+          `font-family:${theme.fontFamily.mono};font-size:${theme.fontSize.xs};` +
           `white-space:pre-wrap;overflow-x:auto;`
         pre.textContent = block.text
         fragment.appendChild(pre)
@@ -92,7 +94,7 @@ export function renderMarkdownToDom(text: string): DocumentFragment {
         let hr = document.createElement('hr')
         hr.style.border = 'none'
         hr.style.borderTop = `1px solid ${theme.colors.border.subtle}`
-        hr.style.margin = '0.5rem 0'
+        hr.style.margin = `${theme.space.sm} 0`
         fragment.appendChild(hr)
         break
       }

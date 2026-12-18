@@ -41,10 +41,8 @@ const FORM = 'form[data-rmx-target="admin-content"]'
 const FILTER = `${FORM} input[name="filter"]`
 
 function hydrated() {
-  let indicator = document.querySelector('[aria-label^="SSE connection:"]')
-  return (
-    indicator != null && indicator.getAttribute('aria-label') !== 'SSE connection: Connecting...'
-  )
+  let indicator = document.querySelector('[aria-label^="SSE-Verbindung:"]')
+  return indicator != null && indicator.getAttribute('aria-label') !== 'SSE-Verbindung: Verbinde…'
 }
 
 describe('frame form navigation with a detached submitter', () => {

@@ -30,7 +30,7 @@ const pageCss = css({
   minHeight: '100vh',
   display: 'grid',
   placeItems: 'center',
-  padding: '32px',
+  padding: theme.space.xxl,
   background: theme.surface.lvl0,
   color: theme.colors.text.primary,
 })
@@ -38,10 +38,10 @@ const pageCss = css({
 const cardCss = css({
   width: '100%',
   maxWidth: '560px',
-  padding: '40px 36px',
+  padding: `${theme.space.xxl} ${theme.space.xl}`,
   background: theme.surface.lvl1,
   border: `1px solid ${theme.colors.border.default}`,
-  borderRadius: '20px',
+  borderRadius: theme.radius.xl,
   boxShadow: theme.shadow.lg,
 })
 
@@ -59,7 +59,7 @@ const cardEntranceConfig = {
 } as const
 
 const eyebrowCss = css({
-  margin: '0 0 12px',
+  margin: `0 0 ${theme.space.md}`,
   fontSize: theme.fontSize.xs,
   fontWeight: theme.fontWeight.semibold,
   letterSpacing: theme.letterSpacing.wide,
@@ -68,7 +68,7 @@ const eyebrowCss = css({
 })
 
 const titleCss = css({
-  margin: '0 0 12px',
+  margin: `0 0 ${theme.space.md}`,
   fontSize: theme.fontSize.displaySm,
   lineHeight: theme.lineHeight.tight,
   fontWeight: theme.fontWeight.bold,
@@ -82,10 +82,10 @@ const messageCss = css({
 })
 
 const reloadButtonCss = css({
-  marginTop: '24px',
-  padding: '12px 18px',
+  marginTop: theme.space.xl,
+  padding: `${theme.space.md} ${theme.space.lg}`,
   border: 'none',
-  borderRadius: '999px',
+  borderRadius: theme.radius.full,
   background: theme.colors.action.primary.background,
   color: theme.colors.action.primary.foreground,
   fontSize: theme.fontSize.md,
@@ -99,9 +99,9 @@ const reloadButtonCss = css({
 
 const actionLinkCss = css({
   display: 'inline-flex',
-  marginTop: '24px',
-  padding: '12px 18px',
-  borderRadius: '999px',
+  marginTop: theme.space.xl,
+  padding: `${theme.space.md} ${theme.space.lg}`,
+  borderRadius: theme.radius.full,
   background: theme.colors.action.primary.background,
   color: theme.colors.action.primary.foreground,
   fontSize: theme.fontSize.md,

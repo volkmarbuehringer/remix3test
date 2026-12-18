@@ -160,7 +160,7 @@ const listsTableFullStyle = css({
   minWidth: '880px !important',
   // Cards below 1200px: the admin sidebar leaves less than the 880px floor,
   // so keeping the table would hide Aktionen behind a horizontal scrollbar.
-  '@media (max-width: 1199px), (hover: none)': { minWidth: '0 !important' },
+  [media.hoverNoneOrLower.xxl]: { minWidth: '0 !important' },
 })
 
 /**
@@ -170,7 +170,7 @@ const listsTableFullStyle = css({
  */
 const listsTableCompactStyle = css({
   minWidth: '500px !important',
-  '@media (max-width: 1199px), (hover: none)': { minWidth: '0 !important' },
+  [media.hoverNoneOrLower.xxl]: { minWidth: '0 !important' },
 })
 
 /** Quiet explanatory line under a form field. */
@@ -343,7 +343,7 @@ const dateTimeStyle = css({
  * one scroll gesture (mirrors the messages/uploads grids).
  */
 const listsGridWrapStyle = css({
-  '@media (max-width: 1199px), (hover: none)': {
+  [media.hoverNoneOrLower.xxl]: {
     flex: '0 0 auto',
     overflowY: 'visible',
   },
@@ -363,7 +363,7 @@ const listsGridWrapStyle = css({
  * learned `remix3-css-and-layout/css-overrides-and-resets.md`.
  */
 const listsCardsStyle = css({
-  '@media (max-width: 1199px), (hover: none)': {
+  [media.hoverNoneOrLower.xxl]: {
     '& table': { display: 'block', tableLayout: 'auto', minWidth: '0 !important' },
     '& thead': { display: 'none' },
     '& tbody': { display: 'block' },
@@ -415,7 +415,7 @@ const mobileSortStyle = css({
   flexWrap: 'wrap',
   gap: theme.space.xs,
   width: '100%',
-  '@media (max-width: 1199px), (hover: none)': { display: 'flex' },
+  [media.hoverNoneOrLower.xxl]: { display: 'flex' },
 })
 
 const mobileSortLabelStyle = css({
@@ -454,7 +454,7 @@ const paginationControlsStyle = css({
  * editor immediately (the focused row stays highlighted below).
  */
 const panelOrderStyle = css({
-  '@media (max-width: 1100px)': {
+  [media.lower.xxl]: {
     order: -1,
   },
 })
@@ -1282,7 +1282,7 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
           data-frame-transition-region={ADMIN_LISTS_TRANSITION_REGION}
           mix={[table.pageWide, dataGridFill]}
         >
-          <h2 mix={table.title}>Gespeicherte Listen</h2>
+          <h1 mix={table.title}>Gespeicherte Listen</h1>
           {formError ? <div mix={table.errorBanner}>{formError}</div> : null}
           <div mix={table.twoColumn}>
             {gridSection}
@@ -1320,7 +1320,7 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
         data-frame-transition-region={ADMIN_LISTS_TRANSITION_REGION}
         mix={[table.page, dataGridFill]}
       >
-        <h2 mix={table.title}>Gespeicherte Listen</h2>
+        <h1 mix={table.title}>Gespeicherte Listen</h1>
         <p mix={descriptionStyle}>
           Alle Listen einsehen und Titel/Beschreibung bearbeiten. Die Elemente selbst werden im
           Listen-Bereich gepflegt.

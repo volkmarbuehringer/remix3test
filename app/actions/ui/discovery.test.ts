@@ -8,6 +8,10 @@ describe('UI gallery discovery', () => {
     let demos = discoverDemoFiles()
     let filenames = demos.map((demo) => demo.filename)
 
+    assert.ok(
+      filenames.includes('theme/foundations.demo.tsx'),
+      'design foundations demo should be discovered',
+    )
     assert.ok(filenames.includes('theme/button.demo.tsx'), 'button demo should be discovered')
     assert.ok(filenames.includes('theme/counter.demo.tsx'), 'counter demo should be discovered')
     assert.ok(filenames.includes('theme/glyph.demo.tsx'), 'glyph demo should be discovered')

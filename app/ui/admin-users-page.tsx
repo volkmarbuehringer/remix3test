@@ -2,6 +2,7 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 import { button as buttonBehavior } from '@remix-run/ui/button'
 import { theme } from '../ui/theme/theme.ts'
+import { media } from './theme/breakpoints.ts'
 import { buttonLink } from '../ui/theme/button.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 
@@ -380,7 +381,7 @@ const toggleCheckboxStyle = css({
  * first thing they see.
  */
 const mobilePanelFirstStyle = css({
-  '@media (max-width: 1100px)': { order: -1 },
+  [media.lower.xxl]: { order: -1 },
 })
 
 /** Title row: grid title on the left, the PDF export on the right. */
@@ -1080,7 +1081,7 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
       return (
         <div mix={[table.pageWide, table.minWidth0]}>
           <div mix={titleBarStyle}>
-            <h2 mix={table.title}>Benutzer</h2>
+            <h1 mix={table.title}>Benutzer</h1>
             {pdfLink}
           </div>
           {formError ? <div mix={table.errorBanner}>{formError}</div> : null}
@@ -1119,7 +1120,7 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
     return (
       <div mix={[table.page, dataGridFill]}>
         <div mix={titleBarStyle}>
-          <h2 mix={table.title}>Benutzer</h2>
+          <h1 mix={table.title}>Benutzer</h1>
           {pdfLink}
         </div>
         {formError ? (

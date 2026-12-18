@@ -532,7 +532,7 @@ export function AppointmentsNewPage(handle: Handle<AppointmentsNewPageProps>) {
           <AppointmentsScrollLock />
           <CreatePanelScrollLive />
           <div mix={headerBarStyle}>
-            <h2 mix={table.title}>Meine Termine</h2>
+            <h1 mix={table.title}>Meine Termine</h1>
           </div>
           <div mix={table.twoColumn}>
             {gridSection}
@@ -670,7 +670,7 @@ export function AppointmentsNewPage(handle: Handle<AppointmentsNewPageProps>) {
     return (
       <div mix={table.page}>
         <div mix={headerBarStyle}>
-          <h2 mix={table.title}>Meine Termine</h2>
+          <h1 mix={table.title}>Meine Termine</h1>
         </div>
         {gridSection}
       </div>

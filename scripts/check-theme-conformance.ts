@@ -19,6 +19,14 @@ const COLOR_LITERAL_RES = [
   /(?<![&\w])#(?:[0-9a-fA-F]{3,8})\b/g,
   /(?<![-\w])(?:rgba?|hsla?)\([^)]*\)/g,
 ]
+// Typography and corner geometry have tokens too; keep style strings and
+// css() objects from drifting back to one-off pixel/rem values.
+const RAW_TYPE_OR_RADIUS_RES = [
+  /\bborder(?:-[a-z]+)*-radius:\s*[0-9.]/g,
+  /\bborderRadius\s*(?::|=)\s*['"]?[0-9.]/g,
+  /\bfont-size:\s*[0-9.]/g,
+  /\bfontSize\s*(?::|=)\s*['"]?[0-9.]/g,
+]
 
 type AllowlistEntry = {
   match: (relativeFile: string) => boolean
@@ -165,6 +173,15 @@ for await (let file of walk(APP_DIR)) {
         violations.push(`${relativeFile}:${index + 1} — raw colour literal ${match[0]}`)
       }
     }
+    for (let regex of RAW_TYPE_OR_RADIUS_RES) {
+      regex.lastIndex = 0
+      let match = regex.exec(line)
+      if (match) {
+        violations.push(
+          `${relativeFile}:${index + 1} — raw typography/radius literal ${match[0]} (use theme.fontSize/theme.radius)`,
+        )
+      }
+    }
   }
 }
 
@@ -176,5 +193,5 @@ if (violations.length > 0) {
 }
 
 console.log(
-  'Theme conformance: OK (no raw/theme-bypassing var(...) references or unallowlisted colour literals)',
+  'Theme conformance: OK (no raw/theme-bypassing var(...) references or unallowlisted colour, typography, or radius literals)',
 )

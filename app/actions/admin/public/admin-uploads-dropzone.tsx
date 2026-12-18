@@ -24,7 +24,7 @@ const chipStyle = {
   fontSize: theme.fontSize.xs,
   background: theme.surface.lvl3,
   border: `1px solid ${theme.colors.border.default}`,
-  borderRadius: '999px',
+  borderRadius: theme.radius.full,
   whiteSpace: 'nowrap',
 } as const
 
@@ -46,7 +46,7 @@ const chipRemoveStyle = {
   height: '16px',
   padding: 0,
   border: 'none',
-  borderRadius: '999px',
+  borderRadius: theme.radius.full,
   background: 'transparent',
   color: theme.colors.text.muted,
   cursor: 'pointer',

@@ -526,8 +526,8 @@ describe('ConnectionIndicator component', () => {
     let el = result.container.querySelector('[aria-label]')
     assert.ok(el, 'indicator should have aria-label')
     assert.ok(
-      el!.innerHTML.includes('Connecting') || el!.textContent?.includes('Connecting'),
-      'should show Connecting state initially',
+      el!.innerHTML.includes('Verbinde…') || el!.textContent?.includes('Verbinde…'),
+      'should show Verbinde… state initially',
     )
   })
 
@@ -568,8 +568,8 @@ describe('ConnectionIndicator component', () => {
     if (el) {
       let label = el.getAttribute('aria-label') || ''
       assert.ok(
-        label.includes('Connected') || el.textContent?.includes('Connected'),
-        'should show Connected state after open',
+        label.includes('Verbunden') || el.textContent?.includes('Verbunden'),
+        'should show Verbunden state after open',
       )
     }
   })
@@ -593,8 +593,8 @@ describe('ConnectionIndicator component', () => {
     let el = result.container.querySelector('[aria-label]')
     if (el) {
       assert.ok(
-        el.textContent?.includes('Disconnected'),
-        'should show Disconnected after error when CLOSED',
+        el.textContent?.includes('Getrennt'),
+        'should show Getrennt after error when CLOSED',
       )
     }
   })
@@ -989,6 +989,38 @@ describe('Customer chat resume + theme + busy state', () => {
     )
     let msgs = document.getElementById('chat-messages') as HTMLElement
     assert.ok(msgs.textContent?.includes('Guten Tag'), 'should render the streamed reply')
+
+    window.fetch = originalFetch
+  })
+
+  it('renders streamed assistant markdown as DOM nodes', async () => {
+    installSseMock()
+    setupChatDom()
+    resetCreatedEventSources()
+
+    let originalFetch = window.fetch
+    window.fetch = async () =>
+      sse([
+        { type: 'start', data: JSON.stringify({ runId: 'r-markdown' }) },
+        { type: 'message', data: JSON.stringify({ text: '**fett' }) },
+        { type: 'message', data: JSON.stringify({ text: '** und `code`' }) },
+        { type: 'complete', data: JSON.stringify({}) },
+      ])
+
+    let result = render(<CustomerChatStream />)
+    cleanup = result.cleanup
+
+    let textarea = document.getElementById('msg') as HTMLTextAreaElement
+    textarea.value = 'Frage'
+    let form = document.getElementById('chat-form') as HTMLFormElement
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    await new Promise((r) => setTimeout(r, 50))
+
+    let msgs = document.getElementById('chat-messages') as HTMLElement
+    assert.equal(msgs.querySelector('strong')?.textContent, 'fett', 'bold chunk should render')
+    assert.equal(msgs.querySelector('code')?.textContent, 'code', 'code span should render')
+    assert.ok(!msgs.textContent?.includes('**'), 'markdown markers must not stay literal')
 
     window.fetch = originalFetch
   })

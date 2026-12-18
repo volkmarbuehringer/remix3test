@@ -253,6 +253,7 @@ export const table = {
     textDecoration: 'none',
     cursor: 'pointer',
     '&:hover': { background: surface.lvl3, color: theme.colors.text.primary },
+    [media.lower.md]: { minWidth: '44px', minHeight: '44px' },
   }),
   delBtn: css({
     display: 'inline-flex',
@@ -268,6 +269,7 @@ export const table = {
     fontSize: theme.fontSize.xs,
     cursor: 'pointer',
     '&:hover': { opacity: 0.9 },
+    [media.lower.md]: { minWidth: '44px', minHeight: '44px' },
   }),
 
   /**
@@ -308,6 +310,7 @@ export const table = {
       outlineOffset: '-2px',
       zIndex: 1,
     },
+    [media.lower.md]: { minWidth: '44px', minHeight: '44px' },
   }),
   actionSegDanger: css({
     color: theme.surface.dangerText,
@@ -643,9 +646,10 @@ export const table = {
     gridTemplateColumns: 'minmax(0, 1fr) 340px',
     gap: '20px',
     alignItems: 'start',
-    // Below this the grid and panel cannot both fit without the table scrolling,
-    // so stack the panel under the grid instead of clipping its columns.
-    '@media (max-width: 1100px)': {
+    // Below the wide breakpoint the grid and panel cannot both fit without the
+    // table scrolling, so stack the panel under the grid instead of clipping
+    // its columns.
+    [media.lower.xxl]: {
       gridTemplateColumns: '1fr',
       gap: theme.space.md,
     },
@@ -655,11 +659,11 @@ export const table = {
    * row. `!important` because this rule and `table`'s min-width share the
    * single `rmx` layer, where specificity decides first and insertion order
    * only breaks ties (same cascade caveat as `mobileCards`). Scoped to
-   * >=1101px so it cannot fight the mobile card layout's
+   * >=1201px so it cannot fight the mobile card layout's
    * `min-width: 0 !important`.
    */
   twoColumnGrid: css({
-    '@media (min-width: 1101px)': {
+    [media.higher.xxl]: {
       '& table': { minWidth: '640px !important' },
     },
   }),

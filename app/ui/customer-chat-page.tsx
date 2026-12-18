@@ -10,34 +10,38 @@ import { customerChatStreamStyles } from './agent-chat/stream-styles.ts'
 import { ChatApprovalForm } from './agent-chat/approval-form.tsx'
 import { ChatQuestionForm } from './agent-chat/question-form.tsx'
 import { tryGetCsrfToken } from './csrf-token-input.tsx'
+import { MarkdownText } from './markdown-text.tsx'
 
 const headingStyle = css({
   fontSize: theme.fontSize.xxl,
   fontWeight: theme.fontWeight.semibold,
-  marginBottom: '0.5rem',
+  marginBottom: theme.space.sm,
 })
 
 const subtitleStyle = css({
   color: theme.colors.text.secondary,
-  marginBottom: '1.5rem',
+  marginBottom: theme.space.xl,
 })
 
 const chatAreaStyle = css({
-  minHeight: '40vh',
-  maxHeight: '60vh',
+  // Keep the centered chat page + composer inside the viewport at common
+  // heights (900/800/768px); the log scrolls internally while the composer and
+  // hint stay visible.
+  minHeight: 'min(25vh, 14rem)',
+  maxHeight: 'clamp(14rem, calc(100dvh - 34rem), 26rem)',
   overflowY: 'auto',
   display: 'flex',
   flexDirection: 'column',
-  gap: '0.75rem',
-  marginBottom: '1rem',
-  padding: '0.75rem',
+  gap: theme.space.md,
+  marginBottom: theme.space.lg,
+  padding: theme.space.md,
   border: `1px solid ${theme.colors.border.default}`,
   borderRadius: theme.radius.lg,
   background: theme.surface.lvl0,
 })
 
 const newButtonStyle = css({
-  padding: '0.5rem 1rem',
+  padding: `${theme.space.sm} ${theme.space.lg}`,
   background: theme.colors.action.secondary.background,
   color: theme.colors.action.secondary.foreground,
   border: `1px solid ${theme.colors.action.secondary.border}`,
@@ -52,7 +56,7 @@ const newButtonStyle = css({
 const newChatRowStyle = css({
   display: 'flex',
   justifyContent: 'flex-end',
-  marginBottom: '0.75rem',
+  marginBottom: theme.space.md,
 })
 
 interface PendingApproval {
@@ -95,7 +99,7 @@ export function CustomerChatPage(handle: Handle<CustomerChatPageProps>) {
         variant="centered"
         header={
           <>
-            <h2 mix={headingStyle}>Beratung</h2>
+            <h1 mix={headingStyle}>Beratung</h1>
             <p mix={subtitleStyle}>
               Beschreibe dein Anliegen — ich finde die passende Ressource für dich.
             </p>
@@ -141,7 +145,7 @@ export function CustomerChatPage(handle: Handle<CustomerChatPageProps>) {
         >
           {messages.map((m, i) => (
             <MessageBubble key={i} role={m.role} variant="customer">
-              {m.content}
+              {m.role === 'assistant' ? <MarkdownText text={m.content} /> : m.content}
             </MessageBubble>
           ))}
           {pendingApproval ? (

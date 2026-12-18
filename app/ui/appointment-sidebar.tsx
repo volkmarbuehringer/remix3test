@@ -54,7 +54,7 @@ export function AppointmentSidebar(handle: Handle<AppointmentSidebarProps>) {
     return (
       <aside aria-label="Terminnavigation" data-appointment-sidebar="true" mix={sidebarStyle}>
         <div mix={sidebarHeaderStyle}>
-          <span mix={appTitleStyle}>Termine</span>
+          <h1 mix={appTitleStyle}>Termine</h1>
         </div>
 
         <div mix={pickerGroupStyle}>
@@ -162,6 +162,7 @@ const sidebarHeaderStyle = css({
 })
 
 const appTitleStyle = css({
+  margin: 0,
   color: theme.colors.brand.accent,
   fontSize: theme.fontSize.xl,
   fontWeight: theme.fontWeight.bold,

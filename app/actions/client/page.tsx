@@ -75,7 +75,7 @@ function ClientPage(handle: Handle<ClientPageProps>) {
     if (hasSidebar) {
       return (
         <div mix={[table.page, dataGridFill]}>
-          <h2 mix={table.title}>Client-Test</h2>
+          <h1 mix={table.title}>Client-Test</h1>
           {formError ? (
             <div role="alert" mix={table.errorBanner}>
               {formError}
@@ -115,7 +115,7 @@ function ClientPage(handle: Handle<ClientPageProps>) {
 
     return (
       <div mix={[table.page, dataGridFill]}>
-        <h2 mix={table.title}>Client-Test</h2>
+        <h1 mix={table.title}>Client-Test</h1>
         {formError ? (
           <div role="alert" mix={table.errorBanner}>
             {formError}

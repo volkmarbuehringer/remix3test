@@ -318,7 +318,7 @@ export function SupportAgentPage(handle: Handle<SupportAgentPageProps>) {
         header={
           <div mix={headerStyle}>
             <div mix={headerTitleWrapStyle}>
-              <h2 mix={headingStyle}>Support-Agent</h2>
+              <h1 mix={headingStyle}>Support-Agent</h1>
               <span mix={headerSubStyle}>Nur Lesen · keine Kontoänderungen</span>
             </div>
             <button id="support-agent-new" type="button" mix={newButtonStyle}>

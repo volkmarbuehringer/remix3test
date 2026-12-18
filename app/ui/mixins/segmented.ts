@@ -1,5 +1,6 @@
 import { css } from 'remix/component'
 import { theme } from '../theme/theme.ts'
+import { media } from '../theme/breakpoints.ts'
 
 /**
  * Position styles for one button inside a joined segmented group (the period and
@@ -18,15 +19,18 @@ import { theme } from '../theme/theme.ts'
 export function segmentedButton(options: {
   isFirst: boolean
   isLast: boolean
-  /** Horizontal padding, e.g. `theme.space.xs` (default) or `theme.space.sm`. */
+  /** Horizontal padding, e.g. `theme.space.xs` or `theme.space.sm` (default). */
   paddingX?: string
   disabled?: boolean
 }) {
-  let { isFirst, isLast, paddingX = theme.space.xs, disabled = false } = options
+  let { isFirst, isLast, paddingX = theme.space.sm, disabled = false } = options
 
   return css({
     paddingLeft: paddingX,
     paddingRight: paddingX,
+    // Touch-friendly target height on phones; the button mixin's fixed 26px
+    // height would otherwise leave segmented tabs too small for coarse input.
+    [media.lower.md]: { minHeight: '44px' },
     // Square inner corners.
     borderTopLeftRadius: isFirst ? undefined : '0',
     borderBottomLeftRadius: isFirst ? undefined : '0',

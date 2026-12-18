@@ -420,16 +420,20 @@ const typeTitleStyle = css({
 
 const inputStyle = css({
   background: theme.surface.lvl0,
-  border: `1px solid ${theme.colors.focus.ring}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.sm,
   color: theme.colors.text.primary,
   flex: 1,
   font: 'inherit',
   fontSize: theme.fontSize.sm,
-  minHeight: '28px',
+  minHeight: theme.control.height.sm,
   outline: 'none',
   padding: `0 ${theme.space.xs}`,
   width: '100%',
+  '&:focus': {
+    borderColor: theme.colors.focus.ring,
+    boxShadow: `0 0 0 2px ${theme.colors.focus.ring}`,
+  },
 })
 
 const addRowStyle = css({

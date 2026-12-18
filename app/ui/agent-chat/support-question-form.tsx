@@ -15,44 +15,44 @@ interface SupportQuestionFormProps {
 }
 
 const formStyle = css({
-  padding: '0.75rem',
+  padding: theme.space.md,
   border: `2px solid ${theme.colors.warning.border}`,
-  borderRadius: '12px',
+  borderRadius: theme.radius.lg,
   background: theme.surface.lvl0,
   alignSelf: 'flex-start',
   width: '100%',
-  marginTop: '0.5rem',
+  marginTop: theme.space.sm,
 })
 
 const titleStyle = css({
   fontWeight: theme.fontWeight.semibold,
   fontSize: theme.fontSize.md,
-  marginBottom: '0.75rem',
+  marginBottom: theme.space.md,
   color: theme.colors.warning.foreground,
 })
 
-const optionStyle = css({ display: 'block', margin: '4px 0', cursor: 'pointer' })
+const optionStyle = css({ display: 'block', margin: `${theme.space.xs} 0`, cursor: 'pointer' })
 const optionDescriptionStyle = css({ opacity: 0.6, fontSize: theme.fontSize.xs })
 
 const freeTextStyle = css({
   width: '100%',
-  padding: '6px 10px',
+  padding: `${theme.space.xs} ${theme.space.sm}`,
   border: `1px solid ${theme.colors.border.control}`,
-  borderRadius: '4px',
+  borderRadius: theme.radius.sm,
   fontSize: theme.fontSize.sm,
   boxSizing: 'border-box',
   background: theme.surface.lvl0,
   color: theme.colors.text.primary,
 })
 
-const actionsStyle = css({ marginTop: '0.75rem' })
+const actionsStyle = css({ marginTop: theme.space.md })
 
 const answerStyle = css({
-  padding: '4px 14px',
+  padding: `${theme.space.xs} ${theme.space.lg}`,
   background: theme.colors.action.primary.background,
   color: theme.colors.action.primary.foreground,
   border: 'none',
-  borderRadius: '4px',
+  borderRadius: theme.radius.sm,
   fontSize: theme.fontSize.sm,
   cursor: 'pointer',
 })

@@ -356,7 +356,7 @@ const paginationControlsStyle = css({
 
 const pageSizeSlotStyle = css({
   marginLeft: 'auto',
-  '@media (max-width: 720px)': {
+  [media.lower.md]: {
     marginLeft: 0,
     width: '100%',
     '& form > button': { flex: '1 1 auto' },
@@ -889,7 +889,7 @@ export function AdminMessagesPage(handle: Handle<AdminMessagesPageProps>) {
         <AdminRowActionsOverlay />
         <MessageExpand />
         <div mix={headerRowStyle}>
-          <h2 mix={table.title}>Nachrichten</h2>
+          <h1 mix={table.title}>Nachrichten</h1>
           <ConnectionIndicator url={routes.admin.messages.subscribe.href()} />
         </div>
         <p mix={descriptionStyle}>

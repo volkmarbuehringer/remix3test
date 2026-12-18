@@ -455,7 +455,7 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
     if (hasSidebar) {
       return (
         <div mix={[table.pageWide, dataGridFill]}>
-          <h2 mix={table.title}>Client-Test (Service)</h2>
+          <h1 mix={table.title}>Client-Test (Service)</h1>
           <p mix={serviceSubtitleStyle}>
             Daten, Sortierung, Filter und Pagination kommen vom Go-Webservice.
           </p>
@@ -504,7 +504,7 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
 
     return (
       <div mix={[table.page, dataGridFill]}>
-        <h2 mix={table.title}>Client-Test (Service)</h2>
+        <h1 mix={table.title}>Client-Test (Service)</h1>
         <p mix={serviceSubtitleStyle}>
           Daten, Sortierung, Filter und Pagination kommen vom Go-Webservice.
         </p>

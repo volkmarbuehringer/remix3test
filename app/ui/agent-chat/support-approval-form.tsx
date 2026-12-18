@@ -13,9 +13,9 @@ interface SupportApprovalFormProps {
 }
 
 const formStyle = css({
-  padding: '0.75rem',
+  padding: theme.space.md,
   border: `2px solid ${theme.colors.action.danger.border}`,
-  borderRadius: '12px',
+  borderRadius: theme.radius.lg,
   background: theme.surface.lvl0,
   alignSelf: 'flex-start',
   width: '100%',
@@ -24,28 +24,28 @@ const formStyle = css({
 const titleStyle = css({
   fontWeight: theme.fontWeight.semibold,
   fontSize: theme.fontSize.md,
-  marginBottom: '0.75rem',
+  marginBottom: theme.space.md,
   color: theme.surface.dangerText,
 })
 
-const actionsStyle = css({ display: 'flex', gap: '0.5rem' })
+const actionsStyle = css({ display: 'flex', gap: theme.space.sm })
 
 const approveStyle = css({
-  padding: '4px 14px',
+  padding: `${theme.space.xs} ${theme.space.lg}`,
   background: theme.colors.action.primary.background,
   color: theme.colors.action.primary.foreground,
   border: 'none',
-  borderRadius: '4px',
+  borderRadius: theme.radius.sm,
   fontSize: theme.fontSize.sm,
   cursor: 'pointer',
 })
 
 const declineStyle = css({
-  padding: '4px 14px',
+  padding: `${theme.space.xs} ${theme.space.lg}`,
   background: theme.surface.lvl1,
   color: theme.colors.text.primary,
   border: `1px solid ${theme.colors.border.default}`,
-  borderRadius: '4px',
+  borderRadius: theme.radius.sm,
   fontSize: theme.fontSize.sm,
   cursor: 'pointer',
 })

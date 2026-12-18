@@ -299,6 +299,34 @@ describe('Customer Chat controller', () => {
     )
   })
 
+  it('GET /chat renders assistant markdown and keeps user text plain', async () => {
+    let session = await createAuthCookieWithCsrf()
+    assert.ok(session?.cookie, 'Failed to create auth session')
+    __setTestResumeResolver(async () => ({
+      threadId: 'thread-markdown-1',
+      messages: [
+        { role: 'user', content: '**roh** aus Nutzereingabe', timestamp: 1 },
+        { role: 'assistant', content: '**fett** und `code`', timestamp: 2 },
+      ],
+    }))
+
+    let response = await router.fetch(CHAT_INDEX_URL, {
+      headers: { Cookie: session.cookie },
+    })
+    assert.equal(response.status, 200)
+    let text = await response.text()
+    assert.ok(
+      /<strong[^>]*>[\s\S]*?fett[\s\S]*?<\/strong>/.test(text),
+      'assistant markdown bold should render',
+    )
+    assert.ok(/<code[^>]*>code<\/code>/.test(text), 'assistant markdown code should render')
+    assert.ok(!text.includes('**fett**'), 'assistant markdown syntax should not stay literal')
+    assert.ok(
+      text.includes('**roh** aus Nutzereingabe'),
+      'user content must stay literal text, including markdown characters',
+    )
+  })
+
   it('GET /chat?new=1 starts a fresh conversation even when a thread exists', async () => {
     let session = await createAuthCookieWithCsrf()
     assert.ok(session?.cookie, 'Failed to create auth session')

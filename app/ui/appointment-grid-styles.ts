@@ -331,7 +331,7 @@ export const resizeHandleStyle = css({
   zIndex: 3,
   '&::before': {
     backgroundColor: theme.colors.focus.ring,
-    borderRadius: '999px',
+    borderRadius: theme.radius.full,
     content: '""',
     height: '3px',
     left: '50%',

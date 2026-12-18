@@ -1,6 +1,7 @@
 import { theme } from '../../../ui/theme/theme.ts'
 import { renderAgentApprovalCard, renderAgentQuestionCard } from '../../../ui/agent-chat/cards.ts'
 import { describeToolApproval } from '../../../ui/agent-chat/approval-copy.ts'
+import { renderMarkdownToDom } from './markdown-dom.ts'
 import {
   type CustomerChatApprovalData,
   type CustomerChatQuestionData,
@@ -22,6 +23,7 @@ import {
  */
 export function createCustomerChatRenderer(): CustomerChatUiDelegate {
   let streamingAssistant: HTMLDivElement | null = null
+  let streamingAssistantSource = ''
   let toolCards: Record<string, HTMLDivElement> = {}
   let toolArgsAcc: Record<string, string> = {}
   let reasoningBlock: HTMLDetailsElement | null = null
@@ -51,10 +53,12 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
     let container = getChatArea()
     if (!container) return
     if (accumulate && streamingAssistant) {
-      streamingAssistant.textContent += text
+      streamingAssistantSource += text
+      streamingAssistant.replaceChildren(renderMarkdownToDom(streamingAssistantSource))
     } else {
       let isUser = role === 'user'
       let isError = role === 'error'
+      let isAssistant = role === 'assistant'
       let background = isError
         ? theme.colors.action.danger.background
         : isUser
@@ -67,20 +71,23 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
           : theme.colors.text.primary
       let bubble = document.createElement('div')
       bubble.style.cssText =
-        `padding:0.75rem;border-radius:12px;max-width:75%;` +
-        `line-height:1.5;font-size:0.9375rem;` +
+        `padding:${theme.space.md};border-radius:${theme.radius.lg};max-width:75%;` +
+        `line-height:${theme.lineHeight.normal};font-size:${theme.fontSize.md};` +
         `background:${background};color:${color};` +
         `align-self:${isUser ? 'flex-end' : 'flex-start'};` +
-        `border-bottom-${isUser ? 'right' : 'left'}-radius:4px;` +
+        `border-bottom-${isUser ? 'right' : 'left'}-radius:${theme.radius.sm};` +
         (isError ? `border:1px solid ${theme.colors.action.danger.border};` : '') +
         `white-space:pre-wrap;word-break:break-word;`
       // An error is announced as an alert instead of masquerading as a reply.
       if (isError) bubble.setAttribute('role', 'alert')
-      bubble.textContent = text
+      if (isAssistant) {
+        bubble.replaceChildren(renderMarkdownToDom(text))
+        streamingAssistant = bubble
+        streamingAssistantSource = text
+      } else {
+        bubble.textContent = text
+      }
       container.appendChild(bubble)
-      // Only assistant bubbles accumulate; otherwise a streamed reply would
-      // be appended into a preceding error/other bubble.
-      if (role === 'assistant') streamingAssistant = bubble
     }
     scrollToBottom(role === 'user')
   }
@@ -97,12 +104,12 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
     if (SILENT_TOOL_NAMES.has(toolName)) return
 
     let card = document.createElement('div')
-    card.style.cssText = `border:1px solid ${theme.colors.border.default};border-radius:8px;overflow:hidden;align-self:flex-start;width:100%;`
+    card.style.cssText = `border:1px solid ${theme.colors.border.default};border-radius:${theme.radius.md};overflow:hidden;align-self:flex-start;width:100%;`
 
     let header = document.createElement('div')
     header.style.cssText =
-      `display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0.75rem;` +
-      `cursor:pointer;user-select:none;font-size:0.875rem;font-weight:500;` +
+      `display:flex;align-items:center;gap:${theme.space.sm};padding:${theme.space.sm} ${theme.space.md};` +
+      `cursor:pointer;user-select:none;font-size:${theme.fontSize.sm};font-weight:${theme.fontWeight.medium};` +
       `background:${theme.surface.lvl1};`
     let headerIcon = document.createElement('span')
     headerIcon.className = 'chat-tool-icon'
@@ -126,8 +133,8 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
     let body = document.createElement('div')
     body.className = 'tl-card-body'
     body.style.cssText =
-      `padding:0.5rem 0.75rem;font-size:0.8125rem;line-height:1.5;` +
-      `font-family:monospace;white-space:pre-wrap;word-break:break-word;color:${theme.colors.text.secondary};`
+      `padding:${theme.space.sm} ${theme.space.md};font-size:${theme.fontSize.sm};line-height:${theme.lineHeight.normal};` +
+      `font-family:${theme.fontFamily.mono};white-space:pre-wrap;word-break:break-word;color:${theme.colors.text.secondary};`
     body.textContent = 'Warte auf Argumente...'
 
     card.appendChild(header)
@@ -193,14 +200,14 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
     div.className = 'tl-card-result'
     if (isError) {
       div.style.cssText =
-        `padding:0.5rem 0.75rem;font-size:0.8125rem;` +
+        `padding:${theme.space.sm} ${theme.space.md};font-size:${theme.fontSize.sm};` +
         `color:${theme.colors.action.danger.foreground};` +
         `background:${theme.colors.action.danger.background};` +
         `border-top:1px solid ${theme.colors.border.default};`
       div.textContent = typeof result === 'string' ? result : 'Fehler: ' + JSON.stringify(result)
     } else {
       div.style.cssText =
-        `padding:0.5rem 0.75rem;font-size:0.8125rem;color:${theme.colors.text.primary};` +
+        `padding:${theme.space.sm} ${theme.space.md};font-size:${theme.fontSize.sm};color:${theme.colors.text.primary};` +
         `border-top:1px solid ${theme.colors.border.default};`
       if (result && typeof result === 'object') {
         let r = result as Record<string, unknown>
@@ -242,8 +249,8 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
     let picker = document.createElement('div')
     picker.id = 'chat-slot-picker'
     picker.style.cssText =
-      `padding:1rem;border:2px solid ${theme.colors.border.default};border-radius:12px;` +
-      `background:${theme.surface.lvl0};align-self:stretch;width:100%;margin-top:0.5rem;`
+      `padding:${theme.space.lg};border:2px solid ${theme.colors.border.default};border-radius:${theme.radius.lg};` +
+      `background:${theme.surface.lvl0};align-self:stretch;width:100%;margin-top:${theme.space.sm};`
 
     let title = document.createElement('div')
     title.className = 'chat-slot-title'
@@ -374,8 +381,8 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
     if (!container) return
     let div = document.createElement('div')
     div.style.cssText =
-      `padding:0.25rem 0.75rem;font-size:0.75rem;color:${theme.colors.text.secondary};` +
-      `background:${theme.surface.lvl1};border-radius:4px;align-self:flex-start;`
+      `padding:${theme.space.xs} ${theme.space.md};font-size:${theme.fontSize.xs};color:${theme.colors.text.secondary};` +
+      `background:${theme.surface.lvl1};border-radius:${theme.radius.sm};align-self:flex-start;`
     let parts: string[] = []
     if (usage?.totalTokens != null) {
       parts.push(`${usage.totalTokens} Tokens`)
@@ -394,12 +401,12 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
     let container = getChatArea()
     if (!container) return
     let details = document.createElement('details')
-    details.style.cssText = `border:1px solid ${theme.colors.border.default};border-radius:8px;overflow:hidden;align-self:flex-start;width:100%;`
+    details.style.cssText = `border:1px solid ${theme.colors.border.default};border-radius:${theme.radius.md};overflow:hidden;align-self:flex-start;width:100%;`
 
     let summary = document.createElement('summary')
     summary.style.cssText =
-      `display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0.75rem;` +
-      `cursor:pointer;user-select:none;font-size:0.875rem;font-weight:500;` +
+      `display:flex;align-items:center;gap:${theme.space.sm};padding:${theme.space.sm} ${theme.space.md};` +
+      `cursor:pointer;user-select:none;font-size:${theme.fontSize.sm};font-weight:${theme.fontWeight.medium};` +
       `background:${theme.surface.lvl1};`
     let reasoningIcon = document.createElement('span')
     reasoningIcon.textContent = '[...]'
@@ -409,7 +416,7 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
 
     let body = document.createElement('div')
     body.style.cssText =
-      `padding:0.5rem 0.75rem;font-size:0.8125rem;line-height:1.5;` +
+      `padding:${theme.space.sm} ${theme.space.md};font-size:${theme.fontSize.sm};line-height:${theme.lineHeight.normal};` +
       `color:${theme.colors.text.secondary};white-space:pre-wrap;word-break:break-word;`
 
     details.appendChild(summary)
@@ -432,9 +439,8 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
   }
 
   function finalizeAssistantBubble() {
-    if (!streamingAssistant) return
-    streamingAssistant.textContent = streamingAssistant.textContent || ''
     streamingAssistant = null
+    streamingAssistantSource = ''
   }
 
   function setFormEnabled(enabled: boolean) {
@@ -461,9 +467,9 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
         el = document.createElement('div')
         el.id = BUSY_ID
         el.style.cssText =
-          `display:flex;align-items:center;gap:0.75rem;align-self:flex-start;` +
-          `padding:0.5rem 0.75rem;border-radius:${theme.radius.md};` +
-          `background:${theme.surface.lvl1};font-size:0.875rem;color:${theme.colors.text.secondary};`
+          `display:flex;align-items:center;gap:${theme.space.md};align-self:flex-start;` +
+          `padding:${theme.space.sm} ${theme.space.md};border-radius:${theme.radius.md};` +
+          `background:${theme.surface.lvl1};font-size:${theme.fontSize.md};color:${theme.colors.text.secondary};`
         let status = document.createElement('span')
         status.setAttribute('aria-live', 'polite')
         status.textContent = 'Agent antwortet…'
@@ -539,6 +545,7 @@ export function createCustomerChatRenderer(): CustomerChatUiDelegate {
   /** Per-turn DOM reset (state parts live in the controller). */
   function beginTurnDom() {
     streamingAssistant = null
+    streamingAssistantSource = ''
     toolCards = {}
     toolArgsAcc = {}
     reasoningBlock = null

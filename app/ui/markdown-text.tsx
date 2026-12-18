@@ -15,8 +15,8 @@ const codeCss = css({
   fontFamily: theme.fontFamily.mono,
   fontSize: theme.fontSize.xxs,
   background: theme.surface.lvl2,
-  padding: '0 0.25rem',
-  borderRadius: '4px',
+  padding: `0 ${theme.space.xs}`,
+  borderRadius: theme.radius.sm,
 })
 
 const linkCss = css({
@@ -25,24 +25,24 @@ const linkCss = css({
 })
 
 const paragraphCss = css({
-  margin: '0 0 0.5rem',
+  margin: `0 0 ${theme.space.sm}`,
 })
 
 const headingCss = css({
   fontWeight: theme.fontWeight.semibold,
-  margin: '0.25rem 0 0.5rem',
+  margin: `${theme.space.xs} 0 ${theme.space.sm}`,
 })
 
 const listCss = css({
-  margin: '0 0 0.5rem',
-  paddingLeft: '1.25rem',
+  margin: `0 0 ${theme.space.sm}`,
+  paddingLeft: theme.space.xl,
 })
 
 const preCss = css({
-  margin: '0 0 0.5rem',
-  padding: '0.5rem',
+  margin: `0 0 ${theme.space.sm}`,
+  padding: theme.space.sm,
   background: theme.surface.lvl2,
-  borderRadius: '6px',
+  borderRadius: theme.radius.md,
   fontFamily: theme.fontFamily.mono,
   fontSize: theme.fontSize.xs,
   whiteSpace: 'pre-wrap',
@@ -52,7 +52,7 @@ const preCss = css({
 const hrCss = css({
   border: 'none',
   borderTop: `1px solid ${theme.colors.border.subtle}`,
-  margin: '0.5rem 0',
+  margin: `${theme.space.sm} 0`,
 })
 
 function InlineView(handle: Handle<{ tokens: InlineToken[] }>) {

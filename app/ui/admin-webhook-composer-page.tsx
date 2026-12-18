@@ -1,6 +1,7 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
+import { PageSection } from '../ui/page-primitives.tsx'
 import { WebhookComposer } from '../actions/admin/webhook-requests/public/webhook-composer.tsx'
 import { tryGetCsrfToken } from './csrf-token-input.tsx'
 
@@ -14,18 +15,17 @@ export function AdminWebhookComposerPage(handle: Handle<AdminWebhookComposerPage
     let { formError, initialPayload } = handle.props
     return (
       <div mix={pageStyle}>
-        <h1 mix={titleStyle}>Webhook erstellen</h1>
-        <p mix={descStyle}>
-          Gib Schlüssel und Werte ein, um einen JSON-Payload für Hermes zu erstellen. Nach dem
-          Speichern erscheint der Eintrag in der Tabelle und kann per "Resenden" an Hermes gesendet
-          werden.
-        </p>
-        {formError ? (
-          <p role="alert" mix={errorStyle}>
-            {formError}
-          </p>
-        ) : null}
-        <WebhookComposer initialPayload={initialPayload} csrfToken={tryGetCsrfToken() ?? ''} />
+        <PageSection
+          title="Webhook erstellen"
+          description='Gib Schlüssel und Werte ein, um einen JSON-Payload für Hermes zu erstellen. Nach dem Speichern erscheint der Eintrag in der Tabelle und kann per "Resenden" an Hermes gesendet werden.'
+        >
+          {formError ? (
+            <p role="alert" mix={errorStyle}>
+              {formError}
+            </p>
+          ) : null}
+          <WebhookComposer initialPayload={initialPayload} csrfToken={tryGetCsrfToken() ?? ''} />
+        </PageSection>
       </div>
     )
   }
@@ -37,21 +37,8 @@ const pageStyle = css({
   padding: theme.space.xl,
 })
 
-const titleStyle = css({
-  margin: `0 0 ${theme.space.sm}`,
-  fontSize: theme.fontSize.xxl,
-  fontWeight: theme.fontWeight.semibold,
-  color: theme.colors.text.primary,
-})
-
-const descStyle = css({
-  margin: `0 0 ${theme.space.lg}`,
-  color: theme.colors.text.secondary,
-  fontSize: theme.fontSize.sm,
-})
-
 const errorStyle = css({
-  margin: '0 0 ' + theme.space.md,
+  margin: `0 0 ${theme.space.md}`,
   padding: theme.space.sm,
   background: theme.colors.action.danger.background,
   color: theme.colors.action.danger.foreground,

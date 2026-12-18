@@ -23,7 +23,7 @@ const fullHeightPageStyle = css({
 const centeredPageStyle = css({
   maxWidth: '800px',
   margin: '0 auto',
-  padding: '1rem',
+  padding: theme.space.lg,
 })
 
 type AgentChatShellProps = {
@@ -95,16 +95,16 @@ function bubbleStyle(
 
   if (variant === 'customer') {
     return {
-      padding: '0.75rem',
-      borderRadius: '12px',
+      padding: theme.space.md,
+      borderRadius: theme.radius.lg,
       maxWidth: '75%',
       lineHeight: theme.lineHeight.normal,
       fontSize: theme.fontSize.md,
       background,
       color,
       alignSelf: isUser ? 'flex-end' : 'flex-start',
-      borderBottomRightRadius: isUser ? '4px' : undefined,
-      borderBottomLeftRadius: isUser ? undefined : '4px',
+      borderBottomRightRadius: isUser ? theme.radius.sm : undefined,
+      borderBottomLeftRadius: isUser ? undefined : theme.radius.sm,
       border: isError ? `1px solid ${theme.colors.action.danger.border}` : undefined,
       whiteSpace: 'pre-wrap',
       wordBreak: 'break-word',
@@ -112,8 +112,8 @@ function bubbleStyle(
   }
 
   return {
-    padding: '0.5rem 0.75rem',
-    borderRadius: '8px',
+    padding: `${theme.space.sm} ${theme.space.md}`,
+    borderRadius: theme.radius.md,
     maxWidth: '75%',
     lineHeight: theme.lineHeight.normal,
     fontSize: theme.fontSize.md,
@@ -126,6 +126,11 @@ function bubbleStyle(
   }
 }
 
+/** Removes the trailing paragraph/list margin so markdown blocks sit flush inside a bubble. */
+const bubbleContentStyle = css({
+  '& > :last-child': { marginBottom: theme.space.none },
+})
+
 type MessageBubbleProps = {
   role: MessageBubbleRole
   variant?: MessageBubbleVariant
@@ -137,7 +142,10 @@ export function MessageBubble(handle: Handle<MessageBubbleProps>) {
   return () => {
     let { role, variant = 'support', children } = handle.props
     return (
-      <div mix={css(bubbleStyle(role, variant))} role={role === 'error' ? 'alert' : undefined}>
+      <div
+        mix={[css(bubbleStyle(role, variant)), bubbleContentStyle]}
+        role={role === 'error' ? 'alert' : undefined}
+      >
         {children}
       </div>
     )
@@ -149,8 +157,8 @@ export function MessageBubble(handle: Handle<MessageBubbleProps>) {
 // Inline composer (admin agents): textarea + submit in one row.
 const inlineFormStyle = css({
   display: 'flex',
-  gap: '0.5rem',
-  padding: '0.75rem 1rem',
+  gap: theme.space.sm,
+  padding: `${theme.space.md} ${theme.space.lg}`,
   background: theme.surface.lvl0,
   borderTop: `1px solid ${theme.colors.border.default}`,
   flexShrink: 0,
@@ -158,7 +166,7 @@ const inlineFormStyle = css({
 
 const inlineTextareaStyle = css({
   flex: 1,
-  padding: '0.6rem 0.75rem',
+  padding: `${theme.space.sm} ${theme.space.md}`,
   border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   fontFamily: 'inherit',
@@ -172,7 +180,10 @@ const inlineTextareaStyle = css({
   minHeight: '3.6rem',
   maxHeight: '10rem',
   overflowY: 'auto',
-  '&:focus': { borderColor: theme.colors.focus.ring },
+  '&:focus': {
+    borderColor: theme.colors.focus.ring,
+    boxShadow: `0 0 0 2px ${theme.colors.focus.ring}`,
+  },
   '&:disabled': { opacity: 0.6 },
 })
 
@@ -212,21 +223,21 @@ const metaRowStyle = css({
 const stackedFormStyle = css({
   background: theme.surface.lvl0,
   borderRadius: theme.radius.lg,
-  padding: '1rem',
+  padding: theme.space.lg,
 })
 
 const stackedLabelStyle = css({
   display: 'block',
   fontSize: theme.fontSize.lg,
   fontWeight: theme.fontWeight.semibold,
-  marginBottom: '0.5rem',
+  marginBottom: theme.space.sm,
   color: theme.colors.text.primary,
 })
 
 const stackedTextareaStyle = css({
   width: '100%',
   minHeight: '50px',
-  padding: '0.75rem',
+  padding: theme.space.md,
   border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   fontFamily: 'inherit',
@@ -236,14 +247,18 @@ const stackedTextareaStyle = css({
   resize: 'vertical',
   outline: 'none',
   boxSizing: 'border-box',
+  '&:focus': {
+    borderColor: theme.colors.focus.ring,
+    boxShadow: `0 0 0 2px ${theme.colors.focus.ring}`,
+  },
 })
 
 const stackedActionsStyle = css({
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
-  gap: '0.75rem',
-  marginTop: '0.75rem',
+  gap: theme.space.md,
+  marginTop: theme.space.md,
 })
 
 const counterStyle = css({
@@ -253,13 +268,13 @@ const counterStyle = css({
 })
 
 const stackedHintStyle = css({
-  marginTop: '0.5rem',
+  marginTop: theme.space.sm,
   fontSize: theme.fontSize.xs,
   color: theme.colors.text.muted,
 })
 
 const stackedButtonStyle = css({
-  padding: '0.6rem 1.5rem',
+  padding: `${theme.space.sm} ${theme.space.xl}`,
   background: theme.colors.action.primary.background,
   color: theme.colors.action.primary.foreground,
   border: 'none',

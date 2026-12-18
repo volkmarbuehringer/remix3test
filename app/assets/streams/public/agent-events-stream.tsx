@@ -121,17 +121,17 @@ class AgentEventsStreamController implements Mixable<HTMLElement> {
     let row = document.createElement('div')
     row.style.display = 'flex'
     row.style.alignItems = 'baseline'
-    row.style.gap = '0.5rem'
-    row.style.padding = '0.25rem 0'
-    row.style.fontSize = '0.8125rem'
-    row.style.lineHeight = '1.4'
+    row.style.gap = theme.space.sm
+    row.style.padding = `${theme.space.xs} 0`
+    row.style.fontSize = theme.fontSize.sm
+    row.style.lineHeight = theme.lineHeight.normal
 
     let glyph = document.createElement('span')
     glyph.textContent = kindGlyph(kind)
     glyph.style.flexShrink = '0'
-    glyph.style.width = '1rem'
+    glyph.style.width = theme.space.lg
     glyph.style.textAlign = 'center'
-    glyph.style.fontWeight = '600'
+    glyph.style.fontWeight = theme.fontWeight.semibold
     glyph.style.color = kindColor(kind)
 
     let time = document.createElement('span')
@@ -139,7 +139,7 @@ class AgentEventsStreamController implements Mixable<HTMLElement> {
     time.style.flexShrink = '0'
     time.style.minWidth = '4.5rem'
     time.style.fontFamily = theme.fontFamily.mono
-    time.style.fontSize = '0.75rem'
+    time.style.fontSize = theme.fontSize.xs
     time.style.color = theme.colors.text.muted
 
     let message = document.createElement('span')

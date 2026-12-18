@@ -30,6 +30,7 @@ type LayoutMetrics = {
   labelWidths: number[]
   composerWidth: number
   kebabDisplay: string
+  kebabWithinRow: boolean
   clusterDisplay: string
   titleWidth: number
   statusBarHeight: number
@@ -50,6 +51,17 @@ async function readLayout(page: { evaluate: Function }): Promise<LayoutMetrics> 
     )
     let card = document.querySelector<HTMLElement>('[data-lists-active-id]')
     let kebab = document.querySelector<HTMLElement>('[data-item-menu-button]')
+    let kebabRow = kebab?.closest<HTMLElement>('[data-item-id]')
+    let kebabRect = kebab?.getBoundingClientRect()
+    let rowRect = kebabRow?.getBoundingClientRect()
+    let kebabWithinRow = Boolean(
+      kebabRect &&
+      rowRect &&
+      kebabRect.top >= rowRect.top - 0.5 &&
+      kebabRect.bottom <= rowRect.bottom + 0.5 &&
+      kebabRect.left >= rowRect.left - 0.5 &&
+      kebabRect.right <= rowRect.right + 0.5,
+    )
     let cluster = document.querySelector<HTMLElement>('[data-item-actions]')
     let title = document.querySelector<HTMLElement>('#lists-title')
     let bar = document.querySelector<HTMLElement>('[data-status-bar]')
@@ -62,6 +74,7 @@ async function readLayout(page: { evaluate: Function }): Promise<LayoutMetrics> 
       labelWidths: labels.map((el) => el.getBoundingClientRect().width),
       composerWidth: widthOf(composer),
       kebabDisplay: kebab ? getComputedStyle(kebab).display : 'none',
+      kebabWithinRow,
       clusterDisplay: cluster ? getComputedStyle(cluster).display : 'none',
       titleWidth: widthOf(title),
       statusBarHeight: bar ? bar.getBoundingClientRect().height : 0,
@@ -136,6 +149,11 @@ describe('lists compact layout', () => {
         `the add-item field must not be squeezed by the button (got ${narrow.composerWidth}px)`,
       )
       assert.notEqual(narrow.kebabDisplay, 'none', 'the kebab replaces the hover cluster at 390px')
+      assert.equal(
+        narrow.kebabWithinRow,
+        true,
+        'the row kebab box must stay inside its row instead of overlapping neighbours at 390px',
+      )
       assert.equal(narrow.clusterDisplay, 'none', 'the hover cluster must be hidden at 390px')
       assert.ok(
         narrow.statusBarHeight <= 120,
@@ -169,6 +187,11 @@ describe('lists compact layout', () => {
         `the title must get its own header row at 820px (got ${compact.titleWidth}px)`,
       )
       assert.notEqual(compact.kebabDisplay, 'none', 'the kebab is available at 820px')
+      assert.equal(
+        compact.kebabWithinRow,
+        true,
+        'the row kebab box must stay inside its row instead of overlapping neighbours at 820px',
+      )
       assert.equal(compact.clusterDisplay, 'none', 'the hover cluster must be hidden at 820px')
       for (let width of compact.selectWidths) {
         assert.ok(width >= 150, `sidebar selects must not truncate their labels (got ${width}px)`)
@@ -186,6 +209,11 @@ describe('lists compact layout', () => {
       let wide = await readLayout(page)
       assert.equal(wide.bellVisible, true, 'desktop keeps the notification bell')
       assert.notEqual(wide.kebabDisplay, 'none', 'desktop keeps the kebab trigger visible')
+      assert.equal(
+        wide.kebabWithinRow,
+        true,
+        'the row kebab box must stay inside its row instead of overlapping neighbours at 1440px',
+      )
       assert.notEqual(wide.clusterDisplay, 'none', 'desktop keeps the kebab-hover action cluster')
       for (let width of wide.labelWidths) {
         assert.ok(width >= 300, `desktop labels must span the row (got ${width}px)`)

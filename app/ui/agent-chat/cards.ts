@@ -91,7 +91,8 @@ function customerApprovalCard(options: CustomerApprovalCardOptions): HTMLElement
   form.action = routes.chat.approve.href()
   form.dataset.runId = options.runId
   form.style.cssText =
-    `padding:1rem;border:2px solid ${theme.colors.action.danger.border};border-radius:12px;` +
+    `padding:${theme.space.lg};border:2px solid ${theme.colors.action.danger.border};` +
+    `border-radius:${theme.radius.lg};` +
     `background:${theme.surface.lvl0};align-self:flex-start;width:100%;`
 
   let token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
@@ -101,25 +102,25 @@ function customerApprovalCard(options: CustomerApprovalCardOptions): HTMLElement
   if (options.threadId) form.appendChild(hiddenInput('threadId', options.threadId))
 
   let title = document.createElement('div')
-  title.style.cssText = `font-weight:600;font-size:1rem;margin-bottom:0.75rem;color:${theme.surface.dangerText}`
+  title.style.cssText = `font-weight:${theme.fontWeight.semibold};font-size:${theme.fontSize.lg};margin-bottom:${theme.space.md};color:${theme.surface.dangerText}`
   title.textContent = options.title
   form.appendChild(title)
 
   if (options.description) {
     let description = document.createElement('div')
-    description.style.cssText = `font-size:0.875rem;color:${theme.colors.text.secondary};margin-bottom:0.75rem;white-space:pre-wrap`
+    description.style.cssText = `font-size:${theme.fontSize.md};color:${theme.colors.text.secondary};margin-bottom:${theme.space.md};white-space:pre-wrap`
     description.textContent = options.description
     form.appendChild(description)
   }
 
   let actions = document.createElement('div')
-  actions.style.cssText = 'display:flex;gap:0.75rem'
+  actions.style.cssText = `display:flex;gap:${theme.space.md}`
   actions.appendChild(
     decisionButton({
       decision: 'approve',
       label: '[X] Bestätigen',
       className: 'approve-btn',
-      style: `padding:0.5rem 1.25rem;background:${theme.colors.action.danger.background};color:${theme.colors.action.danger.foreground};border:none;border-radius:6px;font-size:0.9rem;cursor:pointer`,
+      style: `padding:${theme.space.sm} ${theme.space.xl};background:${theme.colors.action.danger.background};color:${theme.colors.action.danger.foreground};border:none;border-radius:${theme.radius.md};font-size:${theme.fontSize.md};cursor:pointer`,
     }),
   )
   actions.appendChild(
@@ -127,7 +128,7 @@ function customerApprovalCard(options: CustomerApprovalCardOptions): HTMLElement
       decision: 'decline',
       label: '[/] Ablehnen',
       className: 'decline-btn',
-      style: `padding:0.5rem 1.25rem;background:${theme.surface.lvl1};color:inherit;border:1px solid ${theme.colors.border.default};border-radius:6px;font-size:0.9rem;cursor:pointer`,
+      style: `padding:${theme.space.sm} ${theme.space.xl};background:${theme.surface.lvl1};color:inherit;border:1px solid ${theme.colors.border.default};border-radius:${theme.radius.md};font-size:${theme.fontSize.md};cursor:pointer`,
     }),
   )
   form.appendChild(actions)
@@ -151,11 +152,9 @@ function supportApprovalCard(options: SupportApprovalCardOptions): HTMLElement {
   form.action = routes.admin.supportAgent.toolDecision.href()
   form.dataset.runId = options.runId
   form.style.cssText =
-    'padding:0.75rem;border:2px solid ' +
-    theme.colors.action.danger.border +
-    ';border-radius:12px;background:' +
-    theme.surface.lvl0 +
-    ';align-self:flex-start;width:100%;'
+    `padding:${theme.space.md};border:2px solid ${theme.colors.action.danger.border};` +
+    `border-radius:${theme.radius.lg};background:${theme.surface.lvl0};` +
+    `align-self:flex-start;width:100%;`
 
   let token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
   if (token) form.appendChild(hiddenInput('_csrf', token))
@@ -165,15 +164,15 @@ function supportApprovalCard(options: SupportApprovalCardOptions): HTMLElement {
 
   let warning = document.createElement('div')
   warning.textContent = 'Tool erfordert Bestätigung: ' + (options.toolName || 'unbekannt')
-  warning.style.fontWeight = '600'
-  warning.style.marginBottom = '8px'
-  warning.style.fontSize = '0.875rem'
+  warning.style.fontWeight = theme.fontWeight.semibold
+  warning.style.marginBottom = theme.space.sm
+  warning.style.fontSize = theme.fontSize.md
   warning.style.color = theme.surface.dangerText
   form.appendChild(warning)
 
   let actions = document.createElement('div')
   actions.style.display = 'flex'
-  actions.style.gap = '8px'
+  actions.style.gap = theme.space.sm
 
   let approveBtn = document.createElement('button')
   approveBtn.type = 'submit'
@@ -181,13 +180,13 @@ function supportApprovalCard(options: SupportApprovalCardOptions): HTMLElement {
   approveBtn.value = 'approve'
   approveBtn.className = 'approve-btn'
   approveBtn.textContent = '✔ Zulassen'
-  approveBtn.style.padding = '4px 14px'
+  approveBtn.style.padding = `${theme.space.xs} ${theme.space.lg}`
   approveBtn.style.border = 'none'
-  approveBtn.style.borderRadius = '4px'
+  approveBtn.style.borderRadius = theme.radius.sm
   approveBtn.style.cursor = 'pointer'
   approveBtn.style.background = theme.colors.action.primary.background
   approveBtn.style.color = theme.colors.action.primary.foreground
-  approveBtn.style.fontSize = '0.8125rem'
+  approveBtn.style.fontSize = theme.fontSize.sm
   actions.appendChild(approveBtn)
 
   let declineBtn = document.createElement('button')
@@ -196,13 +195,13 @@ function supportApprovalCard(options: SupportApprovalCardOptions): HTMLElement {
   declineBtn.value = 'decline'
   declineBtn.className = 'decline-btn'
   declineBtn.textContent = '✖ Ablehnen'
-  declineBtn.style.padding = '4px 14px'
+  declineBtn.style.padding = `${theme.space.xs} ${theme.space.lg}`
   declineBtn.style.border = '1px solid ' + theme.colors.border.default
-  declineBtn.style.borderRadius = '4px'
+  declineBtn.style.borderRadius = theme.radius.sm
   declineBtn.style.cursor = 'pointer'
   declineBtn.style.background = theme.surface.lvl1
   declineBtn.style.color = theme.colors.text.primary
-  declineBtn.style.fontSize = '0.8125rem'
+  declineBtn.style.fontSize = theme.fontSize.sm
   actions.appendChild(declineBtn)
 
   form.appendChild(actions)
@@ -215,30 +214,30 @@ function workflowConfirmGate(options: WorkflowConfirmGateOptions): HTMLElement {
   let container = options.container
   container.style.display = 'flex'
   container.style.flexDirection = 'column'
-  container.style.gap = '0.5rem'
-  container.style.margin = '0.5rem 0.75rem'
-  container.style.padding = '0.75rem'
+  container.style.gap = theme.space.sm
+  container.style.margin = `${theme.space.sm} ${theme.space.md}`
+  container.style.padding = theme.space.md
   container.style.border = '1px solid ' + theme.colors.border.default
   container.style.borderLeft = '4px solid ' + theme.colors.action.primary.background
-  container.style.borderRadius = '6px'
+  container.style.borderRadius = theme.radius.md
   container.style.background = theme.surface.lvl1
   container.replaceChildren()
 
   let header = document.createElement('div')
   header.style.display = 'flex'
   header.style.alignItems = 'center'
-  header.style.gap = '0.5rem'
-  header.style.fontSize = '0.6875rem'
-  header.style.fontWeight = '600'
+  header.style.gap = theme.space.sm
+  header.style.fontSize = theme.fontSize.xxs
+  header.style.fontWeight = theme.fontWeight.semibold
   header.style.textTransform = 'uppercase'
-  header.style.letterSpacing = '0.04em'
+  header.style.letterSpacing = theme.letterSpacing.meta
   header.style.color = theme.colors.text.muted
 
   let glyph = document.createElement('span')
   glyph.textContent = '⚠'
   glyph.setAttribute('aria-hidden', 'true')
   glyph.style.color = theme.colors.warning.background
-  glyph.style.fontSize = '0.8125rem'
+  glyph.style.fontSize = theme.fontSize.sm
   header.appendChild(glyph)
 
   let label = document.createElement('span')
@@ -248,8 +247,8 @@ function workflowConfirmGate(options: WorkflowConfirmGateOptions): HTMLElement {
 
   let q = document.createElement('div')
   q.textContent = options.question || 'Confirm?'
-  q.style.fontWeight = '600'
-  q.style.fontSize = '0.875rem'
+  q.style.fontWeight = theme.fontWeight.semibold
+  q.style.fontSize = theme.fontSize.md
   q.style.color = theme.colors.text.primary
   container.appendChild(q)
 
@@ -260,7 +259,7 @@ function workflowConfirmGate(options: WorkflowConfirmGateOptions): HTMLElement {
   if (pendingCount > 0) detailsText += ` — ${pendingCount} pending appointments`
   if (detailsText) {
     let details = document.createElement('div')
-    details.style.fontSize = '0.75rem'
+    details.style.fontSize = theme.fontSize.xs
     details.style.color = theme.colors.text.muted
     details.textContent = detailsText
     container.appendChild(details)
@@ -268,17 +267,17 @@ function workflowConfirmGate(options: WorkflowConfirmGateOptions): HTMLElement {
 
   let buttons = document.createElement('div')
   buttons.style.display = 'flex'
-  buttons.style.gap = '0.5rem'
+  buttons.style.gap = theme.space.sm
 
   let confirmBtn = document.createElement('button')
   confirmBtn.textContent = 'Bestätigen'
-  confirmBtn.style.padding = '0.4rem 1rem'
+  confirmBtn.style.padding = `${theme.space.xs} ${theme.space.lg}`
   confirmBtn.style.border = 'none'
-  confirmBtn.style.borderRadius = '4px'
+  confirmBtn.style.borderRadius = theme.radius.sm
   confirmBtn.style.cursor = 'pointer'
   confirmBtn.style.background = theme.colors.action.primary.background
   confirmBtn.style.color = theme.colors.action.primary.foreground
-  confirmBtn.style.fontSize = '0.8125rem'
+  confirmBtn.style.fontSize = theme.fontSize.sm
   confirmBtn.onclick = () => {
     confirmBtn.disabled = true
     cancelBtn.disabled = true
@@ -288,13 +287,13 @@ function workflowConfirmGate(options: WorkflowConfirmGateOptions): HTMLElement {
 
   let cancelBtn = document.createElement('button')
   cancelBtn.textContent = 'Abbrechen'
-  cancelBtn.style.padding = '0.4rem 1rem'
+  cancelBtn.style.padding = `${theme.space.xs} ${theme.space.lg}`
   cancelBtn.style.border = '1px solid ' + theme.colors.border.default
-  cancelBtn.style.borderRadius = '4px'
+  cancelBtn.style.borderRadius = theme.radius.sm
   cancelBtn.style.cursor = 'pointer'
   cancelBtn.style.background = theme.surface.lvl1
   cancelBtn.style.color = theme.colors.text.primary
-  cancelBtn.style.fontSize = '0.8125rem'
+  cancelBtn.style.fontSize = theme.fontSize.sm
   cancelBtn.onclick = () => {
     confirmBtn.disabled = true
     cancelBtn.disabled = true
@@ -356,8 +355,9 @@ function customerQuestionCard(options: CustomerQuestionCardOptions): HTMLElement
   form.action = routes.chat.answer.href()
   form.dataset.runId = options.runId
   form.style.cssText =
-    `padding:1rem;border:2px solid ${theme.colors.warning.border};border-radius:12px;` +
-    `background:${theme.surface.lvl0};align-self:flex-start;width:100%;margin-top:0.5rem;`
+    `padding:${theme.space.lg};border:2px solid ${theme.colors.warning.border};` +
+    `border-radius:${theme.radius.lg};background:${theme.surface.lvl0};` +
+    `align-self:flex-start;width:100%;margin-top:${theme.space.sm};`
 
   let token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
   if (token) form.appendChild(hiddenInput('_csrf', token))
@@ -367,7 +367,7 @@ function customerQuestionCard(options: CustomerQuestionCardOptions): HTMLElement
   form.appendChild(hiddenInput('selectionMode', options.selectionMode))
 
   let title = document.createElement('div')
-  title.style.cssText = `font-weight:600;font-size:1rem;margin-bottom:0.75rem;color:${theme.colors.warning.foreground}`
+  title.style.cssText = `font-weight:${theme.fontWeight.semibold};font-size:${theme.fontSize.lg};margin-bottom:${theme.space.md};color:${theme.colors.warning.foreground}`
   title.textContent = options.question
   form.appendChild(title)
 
@@ -377,7 +377,7 @@ function customerQuestionCard(options: CustomerQuestionCardOptions): HTMLElement
     list.id = 'q-options'
     options.options.forEach((option, index) => {
       let label = document.createElement('label')
-      label.style.cssText = 'display:block;margin:4px 0;cursor:pointer'
+      label.style.cssText = `display:block;margin:${theme.space.xs} 0;cursor:pointer`
 
       let input = document.createElement('input')
       input.type = multi ? 'checkbox' : 'radio'
@@ -391,7 +391,7 @@ function customerQuestionCard(options: CustomerQuestionCardOptions): HTMLElement
 
       if (option.description) {
         let description = document.createElement('span')
-        description.style.cssText = 'opacity:0.6;font-size:0.85em'
+        description.style.cssText = `opacity:0.6;font-size:${theme.fontSize.xs}`
         description.textContent = ' — ' + option.description
         label.appendChild(description)
       }
@@ -404,17 +404,17 @@ function customerQuestionCard(options: CustomerQuestionCardOptions): HTMLElement
     input.name = 'answer'
     input.type = 'text'
     input.placeholder = 'Antwort eingeben...'
-    input.style.cssText = `width:100%;padding:0.5rem;border:1px solid ${theme.colors.border.control};border-radius:6px;font-size:0.9rem;box-sizing:border-box`
+    input.style.cssText = `width:100%;padding:${theme.space.sm};border:1px solid ${theme.colors.border.control};border-radius:${theme.radius.md};font-size:${theme.fontSize.md};box-sizing:border-box`
     form.appendChild(input)
   }
 
   let actions = document.createElement('div')
-  actions.style.cssText = 'margin-top:0.75rem'
+  actions.style.cssText = `margin-top:${theme.space.md}`
   let answer = document.createElement('button')
   answer.type = 'submit'
   answer.className = 'q-answer-btn'
   answer.textContent = 'Antworten'
-  answer.style.cssText = `padding:0.5rem 1.25rem;background:${theme.colors.action.primary.background};color:${theme.colors.action.primary.foreground};border:none;border-radius:6px;font-size:0.9rem;cursor:pointer`
+  answer.style.cssText = `padding:${theme.space.sm} ${theme.space.xl};background:${theme.colors.action.primary.background};color:${theme.colors.action.primary.foreground};border:none;border-radius:${theme.radius.md};font-size:${theme.fontSize.md};cursor:pointer`
   actions.appendChild(answer)
   form.appendChild(actions)
 
@@ -439,11 +439,9 @@ function supportQuestionCard(options: SupportQuestionCardOptions): HTMLElement {
   form.action = routes.admin.supportAgent.answer.href()
   form.dataset.runId = options.runId
   form.style.cssText =
-    'padding:0.75rem;border:2px solid ' +
-    theme.colors.warning.border +
-    ';border-radius:12px;background:' +
-    theme.surface.lvl0 +
-    ';align-self:flex-start;width:100%;margin-top:0.5rem;'
+    `padding:${theme.space.md};border:2px solid ${theme.colors.warning.border};` +
+    `border-radius:${theme.radius.lg};background:${theme.surface.lvl0};` +
+    `align-self:flex-start;width:100%;margin-top:${theme.space.sm};`
 
   let token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
   if (token) form.appendChild(hiddenInput('_csrf', token))
@@ -454,9 +452,9 @@ function supportQuestionCard(options: SupportQuestionCardOptions): HTMLElement {
 
   let title = document.createElement('div')
   title.textContent = options.question
-  title.style.fontWeight = '600'
-  title.style.marginBottom = '0.75rem'
-  title.style.fontSize = '0.875rem'
+  title.style.fontWeight = theme.fontWeight.semibold
+  title.style.marginBottom = theme.space.md
+  title.style.fontSize = theme.fontSize.md
   title.style.color = theme.colors.warning.foreground
   form.appendChild(title)
 
@@ -470,9 +468,9 @@ function supportQuestionCard(options: SupportQuestionCardOptions): HTMLElement {
     input.type = 'text'
     input.placeholder = 'Antwort eingeben...'
     input.style.cssText =
-      'width:100%;padding:6px 10px;border:1px solid ' +
+      `width:100%;padding:${theme.space.xs} ${theme.space.sm};border:1px solid ` +
       theme.colors.border.control +
-      ';border-radius:4px;font-size:0.8125rem;box-sizing:border-box;background:' +
+      `;border-radius:${theme.radius.sm};font-size:${theme.fontSize.sm};box-sizing:border-box;background:` +
       theme.surface.lvl0 +
       ';color:' +
       theme.colors.text.primary +
@@ -483,8 +481,7 @@ function supportQuestionCard(options: SupportQuestionCardOptions): HTMLElement {
     list.id = 'q-options'
     optionList.forEach((opt, index) => {
       let label = document.createElement('label')
-      label.style.cssText =
-        'display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.8125rem;padding:2px 0;'
+      label.style.cssText = `display:flex;align-items:center;gap:${theme.space.xs};cursor:pointer;font-size:${theme.fontSize.sm};padding:${theme.space.px} 0;`
 
       let input = document.createElement('input')
       input.type = isMulti ? 'checkbox' : 'radio'
@@ -503,7 +500,7 @@ function supportQuestionCard(options: SupportQuestionCardOptions): HTMLElement {
       if (opt.description) {
         let desc = document.createElement('span')
         desc.textContent = '— ' + opt.description
-        desc.style.cssText = 'color:' + theme.colors.text.muted + ';font-size:0.75rem;'
+        desc.style.cssText = `color:${theme.colors.text.muted};font-size:${theme.fontSize.xs};`
         label.appendChild(desc)
       }
 
@@ -513,17 +510,17 @@ function supportQuestionCard(options: SupportQuestionCardOptions): HTMLElement {
   }
 
   let actions = document.createElement('div')
-  actions.style.marginTop = '0.75rem'
+  actions.style.marginTop = theme.space.md
   let btn = document.createElement('button')
   btn.type = 'submit'
   btn.className = 'q-answer-btn'
   btn.textContent = 'Antworten'
   btn.style.cssText =
-    'padding:4px 14px;border:none;border-radius:4px;cursor:pointer;background:' +
+    `padding:${theme.space.xs} ${theme.space.lg};border:none;border-radius:${theme.radius.sm};cursor:pointer;background:` +
     theme.colors.action.primary.background +
     ';color:' +
     theme.colors.action.primary.foreground +
-    ';font-size:0.8125rem'
+    `;font-size:${theme.fontSize.sm}`
   actions.appendChild(btn)
   form.appendChild(actions)
 

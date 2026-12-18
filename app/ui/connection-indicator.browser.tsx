@@ -119,7 +119,7 @@ export const ConnectionIndicator = clientEntry(
         <div
           mix={indicatorContainerStyle}
           aria-live="polite"
-          aria-label={`SSE connection: ${stateText}`}
+          aria-label={`SSE-Verbindung: ${stateText}`}
         >
           <span
             mix={[
@@ -144,18 +144,18 @@ function getStateStyles(state: ConnectionState): {
 } {
   switch (state) {
     case 'connected':
-      return { stateText: 'Connected', dotColor: theme.colors.success.foreground, pulse: true }
+      return { stateText: 'Verbunden', dotColor: theme.colors.success.foreground, pulse: true }
     case 'connecting':
-      return { stateText: 'Connecting...', dotColor: theme.colors.warning.foreground, pulse: true }
+      return { stateText: 'Verbinde…', dotColor: theme.colors.warning.foreground, pulse: true }
     case 'reconnecting':
       return {
-        stateText: 'Reconnecting...',
+        stateText: 'Verbinde erneut…',
         dotColor: theme.colors.warning.foreground,
         pulse: true,
       }
     default:
       return {
-        stateText: 'Disconnected',
+        stateText: 'Getrennt',
         dotColor: theme.colors.action.danger.background,
         pulse: false,
       }
@@ -167,9 +167,9 @@ function getStateStyles(state: ConnectionState): {
 const indicatorContainerStyle = css({
   display: 'inline-flex',
   alignItems: 'center',
-  gap: '0.5rem',
-  padding: '0.25rem 0.75rem',
-  borderRadius: '999px',
+  gap: theme.space.sm,
+  padding: `${theme.space.xs} ${theme.space.md}`,
+  borderRadius: theme.radius.full,
   fontSize: theme.fontSize.xs,
   lineHeight: theme.lineHeight.none,
   fontWeight: theme.fontWeight.medium,
@@ -178,9 +178,9 @@ const indicatorContainerStyle = css({
 
 const dotStyle = css({
   display: 'inline-block',
-  width: '8px',
-  height: '8px',
-  borderRadius: '50%',
+  width: theme.space.sm,
+  height: theme.space.sm,
+  borderRadius: theme.radius.full,
   flexShrink: 0,
 })
 

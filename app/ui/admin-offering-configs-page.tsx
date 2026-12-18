@@ -317,7 +317,7 @@ const panelResourceStyle = css({
  * as /admin/users and /admin/lists).
  */
 const panelFirstOnMobileStyle = css({
-  '@media (max-width: 1100px)': { order: -1 },
+  [media.lower.xxl]: { order: -1 },
 })
 
 const panelBannerStyle = css({

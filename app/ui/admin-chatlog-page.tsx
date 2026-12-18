@@ -197,7 +197,7 @@ export function ChatLogPage(handle: Handle<ChatLogPageProps>) {
       >
         <AdminChatlogDetail />
         <AdminRowActionsOverlay />
-        <h2 mix={table.title}>Chat-Konversationen</h2>
+        <h1 mix={table.title}>Chat-Konversationen</h1>
         <p mix={descriptionStyle}>Gespeicherte Support-Konversationen einsehen und verwalten.</p>
 
         <div mix={[table.filterBar, filterBarStyle]} data-chatlog-source-filter="true">

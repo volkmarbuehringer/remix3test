@@ -534,6 +534,12 @@ export function AdminWebhookRequestsPage(handle: Handle<AdminWebhookRequestsPage
 
     return (
       <>
+        <div mix={pageHeaderStyle}>
+          <h1 mix={table.title}>Webhooks</h1>
+          <p mix={pageDescriptionStyle}>
+            Eingehende Webhook-Requests prüfen, bearbeiten und an Hermes senden.
+          </p>
+        </div>
         {headerContent}
         {p.formError ? (
           <p role="alert" mix={table.errorBanner}>
@@ -548,6 +554,17 @@ export function AdminWebhookRequestsPage(handle: Handle<AdminWebhookRequestsPage
     )
   }
 }
+
+const pageHeaderStyle = css({
+  marginBottom: theme.space.md,
+})
+
+const pageDescriptionStyle = css({
+  margin: `${theme.space.xs} 0 0`,
+  fontSize: theme.fontSize.sm,
+  lineHeight: theme.lineHeight.relaxed,
+  color: theme.colors.text.secondary,
+})
 
 const headerActions = css({
   display: 'flex',

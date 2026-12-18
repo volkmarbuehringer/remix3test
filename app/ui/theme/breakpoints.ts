@@ -28,5 +28,7 @@ export const media = {
   },
   hoverNoneOrLower: {
     lg: '@media (hover: none), (max-width: 900px)',
+    /** Complementary to `hoverHigher.xxl`: coarse pointer or viewport <=1199px. */
+    xxl: '@media (hover: none), (max-width: 1199px)',
   },
 } as const

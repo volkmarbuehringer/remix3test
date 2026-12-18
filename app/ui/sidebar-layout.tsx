@@ -375,6 +375,7 @@ export const sidebarToggleStyle = css({
     gap: theme.space.xs,
     alignSelf: 'flex-start',
     marginBottom: theme.space.sm,
+    minHeight: '44px',
     padding: `${theme.space.xs} ${theme.space.sm}`,
     border: `1px solid ${theme.colors.border.default}`,
     borderRadius: theme.radius.md,

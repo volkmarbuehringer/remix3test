@@ -1026,7 +1026,7 @@ const listOverlayActionStyle = css({
     padding: '0 !important',
     border: 'none',
     borderRight: `1px solid ${theme.colors.border.control}`,
-    borderRadius: '0 !important',
+    borderRadius: `${theme.radius.none} !important`,
     background: theme.surface.lvl2,
     color: theme.colors.text.secondary,
     textAlign: 'center',

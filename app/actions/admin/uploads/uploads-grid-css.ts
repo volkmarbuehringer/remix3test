@@ -173,7 +173,7 @@ export const tableCss = css({
   // Phones: ID, Typ, Größe and Datum move into the filename cell's meta line
   // (see `filenameMetaCss`), so the grid fits without horizontal scrolling and
   // the filename + actions stay readable side by side.
-  '@media (max-width: 720px)': {
+  [media.lower.md]: {
     minWidth: '0',
     '& th:nth-child(2), & td:nth-child(2), & th:nth-child(4), & td:nth-child(4), & th:nth-child(5), & td:nth-child(5), & th:nth-child(6), & td:nth-child(6)':
       { display: 'none' },
@@ -218,7 +218,7 @@ export const filterBarCss = css({
 // links) are hidden to make the grid fit the viewport.
 export const mobileSortCss = css({
   display: 'none',
-  '@media (max-width: 720px)': {
+  [media.lower.md]: {
     display: 'flex',
     alignItems: 'center',
     flexWrap: 'wrap',
@@ -272,7 +272,7 @@ export const kindCountCss = css({
   justifyContent: 'center',
   minWidth: '18px',
   padding: '0 4px',
-  borderRadius: 999,
+  borderRadius: theme.radius.full,
   background: theme.surface.lvl3,
   // Secondary, not muted: the badge carries real information (how many files a
   // filter would show) at 11px, and muted text on lvl3 measured ~2.9:1 in dark
@@ -314,7 +314,7 @@ export const pageSectionCss = css({
   // Phones: stop filling the viewport. Inside the full-height admin shell a
   // bounded grid leaves only a ~4-row scroll hole in the middle of the page;
   // letting the page itself scroll shows the whole file list at once.
-  '@media (max-width: 720px)': { flex: '0 0 auto' },
+  [media.lower.md]: { flex: '0 0 auto' },
 })
 
 // Compact the upload/search panel so it takes less vertical space on screen
@@ -335,7 +335,7 @@ export const tablePanelCss = css({
   gap: theme.space.sm,
   // Phones: content-sized panel, so the page scrolls instead of a tiny row
   // region (see pageSectionCss).
-  '@media (max-width: 720px)': { flex: '0 0 auto', overflow: 'visible' },
+  [media.lower.md]: { flex: '0 0 auto', overflow: 'visible' },
 })
 
 export const tableScrollCss = css({
@@ -344,7 +344,7 @@ export const tableScrollCss = css({
   overflow: 'auto',
   // Phones: the row region grows with its rows and the page scrolls instead, so
   // the last visible row is never cut in half by a fixed-height scroll box.
-  '@media (max-width: 720px)': { flex: '0 0 auto', overflow: 'visible' },
+  [media.lower.md]: { flex: '0 0 auto', overflow: 'visible' },
 })
 
 export const paginationCss = css({
@@ -357,7 +357,7 @@ export const paginationCss = css({
   flexShrink: 0,
   // Narrow viewports: give the footer its own two rows instead of squeezing the
   // info, page links and page-size control into one line that wraps mid-control.
-  '@media (max-width: 1100px)': {
+  [media.lower.xxl]: {
     flexDirection: 'column',
     alignItems: 'stretch',
     gap: theme.space.sm,
@@ -369,13 +369,13 @@ export const paginationButtonsCss = css({
   alignItems: 'center',
   gap: theme.space.sm,
   flexWrap: 'wrap',
-  '@media (max-width: 1100px)': { justifyContent: 'space-between' },
+  [media.lower.xxl]: { justifyContent: 'space-between' },
 })
 
 /** Keeps the page-size control pinned right on desktop and full-width on phones. */
 export const pageSizeSlotCss = css({
   marginLeft: 'auto',
-  '@media (max-width: 720px)': {
+  [media.lower.md]: {
     marginLeft: 0,
     width: '100%',
     // Phones: the save button used to wrap under the page-size controls as a
@@ -463,7 +463,7 @@ export const tdCheckboxCss = css({
 // grows nor wraps onto its own full-width line.
 export const bulkFormCss = css({
   flex: 'none',
-  '@media (max-width: 960px)': { flex: '1 1 auto', minWidth: 0 },
+  [media.lower.xl]: { flex: '1 1 auto', minWidth: 0 },
 })
 
 // Visually joins the bulk delete and bulk download forms into one button group.
@@ -481,7 +481,7 @@ export const bulkGroupCss = css({
   // The group replaces the filter toolbar while rows are selected, so it starts
   // at the left edge like the search form it stands in for.
   flex: 'none',
-  '@media (max-width: 960px)': {
+  [media.lower.xl]: {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'stretch',
@@ -499,7 +499,7 @@ export const bulkToolbarCss = css({
   alignItems: 'center',
   gap: theme.space.sm,
   whiteSpace: 'nowrap',
-  '@media (max-width: 960px)': { flexWrap: 'wrap', whiteSpace: 'normal' },
+  [media.lower.xl]: { flexWrap: 'wrap', whiteSpace: 'normal' },
 })
 
 export const selectedCountCss = css({
@@ -522,7 +522,7 @@ export const bulkDeleteBtnCss = css({
   cursor: 'pointer',
   whiteSpace: 'nowrap',
   // Stacked group (see `bulkGroupCss`): standalone button, full row width.
-  '@media (max-width: 960px)': {
+  [media.lower.xl]: {
     flex: '1 1 auto',
     justifyContent: 'center',
     borderRadius: theme.radius.md,
@@ -551,7 +551,7 @@ export const bulkDownloadBtnCss = css({
   whiteSpace: 'nowrap',
   // Stacked group (see `bulkGroupCss`): standalone button, full row width, with
   // the joined-group divider dropped.
-  '@media (max-width: 960px)': {
+  [media.lower.xl]: {
     flex: '1 1 auto',
     justifyContent: 'center',
     borderRadius: theme.radius.md,
@@ -579,7 +579,7 @@ export const filenameCellCss = css({
   textOverflow: 'ellipsis',
   // On phones the cell also carries the meta line (see `filenameMetaCss`), so
   // it switches to a wrapping block that can show both lines.
-  '@media (max-width: 720px)': {
+  [media.lower.md]: {
     whiteSpace: 'normal',
     overflow: 'visible',
     textOverflow: 'clip',
@@ -612,7 +612,7 @@ export const filenameLinkCss = css({
 // columns are hidden from the grid. On desktop the columns speak for themselves.
 export const filenameMetaCss = css({
   display: 'none',
-  '@media (max-width: 720px)': {
+  [media.lower.md]: {
     display: 'flex',
     alignItems: 'center',
     flexWrap: 'wrap',
@@ -641,7 +641,7 @@ export const mimeBadgeCss = css({
   // hover background is `lvl3`, which used to swallow a `lvl3` badge entirely.
   background: theme.surface.lvl2,
   border: `1px solid ${theme.colors.border.default}`,
-  borderRadius: 999,
+  borderRadius: theme.radius.full,
   whiteSpace: 'nowrap',
   // Unknown MIME types fall back to the raw type string, which can be far wider
   // than the fixed Typ column; truncate it instead of overflowing the cell.
@@ -673,7 +673,7 @@ export const emptyStateGlyph = css({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  borderRadius: 999,
+  borderRadius: theme.radius.full,
   background: theme.surface.lvl2,
   color: theme.colors.text.muted,
 })
@@ -851,7 +851,7 @@ export const quotaTextCss = css({
   gap: theme.space.xs,
   fontSize: theme.fontSize.sm,
   color: theme.colors.text.muted,
-  '@media (max-width: 720px)': { width: '100%' },
+  [media.lower.md]: { width: '100%' },
 })
 
 export const quotaTrackCss = css({
@@ -859,7 +859,7 @@ export const quotaTrackCss = css({
   minWidth: '120px',
   height: '8px',
   background: theme.surface.lvl3,
-  borderRadius: 999,
+  borderRadius: theme.radius.full,
   overflow: 'hidden',
 })
 
@@ -871,7 +871,7 @@ export const quotaFillCss = css({
   display: 'block',
   height: '100%',
   background: theme.colors.action.primary.background,
-  borderRadius: 999,
+  borderRadius: theme.radius.full,
   transition: `width ${motion.duration.slow} ease`,
 })
 
@@ -906,7 +906,7 @@ export const clearSelectionBtnCss = css({
 // the other wrapped controls instead of floating alone at the right.
 export const pdfExportCss = css({
   marginLeft: 'auto',
-  '@media (max-width: 720px)': {
+  [media.lower.md]: {
     marginLeft: 0,
   },
 })

@@ -52,8 +52,8 @@ export const PasswordComplexityChecklist = clientEntry(
         let row = document.createElement('span')
         row.style.display = 'flex'
         row.style.alignItems = 'center'
-        row.style.gap = '4px'
-        row.style.fontSize = '12px'
+        row.style.gap = theme.space.xs
+        row.style.fontSize = theme.fontSize.xs
         container.append(row)
         rows.push(row)
       }

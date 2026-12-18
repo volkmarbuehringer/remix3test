@@ -504,7 +504,7 @@ export const countTextStyle = css({
   // On a phone the status tabs already carry "Erledigt 1" and "Alle 28", and
   // the complete text/summary is what pushed the "…" toolbar menu onto a
   // third row. The progress bar (same information) is already hidden there.
-  '@media (max-width: 600px)': {
+  [media.lower.sm]: {
     display: 'none',
   },
 })
@@ -801,7 +801,7 @@ export const statusTabsStyle = css({
   // lone "Überfällig" tab onto a second row grew the bar from 89px to 139px.
   // Below 420px the tabs become a single swipeable row; they still fit
   // without scrolling at 390px, and every tab keeps its 44px target.
-  '@media (max-width: 420px)': {
+  [media.lower.xs]: {
     flexWrap: 'nowrap',
     overflowX: 'auto',
     maxWidth: '100%',
@@ -842,7 +842,7 @@ export const statusTabStyle = css({
   // Trim the tab padding so the four filters stay as close to one row as
   // possible on a 360px phone; the remaining overflow is handled by the
   // swipeable strip above (the old wrap grew the bar to 139px).
-  '@media (max-width: 420px)': {
+  [media.lower.xs]: {
     padding: '0 1px',
     gap: '1px',
   },

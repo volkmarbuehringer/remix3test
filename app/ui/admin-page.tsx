@@ -55,7 +55,7 @@ const pageHeaderStyle = css({
 const headingStyle = css({
   fontSize: theme.fontSize.xl,
   lineHeight: theme.lineHeight.tight,
-  fontWeight: theme.fontWeight.bold,
+  fontWeight: theme.fontWeight.semibold,
   margin: 0,
 })
 

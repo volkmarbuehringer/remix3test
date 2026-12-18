@@ -15,6 +15,24 @@ const frameContainerStyle = css({
   minHeight: 0,
 })
 
+const pageHeaderStyle = css({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: theme.space.md,
+  padding: `${theme.space.md} ${theme.space.lg}`,
+  background: theme.surface.lvl0,
+  borderBottom: `1px solid ${theme.colors.border.default}`,
+  flexShrink: 0,
+})
+
+const pageHeadingStyle = css({
+  margin: 0,
+  fontSize: theme.fontSize.md,
+  fontWeight: theme.fontWeight.semibold,
+  color: theme.colors.text.primary,
+})
+
 const confirmGateStyle = css({
   display: 'none',
   margin: '0 1rem 0.5rem',
@@ -77,6 +95,11 @@ export function AgentEventsPage(_handle: Handle) {
   return () => (
     <AgentChatShell
       variant="fullHeight"
+      header={
+        <header mix={pageHeaderStyle}>
+          <h1 mix={pageHeadingStyle}>Agent-Events</h1>
+        </header>
+      }
       composer={
         <ChatComposer
           variant="inline"

@@ -1017,7 +1017,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
               button({ tone: 'primary' }),
               css({
                 flexShrink: 0,
-                '@media (max-width: 560px)': {
+                [media.lower.sm]: {
                   width: '100%',
                 },
               }),
@@ -1749,11 +1749,16 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                         alignItems: 'center',
                         // Dense rows: the comfortable `md` padding cost 49px
                         // per row, so more of the card's height goes to rows
-                        // instead of whitespace.
-                        padding: `${theme.space.sm} ${theme.space.md}`,
+                        // instead of whitespace. Keep padding as longhands:
+                        // a `padding` shorthand alongside `paddingRight` in
+                        // the same descriptor loses its top/bottom sides.
+                        paddingTop: theme.space.sm,
+                        paddingBottom: theme.space.sm,
+                        paddingLeft: theme.space.md,
                         // Keep a right gutter for the overlay action cluster
                         // (edit, move, delete, up, down); the cluster itself is
                         // absolute and takes no layout space.
+                        paddingRight: '12.5rem',
                         borderBottom:
                           index < vis.length - 1
                             ? `1px solid ${theme.colors.border.subtle}`
@@ -1798,10 +1803,6 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                           outline: `2px solid ${theme.colors.focus.ring}`,
                           outlineOffset: '-2px',
                         },
-                        // The kebab sits at the right edge and the floating
-                        // actions extend left from it; reserve enough room for
-                        // both so they never cover the item label.
-                        paddingRight: '12.5rem',
                         // On touch the hover cluster is replaced by the
                         // kebab + inline menu, so the right gutter is no longer
                         // needed and the menu can wrap below the row.

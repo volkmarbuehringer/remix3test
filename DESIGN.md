@@ -47,8 +47,9 @@ vendor `light-dark()` styles and the standalone error pages.
 Use the typed `theme` object in `css()` and component code. Do not write
 `var(--rmx-*)` or invent new non-theme custom properties outside
 `app/ui/theme/`; `scripts/check-theme-conformance.ts` (run by `npm run lint`)
-rejects both and also rejects raw `#hex`/`rgb()`/`rgba()`/`hsl()` literals in
-unallowlisted TS/CSS files. The allowlist in that script is limited to the
+rejects both, rejects raw `#hex`/`rgb()`/`rgba()`/`hsl()` literals, and rejects
+raw `font-size`/`fontSize` and radius literals in unallowlisted TS/CSS files.
+The allowlist in that script is limited to the
 theme value file, the marketing palette, print/PDF utilities, the `/ui`
 gallery demo CSS, scroll-restoration showcase fixtures, standalone 429/500
 error HTML and tests/demos — each entry has a reason.
@@ -172,7 +173,10 @@ spacing: `tight` -0.03em, `normal` 0, `meta` 0.06em, `wide` 0.08em. Weights:
 - Prefer semantic hierarchy (page `h1`, section `h2`, card `h3`, label, meta)
   over choosing a size ad hoc. `PageSection`
   ([app/ui/page-primitives.tsx](app/ui/page-primitives.tsx)) owns the page
-  header pattern and always renders its title as a visible `h1`.
+  header pattern and always renders its title as a visible `h1`. Every product
+  route renders a single visible `h1`; data-grid pages put `table.title` on an
+  `h1` (20px/600), the dashboard title matches that 20px/600 weight, and
+  standalone auth/customer-chat surfaces keep their 28px heading.
 - Use the `fontWeight`, `fontSize` and `lineHeight` tokens rather than numeric
   or rem literals. Existing app UI and marketing declarations were migrated to
   the tokens; print/PDF utilities are the explicit exception (PDFKit uses point
@@ -190,8 +194,10 @@ spacing: `tight` -0.03em, `normal` 0, `meta` 0.06em, `wide` 0.08em. Weights:
 | `shadow`         | `xs`–`xl`, light and dark variants in `app/theme.tsx`                      |
 
 Use the scale for padding, gaps and margins. The landing page and some older
-nav/list rules still contain literal rem/px values; new product work should use
-`theme.space`, `theme.radius`, `theme.shadow` and `theme.control`.
+nav/list rules still contain literal rem/px spacing values; new product work
+should use `theme.space`, `theme.radius`, `theme.shadow` and `theme.control`.
+Typography and radius literals are now rejected by the conformance guard, so a
+new size or corner must use a token or extend the theme.
 
 Layout conventions:
 
@@ -203,10 +209,11 @@ Layout conventions:
   live in [app/ui/mixins/admin-table.ts](app/ui/mixins/admin-table.ts).
 - The primary nav collapses into the drawer below 900px.
 
-Current media widths in legacy rules include 420, 560, 600, 720, 960, 1100 and
-1199px alongside the preferred scale. New work must use
-`app/ui/theme/breakpoints.ts` (`media.lower.*` / `media.higher.*`) with the
-480/640/768/900/1024/1200 scale and avoid adding another one-off width.
+All app-authored media queries now consume
+`app/ui/theme/breakpoints.ts` (`media.lower.*` / `media.higher.*`) on the
+480/640/768/900/1024/1200 scale, plus the `hoverNoneOrLower.xxl` composite for
+the <=1199px/coarse-pointer complement to `hoverHigher.xxl`. Avoid adding a
+one-off width instead of extending the breakpoint tokens.
 
 ## Motion
 
@@ -302,6 +309,19 @@ Current media widths in legacy rules include 420, 560, 600, 720, 960, 1100 and
 - The landing page is its own surface: `HomePage`, `HomeStyles` and the
   `--home-*` accent variables. Do not use its colours as product token values.
 
+### Agent chat surfaces
+
+- Server-rendered assistant messages use
+  [app/ui/markdown-text.tsx](app/ui/markdown-text.tsx); streamed assistant
+  content uses `renderMarkdownToDom` from
+  [app/assets/streams/public/markdown-dom.ts](app/assets/streams/public/markdown-dom.ts).
+  User and error content stays plain text. Do not write `textContent` directly
+  for assistant replies.
+- Chat composer textareas use the shared focus ring (`borderColor` +
+  `boxShadow: 0 0 0 2px focus.ring`); `outline: none` without a replacement is
+  not allowed. The centered customer chat keeps its log at
+  `min(45vh, 26rem)` so the composer stays inside a 900px-tall viewport.
+
 ### Data grids and tables
 
 - Build grids on [app/ui/mixins/admin-table.ts](app/ui/mixins/admin-table.ts):
@@ -369,7 +389,8 @@ pointer/coarse input use a 44px target where the interaction requires it.
 
 - Use `theme.*` tokens in `css()` and inline styles. The conformance script
   rejects raw `var(--rmx-*)` and non-theme custom properties outside
-  `app/ui/theme/`, plus raw colour literals in unallowlisted TS/CSS files.
+  `app/ui/theme/`, plus raw colour, typography and radius literals in
+  unallowlisted TS/CSS files.
 - Add a token to `contract.ts` and both `Theme`/`DarkTheme` values together;
   the runtime throws when a contract leaf or value is missing. Update
   [app/ui/theme/contrast.test.ts](app/ui/theme/contrast.test.ts) when a new
@@ -377,11 +398,11 @@ pointer/coarse input use a 44px target where the interaction requires it.
 - Keep indigo single-sourced in `app/theme.tsx` (`brand` + `action.primary`).
   Do not add hex indigo constants or local `--home-accent-indigo` variables in
   nav or marketing components.
-- Raw colour literals outside the theme are rejected by
-  `scripts/check-theme-conformance.ts` for `.ts`, `.tsx` and `.css` files. The
-  allowlist is explicit: print/PDF code, the marketing palette, demo fixtures,
-  standalone 429/500 error HTML and tests/demos. Do not copy an allowlisted
-  pattern into product UI.
+- Raw colour, `font-size`/`fontSize`, and radius literals outside the theme are
+  rejected by `scripts/check-theme-conformance.ts` for `.ts`, `.tsx` and `.css`
+  files. The allowlist is explicit: print/PDF code, the marketing palette, demo
+  fixtures, standalone 429/500 error HTML and tests/demos. Do not copy an
+  allowlisted pattern into product UI.
 - The 429/500 fallback pages use `light-dark()` and mirror the palette's
   text/surface values so they follow the OS scheme without loading the app
   shell.
@@ -390,32 +411,43 @@ pointer/coarse input use a 44px target where the interaction requires it.
   tests cover the theme toggle, view transitions, segmented buttons, toasts and
   password checklist.
 - The development-only `/ui` gallery is the living component showcase
-  (`README.md`). Add or update a `*.demo.tsx` when adding a reusable component.
+  (`README.md`). Add or update a `*.demo.tsx` when adding a reusable component;
+  [app/ui/theme/foundations.demo.tsx](app/ui/theme/foundations.demo.tsx) shows
+  the colour roles, typography scale, spacing, radii, control heights and form
+  states from the token contract.
 
 ## Open decisions
 
-The 2026-12-17 controls pass and the 2026-12-18 follow-up closed the earlier
-open items:
+The 2026-12-17 audit, its 2026-12-18 follow-up and the 2026-12-18 post-fix
+audit pass closed the earlier open items:
 
 - **Typography and locale:** raw UI type declarations were migrated to theme
   tokens, Inter is `fontFamily.display`, the marketing display sizes are
-  `displaySm`/`displayMd`, page titles are always visible `PageSection` `h1`s,
-  and auth copy, breadcrumbs and error pages are German under `lang="de"`.
+  `displaySm`/`displayMd`, every product route now renders one visible `h1`
+  (`PageSection` or `table.title`; dashboard weight aligned to 20px/600), and
+  product copy including the SSE connection status is German under `lang="de"`.
 - **Breakpoints and motion:** `app/ui/theme/breakpoints.ts` and
-  `app/ui/theme/motion.ts` hold the preferred breakpoint scale and UI motion
-  tokens, and the hot media queries/transition rules consume them. Legacy
-  one-off widths outside the preferred scale may be migrated when touched;
-  decorative keyframe durations stay local by design.
-- **Colour-literal guard:** the conformance check now catches unallowlisted
-  hex/rgb/hsl literals, scans CSS and includes `app/ui/theme/menu/` in the
-  literal check; the context-menu wrapper uses theme tokens.
+  `app/ui/theme/motion.ts` hold the breakpoint scale and UI motion tokens; all
+  app-authored media queries use the breakpoint tokens (including the
+  `hoverNoneOrLower.xxl` complement) and landing mockup transitions use the
+  motion tokens. Decorative keyframe durations stay local by design.
+- **Colour-literal guard:** the conformance check rejects unallowlisted
+  colour, typography and radius literals across CSS and includes
+  `app/ui/theme/menu/`; the context-menu wrapper uses theme tokens.
 - **Theme toggle state:** the toggle exposes `aria-pressed`, a state-neutral
   German accessible name, a `sun`/`moon` state glyph and follows OS changes.
+- **Agent chat:** assistant replies render Markdown in both server and stream
+  paths, composer textareas have visible focus rings, and the centered customer
+  chat keeps its composer inside a 900px-tall viewport.
+- **Gallery and accessibility:** `/ui` includes the design-foundations demo;
+  mobile row actions and segmented tabs meet the 44px coarse-pointer target.
 
 There are no open design-system decisions from the 2026-12-17 audit. Future
 token additions should still be added to `contract.ts` and both theme values
 together, and raw values should only be added through the documented
-print/marketing/showcase/standalone-error exemptions.
+print/marketing/showcase/standalone-error exemptions. Some older spacing
+literals outside the guarded categories may still be migrated to `theme.space`
+when touched.
 
 ## Where to look
 

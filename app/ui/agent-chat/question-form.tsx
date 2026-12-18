@@ -15,42 +15,42 @@ interface ChatQuestionFormProps {
 }
 
 const formStyle = css({
-  padding: '1rem',
+  padding: theme.space.lg,
   border: `2px solid ${theme.colors.warning.border}`,
-  borderRadius: '12px',
+  borderRadius: theme.radius.lg,
   background: theme.surface.lvl0,
   alignSelf: 'flex-start',
   width: '100%',
-  marginTop: '0.5rem',
+  marginTop: theme.space.sm,
 })
 
 const titleStyle = css({
   fontWeight: theme.fontWeight.semibold,
   fontSize: theme.fontSize.lg,
-  marginBottom: '0.75rem',
+  marginBottom: theme.space.md,
   color: theme.colors.warning.foreground,
 })
 
-const optionStyle = css({ display: 'block', margin: '4px 0', cursor: 'pointer' })
+const optionStyle = css({ display: 'block', margin: `${theme.space.xs} 0`, cursor: 'pointer' })
 const optionDescriptionStyle = css({ opacity: 0.6, fontSize: theme.fontSize.xs })
 
 const freeTextStyle = css({
   width: '100%',
-  padding: '0.5rem',
+  padding: theme.space.sm,
   border: `1px solid ${theme.colors.border.control}`,
-  borderRadius: '6px',
+  borderRadius: theme.radius.md,
   fontSize: theme.fontSize.md,
   boxSizing: 'border-box',
 })
 
-const actionsStyle = css({ marginTop: '0.75rem' })
+const actionsStyle = css({ marginTop: theme.space.md })
 
 const answerStyle = css({
-  padding: '0.5rem 1.25rem',
+  padding: `${theme.space.sm} ${theme.space.xl}`,
   background: theme.colors.action.primary.background,
   color: theme.colors.action.primary.foreground,
   border: 'none',
-  borderRadius: '6px',
+  borderRadius: theme.radius.md,
   fontSize: theme.fontSize.md,
   cursor: 'pointer',
 })

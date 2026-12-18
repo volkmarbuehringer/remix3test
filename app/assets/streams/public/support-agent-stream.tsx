@@ -151,9 +151,10 @@ class SupportAgentStreamController implements Mixable<HTMLElement> {
     let el = document.createElement('div')
     el.id = THINKING_ID
     el.style.cssText =
-      `max-width:75%;align-self:flex-start;padding:0.5rem 0.75rem;` +
-      `border-radius:8px 8px 8px 4px;background:${theme.surface.lvl1};` +
-      `border:1px solid ${theme.colors.border.subtle};font-size:0.875rem;` +
+      `max-width:75%;align-self:flex-start;padding:${theme.space.sm} ${theme.space.md};` +
+      `border-radius:${theme.radius.md} ${theme.radius.md} ${theme.radius.md} ${theme.radius.sm};` +
+      `background:${theme.surface.lvl1};` +
+      `border:1px solid ${theme.colors.border.subtle};font-size:${theme.fontSize.sm};` +
       `color:${theme.colors.text.secondary};`
     let label = document.createElement('span')
     label.setAttribute('aria-live', 'polite')
@@ -220,19 +221,19 @@ class SupportAgentStreamController implements Mixable<HTMLElement> {
     if (!chat) return
 
     let row = document.createElement('div')
-    row.style.cssText = 'display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;'
+    row.style.cssText = `display:flex;align-items:center;gap:${theme.space.sm};flex-wrap:wrap;`
     let msgEl = document.createElement('span')
     msgEl.textContent = message
-    msgEl.style.cssText = `font-size:0.8125rem;color:${theme.surface.dangerText};font-style:italic;`
+    msgEl.style.cssText = `font-size:${theme.fontSize.sm};color:${theme.surface.dangerText};font-style:italic;`
     row.appendChild(msgEl)
 
     let retryBtn = document.createElement('button')
     retryBtn.type = 'button'
     retryBtn.textContent = 'Erneut versuchen'
     retryBtn.style.cssText =
-      `padding:0.25rem 0.75rem;background:${theme.surface.lvl1};` +
+      `padding:${theme.space.xs} ${theme.space.md};background:${theme.surface.lvl1};` +
       `color:${theme.colors.text.primary};border:1px solid ${theme.colors.border.default};` +
-      `border-radius:6px;font-size:0.8125rem;cursor:pointer;`
+      `border-radius:${theme.radius.md};font-size:${theme.fontSize.sm};cursor:pointer;`
     retryBtn.disabled = true
     row.appendChild(retryBtn)
     chat.appendChild(row)
@@ -283,12 +284,12 @@ class SupportAgentStreamController implements Mixable<HTMLElement> {
     bubble.textContent = text
     bubble.style.maxWidth = '75%'
     bubble.style.alignSelf = 'flex-end'
-    bubble.style.padding = '0.5rem 0.75rem'
-    bubble.style.borderRadius = '8px 8px 4px 8px'
+    bubble.style.padding = `${theme.space.sm} ${theme.space.md}`
+    bubble.style.borderRadius = `${theme.radius.md} ${theme.radius.md} ${theme.radius.sm} ${theme.radius.md}`
     bubble.style.background = theme.colors.action.primary.background
     bubble.style.color = theme.colors.action.primary.foreground
-    bubble.style.fontSize = '0.875rem'
-    bubble.style.lineHeight = '1.4'
+    bubble.style.fontSize = theme.fontSize.md
+    bubble.style.lineHeight = theme.lineHeight.normal
     bubble.style.whiteSpace = 'pre-wrap'
     bubble.style.wordBreak = 'break-word'
 
@@ -307,12 +308,12 @@ class SupportAgentStreamController implements Mixable<HTMLElement> {
     let bubble = document.createElement('div')
     bubble.style.maxWidth = '75%'
     bubble.style.alignSelf = 'flex-start'
-    bubble.style.padding = '0.5rem 0.75rem'
-    bubble.style.borderRadius = '8px 8px 8px 4px'
+    bubble.style.padding = `${theme.space.sm} ${theme.space.md}`
+    bubble.style.borderRadius = `${theme.radius.md} ${theme.radius.md} ${theme.radius.md} ${theme.radius.sm}`
     bubble.style.background = theme.surface.lvl1
     bubble.style.border = '1px solid ' + theme.colors.border.subtle
-    bubble.style.fontSize = '0.875rem'
-    bubble.style.lineHeight = '1.4'
+    bubble.style.fontSize = theme.fontSize.md
+    bubble.style.lineHeight = theme.lineHeight.normal
     bubble.style.whiteSpace = 'pre-wrap'
     bubble.style.wordBreak = 'break-word'
 
@@ -367,9 +368,9 @@ class SupportAgentStreamController implements Mixable<HTMLElement> {
 
     let el = document.createElement('div')
     el.textContent = text
-    el.style.fontSize = '0.8125rem'
+    el.style.fontSize = theme.fontSize.sm
     el.style.color = isError ? theme.surface.dangerText : theme.colors.text.muted
-    el.style.padding = '0.25rem 0'
+    el.style.padding = `${theme.space.xs} 0`
     el.style.fontStyle = 'italic'
 
     chat.appendChild(el)
@@ -394,15 +395,15 @@ class SupportAgentStreamController implements Mixable<HTMLElement> {
     let card = document.createElement('div')
     card.style.maxWidth = '90%'
     card.style.alignSelf = 'flex-start'
-    card.style.padding = '0.5rem 0.75rem'
-    card.style.borderRadius = '8px 8px 8px 4px'
+    card.style.padding = `${theme.space.sm} ${theme.space.md}`
+    card.style.borderRadius = `${theme.radius.md} ${theme.radius.md} ${theme.radius.md} ${theme.radius.sm}`
     card.style.background = theme.surface.lvl1
     card.style.border = '1px solid ' + theme.colors.border.subtle
-    card.style.fontSize = '0.8125rem'
-    card.style.lineHeight = '1.4'
+    card.style.fontSize = theme.fontSize.sm
+    card.style.lineHeight = theme.lineHeight.normal
     card.style.display = 'flex'
     card.style.flexDirection = 'column'
-    card.style.gap = '0.375rem'
+    card.style.gap = theme.space.xs
     return card
   }
 
@@ -426,21 +427,21 @@ class SupportAgentStreamController implements Mixable<HTMLElement> {
       link.download = view.filename
       link.textContent = '📄 ' + view.filename
       link.style.color = theme.colors.brand.accent
-      link.style.fontWeight = '600'
+      link.style.fontWeight = theme.fontWeight.semibold
       link.style.textDecoration = 'none'
       card.appendChild(link)
     } else if (view.kind === 'table') {
       let table = document.createElement('table')
       table.style.borderCollapse = 'collapse'
       table.style.width = '100%'
-      table.style.fontSize = '0.75rem'
+      table.style.fontSize = theme.fontSize.xs
       let thead = document.createElement('thead')
       let headerRow = document.createElement('tr')
       for (let col of view.columns) {
         let th = document.createElement('th')
         th.textContent = col
         th.style.textAlign = 'left'
-        th.style.padding = '4px 8px'
+        th.style.padding = `${theme.space.xs} ${theme.space.sm}`
         th.style.borderBottom = '1px solid ' + theme.colors.border.default
         th.style.color = theme.colors.text.muted
         headerRow.appendChild(th)
