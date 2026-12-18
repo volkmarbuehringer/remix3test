@@ -240,6 +240,45 @@ current page **6.73 / 4.76**, active count badge **5.40 / 3.95**. Disabled contr
 (the upload button at `opacity: 0.6`) are exempt from the 4.5:1 minimum — exclude
 them rather than "fixing" their ratio.
 
+### Unstyled placeholders inherit the browser default
+
+**Extracted:** 2026-12-18
+**Context:** A custom `<input>`/`<textarea>` styled with its own `css()` descriptor
+instead of `app/ui/mixins/input.ts` renders the browser's default placeholder ink.
+
+The token contrast test and `check-theme-conformance` both pass because the problem
+is a missing declaration, not a raw colour literal. In Chromium the computed
+`::placeholder` colour was `rgb(117, 117, 117)` in both themes: **4.17–4.43:1** on
+the light surfaces and **2.49–2.68:1** in dark, below WCAG AA for 14px placeholder
+text. The shared input mixin already defines `&::placeholder`; every custom field
+style must too (or compose the shared mixin):
+
+```ts
+const fieldStyle = css({
+  // ...
+  '&::placeholder': { color: theme.colors.text.muted },
+})
+```
+
+Guard it in a browser test by defining the token on `document.documentElement`
+(standalone `render()` does not install the document theme) and reading the
+pseudo-element's computed colour; restore the custom property in cleanup:
+
+```ts
+let root = document.documentElement
+root.style.setProperty('--rmx-color-text-muted', 'rgb(12, 34, 56)')
+let result = render(<Component />)
+getComputedStyle(textarea, '::placeholder').color // 'rgb(12, 34, 56)'
+// afterEach: restore/remove --rmx-color-text-muted
+```
+
+App seams: `app/ui/agent-chat/shell.tsx` (`inlineTextareaStyle`,
+`stackedTextareaStyle`), `app/actions/lists/public/lists-view.tsx` (new-item
+textarea); tests: `app/ui/agent-chat/shell.test.browser.tsx`,
+`app/actions/lists/public/lists-editor-layout.test.browser.tsx`. Any new field
+style outside `app/ui/mixins/input.ts` needs its own `::placeholder` rule; verify
+computed light and dark values rather than only lint.
+
 ### `light-dark()` Follows `color-scheme`, Not `data-theme`
 
 **Source:** `remix3 § UI > Theme Tokens` — app theme toggle + vendor `light-dark()` palettes
@@ -282,6 +321,7 @@ getComputedStyle(document.documentElement).colorScheme // 'dark'
 - Confirming which files define the icon set before adding one.
 - A theme toggle sets `data-theme` but vendor or `light-dark()` colors stay on the OS scheme.
 - Adding an explicit light theme where the old code removed the attribute, or auditing a vendor component that hardcodes `light-dark(...)`.
+- A custom input/textarea (not composed from `app/ui/mixins/input.ts`) has a faint or theme-independent placeholder, especially in dark mode; verify `getComputedStyle(el, '::placeholder').color` rather than relying on token lint.
 - A low-contrast/invisible label, badge, glyph, or destructive-outline button; verify by measurement with composited ink alpha and ancestor `opacity`, not by lint.
 - A gradient-clipped heading or label is visible in server HTML but disappears after hydration; computed `background-image` is `none` while the text fill is transparent.
 - Writing a browser test for inline head-script theme selection.
