@@ -28,6 +28,7 @@ export const glyphNames = [
   'send',
   'shield',
   'spinner',
+  'sun',
   'trash',
   'user',
   'zap',

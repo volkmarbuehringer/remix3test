@@ -86,7 +86,7 @@ const serviceSubtitleStyle = css({
 const smallBtnStyle = css({
   minHeight: '1.75rem',
   paddingInline: '0.5rem',
-  fontSize: '0.75rem',
+  fontSize: theme.fontSize.xs,
 })
 
 const ADMIN_BASE = routes.admin.clientsService.index.href()

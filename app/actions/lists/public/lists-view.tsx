@@ -36,6 +36,8 @@ import {
 } from './lists-state.ts'
 import { UNTITLED_LIST_LABEL } from './sidebar-sync.ts'
 import { listViewSearchParams } from './lists-view-params.ts'
+import { media } from '../../../ui/theme/breakpoints.ts'
+import { motion } from '../../../ui/theme/motion.ts'
 import {
   multilineDisplayStyle,
   gripStyle,
@@ -1197,7 +1199,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                     overflow: 'hidden',
                     // The text counter already states "X von Y erledigt"; the
                     // bar is redundant on a phone and stole a toolbar row.
-                    '@media (max-width: 768px)': {
+                    [media.lower.md]: {
                       display: 'none',
                     },
                   })}
@@ -1208,7 +1210,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                       width: `${(doneCount / totalCount) * 100}%`,
                       backgroundColor: theme.colors.success.background,
                       borderRadius: theme.radius.full,
-                      transition: 'width 0.2s ease',
+                      transition: `width ${motion.duration.slow} ease`,
                     })}
                   />
                 </div>
@@ -1808,7 +1810,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                         // a narrow window now gets the kebab too (see
                         // itemActionsStyle), and keeping the 12.5rem gutter would
                         // leave the label with 2px at 390px (measured).
-                        '@media (hover: none), (max-width: 900px)': {
+                        [media.hoverNoneOrLower.lg]: {
                           paddingRight: theme.space.md,
                           rowGap: theme.space.xs,
                         },

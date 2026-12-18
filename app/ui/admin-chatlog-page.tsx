@@ -22,6 +22,7 @@ import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { AdminChatlogDetail } from './admin-chatlog-detail.browser.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
 import { FrameFallback } from './frame-fallback.browser.tsx'
+import { media } from './theme/breakpoints.ts'
 
 const ADMIN_BASE = routes.admin.chatlog.index.href()
 
@@ -154,7 +155,7 @@ const masterDetailWrapStyle = css({
     gridTemplateColumns: 'minmax(360px, 1fr) 380px',
     gap: '1.25rem',
     alignItems: 'start',
-    '@media (max-width: 1024px)': { gridTemplateColumns: 'minmax(0, 1fr)' },
+    [media.lower.xl]: { gridTemplateColumns: 'minmax(0, 1fr)' },
   },
 })
 

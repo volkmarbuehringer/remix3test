@@ -2,6 +2,7 @@ import { css } from 'remix/component'
 import { spring } from '@remix-run/ui/animation'
 import { theme } from '../ui/theme/theme.ts'
 import { LABEL_WIDTH, HOURS, SLOT_HEIGHT, SUB_SLOT_HEIGHT } from './appointment-grid-types.ts'
+import { motion } from './theme/motion.ts'
 
 export const gridWrapperStyle = css({
   display: 'grid',
@@ -152,9 +153,9 @@ export const blockBoxStyle = css({
 })
 
 export const foreignBlockStyle = css({
-  backgroundColor: 'rgb(243 232 255 / 0.8)',
-  borderColor: 'rgb(192 132 252)',
-  color: 'rgb(107 33 168)',
+  backgroundColor: theme.colors.brand.subtle,
+  borderColor: theme.colors.brand.border,
+  color: theme.colors.brand.accent,
   cursor: 'default',
 })
 
@@ -191,8 +192,8 @@ export const adminBlockInnerStyle = css({
 })
 
 export const adminEmailStyle = css({
-  fontSize: '10px',
-  lineHeight: 1.2,
+  fontSize: theme.fontSize.xxxs,
+  lineHeight: theme.lineHeight.tight,
   color: theme.colors.text.secondary,
   maxWidth: '100%',
   overflow: 'hidden',
@@ -294,7 +295,7 @@ export const draftCancelButtonStyle = css({
 })
 
 export const ghostBlockStyle = css({
-  backgroundColor: 'rgb(209 213 219 / 0.72)',
+  backgroundColor: theme.surface.lvl3,
   border: `2px dashed ${theme.colors.text.secondary}`,
   borderRadius: theme.radius.md,
   left: '2px',
@@ -307,7 +308,7 @@ export const ghostBlockStyle = css({
 })
 
 export const typeDragGhostStyle = css({
-  backgroundColor: 'rgb(147 197 253 / 0.5)',
+  backgroundColor: theme.colors.brand.subtle,
   border: `2px dashed ${theme.colors.action.primary.background}`,
   borderRadius: theme.radius.md,
   left: '2px',
@@ -368,7 +369,7 @@ export const trashcanZoneStyle = css({
   justifyContent: 'center',
   opacity: 0,
   pointerEvents: 'none',
-  transition: 'opacity 0.2s, background-color 0.2s, color 0.2s',
+  transition: `opacity ${motion.duration.slow}, background-color ${motion.duration.slow}, color ${motion.duration.slow}`,
   width: '100%',
 })
 
@@ -383,15 +384,13 @@ export const trashcanHoverStyle = css({
 })
 
 export const nonOfferingSlotStyle = css({
-  backgroundColor: 'rgb(254 226 226 / 0.55)',
-  backgroundImage:
-    'repeating-linear-gradient(45deg, transparent, transparent 8px, rgb(252 165 165 / 0.3) 8px, rgb(252 165 165 / 0.3) 16px)',
+  backgroundColor: theme.surface.dangerBg,
+  backgroundImage: `repeating-linear-gradient(45deg, transparent, transparent 8px, color-mix(in srgb, ${theme.surface.dangerBorder} 60%, transparent) 8px, color-mix(in srgb, ${theme.surface.dangerBorder} 60%, transparent) 16px)`,
   cursor: 'default',
-  borderTop: `1px solid rgb(252 165 165 / 0.6)`,
+  borderTop: `1px solid ${theme.surface.dangerBorder}`,
   '&:hover': {
-    backgroundColor: 'rgb(252 165 165 / 0.5)',
-    backgroundImage:
-      'repeating-linear-gradient(45deg, transparent, transparent 8px, rgb(239 68 68 / 0.25) 8px, rgb(239 68 68 / 0.25) 16px)',
+    backgroundColor: theme.surface.dangerBg,
+    backgroundImage: `repeating-linear-gradient(45deg, transparent, transparent 8px, color-mix(in srgb, ${theme.colors.action.danger.background} 35%, transparent) 8px, color-mix(in srgb, ${theme.colors.action.danger.background} 35%, transparent) 16px)`,
   },
 })
 

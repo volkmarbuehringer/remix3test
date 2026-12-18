@@ -233,7 +233,7 @@ describe('ThemeToggle', () => {
     installViewTransition(undefined)
     let btn = mountToggle()
 
-    assert.equal(btn.getAttribute('aria-label'), 'Design umschalten')
+    assert.equal(btn.getAttribute('aria-label'), 'Dunkelmodus')
     assert.equal(btn.hasAttribute('title'), false, 'native title would double the tooltip')
 
     btn.focus()
@@ -241,13 +241,34 @@ describe('ThemeToggle', () => {
     await t.waitFor(() => document.querySelector('[data-app-tooltip]') !== null)
     let popup = document.querySelector('[data-app-tooltip]') as HTMLElement
     await t.waitFor(() => popup.hasAttribute('data-open'))
-    assert.equal(popup.textContent?.trim(), 'Design umschalten')
+    assert.equal(popup.textContent?.trim(), 'Dunkelmodus umschalten')
     assert.equal(popup.hasAttribute('data-open'), true, 'keyboard focus opens the tooltip')
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     // The exit transition keeps `data-open` until the fade finishes.
     await t.waitFor(() => popup.hasAttribute('data-open') === false)
     assert.equal(popup.hasAttribute('data-open'), false, 'Escape closes the tooltip')
+  })
+
+  it('exposes pressed state and switches the sun/moon glyph with the theme', async (t) => {
+    resetThemeState()
+    installViewTransition(undefined)
+    let btn = mountToggle()
+
+    await t.waitFor(() => btn.getAttribute('aria-pressed') === 'false')
+    assert.equal(
+      btn.querySelector('use')?.getAttribute('href'),
+      '#rmx-glyph-sun',
+      'light mode shows the sun glyph',
+    )
+
+    btn.click()
+    await t.waitFor(() => btn.getAttribute('aria-pressed') === 'true')
+    assert.equal(btn.querySelector('use')?.getAttribute('href'), '#rmx-glyph-moon')
+
+    btn.click()
+    await t.waitFor(() => btn.getAttribute('aria-pressed') === 'false')
+    assert.equal(btn.querySelector('use')?.getAttribute('href'), '#rmx-glyph-sun')
   })
 
   it('cycles dark → light → dark with repeated clicks', () => {

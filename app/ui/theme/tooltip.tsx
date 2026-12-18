@@ -2,6 +2,7 @@ import * as tooltip from '@remix-run/ui/tooltip'
 import { css, Portal, type Handle, type RemixNode } from 'remix/component'
 
 import { theme } from './theme.ts'
+import { motion } from './motion.ts'
 
 interface TooltipProps {
   /** The visible label; the trigger must carry the same text as its accessible name. */
@@ -61,7 +62,7 @@ const popupCss = css({
   opacity: 0,
   transform: 'translateY(2px) scale(0.98)',
   transformOrigin: 'bottom center',
-  transition: 'opacity 120ms ease, transform 120ms ease',
+  transition: `opacity ${motion.duration.fast} ease, transform ${motion.duration.fast} ease`,
   '&[data-state="open"]': {
     opacity: 1,
     transform: 'none',

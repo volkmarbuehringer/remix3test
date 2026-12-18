@@ -24,8 +24,8 @@ const cardStyle = css({
 })
 
 const titleStyle = css({
-  fontSize: '1.25rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.xl,
+  fontWeight: theme.fontWeight.semibold,
   margin: '0 0 1rem',
   color: theme.colors.text.primary,
 })

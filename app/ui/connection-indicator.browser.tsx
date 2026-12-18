@@ -1,5 +1,7 @@
 import { clientEntry, css, type Handle } from 'remix/component'
 
+import { theme } from './theme/theme.ts'
+
 type ConnectionState = 'connecting' | 'connected' | 'disconnected' | 'reconnecting'
 
 interface ConnectionIndicatorProps {
@@ -142,13 +144,21 @@ function getStateStyles(state: ConnectionState): {
 } {
   switch (state) {
     case 'connected':
-      return { stateText: 'Connected', dotColor: '#22c55e', pulse: true }
+      return { stateText: 'Connected', dotColor: theme.colors.success.foreground, pulse: true }
     case 'connecting':
-      return { stateText: 'Connecting...', dotColor: '#f59e0b', pulse: true }
+      return { stateText: 'Connecting...', dotColor: theme.colors.warning.foreground, pulse: true }
     case 'reconnecting':
-      return { stateText: 'Reconnecting...', dotColor: '#f59e0b', pulse: true }
+      return {
+        stateText: 'Reconnecting...',
+        dotColor: theme.colors.warning.foreground,
+        pulse: true,
+      }
     default:
-      return { stateText: 'Disconnected', dotColor: '#ef4444', pulse: false }
+      return {
+        stateText: 'Disconnected',
+        dotColor: theme.colors.action.danger.background,
+        pulse: false,
+      }
   }
 }
 
@@ -160,9 +170,9 @@ const indicatorContainerStyle = css({
   gap: '0.5rem',
   padding: '0.25rem 0.75rem',
   borderRadius: '999px',
-  fontSize: '0.75rem',
-  lineHeight: '1',
-  fontWeight: 500,
+  fontSize: theme.fontSize.xs,
+  lineHeight: theme.lineHeight.none,
+  fontWeight: theme.fontWeight.medium,
   whiteSpace: 'nowrap',
 })
 

@@ -2,6 +2,7 @@ import { css } from 'remix/component'
 import { theme } from '../theme/theme.ts'
 
 import { dataGridFill, dataGridWrap } from './data-grid.ts'
+import { media } from '../theme/breakpoints.ts'
 
 /**
  * The Verwaltung data grids (Termine/Angebote/Ressourcen/
@@ -23,7 +24,7 @@ export { dataGridFill as verwaltungGridFill, dataGridWrap as verwaltungGridWrap 
  * `remix3-css-and-layout/css-overrides-and-resets.md`.
  */
 export const verwaltungGridDensity = css({
-  '@media (min-width: 769px)': {
+  [media.higher.md]: {
     '& thead th': {
       position: 'sticky',
       top: 0,

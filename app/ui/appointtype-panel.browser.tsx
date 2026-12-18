@@ -15,6 +15,7 @@ import {
 import type { AppointType } from '../data/schema.ts'
 import { showToast } from './toast.ts'
 import { requestConfirm } from './confirm-delete.browser.tsx'
+import { motion } from './theme/motion.ts'
 
 // ── Props ──
 
@@ -373,7 +374,7 @@ const headerTitleStyle = css({
   fontSize: theme.fontSize.xs,
   fontWeight: theme.fontWeight.semibold,
   textTransform: 'uppercase',
-  letterSpacing: '0.06em',
+  letterSpacing: theme.letterSpacing.meta,
 })
 
 const listStyle = css({
@@ -454,5 +455,5 @@ const addButtonStyle = css({
 const panelDropActiveStyle = css({
   borderColor: theme.colors.action.primary.background,
   boxShadow: `0 0 0 2px ${theme.colors.focus.ring}`,
-  transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+  transition: `border-color ${motion.duration.base} ease, box-shadow ${motion.duration.base} ease`,
 })

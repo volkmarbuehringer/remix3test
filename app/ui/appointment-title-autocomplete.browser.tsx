@@ -7,6 +7,8 @@ import {
   autocompletePopoverStyle,
 } from './autocomplete-popup-styles.ts'
 import { input } from './mixins/input.ts'
+import { theme } from './theme/theme.ts'
+import { media } from './theme/breakpoints.ts'
 
 interface AppointmentTitleAutocompleteProps {
   id: string
@@ -27,9 +29,9 @@ const SUGGESTION_LIMIT = 12
 // iOS Safari zooms focused text fields whose font size is below 16px. Mirror
 // the appointments wizard's phone sizing when the field is used there.
 const touchInputStyle = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     minHeight: '44px',
-    fontSize: '16px',
+    fontSize: theme.fontSize.lg,
   },
 })
 

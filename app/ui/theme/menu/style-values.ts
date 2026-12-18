@@ -1,3 +1,5 @@
+import { theme } from '../theme.ts'
+
 type ComponentActionColors = {
   readonly background: string
   readonly backgroundHover: string
@@ -76,90 +78,77 @@ type ComponentStyleValues = {
   }
 }
 
+// The menu wrapper keeps the vendor component's shape but reads every value
+// from the app theme contract, so context menus use the same indigo brand,
+// status and surface tokens as the rest of the product. Values are
+// `var(--rmx-*)` references emitted through css(), so light/dark mode follows
+// the document theme without a second palette.
 export const componentStyleValues: ComponentStyleValues = {
   space: {
-    none: '0px',
-    xs: '4px',
-    sm: '8px',
-    md: '12px',
-    lg: '16px',
+    none: theme.space.none,
+    xs: theme.space.xs,
+    sm: theme.space.sm,
+    md: theme.space.md,
+    lg: theme.space.lg,
   },
   radius: {
-    md: '8px',
-    lg: '12px',
-    xl: '16px',
-    full: '9999px',
-  },
-  fontSize: {
-    xs: '12px',
-    sm: '13px',
-    md: '14px',
+    md: theme.radius.md,
+    lg: theme.radius.lg,
+    xl: theme.radius.xl,
+    full: theme.radius.full,
   },
   fontFamily: {
-    sans: 'inherit',
+    sans: theme.fontFamily.sans,
+  },
+  fontSize: {
+    xs: theme.fontSize.xs,
+    sm: theme.fontSize.sm,
+    md: theme.fontSize.md,
   },
   lineHeight: {
-    normal: '1.45',
-    relaxed: '1.65',
+    normal: theme.lineHeight.normal,
+    relaxed: theme.lineHeight.relaxed,
   },
   fontWeight: {
-    normal: '400',
-    medium: '500',
+    normal: theme.fontWeight.normal,
+    medium: theme.fontWeight.medium,
   },
   control: {
     height: {
-      sm: '28px',
-      md: '32px',
-      lg: '36px',
+      sm: theme.control.height.sm,
+      md: theme.control.height.md,
+      lg: theme.control.height.lg,
     },
   },
   surface: {
-    lvl0: 'light-dark(#ffffff, #1a1a1a)',
-    lvl1: 'light-dark(#f8f8f8, #1f1f1f)',
-    lvl2: 'light-dark(#f5f5f5, #232323)',
-    lvl3: 'light-dark(#f3f3f3, #272727)',
-    lvl4: 'light-dark(#efefef, #2c2c2c)',
+    lvl0: theme.surface.lvl0,
+    lvl1: theme.surface.lvl1,
+    lvl2: theme.surface.lvl2,
+    lvl3: theme.surface.lvl3,
+    lvl4: theme.surface.lvl4,
   },
   shadow: {
-    xs: '0 1px 1px rgb(0 0 0 / 0.05)',
-    sm: '0 1px 2px rgb(0 0 0 / 0.07)',
-    md: '0 6px 18px rgb(0 0 0 / 0.08)',
+    xs: theme.shadow.xs,
+    sm: theme.shadow.sm,
+    md: theme.shadow.md,
   },
   colors: {
     text: {
-      primary: 'light-dark(#151515, #ececec)',
-      secondary: 'light-dark(#4f4f4f, #b3b3b3)',
-      muted: 'light-dark(#6d6d6d, #b3b3b3)',
+      primary: theme.colors.text.primary,
+      secondary: theme.colors.text.secondary,
+      muted: theme.colors.text.muted,
     },
     border: {
-      subtle: 'light-dark(#e7e7e7, #333333)',
-      default: 'light-dark(#d1d1d1, #444444)',
+      subtle: theme.colors.border.subtle,
+      default: theme.colors.border.default,
     },
     focus: {
-      ring: 'light-dark(#1A72FF, #6eaaff)',
+      ring: theme.colors.focus.ring,
     },
     action: {
-      primary: {
-        background: 'light-dark(#1A72FF, #6eaaff)',
-        backgroundHover: 'light-dark(#1463e0, #8bbcff)',
-        backgroundActive: 'light-dark(#0f55c9, #a7ccff)',
-        foreground: 'light-dark(rgb(255 255 255 / 0.92), #151515)',
-        border: 'light-dark(#1A72FF, #6eaaff)',
-      },
-      secondary: {
-        background: 'light-dark(#ffffff, #1a1a1a)',
-        backgroundHover: 'light-dark(#fbfbfb, #232323)',
-        backgroundActive: 'light-dark(#f3f3f3, #2c2c2c)',
-        foreground: 'light-dark(#202020, #ececec)',
-        border: 'light-dark(#d1d1d1, #444444)',
-      },
-      danger: {
-        background: 'light-dark(#FF3000, #ff8a70)',
-        backgroundHover: 'light-dark(#e12b00, #ff9f8a)',
-        backgroundActive: 'light-dark(#c52600, #ffb39f)',
-        foreground: 'light-dark(rgb(255 255 255 / 0.92), #151515)',
-        border: 'light-dark(#FF3000, #ff8a70)',
-      },
+      primary: theme.colors.action.primary,
+      secondary: theme.colors.action.secondary,
+      danger: theme.colors.action.danger,
     },
   },
 }

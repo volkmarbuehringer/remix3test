@@ -25,6 +25,7 @@ import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
 import { PendingSubmitButton } from './pending-submit.browser.tsx'
 import { dataGridFill, dataGridWrap } from './mixins/data-grid.ts'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
+import { media } from './theme/breakpoints.ts'
 
 const SORT_OPTIONS = [
   { field: 'sender_name', label: 'Absender' },
@@ -137,7 +138,7 @@ const contentTdStyle = css({
   // The shared card layout puts the label and value side by side. A message is
   // the card's main content, so give it the full width under its label instead
   // of squeezing it into the right-hand column.
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     flexDirection: 'column',
     alignItems: 'stretch',
   },
@@ -186,7 +187,7 @@ const avatarStyle = css({
   color: theme.colors.text.secondary,
   fontSize: theme.fontSize.xxs,
   fontWeight: theme.fontWeight.semibold,
-  letterSpacing: '0.02em',
+  letterSpacing: theme.letterSpacing.normal,
 })
 
 const avatarDeletedStyle = css({
@@ -241,7 +242,7 @@ const composeFooterStyle = css({
   // Stack the hint over a full-width send button instead. The width override
   // beats the shared button's `width: max-content` (same layer caveat as the
   // other !important overrides in this file).
-  '@media (max-width: 480px)': {
+  [media.lower.xs]: {
     flexDirection: 'column',
     alignItems: 'stretch',
     '& > button': { width: '100% !important' },
@@ -280,7 +281,7 @@ const mobileSortStyle = css({
   flexWrap: 'wrap',
   gap: theme.space.xs,
   width: '100%',
-  '@media (max-width: 768px)': { display: 'flex' },
+  [media.lower.md]: { display: 'flex' },
 })
 
 const mobileSortLabelStyle = css({
@@ -305,7 +306,7 @@ const deleteFormStyle = css({ margin: 0, padding: 0, display: 'inline-flex' })
  * short second scroll region.
  */
 const messagesGridWrapStyle = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     flex: '0 0 auto',
     overflowY: 'visible',
   },
@@ -339,7 +340,7 @@ const emptyTextStyle = css({
  *  wrapping mid-control. */
 const paginationBarStyle = css({
   gap: theme.space.sm,
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     flexDirection: 'column',
     alignItems: 'stretch',
   },
@@ -350,7 +351,7 @@ const paginationControlsStyle = css({
   alignItems: 'center',
   gap: theme.space.sm,
   flexWrap: 'wrap',
-  '@media (max-width: 900px)': { justifyContent: 'space-between' },
+  [media.lower.lg]: { justifyContent: 'space-between' },
 })
 
 const pageSizeSlotStyle = css({

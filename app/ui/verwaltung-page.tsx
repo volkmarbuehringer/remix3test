@@ -6,6 +6,7 @@ import { PageSection } from './page-primitives.tsx'
 
 import { routes } from '../routes.ts'
 import type { DashboardStats } from '../data/admin-dashboard.ts'
+import { motion } from './theme/motion.ts'
 
 interface VerwaltungDashboardContentProps {
   stats?: DashboardStats
@@ -74,13 +75,13 @@ const iconStyle = css({
 })
 
 const cardTitleStyle = css({
-  fontSize: '1.25rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.xl,
+  fontWeight: theme.fontWeight.semibold,
 })
 
 const cardDescStyle = css({
   color: theme.colors.text.secondary,
-  fontSize: '0.875rem',
+  fontSize: theme.fontSize.md,
   marginBottom: '1rem',
 })
 
@@ -90,7 +91,7 @@ const countStyle = css({
   display: 'inline-flex',
   alignItems: 'center',
   gap: theme.space.xs,
-  fontSize: '0.75rem',
+  fontSize: theme.fontSize.xs,
   color: theme.colors.text.secondary,
   marginBottom: '1rem',
 })
@@ -101,8 +102,8 @@ const countBadgeStyle = css({
   borderRadius: theme.radius.full,
   backgroundColor: theme.colors.action.secondary.background,
   color: theme.colors.action.secondary.foreground,
-  fontSize: '0.75rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.xs,
+  fontWeight: theme.fontWeight.semibold,
 })
 
 const countExpiredStyle = css({
@@ -111,8 +112,8 @@ const countExpiredStyle = css({
   borderRadius: theme.radius.full,
   backgroundColor: theme.colors.action.danger.background,
   color: theme.colors.action.danger.foreground,
-  fontSize: '0.75rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.xs,
+  fontWeight: theme.fontWeight.semibold,
 })
 
 const badgeLinkStyle = css({
@@ -126,8 +127,8 @@ const cardActionStyle = css({
   gap: theme.space.xs,
   marginTop: 'auto',
   color: theme.colors.brand.accent,
-  fontWeight: 600,
-  fontSize: '0.875rem',
+  fontWeight: theme.fontWeight.semibold,
+  fontSize: theme.fontSize.md,
 })
 
 const toolbarStyle = css({
@@ -147,7 +148,7 @@ const searchFormStyle = css({
 const searchInputStyle = css({
   flex: 1,
   padding: '0.5rem 0.75rem',
-  fontSize: '0.875rem',
+  fontSize: theme.fontSize.md,
   border: '1px solid ' + theme.colors.border.control,
   borderRadius: theme.radius.md,
   background: theme.surface.lvl1,
@@ -169,10 +170,10 @@ const searchBtnStyle = css({
   color: theme.colors.action.primary.foreground,
   border: 'none',
   borderRadius: theme.radius.md,
-  fontSize: '0.875rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.md,
+  fontWeight: theme.fontWeight.semibold,
   cursor: 'pointer',
-  transition: 'background 0.2s',
+  transition: `background ${motion.duration.slow}`,
   '&:hover': { background: theme.colors.action.primary.backgroundHover },
 })
 
@@ -185,9 +186,9 @@ const quickCreateStyle = css({
   background: theme.colors.action.primary.background,
   textDecoration: 'none',
   borderRadius: theme.radius.md,
-  fontSize: '0.875rem',
-  fontWeight: 600,
-  transition: 'background 0.2s',
+  fontSize: theme.fontSize.md,
+  fontWeight: theme.fontWeight.semibold,
+  transition: `background ${motion.duration.slow}`,
   '&:hover': { background: theme.colors.action.primary.backgroundHover },
 })
 
@@ -236,7 +237,7 @@ const kpiTileLinkStyle = css({
   gap: theme.space.xs,
   color: 'inherit',
   textDecoration: 'none',
-  transition: 'transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease',
+  transition: `transform ${motion.duration.base} ease, box-shadow ${motion.duration.base} ease, border-color ${motion.duration.base} ease`,
   '&:hover': {
     transform: 'translateY(-2px)',
     boxShadow: theme.shadow.md,
@@ -255,7 +256,7 @@ const kpiLabelStyle = css({
 })
 
 const kpiValueStyle = css({
-  fontSize: '1.625rem',
+  fontSize: theme.fontSize.xxl,
   fontWeight: theme.fontWeight.bold,
   color: theme.colors.text.primary,
   fontVariantNumeric: 'tabular-nums',
@@ -296,21 +297,21 @@ const exportRowStyle = css({
 const exportLinkStyle = css({
   color: theme.colors.brand.accent,
   textDecoration: 'none',
-  fontWeight: 600,
-  fontSize: '0.875rem',
+  fontWeight: theme.fontWeight.semibold,
+  fontSize: theme.fontSize.md,
   '&:hover': {
     textDecoration: 'underline',
   },
 })
 
 const exportLabelStyle = css({
-  fontSize: '1rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.lg,
+  fontWeight: theme.fontWeight.semibold,
 })
 
 const exportDescStyle = css({
   color: theme.colors.text.secondary,
-  fontSize: '0.75rem',
+  fontSize: theme.fontSize.xs,
 })
 
 function formatCount(n: number): string {

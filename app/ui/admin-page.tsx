@@ -98,7 +98,7 @@ const kpiLabelStyle = css({
 })
 
 const kpiValueStyle = css({
-  fontSize: '1.625rem',
+  fontSize: theme.fontSize.xxl,
   fontWeight: theme.fontWeight.bold,
   color: theme.colors.text.primary,
   fontVariantNumeric: 'tabular-nums',
@@ -143,14 +143,14 @@ const iconStyle = css({
 })
 
 const navTitleStyle = css({
-  fontSize: '1.25rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.xl,
+  fontWeight: theme.fontWeight.semibold,
   margin: 0,
 })
 
 const navDescStyle = css({
   color: theme.colors.text.secondary,
-  fontSize: '0.875rem',
+  fontSize: theme.fontSize.md,
   margin: `0 0 ${theme.space.lg}`,
 })
 
@@ -160,8 +160,8 @@ const navActionStyle = css({
   gap: theme.space.xs,
   marginTop: 'auto',
   color: theme.colors.brand.accent,
-  fontWeight: 600,
-  fontSize: '0.875rem',
+  fontWeight: theme.fontWeight.semibold,
+  fontSize: theme.fontSize.md,
 })
 
 // ── Frame sections ──────────────────────────────────────────────

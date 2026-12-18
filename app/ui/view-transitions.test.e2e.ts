@@ -119,7 +119,7 @@ describe('document view transitions', () => {
     // diff). It must not produce another cross-document transition.
     await page.goto(routes.auth.login.index.href())
     await page.evaluate(() => sessionStorage.removeItem('vt-pagereveal'))
-    await page.getByRole('link', { name: 'Register here' }).click()
+    await page.getByRole('link', { name: 'Hier registrieren' }).click()
     await page.waitForURL('**/auth/register', { timeout: 15_000 })
 
     let frameProbe = await page.evaluate(() => sessionStorage.getItem('vt-pagereveal'))

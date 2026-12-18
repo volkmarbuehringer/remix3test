@@ -16,7 +16,7 @@ interface ForbiddenPageProps {
   frame?: boolean
 }
 
-const DEFAULT_MESSAGE = "You don't have admin access to this section."
+const DEFAULT_MESSAGE = 'Sie haben keine Administratorberechtigung für diesen Bereich.'
 
 function ForbiddenPanel(handle: Handle<{ message: string }>) {
   return () => (
@@ -25,7 +25,7 @@ function ForbiddenPanel(handle: Handle<{ message: string }>) {
         <h1 mix={titleCss}>403</h1>
         <p mix={messageCss}>{handle.props.message}</p>
         <a href="/" mix={linkCss}>
-          Back to Home
+          Zur Startseite
         </a>
       </div>
     </div>

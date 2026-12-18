@@ -42,29 +42,29 @@ export function LoginPage(handle: Handle<LoginPageProps>) {
       <>
         <p mix={[bodyTextCss, css({ margin: 0 })]}>
           <a href={routes.auth.forgotten.index.href()} mix={footerLinkCss}>
-            Forgot password?
+            Passwort vergessen?
           </a>
         </p>
         <p mix={[bodyTextCss, css({ margin: 0 })]}>
-          Don't have an account?{' '}
+          Noch kein Konto?{' '}
           <a href={routes.auth.register.index.href()} mix={footerLinkCss}>
-            Register here
+            Hier registrieren
           </a>
         </p>
       </>
     )
 
     return (
-      <Layout title="Sign in">
+      <Layout title="Anmelden">
         <AuthShell
-          eyebrow="Welcome back"
-          title="Sign in to newapp"
-          description="Use your email and password to continue."
+          eyebrow="Willkommen zurück"
+          title="Bei newapp anmelden"
+          description="Melden Sie sich mit Ihrer E-Mail-Adresse und Ihrem Passwort an."
           header={<BrandMark />}
         >
-          <AuthForm action={formAction} error={error} submitLabel="Sign in" footer={footer}>
+          <AuthForm action={formAction} error={error} submitLabel="Anmelden" footer={footer}>
             <label mix={fieldLabelCss}>
-              <span>Email</span>
+              <span>E-Mail</span>
               <input
                 type="email"
                 name="email"
@@ -83,7 +83,7 @@ export function LoginPage(handle: Handle<LoginPageProps>) {
             </label>
 
             <label mix={fieldLabelCss}>
-              <span>Password</span>
+              <span>Passwort</span>
               <input
                 type="password"
                 name="password"
@@ -160,16 +160,16 @@ export function RegisterPage(handle: Handle<RegisterPageProps>) {
     )
 
     return (
-      <Layout title="Create account">
+      <Layout title="Konto erstellen">
         <AuthShell
-          eyebrow="Get started"
-          title="Create your account"
-          description="Fill in your details to create a new account."
+          eyebrow="Los geht's"
+          title="Konto erstellen"
+          description="Geben Sie Ihre Daten ein, um ein neues Konto zu erstellen."
         >
           <AuthForm
             action={routes.auth.register.action.href()}
             error={error}
-            submitLabel="Create account"
+            submitLabel="Konto erstellen"
             footer={footer}
           >
             <label mix={fieldLabelCss}>
@@ -193,7 +193,7 @@ export function RegisterPage(handle: Handle<RegisterPageProps>) {
             </label>
 
             <label mix={fieldLabelCss}>
-              <span>Email</span>
+              <span>E-Mail</span>
               <input
                 type="email"
                 name="email"
@@ -271,7 +271,7 @@ export function RegisterPage(handle: Handle<RegisterPageProps>) {
                 <button
                   type="button"
                   data-toggle-pw="confirmPassword"
-                  aria-label="Show password"
+                  aria-label="Passwort anzeigen"
                   mix={toggleButtonCss}
                 >
                   <Glyph name="eye" width={18} height={18} />
@@ -292,16 +292,16 @@ export function RegisterPage(handle: Handle<RegisterPageProps>) {
 
 export function RegisterSentPage(_handle: Handle<{}>) {
   return () => (
-    <Layout title="Check your email">
+    <Layout title="E-Mail prüfen">
       <AuthShell
-        eyebrow="Almost there"
-        title="Check your email"
-        description="We've sent a verification link to your email address. Please check your inbox and click the link to complete your registration."
+        eyebrow="Fast geschafft"
+        title="E-Mail prüfen"
+        description="Wir haben Ihnen einen Bestätigungslink an Ihre E-Mail-Adresse gesendet. Bitte prüfen Sie Ihr Postfach und klicken Sie auf den Link, um Ihre Registrierung abzuschließen."
       >
-        <p mix={bodyTextCss}>The verification link will expire in 24 hours.</p>
+        <p mix={bodyTextCss}>Der Bestätigungslink läuft in 24 Stunden ab.</p>
         <p mix={bodyTextCss}>
           <a href={routes.auth.login.index.href()} mix={footerLinkCss}>
-            Back to login
+            Zurück zur Anmeldung
           </a>
         </p>
       </AuthShell>
@@ -325,26 +325,26 @@ export function ForgotPage(handle: Handle<ForgotPageProps>) {
     let footer = (
       <p mix={[bodyTextCss, css({ margin: 0 })]}>
         <a href={routes.auth.login.index.href()} mix={footerLinkCss}>
-          Back to login
+          Zurück zur Anmeldung
         </a>
       </p>
     )
 
     return (
-      <Layout title="Forgot password">
+      <Layout title="Passwort vergessen">
         <AuthShell
-          eyebrow="Password reset"
-          title="Forgot your password?"
-          description="Enter your email address and we'll send you a link to reset your password."
+          eyebrow="Passwort zurücksetzen"
+          title="Passwort vergessen?"
+          description="Geben Sie Ihre E-Mail-Adresse ein. Wir senden Ihnen einen Link, mit dem Sie ein neues Passwort festlegen können."
         >
           <AuthForm
             action={routes.auth.forgotten.action.href()}
             error={error}
-            submitLabel="Send reset link"
+            submitLabel="Link zum Zurücksetzen senden"
             footer={footer}
           >
             <label mix={fieldLabelCss}>
-              <span>Email</span>
+              <span>E-Mail</span>
               <input
                 type="email"
                 name="email"
@@ -370,16 +370,16 @@ export function ForgotPage(handle: Handle<ForgotPageProps>) {
 
 export function ForgotSentPage(_handle: Handle<{}>) {
   return () => (
-    <Layout title="Check your email">
+    <Layout title="E-Mail prüfen">
       <AuthShell
-        eyebrow="Email sent"
-        title="Check your email"
-        description="If an account with that email exists, we've sent a password reset link."
+        eyebrow="E-Mail gesendet"
+        title="E-Mail prüfen"
+        description="Falls ein Konto mit dieser E-Mail-Adresse existiert, haben wir Ihnen einen Link zum Zurücksetzen des Passworts gesendet."
       >
-        <p mix={bodyTextCss}>The link will expire in 1 hour.</p>
+        <p mix={bodyTextCss}>Der Link läuft in 1 Stunde ab.</p>
         <p mix={bodyTextCss}>
           <a href={routes.auth.login.index.href()} mix={footerLinkCss}>
-            Zurück zum Login
+            Zurück zur Anmeldung
           </a>
         </p>
       </AuthShell>
@@ -398,16 +398,16 @@ export function ResetFormPage(handle: Handle<ResetFormPageProps>) {
     let { token, error, errors } = handle.props
 
     return (
-      <Layout title="Reset password">
+      <Layout title="Passwort zurücksetzen">
         <AuthShell
-          eyebrow="Password reset"
-          title="Set a new password"
-          description="Enter your new password below."
+          eyebrow="Passwort zurücksetzen"
+          title="Neues Passwort festlegen"
+          description="Geben Sie unten Ihr neues Passwort ein."
         >
           <AuthForm
             action={routes.auth.forgottenReset.action.href({ token })}
             error={error}
-            submitLabel="Reset password"
+            submitLabel="Neues Passwort speichern"
           >
             <label mix={fieldLabelCss}>
               <span>Neues Passwort</span>
@@ -469,7 +469,7 @@ export function ResetFormPage(handle: Handle<ResetFormPageProps>) {
                 <button
                   type="button"
                   data-toggle-pw="confirmPassword"
-                  aria-label="Show password"
+                  aria-label="Passwort anzeigen"
                   mix={toggleButtonCss}
                 >
                   <Glyph name="eye" width={18} height={18} />
@@ -490,9 +490,9 @@ export function ResetFormPage(handle: Handle<ResetFormPageProps>) {
 
 export function ResetErrorPage(handle: Handle<{ title: string; message: string }>) {
   return () => (
-    <Layout title="Password reset">
+    <Layout title="Passwort zurücksetzen">
       <AuthShell
-        eyebrow="Password reset"
+        eyebrow="Passwort zurücksetzen"
         title={handle.props.title}
         description={handle.props.message}
       >
@@ -510,14 +510,14 @@ export function ResetErrorPage(handle: Handle<{ title: string; message: string }
 
 export function VerifyErrorPage(handle: Handle<{ title: string; message: string }>) {
   return () => (
-    <Layout title="Verification">
+    <Layout title="E-Mail-Bestätigung">
       <AuthShell
-        eyebrow="Verification"
+        eyebrow="E-Mail-Bestätigung"
         title={handle.props.title}
         description={handle.props.message}
       >
         <p mix={bodyTextCss}>
-          <a href={routes.auth.login.index.href()}>Back to login</a>
+          <a href={routes.auth.login.index.href()}>Zurück zur Anmeldung</a>
         </p>
       </AuthShell>
     </Layout>

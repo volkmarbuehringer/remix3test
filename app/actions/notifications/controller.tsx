@@ -322,7 +322,7 @@ const badgeCss = css({
   padding: '0.15rem 0.5rem',
   borderRadius: theme.radius.sm,
   fontSize: theme.fontSize.xs,
-  fontWeight: 600,
+  fontWeight: theme.fontWeight.semibold,
   background: theme.colors.border.subtle,
   color: theme.colors.text.primary,
 })
@@ -336,7 +336,7 @@ const itemTextCss = css({
 
 const titleCss = css({
   fontSize: theme.fontSize.sm,
-  fontWeight: 600,
+  fontWeight: theme.fontWeight.semibold,
   color: theme.colors.text.primary,
 })
 

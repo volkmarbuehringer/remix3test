@@ -10,6 +10,7 @@ import { Step2 } from './appointments-new-step2.tsx'
 import { WizardSteps } from './appointments-new-steps.tsx'
 import { table } from './mixins/admin-table.ts'
 import { buildCancelUrl } from './mixins/admin-urls.ts'
+import { media } from './theme/breakpoints.ts'
 
 const introStyle = css({
   margin: 0,
@@ -37,7 +38,7 @@ const headerCancelStyle = css({
   fontSize: theme.fontSize.xs,
   fontWeight: theme.fontWeight.medium,
   textDecoration: 'none',
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     minHeight: '44px',
     paddingLeft: theme.space.sm,
   },
@@ -142,7 +143,7 @@ export function AppointmentsNewCreatePage(handle: Handle<AppointmentsNewCreatePa
                 buttonLink({ tone: 'secondary' }),
                 css({
                   width: '100%',
-                  '@media (max-width: 768px)': { minHeight: '44px' },
+                  [media.lower.md]: { minHeight: '44px' },
                 }),
               ]}
             >

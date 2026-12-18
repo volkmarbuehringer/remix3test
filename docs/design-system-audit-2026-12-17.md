@@ -578,3 +578,28 @@ files / 147 suites / 1,414 tests (1,414 pass, 0 fail); e2e 69 files / 73 suites 
 **Remaining open:** typography/locale/page-title drift, breakpoint/motion
 tokens, the literal-colour conformance guard and the theme-toggle state
 affordance.
+
+## Follow-up — 2026-12-18 (remaining open items resolved)
+
+**Typography, locale, page titles.**
+
+- Migrated the remaining app UI typography declarations to the theme tokens: 105 raw `fontSize` declarations (plus 20 PDFKit point sizes left as the documented print exception), 41 raw `lineHeight` (+1 demo), 24 `letterSpacing` and 52 `fontWeight` declarations. Added `fontFamily.display` for the landing Inter stack, `fontSize.displaySm`/`displayMd` (36/48px marketing display sizes) and `lineHeight.none` (1) to [app/theme.tsx](../app/theme.tsx) and [app/ui/theme/contract.ts](../app/ui/theme/contract.ts). `app/ui/scaffold-home-page.tsx` now reads `theme.fontFamily.display` and the display sizes instead of literals.
+- Localized the auth flow, its document titles, accessible labels and breadcrumb labels to German: [app/actions/auth/pages.tsx](../app/actions/auth/pages.tsx), [app/actions/auth/controller.tsx](../app/actions/auth/controller.tsx), [app/ui/navigation.ts](../app/ui/navigation.ts) and the 403 page/fallback link in [app/ui/forbidden-page.tsx](../app/ui/forbidden-page.tsx). Auth tests and document-title/register-link e2e assertions were updated to the German copy.
+- Removed `PageSection`'s `titleHidden` mode and its hidden-title CSS; every `PageSection` now renders a visible `h1`, including settings and all four Verwaltung grids in list and editor states. `app/actions/settings/controller.test.ts` now asserts the single visible page `h1`.
+
+**Breakpoints and motion.**
+
+- Added [app/ui/theme/breakpoints.ts](../app/ui/theme/breakpoints.ts) with literal `media.lower`/`media.higher` query keys on the preferred 480/640/768/900/1024/1200 scale, plus `media.hoverHigher`/`hoverNoneOrLower` composites. Migrated the hot 480/640/768/769/900/901/1024 media queries (including the combined hover/narrow rules and the lists/admin floating-action breakpoints) to token keys.
+- Added [app/ui/theme/motion.ts](../app/ui/theme/motion.ts) with `duration` tokens (`fast` 120ms, `base` 150ms, `emphasis` 180ms, `slow` 200ms) and `standard`/`out`/`in` easings. Migrated 120/150/180/200ms transition and animation declarations across 21 source files (plus the shell `animation-duration`), preserving computed durations; long landing pulse/float, SSE pulse and thinking-dot keyframe durations remain local decorative exceptions.
+
+**Colour-literal guard and context menus.**
+
+- Rewrote [scripts/check-theme-conformance.ts](../scripts/check-theme-conformance.ts) to reject unallowlisted `#hex`/`rgb()`/`rgba()`/`hsl()`/`hsla()` literals in `.ts`, `.tsx` and `.css` files (comments stripped so issue references are not matched), with an explicit reasoned allowlist for the theme value file, marketing palette, `/ui` gallery demo CSS, scroll-restoration showcase fixtures, standalone 429/500 HTML, print/PDF utilities and tests/demos.
+- Replaced the hardcoded 55-literal palette in [app/ui/theme/menu/style-values.ts](../app/ui/theme/menu/style-values.ts) with `theme.*` references so context menus use the app brand, action, surface and focus tokens.
+- Migrated product literal colours to tokens: appointment foreign/ghost/drag/non-offering states (brand, surface and danger tokens + `color-mix`), connection indicator dots (success/warning/danger tokens), confirm/delete, command-palette and lists scrims (`theme.colors.overlay.scrim`), uploads bulk-action divider (`action.primary.foreground` via `color-mix`) and error-card shadow (`theme.shadow.lg`).
+
+**Theme toggle state.**
+
+- Added a `sun` glyph to the glyph contract/preset. The toggle now exposes `aria-label="Dunkelmodus"` + `aria-pressed`, switches its `sun`/`moon` glyph with the effective theme, uses the tooltip “Dunkelmodus umschalten”, follows OS preference changes when no explicit choice is stored, and treats OS-dark as dark before the first click. Browser tests cover pressed state/glyph switching; the header-tooltip e2e and docs were updated.
+
+**Verification (2026-12-18).** `npm run typecheck`, `npm run lint` (including the extended conformance check), `npm run format` and `npm run knip` all clean. Full suites: server 241 files / 416 suites / 2,654 tests (2,652 pass, 1 skipped, 1 todo, 0 fail, ~229 s); browser 92 files / 147 suites / 1,416 tests (1,416 pass, 0 fail, ~104 s); e2e 69 files / 73 suites / 182 tests per project (Chromium + Firefox: 364 pass, 0 fail, ~560 s per project parallel).

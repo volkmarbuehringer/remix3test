@@ -98,8 +98,8 @@ function bubbleStyle(
       padding: '0.75rem',
       borderRadius: '12px',
       maxWidth: '75%',
-      lineHeight: 1.5,
-      fontSize: '0.9375rem',
+      lineHeight: theme.lineHeight.normal,
+      fontSize: theme.fontSize.md,
       background,
       color,
       alignSelf: isUser ? 'flex-end' : 'flex-start',
@@ -115,8 +115,8 @@ function bubbleStyle(
     padding: '0.5rem 0.75rem',
     borderRadius: '8px',
     maxWidth: '75%',
-    lineHeight: '1.4',
-    fontSize: '0.875rem',
+    lineHeight: theme.lineHeight.normal,
+    fontSize: theme.fontSize.md,
     background,
     color,
     alignSelf: isUser ? 'flex-end' : 'flex-start',
@@ -162,13 +162,13 @@ const inlineTextareaStyle = css({
   border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   fontFamily: 'inherit',
-  fontSize: '0.9375rem',
+  fontSize: theme.fontSize.md,
   color: theme.colors.text.primary,
   background: theme.surface.lvl1,
   outline: 'none',
   boxSizing: 'border-box',
   resize: 'none',
-  lineHeight: '1.4',
+  lineHeight: theme.lineHeight.normal,
   minHeight: '3.6rem',
   maxHeight: '10rem',
   overflowY: 'auto',
@@ -182,7 +182,7 @@ const inlineButtonStyle = css({
   color: theme.colors.action.primary.foreground,
   border: 'none',
   borderRadius: theme.radius.md,
-  fontSize: '0.9375rem',
+  fontSize: theme.fontSize.md,
   cursor: 'pointer',
   flexShrink: 0,
   '&:hover': { background: theme.colors.action.primary.backgroundHover },
@@ -203,7 +203,7 @@ const metaRowStyle = css({
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
-  fontSize: '0.6875rem',
+  fontSize: theme.fontSize.xxs,
   color: theme.colors.text.muted,
   padding: '0 0.125rem',
 })
@@ -217,8 +217,8 @@ const stackedFormStyle = css({
 
 const stackedLabelStyle = css({
   display: 'block',
-  fontSize: '1rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.lg,
+  fontWeight: theme.fontWeight.semibold,
   marginBottom: '0.5rem',
   color: theme.colors.text.primary,
 })
@@ -230,7 +230,7 @@ const stackedTextareaStyle = css({
   border: `1px solid ${theme.colors.border.control}`,
   borderRadius: theme.radius.md,
   fontFamily: 'inherit',
-  fontSize: '1rem',
+  fontSize: theme.fontSize.lg,
   color: theme.colors.text.primary,
   background: theme.surface.lvl1,
   resize: 'vertical',
@@ -247,14 +247,14 @@ const stackedActionsStyle = css({
 })
 
 const counterStyle = css({
-  fontSize: '0.75rem',
+  fontSize: theme.fontSize.xs,
   color: theme.colors.text.muted,
   fontVariantNumeric: 'tabular-nums',
 })
 
 const stackedHintStyle = css({
   marginTop: '0.5rem',
-  fontSize: '0.75rem',
+  fontSize: theme.fontSize.xs,
   color: theme.colors.text.muted,
 })
 
@@ -264,7 +264,7 @@ const stackedButtonStyle = css({
   color: theme.colors.action.primary.foreground,
   border: 'none',
   borderRadius: theme.radius.md,
-  fontSize: '1rem',
+  fontSize: theme.fontSize.lg,
   cursor: 'pointer',
 })
 

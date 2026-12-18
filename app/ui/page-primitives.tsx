@@ -6,10 +6,6 @@ interface PageSectionProps {
   children: RemixNode
   description?: string
   title?: string
-  /** Render the title as a screen-reader-only `h1`. Use when an equivalent
-   *  visible label already names the page (for example the breadcrumb's
-   *  current-page crumb) so the heading is not shown twice. */
-  titleHidden?: boolean
   /** Tighter header-to-content gap (8px instead of 16px). Used by the
    *  Verwaltung grids so more table rows fit above the fold. */
   compact?: boolean
@@ -20,14 +16,12 @@ interface PageSectionProps {
 
 export function PageSection(handle: Handle<PageSectionProps>) {
   return () => {
-    let { children, description, title, titleHidden, compact, mix } = handle.props
+    let { children, description, title, compact, mix } = handle.props
     return (
       <section mix={[compact ? sectionCompactCss : sectionCss, mix].filter(Boolean)}>
         {title || description ? (
           <div mix={sectionHeaderCss}>
-            {title ? (
-              <h1 mix={titleHidden ? sectionTitleHiddenCss : sectionTitleCss}>{title}</h1>
-            ) : null}
+            {title ? <h1 mix={sectionTitleCss}>{title}</h1> : null}
             {description ? <p mix={sectionDescriptionCss}>{description}</p> : null}
           </div>
         ) : null}
@@ -95,19 +89,4 @@ const sectionDescriptionCss = css({
   fontSize: theme.fontSize.sm,
   lineHeight: theme.lineHeight.relaxed,
   color: theme.colors.text.secondary,
-})
-
-// Keeps the h1 in the accessibility tree while a visible label elsewhere (the
-// breadcrumb's current-page crumb) already names the page, so it is not
-// rendered twice on screen.
-const sectionTitleHiddenCss = css({
-  position: 'absolute',
-  width: '1px',
-  height: '1px',
-  padding: 0,
-  margin: '-1px',
-  overflow: 'hidden',
-  clip: 'rect(0 0 0 0)',
-  whiteSpace: 'nowrap',
-  border: 0,
 })

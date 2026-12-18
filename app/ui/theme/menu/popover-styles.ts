@@ -1,6 +1,7 @@
 import { css, type CSSMixinDescriptor } from 'remix/component'
 
 import { componentStyleValues as styles } from './style-values.ts'
+import { motion } from '../motion.ts'
 
 const popupViewportClampMaxHeight = '50dvh'
 
@@ -11,7 +12,7 @@ const popoverSurfaceTransitionCss: CSSMixinDescriptor = css({
   },
   '&[data-state="closed"]': {
     pointerEvents: 'none',
-    transition: 'opacity 180ms ease-in',
+    transition: `opacity ${motion.duration.emphasis} ease-in`,
   },
   '@media (prefers-reduced-motion: reduce)': {
     transition: 'none',

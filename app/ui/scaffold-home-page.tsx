@@ -5,6 +5,8 @@ import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 import { legal, routes } from '../routes.ts'
 import { MainNav } from './main-nav.tsx'
 import { accentText, amber, emerald, rose } from './home-colors.ts'
+import { media } from './theme/breakpoints.ts'
+import { motion } from './theme/motion.ts'
 
 export function HomePage() {
   return () => (
@@ -244,7 +246,7 @@ const rootCss = css({
   flex: 1,
   minHeight: '100vh',
   background: theme.surface.lvl0,
-  fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+  fontFamily: theme.fontFamily.display,
 })
 
 const mainCss = css({
@@ -269,7 +271,7 @@ const heroSectionCss = css({
   gridTemplateColumns: '1fr 1fr',
   gap: '3rem',
   alignItems: 'center',
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     gridTemplateColumns: '1fr',
     gap: '2rem',
   },
@@ -289,9 +291,9 @@ const heroLabelCss = css({
   borderRadius: theme.radius.full,
   background: theme.colors.brand.subtle,
   color: theme.colors.brand.accent,
-  fontSize: '0.75rem',
-  fontWeight: 600,
-  letterSpacing: '0.04em',
+  fontSize: theme.fontSize.xs,
+  fontWeight: theme.fontWeight.semibold,
+  letterSpacing: theme.letterSpacing.meta,
   textTransform: 'uppercase',
   width: 'fit-content',
   border: `1px solid ${theme.colors.border.default}`,
@@ -307,13 +309,13 @@ const heroLabelDotCss = css({
 
 const heroTitleCss = css({
   margin: 0,
-  fontSize: '3rem',
-  fontWeight: 800,
-  lineHeight: 1.08,
-  letterSpacing: '-0.03em',
+  fontSize: theme.fontSize.displayMd,
+  fontWeight: theme.fontWeight.bold,
+  lineHeight: theme.lineHeight.tight,
+  letterSpacing: theme.letterSpacing.tight,
   color: theme.colors.text.primary,
-  '@media (max-width: 640px)': {
-    fontSize: '2.25rem',
+  [media.lower.sm]: {
+    fontSize: theme.fontSize.displaySm,
   },
 })
 
@@ -334,8 +336,8 @@ const heroDividerCss = css({
 
 const heroDescCss = css({
   margin: 0,
-  fontSize: '1rem',
-  lineHeight: 1.65,
+  fontSize: theme.fontSize.lg,
+  lineHeight: theme.lineHeight.relaxed,
   color: theme.colors.text.secondary,
   maxWidth: '420px',
 })
@@ -356,9 +358,9 @@ const heroBtnCss = css({
   background: theme.colors.action.primary.background,
   color: theme.colors.action.primary.foreground,
   textDecoration: 'none',
-  fontSize: '0.875rem',
-  fontWeight: 600,
-  transition: 'transform 200ms ease, box-shadow 200ms ease, background-color 200ms ease',
+  fontSize: theme.fontSize.md,
+  fontWeight: theme.fontWeight.semibold,
+  transition: `transform ${motion.duration.slow} ease, box-shadow ${motion.duration.slow} ease, background-color ${motion.duration.slow} ease`,
   boxShadow: theme.shadow.sm,
   '&:hover': {
     transform: 'translateY(-2px)',
@@ -375,10 +377,10 @@ const heroGhostBtnCss = css({
   borderRadius: theme.radius.lg,
   color: theme.colors.text.secondary,
   textDecoration: 'none',
-  fontSize: '0.875rem',
-  fontWeight: 500,
+  fontSize: theme.fontSize.md,
+  fontWeight: theme.fontWeight.medium,
   border: `1px solid ${theme.colors.border.default}`,
-  transition: 'color 150ms ease, border-color 150ms ease, background-color 150ms ease',
+  transition: `color ${motion.duration.base} ease, border-color ${motion.duration.base} ease, background-color ${motion.duration.base} ease`,
   '&:hover': {
     color: theme.colors.text.primary,
     borderColor: theme.colors.border.strong,
@@ -418,7 +420,7 @@ const heroVisualCss = css({
   alignItems: 'center',
   justifyContent: 'center',
   minHeight: '300px',
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     minHeight: '240px',
     marginTop: '0.5rem',
   },
@@ -473,10 +475,10 @@ const mockupDotEmeraldCss = css({
 })
 
 const mockupTitleCss = css({
-  fontSize: '0.6875rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.xxs,
+  fontWeight: theme.fontWeight.semibold,
   color: accentText.muted,
-  letterSpacing: '0.04em',
+  letterSpacing: theme.letterSpacing.meta,
   textTransform: 'uppercase',
 })
 
@@ -494,7 +496,7 @@ const statBarRowCss = css({
 })
 
 const statBarLabelCss = css({
-  fontSize: '0.75rem',
+  fontSize: theme.fontSize.xs,
   color: theme.colors.text.secondary,
   width: '80px',
   flexShrink: 0,
@@ -515,8 +517,8 @@ const statBarFillCss = css({
 })
 
 const statBarValueCss = css({
-  fontSize: '0.8125rem',
-  fontWeight: 700,
+  fontSize: theme.fontSize.sm,
+  fontWeight: theme.fontWeight.bold,
   width: '20px',
   textAlign: 'right',
 })
@@ -546,11 +548,11 @@ const heroFloatingBadge1Css = css({
   background: theme.surface.lvl1,
   border: `1px solid ${theme.colors.border.subtle}`,
   boxShadow: theme.shadow.sm,
-  fontSize: '0.75rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.xs,
+  fontWeight: theme.fontWeight.semibold,
   color: accentText.emerald,
   animation: 'float 5s ease-in-out infinite',
-  '@media (max-width: 1024px)': {
+  [media.lower.xl]: {
     right: 0,
   },
 })
@@ -567,11 +569,11 @@ const heroFloatingBadge2Css = css({
   background: theme.surface.lvl1,
   border: `1px solid ${theme.colors.border.subtle}`,
   boxShadow: theme.shadow.sm,
-  fontSize: '0.75rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.xs,
+  fontWeight: theme.fontWeight.semibold,
   color: theme.colors.brand.accent,
   animation: 'float 6s ease-in-out infinite 1s',
-  '@media (max-width: 1024px)': {
+  [media.lower.xl]: {
     left: 0,
   },
 })
@@ -610,25 +612,25 @@ const aiEyebrowCss = css({
   background: theme.colors.brand.subtle,
   color: theme.colors.brand.accent,
   fontSize: theme.fontSize.xs,
-  fontWeight: 600,
-  letterSpacing: '0.04em',
+  fontWeight: theme.fontWeight.semibold,
+  letterSpacing: theme.letterSpacing.meta,
   textTransform: 'uppercase',
   border: `1px solid ${theme.colors.border.default}`,
 })
 
 const aiTitleCss = css({
   margin: 0,
-  fontSize: '1.75rem',
-  fontWeight: 700,
-  lineHeight: 1.2,
-  letterSpacing: '-0.02em',
+  fontSize: theme.fontSize.xxl,
+  fontWeight: theme.fontWeight.bold,
+  lineHeight: theme.lineHeight.tight,
+  letterSpacing: theme.letterSpacing.tight,
   color: theme.colors.text.primary,
 })
 
 const aiLeadCss = css({
   margin: 0,
-  fontSize: '0.9375rem',
-  lineHeight: 1.6,
+  fontSize: theme.fontSize.md,
+  lineHeight: theme.lineHeight.relaxed,
   color: theme.colors.text.secondary,
 })
 
@@ -636,7 +638,7 @@ const aiGridCss = css({
   display: 'grid',
   gridTemplateColumns: 'repeat(3, 1fr)',
   gap: '1rem',
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     gridTemplateColumns: '1fr',
   },
 })
@@ -663,15 +665,15 @@ const aiIconCss = css({
 
 const aiCardTitleCss = css({
   margin: 0,
-  fontSize: '1rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.lg,
+  fontWeight: theme.fontWeight.semibold,
   color: theme.colors.text.primary,
 })
 
 const aiCardDescCss = css({
   margin: 0,
-  fontSize: '0.875rem',
-  lineHeight: 1.55,
+  fontSize: theme.fontSize.md,
+  lineHeight: theme.lineHeight.relaxed,
   color: theme.colors.text.secondary,
 })
 
@@ -689,7 +691,7 @@ const valueStripCss = css({
   gap: '1rem',
   paddingTop: '1.5rem',
   borderTop: `1px solid ${theme.colors.border.subtle}`,
-  '@media (max-width: 640px)': {
+  [media.lower.sm]: {
     gridTemplateColumns: '1fr',
   },
 })
@@ -718,15 +720,15 @@ const valueStripTextCss = css({
 })
 
 const valueStripTitleCss = css({
-  fontSize: '0.875rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.md,
+  fontWeight: theme.fontWeight.semibold,
   color: theme.colors.text.primary,
 })
 
 const valueStripDescCss = css({
-  fontSize: '0.7813rem',
+  fontSize: theme.fontSize.xs,
   color: theme.colors.text.secondary,
-  lineHeight: 1.4,
+  lineHeight: theme.lineHeight.normal,
 })
 
 // ── Footer ──

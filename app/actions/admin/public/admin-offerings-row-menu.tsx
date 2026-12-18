@@ -24,7 +24,7 @@ const navigation: GridNavigation = {
 
 const triggerGlyphCss = css({
   fontSize: theme.fontSize.lg,
-  lineHeight: 1,
+  lineHeight: theme.lineHeight.none,
   transform: 'translateY(-1px)',
 })
 

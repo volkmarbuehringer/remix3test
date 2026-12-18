@@ -8,6 +8,8 @@ import { frames, routes } from '../routes.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 import { input } from './mixins/input.ts'
 import { ResourceSearchLive } from './appointments-new-resource-search.browser.tsx'
+import { media } from './theme/breakpoints.ts'
+import { motion } from './theme/motion.ts'
 
 const rootStyle = css({
   display: 'flex',
@@ -45,9 +47,9 @@ const searchPadding = css({
 // 16px prevents iOS Safari from zooming the page when the search field gains
 // focus; 44px gives the field a comfortable touch target.
 const searchInputTouchStyle = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     minHeight: '44px',
-    fontSize: '16px',
+    fontSize: theme.fontSize.lg,
   },
 })
 
@@ -96,7 +98,7 @@ const cardLink = css({
   textDecoration: 'none',
   fontSize: theme.fontSize.md,
   fontWeight: theme.fontWeight.medium,
-  transition: 'border-color 150ms ease, box-shadow 150ms ease',
+  transition: `border-color ${motion.duration.base} ease, box-shadow ${motion.duration.base} ease`,
   '&:hover': {
     borderColor: theme.colors.action.primary.background,
     boxShadow: '0 0 0 2px ' + theme.colors.focus.ring,

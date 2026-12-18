@@ -11,6 +11,7 @@ import {
 import { theme } from './theme/theme.ts'
 import { OverlayPortal } from './overlay-root.tsx'
 import { TOAST_EVENT, type ToastRequest, type ToastTone } from './toast.ts'
+import { motion } from './theme/motion.ts'
 
 const TOAST_DURATION = 3500
 const TOAST_FADE_DURATION = 300
@@ -173,7 +174,7 @@ const toastStyle = css({
   textAlign: 'center',
   opacity: 0,
   transform: 'translateY(-4px)',
-  transition: 'opacity 0.2s ease-out, transform 0.2s ease-out',
+  transition: `opacity ${motion.duration.slow} ease-out, transform ${motion.duration.slow} ease-out`,
 })
 
 const visibleToastStyle = css({

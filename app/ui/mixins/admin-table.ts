@@ -1,11 +1,12 @@
 import { css } from 'remix/component'
 import { theme } from '../../ui/theme/theme.ts'
+import { media } from '../theme/breakpoints.ts'
 
 const surface = theme.surface as Record<string, string>
 
 /** Breakpoint where the `floating*` row actions overlay the row. Single source
  *  for every rule in this mixin so the reveal and the fallback cannot drift. */
-const floatingActionsMedia = '@media (min-width: 1200px) and (hover: hover)'
+const floatingActionsMedia = media.hoverHigher.xxl
 
 export const table = {
   page: css({ maxWidth: '1000px' }),
@@ -176,7 +177,7 @@ export const table = {
     fontWeight: theme.fontWeight.semibold,
     fontSize: theme.fontSize.xs,
     textTransform: 'uppercase',
-    letterSpacing: '0.06em',
+    letterSpacing: theme.letterSpacing.meta,
     color: theme.colors.text.secondary,
   }),
   thSortable: css({
@@ -195,19 +196,19 @@ export const table = {
     fontWeight: theme.fontWeight.semibold,
     fontSize: theme.fontSize.xs,
     textTransform: 'uppercase',
-    letterSpacing: '0.06em',
+    letterSpacing: theme.letterSpacing.meta,
     '&:hover': { color: theme.colors.text.primary },
   }),
   sortArrow: css({
     display: 'inline-block',
-    fontSize: '0.7rem',
-    lineHeight: '1',
+    fontSize: theme.fontSize.xxs,
+    lineHeight: theme.lineHeight.none,
     color: theme.colors.text.muted,
   }),
   sortArrowActive: css({
     display: 'inline-block',
-    fontSize: '0.8rem',
-    lineHeight: '1',
+    fontSize: theme.fontSize.sm,
+    lineHeight: theme.lineHeight.none,
     color: theme.colors.brand.accent,
     fontWeight: theme.fontWeight.bold,
   }),
@@ -329,21 +330,21 @@ export const table = {
    */
   actionLabel: css({
     display: 'none',
-    '@media (max-width: 768px)': {
+    [media.lower.md]: {
       display: 'inline',
       fontSize: theme.fontSize.xxs,
       fontWeight: theme.fontWeight.medium,
-      lineHeight: 1,
+      lineHeight: theme.lineHeight.none,
       whiteSpace: 'nowrap',
     },
   }),
   actionGlyph: css({
-    '@media (max-width: 768px)': {
+    [media.lower.md]: {
       display: 'none',
     },
   }),
   actionSegLabeled: css({
-    '@media (max-width: 768px)': {
+    [media.lower.md]: {
       // The actionSeg rule owns width/padding; these mobile overrides need a
       // boost because both rules share the single `rmx` layer and the base
       // class can still win on insertion order.
@@ -352,7 +353,7 @@ export const table = {
     },
   }),
   mobileActionsCell: css({
-    '@media (max-width: 768px)': {
+    [media.lower.md]: {
       '&::before': { display: 'none !important' },
       '& [data-row-actions]': { marginLeft: 'auto' },
     },
@@ -458,7 +459,7 @@ export const table = {
       cursor: 'pointer',
       fontFamily: theme.fontFamily.sans,
       fontSize: theme.fontSize.md,
-      lineHeight: 1,
+      lineHeight: theme.lineHeight.none,
       zIndex: 2,
       '&:hover': { background: surface.lvl3, color: theme.colors.text.primary },
       '&[aria-expanded="true"]': {
@@ -596,7 +597,7 @@ export const table = {
    * `remix3-css-and-layout/css-overrides-and-resets.md`.
    */
   mobileCards: css({
-    '@media (max-width: 768px)': {
+    [media.lower.md]: {
       '& table': { display: 'block', tableLayout: 'auto', minWidth: '0 !important' },
       '& thead': { display: 'none' },
       '& tbody': { display: 'block' },
@@ -734,7 +735,7 @@ export const table = {
     marginTop: theme.space.lg,
     paddingTop: theme.space.md,
     borderTop: `1px solid ${theme.colors.border.default}`,
-    '@media (max-width: 768px)': {
+    [media.lower.md]: {
       flexDirection: 'column',
       alignItems: 'stretch',
     },
@@ -776,7 +777,7 @@ export const table = {
   stickyPanel: css({
     position: 'sticky',
     top: '1.5rem',
-    '@media (max-width: 768px)': { position: 'static' },
+    [media.lower.md]: { position: 'static' },
   }),
   /** Prevents grid section from blowing out the two-column layout */
   minWidth0: css({ minWidth: 0 }),

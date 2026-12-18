@@ -134,6 +134,7 @@ const BASE_THEME_VALUES = {
   fontFamily: {
     sans: "'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace",
     mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
+    display: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   },
   fontSize: {
     xxxs: '10px',
@@ -144,8 +145,11 @@ const BASE_THEME_VALUES = {
     lg: '16px',
     xl: '20px',
     xxl: '28px',
+    displaySm: '36px',
+    displayMd: '48px',
   },
   lineHeight: {
+    none: '1',
     tight: '1.25',
     normal: '1.45',
     relaxed: '1.65',

@@ -39,7 +39,7 @@ describe('document head resources', () => {
     let page = await t.serve(server)
 
     await page.goto('/auth/login')
-    let register = page.getByRole('link', { name: 'Register here' })
+    let register = page.getByRole('link', { name: 'Hier registrieren' })
     await register.waitFor({ timeout: 15_000 })
 
     let before = await page.evaluate(() => {
@@ -65,11 +65,11 @@ describe('document head resources', () => {
 
     assert.ok(before.hasFonts, 'login document must render the shared fonts stylesheet')
     assert.ok(before.hasImportMap, 'login document must render the managed import map')
-    assert.equal(before.title, 'Sign in')
+    assert.equal(before.title, 'Anmelden')
 
     await register.click()
     await page.waitForURL('**/auth/register', { timeout: 15_000 })
-    await page.getByRole('heading', { name: 'Create your account' }).waitFor({ timeout: 15_000 })
+    await page.getByRole('heading', { name: 'Konto erstellen' }).waitFor({ timeout: 15_000 })
 
     let after = await page.evaluate(() => {
       let probe = window.__headProbe
@@ -88,7 +88,7 @@ describe('document head resources', () => {
       }
     })
 
-    assert.equal(after.title, 'Create account')
+    assert.equal(after.title, 'Konto erstellen')
     assert.equal(after.fontsLinks, 1, 'the shared stylesheet must not be duplicated')
     assert.ok(after.fontsSame, 'the shared stylesheet node must be reused')
     assert.ok(!after.fontsRemoved, 'the shared stylesheet must never leave the head')

@@ -29,6 +29,7 @@ import { ClientsContextMenu } from './public/clients-context-menu.tsx'
 import { AdminRowActionsOverlay } from '../../ui/admin-row-actions-overlay.browser.tsx'
 import { FilterAutocomplete } from '../../ui/filter-autocomplete.browser.tsx'
 import { clientEditItemTransition } from './public/client-edit-transition.ts'
+import { theme } from '../../ui/theme/theme.ts'
 
 type Row = Client
 
@@ -69,7 +70,7 @@ function withPanelState(
 const smallBtnStyle = css({
   minHeight: '1.75rem',
   paddingInline: '0.5rem',
-  fontSize: '0.75rem',
+  fontSize: theme.fontSize.xs,
 })
 
 // ---------------------------------------------------------------------------

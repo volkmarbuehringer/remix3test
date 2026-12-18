@@ -1,6 +1,8 @@
 import { css } from 'remix/component'
 
 import { theme } from '../theme/theme.ts'
+import { media } from '../theme/breakpoints.ts'
+import { motion } from '../theme/motion.ts'
 
 // The section links and the settings/logout pair are separate groups so the
 // bell between them can stay visible when everything else collapses into the
@@ -15,7 +17,7 @@ export const navCollapseCss = css({
   display: 'flex',
   alignItems: 'center',
   gap: '0.25rem',
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     display: 'none',
   },
 })
@@ -27,7 +29,7 @@ export const iconLinkCss = css({
   color: theme.colors.text.secondary,
   padding: '0.375rem',
   borderRadius: theme.radius.md,
-  transition: 'color 150ms ease, background-color 150ms ease',
+  transition: `color ${motion.duration.base} ease, background-color ${motion.duration.base} ease`,
   '&:hover': { color: theme.colors.text.primary, background: theme.surface.lvl3 },
 })
 
@@ -48,6 +50,6 @@ export const logoutBtnCss = css({
   color: theme.colors.text.secondary,
   padding: '0.375rem',
   borderRadius: theme.radius.md,
-  transition: 'color 150ms ease, background-color 150ms ease',
+  transition: `color ${motion.duration.base} ease, background-color ${motion.duration.base} ease`,
   '&:hover': { color: theme.colors.text.primary, background: theme.surface.lvl3 },
 })

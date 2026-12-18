@@ -23,7 +23,7 @@ describe('Auth Login controller', () => {
 
     assert.equal(response.status, 200)
     let html = await response.text()
-    assert.ok(html.includes('Login'), 'page should contain "Login" heading')
+    assert.ok(html.includes('Anmelden'), 'page should contain "Anmelden" heading')
   })
 
   it('GET /auth/login contains email and password input fields', async () => {
@@ -119,7 +119,7 @@ describe('Auth Login controller', () => {
     assert.equal(response.status, 401)
     let html = await response.text()
     assert.ok(
-      html.includes('Invalid email or password'),
+      html.includes('E-Mail-Adresse oder Passwort ist ungültig.'),
       'should show error message for wrong password',
     )
     assert.ok(
@@ -146,7 +146,7 @@ describe('Auth Login controller', () => {
     assert.equal(response.status, 401)
     let html = await response.text()
     assert.ok(
-      html.includes('Invalid email or password'),
+      html.includes('E-Mail-Adresse oder Passwort ist ungültig.'),
       'should show error message for non-existent email',
     )
   })
@@ -197,7 +197,7 @@ describe('Auth Login controller', () => {
     assert.equal(response.status, 400)
     let html = await response.text()
     assert.ok(
-      html.includes('Invalid email or password format'),
+      html.includes('Ungültiges Format für E-Mail-Adresse oder Passwort.'),
       'should show format error for empty credentials',
     )
   })
@@ -215,7 +215,7 @@ describe('Auth Login controller', () => {
     assert.equal(response.status, 400)
     let html = await response.text()
     assert.ok(
-      html.includes('Invalid email or password format'),
+      html.includes('Ungültiges Format für E-Mail-Adresse oder Passwort.'),
       'should show format error when email is missing',
     )
   })
@@ -233,7 +233,7 @@ describe('Auth Login controller', () => {
     assert.equal(response.status, 401)
     let html = await response.text()
     assert.ok(
-      html.includes('Invalid email or password'),
+      html.includes('E-Mail-Adresse oder Passwort ist ungültig.'),
       'should show auth error when password is missing',
     )
   })

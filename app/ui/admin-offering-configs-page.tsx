@@ -45,6 +45,7 @@ import { AdminOfferingConfigsContextMenu } from '../actions/admin/public/admin-o
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
 import { GridPagination } from './grid-pagination.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
+import { media } from './theme/breakpoints.ts'
 
 interface AdminOfferingConfigsPageProps {
   rows: OfferingConfigRow[]
@@ -222,13 +223,13 @@ const cellValueStyle = css({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  '@media (max-width: 768px)': { textAlign: 'right' },
+  [media.lower.md]: { textAlign: 'right' },
 })
 
 /** Two-line week cell: the stack shrinks and right-aligns inside a phone card. */
 const weekCellStackStyle = css({
   minWidth: 0,
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     flex: '1 1 auto',
     alignItems: 'flex-end',
     textAlign: 'right',
@@ -856,7 +857,7 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
     }
 
     return (
-      <PageSection title="Angebotskonfigurationen" titleHidden compact>
+      <PageSection title="Angebotskonfigurationen" compact>
         <div mix={[table.page, verwaltungGridFill]}>{gridSection}</div>
       </PageSection>
     )

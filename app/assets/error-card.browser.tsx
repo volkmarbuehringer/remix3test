@@ -42,7 +42,7 @@ const cardCss = css({
   background: theme.surface.lvl1,
   border: `1px solid ${theme.colors.border.default}`,
   borderRadius: '20px',
-  boxShadow: '0 20px 45px rgba(15, 23, 42, 0.08)',
+  boxShadow: theme.shadow.lg,
 })
 
 /**
@@ -60,24 +60,24 @@ const cardEntranceConfig = {
 
 const eyebrowCss = css({
   margin: '0 0 12px',
-  fontSize: '12px',
-  fontWeight: '600',
-  letterSpacing: '0.08em',
+  fontSize: theme.fontSize.xs,
+  fontWeight: theme.fontWeight.semibold,
+  letterSpacing: theme.letterSpacing.wide,
   textTransform: 'uppercase',
   color: theme.colors.text.muted,
 })
 
 const titleCss = css({
   margin: '0 0 12px',
-  fontSize: '32px',
-  lineHeight: '1.1',
-  fontWeight: '700',
+  fontSize: theme.fontSize.displaySm,
+  lineHeight: theme.lineHeight.tight,
+  fontWeight: theme.fontWeight.bold,
 })
 
 const messageCss = css({
   margin: '0',
-  fontSize: '16px',
-  lineHeight: '1.6',
+  fontSize: theme.fontSize.lg,
+  lineHeight: theme.lineHeight.relaxed,
   color: theme.colors.text.secondary,
 })
 
@@ -88,9 +88,9 @@ const reloadButtonCss = css({
   borderRadius: '999px',
   background: theme.colors.action.primary.background,
   color: theme.colors.action.primary.foreground,
-  fontSize: '14px',
-  fontWeight: '600',
-  lineHeight: '1',
+  fontSize: theme.fontSize.md,
+  fontWeight: theme.fontWeight.semibold,
+  lineHeight: theme.lineHeight.none,
   cursor: 'pointer',
   '&:hover': {
     background: theme.colors.action.primary.backgroundHover,
@@ -104,9 +104,9 @@ const actionLinkCss = css({
   borderRadius: '999px',
   background: theme.colors.action.primary.background,
   color: theme.colors.action.primary.foreground,
-  fontSize: '14px',
-  fontWeight: '600',
-  lineHeight: '1',
+  fontSize: theme.fontSize.md,
+  fontWeight: theme.fontWeight.semibold,
+  lineHeight: theme.lineHeight.none,
   textDecoration: 'none',
   '&:hover': {
     background: theme.colors.action.primary.backgroundHover,

@@ -28,6 +28,7 @@ import {
 } from './sidebar-layout.tsx'
 import { SidebarToggle } from './layout/sidebar-toggle.browser.tsx'
 import { Glyph } from './theme/glyph/glyph.tsx'
+import { media } from './theme/breakpoints.ts'
 
 export type ListsNavItem = 'new' | `list:${number}`
 
@@ -58,7 +59,7 @@ export type PaginationState = {
 const frameTarget = frames.listsContent
 
 /** Desktop rows reveal a compact action overlay; touch/narrow rows keep the kebab menu. */
-const sidebarOverlayMedia = '@media (hover: hover) and (min-width: 901px)'
+const sidebarOverlayMedia = media.hoverHigher.lg
 
 /**
  * The shared shell grid top-aligns its columns (align-items: start), which
@@ -914,7 +915,7 @@ const listMenuButtonStyle = css({
   cursor: 'pointer',
   fontFamily: theme.fontFamily.sans,
   fontSize: theme.fontSize.md,
-  lineHeight: 1,
+  lineHeight: theme.lineHeight.none,
   ':hover': {
     background: theme.surface.lvl2,
     color: theme.colors.text.primary,
@@ -1110,7 +1111,7 @@ const newListEntryStyle = css({
 
 const newListPlusStyle = css({
   fontSize: theme.fontSize.md,
-  lineHeight: 1,
+  lineHeight: theme.lineHeight.none,
   fontWeight: theme.fontWeight.bold,
 })
 
@@ -1124,7 +1125,7 @@ const nameColumnStyle = css({
 const updatedAtStyle = css({
   fontSize: theme.fontSize.xs,
   color: theme.colors.text.muted,
-  lineHeight: 1.3,
+  lineHeight: theme.lineHeight.tight,
 })
 
 const truncateStyle = css({
@@ -1199,7 +1200,7 @@ const pageIndicatorStyle = css({
  * top-level Layout page container already scrolls.
  */
 const listsShellResponsiveStyle = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     height: 'auto',
     gridTemplateRows: 'auto',
   },
@@ -1212,7 +1213,7 @@ const listsShellResponsiveStyle = css({
  * desktop so it cannot fight the single-column phone layout.
  */
 const listsSidebarColumnsStyle = css({
-  '@media (min-width: 769px)': {
+  [media.higher.md]: {
     gridTemplateColumns: 'clamp(220px, 24vw, 300px) minmax(0, 1fr)',
   },
 })
@@ -1220,7 +1221,7 @@ const listsSidebarColumnsStyle = css({
 /** Phone panel for the saved-lists sidebar: hidden until the "Listen" toggle
  *  adds the is-open class (wired by the shared SidebarToggle client entry). */
 const listsSidebarResponsiveStyle = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     display: 'none',
     position: 'static',
     maxHeight: '70vh',

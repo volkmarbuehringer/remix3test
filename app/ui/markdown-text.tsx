@@ -8,12 +8,12 @@ import { parseMarkdown, type InlineToken, type MarkdownBlock } from '../utils/ma
 // font-weight is defensive: the theme reset zeroes margins but user agents
 // honor it anyway when the reset ships without a strong rule.
 const boldCss = css({
-  fontWeight: 700,
+  fontWeight: theme.fontWeight.bold,
 })
 
 const codeCss = css({
   fontFamily: theme.fontFamily.mono,
-  fontSize: '0.8em',
+  fontSize: theme.fontSize.xxs,
   background: theme.surface.lvl2,
   padding: '0 0.25rem',
   borderRadius: '4px',
@@ -29,7 +29,7 @@ const paragraphCss = css({
 })
 
 const headingCss = css({
-  fontWeight: 600,
+  fontWeight: theme.fontWeight.semibold,
   margin: '0.25rem 0 0.5rem',
 })
 
@@ -44,7 +44,7 @@ const preCss = css({
   background: theme.surface.lvl2,
   borderRadius: '6px',
   fontFamily: theme.fontFamily.mono,
-  fontSize: '0.75rem',
+  fontSize: theme.fontSize.xs,
   whiteSpace: 'pre-wrap',
   overflowX: 'auto',
 })

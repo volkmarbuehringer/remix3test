@@ -4,6 +4,7 @@ import * as dialog from '@remix-run/ui/dialog'
 
 import { theme } from './theme/theme.ts'
 import button from './theme/button.ts'
+import { motion } from './theme/motion.ts'
 
 interface PendingConfirm {
   message: string
@@ -76,9 +77,9 @@ export function requestConfirmDecision(detail: ConfirmRequestOptions): Promise<b
 const hiddenMarker = css({ display: 'none' })
 
 const backdropStyle = css({
-  backgroundColor: 'rgba(0, 0, 0, 0.45)',
+  backgroundColor: theme.colors.overlay.scrim,
   opacity: 0,
-  transition: 'opacity 120ms ease-out',
+  transition: `opacity ${motion.duration.fast} ease-out`,
   '&[data-state="open"]': {
     opacity: 1,
   },
@@ -102,7 +103,7 @@ const surfaceStyle = css({
   padding: theme.space.lg,
   opacity: 0,
   transform: 'scale(0.97) translateY(4px)',
-  transition: `opacity 120ms ease-out, transform ${spring('snappy')}`,
+  transition: `opacity ${motion.duration.fast} ease-out, transform ${spring('snappy')}`,
   '&[data-state="open"]': {
     opacity: 1,
     transform: 'none',

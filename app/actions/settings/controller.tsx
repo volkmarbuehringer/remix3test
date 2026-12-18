@@ -46,6 +46,7 @@ import { buttonLink } from '../../ui/theme/button.ts'
 import { segmentedButton } from '../../ui/mixins/segmented.ts'
 import { flashError, flashSuccess } from '../../utils/flash.ts'
 import { logEvent } from '../../utils/log-event.ts'
+import { media } from '../../ui/theme/breakpoints.ts'
 
 const changePasswordLimiter = createRateLimiter({ windowMs: 15_000, perUser: true, maxAttempts: 5 })
 
@@ -416,11 +417,7 @@ function SettingsView(handle: Handle<SettingsViewProps>) {
       // and non-frame submissions.
       return (
         <Layout title="Einstellungen">
-          <PageSection
-            title="Einstellungen"
-            titleHidden
-            description="Verwalten Sie Ihre Kontoeinstellungen."
-          >
+          <PageSection title="Einstellungen" description="Verwalten Sie Ihre Kontoeinstellungen.">
             <SettingsTabs {...props} />
             <PasswordToggle />
           </PageSection>
@@ -436,11 +433,7 @@ function SettingsPage(handle: Handle<SettingsPageProps>) {
     let activeTab = handle.props.activeTab ?? DEFAULT_SETTINGS_TAB
     return (
       <Layout title="Einstellungen">
-        <PageSection
-          title="Einstellungen"
-          titleHidden
-          description="Verwalten Sie Ihre Kontoeinstellungen."
-        >
+        <PageSection title="Einstellungen" description="Verwalten Sie Ihre Kontoeinstellungen.">
           {/* Deliberately blocking (no fallback): the server resolves the active
               tab into the initial HTML, so first paint and no-JS show the active
               section. Full-document POSTs must render the section inline — the
@@ -907,7 +900,7 @@ const profileLabelCss = css({
   fontSize: theme.fontSize.xs,
   color: theme.colors.text.secondary,
   textTransform: 'uppercase',
-  letterSpacing: '0.05em',
+  letterSpacing: theme.letterSpacing.meta,
 })
 
 const profileValueCss = css({
@@ -929,7 +922,7 @@ const formContainer = css({
 })
 
 const deleteFormCss = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     gap: theme.space.sm,
   },
 })

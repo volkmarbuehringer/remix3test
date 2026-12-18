@@ -1,4 +1,5 @@
 import { css } from 'remix/component'
+import { motion } from '../theme/motion.ts'
 
 /**
  * CSS entrance for server-rendered panels. The keyframes live in the document
@@ -9,5 +10,5 @@ import { css } from 'remix/component'
  * The shell's global prefers-reduced-motion rule disables the animation.
  */
 export const panelEntrance = css({
-  animation: 'app-panel-enter 180ms ease-out both',
+  animation: `app-panel-enter ${motion.duration.emphasis} ease-out both`,
 })

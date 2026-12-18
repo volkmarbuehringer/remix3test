@@ -25,6 +25,7 @@ import type { AppointmentsNewRow, ResourceOption, DayWithSlots } from '../data/a
 import { formatDuring } from '../utils/during.ts'
 import { AppointmentsScrollLock } from '../ui/appointments-scroll-lock.browser.tsx'
 import { CreatePanelScrollLive } from './appointments-new-create.browser.tsx'
+import { media } from './theme/breakpoints.ts'
 
 const BASE = routes.appointmentsNew.index.href()
 
@@ -83,7 +84,7 @@ const headerBarStyle = css({
 const btnGroupStyle = css({
   display: 'inline-flex',
   alignItems: 'stretch',
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     flexWrap: 'wrap',
     rowGap: theme.space.xs,
   },
@@ -98,7 +99,7 @@ const panelTitleStyle = css({
 })
 
 const mobileTouchTargetStyle = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     minHeight: '44px',
   },
 })
@@ -108,7 +109,7 @@ const mobileTouchTargetStyle = css({
 // empty-state CTA. The panel is the primary surface while it is open; the list
 // returns as soon as the user cancels.
 const hideGridWhenPanelOpenOnMobileStyle = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     display: 'none',
   },
 })
@@ -159,7 +160,7 @@ const delBtnStyle = css({
   fontSize: theme.fontSize.xs,
   cursor: 'pointer',
   '&:hover': { opacity: 0.9 },
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     minWidth: '44px',
     minHeight: '44px',
   },

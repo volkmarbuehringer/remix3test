@@ -1,9 +1,10 @@
 # newapp design system
 
-Status: **active (2026-12-17)**. This is the contributor guide for visual and
-interaction decisions. The audit that motivated the latest pass, including its
-full measurements and remaining decisions, is
-[docs/design-system-audit-2026-12-17.md](docs/design-system-audit-2026-12-17.md).
+Status: **active (2026-12-18)**. This is the contributor guide for visual and
+interaction decisions. The audit that motivated the 2026-12-17 pass, including
+its full measurements, is
+[docs/design-system-audit-2026-12-17.md](docs/design-system-audit-2026-12-17.md);
+the 2026-12-18 follow-up resolved its remaining open items.
 
 ## Visual direction
 
@@ -16,7 +17,8 @@ full measurements and remaining decisions, is
   expressive than the product interior. Its decorative accent constants and
   text-safe variables live in [app/ui/home-colors.ts](app/ui/home-colors.ts)
   and [app/ui/home-styles.tsx](app/ui/home-styles.tsx); brand indigo comes from
-  the theme, not a local palette.
+  the theme, not a local palette, and the Inter stack is the
+  `fontFamily.display` token.
 - **Two surfaces, one brand:** indigo is the single brand accent (`colors.brand`)
   and the solid primary-action role (`colors.action.primary` mirrors it). The
   logo, landing and global CTAs read those tokens, and product primary actions
@@ -45,8 +47,20 @@ vendor `light-dark()` styles and the standalone error pages.
 Use the typed `theme` object in `css()` and component code. Do not write
 `var(--rmx-*)` or invent new non-theme custom properties outside
 `app/ui/theme/`; `scripts/check-theme-conformance.ts` (run by `npm run lint`)
-rejects both. **It does not yet reject raw hex/rgb literals** — see the open
-decisions.
+rejects both and also rejects raw `#hex`/`rgb()`/`rgba()`/`hsl()` literals in
+unallowlisted TS/CSS files. The allowlist in that script is limited to the
+theme value file, the marketing palette, print/PDF utilities, the `/ui`
+gallery demo CSS, scroll-restoration showcase fixtures, standalone 429/500
+error HTML and tests/demos — each entry has a reason.
+
+Media queries and motion timings cannot use the CSS-variable theme contract:
+breakpoints live in [app/ui/theme/breakpoints.ts](app/ui/theme/breakpoints.ts)
+(`media.lower.*` / `media.higher.*` computed keys), and UI transition
+durations/easings live in [app/ui/theme/motion.ts](app/ui/theme/motion.ts).
+Use the preferred breakpoint scale (`xs 480`, `sm 640`, `md 768`, `lg 900`,
+`xl 1024`, `xxl 1200`) and the motion tokens (`fast 120ms`, `base 150ms`,
+`emphasis 180ms`, `slow 200ms`). Decorative keyframe durations on the landing,
+SSE pulse and thinking dots stay local to their keyframes.
 
 ## Colour
 
@@ -133,32 +147,36 @@ tinted surfaces. Never use an `action.*.background` token as text colour (use
 
 ## Typography
 
-Both `fontFamily.sans` and `fontFamily.mono` currently resolve to **JetBrains
-Mono**, the product voice. The landing page overrides to **Inter** for longer
-prose and larger display headings. Treat that as a marketing-only choice until
-the type-role decision in the open items is recorded.
+The product voice is **JetBrains Mono** (`fontFamily.sans` and `fontFamily.mono`,
+both resolved through the theme). The landing page uses **Inter** through the
+explicit `fontFamily.display` token for its larger marketing headings and prose;
+both typefaces are now tokenised rather than hardcoded in components.
 
-| Token           | Size                |
-| --------------- | ------------------- |
-| `fontSize.xxxs` | 10px                |
-| `fontSize.xxs`  | 11px                |
-| `fontSize.xs`   | 12px                |
-| `fontSize.sm`   | 13px                |
-| `fontSize.md`   | 14px (body default) |
-| `fontSize.lg`   | 16px                |
-| `fontSize.xl`   | 20px                |
-| `fontSize.xxl`  | 28px                |
+| Token                | Size                |
+| -------------------- | ------------------- |
+| `fontSize.xxxs`      | 10px                |
+| `fontSize.xxs`       | 11px                |
+| `fontSize.xs`        | 12px                |
+| `fontSize.sm`        | 13px                |
+| `fontSize.md`        | 14px (body default) |
+| `fontSize.lg`        | 16px                |
+| `fontSize.xl`        | 20px                |
+| `fontSize.xxl`       | 28px                |
+| `fontSize.displaySm` | 36px (marketing)    |
+| `fontSize.displayMd` | 48px (marketing)    |
 
-Line heights: `tight` 1.25, `normal` 1.45, `relaxed` 1.65. Letter spacing:
-`tight` -0.03em, `meta` 0.06em, `wide` 0.08em. Weights: 400/500/600/700.
+Line heights: `none` 1, `tight` 1.25, `normal` 1.45, `relaxed` 1.65. Letter
+spacing: `tight` -0.03em, `normal` 0, `meta` 0.06em, `wide` 0.08em. Weights:
+400/500/600/700.
 
 - Prefer semantic hierarchy (page `h1`, section `h2`, card `h3`, label, meta)
   over choosing a size ad hoc. `PageSection`
   ([app/ui/page-primitives.tsx](app/ui/page-primitives.tsx)) owns the page
-  header pattern.
-- Use the `fontWeight` tokens rather than numeric literals.
-- Do not add raw `fontSize`/`lineHeight` values to web UI components; migrate
-  existing raw values when touching them. Print/PDF utilities are exempt.
+  header pattern and always renders its title as a visible `h1`.
+- Use the `fontWeight`, `fontSize` and `lineHeight` tokens rather than numeric
+  or rem literals. Existing app UI and marketing declarations were migrated to
+  the tokens; print/PDF utilities are the explicit exception (PDFKit uses point
+  sizes).
 - Dense 10–13px metadata is intentional, but it is only acceptable with the
   passing muted/secondary token values. Do not lighten them.
 
@@ -185,15 +203,18 @@ Layout conventions:
   live in [app/ui/mixins/admin-table.ts](app/ui/mixins/admin-table.ts).
 - The primary nav collapses into the drawer below 900px.
 
-Current media widths in the codebase are 420, 480, 560, 600, 640, 720, 768,
-900, 960, 1024, 1100 and 1199px (some with matching `min-width` complements).
-There is no breakpoint token module yet; new work should prefer 480/640/768/
-900/1024/1200 and avoid adding another one-off width.
+Current media widths in legacy rules include 420, 560, 600, 720, 960, 1100 and
+1199px alongside the preferred scale. New work must use
+`app/ui/theme/breakpoints.ts` (`media.lower.*` / `media.higher.*`) with the
+480/640/768/900/1024/1200 scale and avoid adding another one-off width.
 
 ## Motion
 
-- Use 120–200ms for state transitions; the common values are 120, 150, 180 and
-  200ms. Animations that are decorative are reserved for the marketing surface.
+- Use 120–200ms for state transitions through
+  [app/ui/theme/motion.ts](app/ui/theme/motion.ts): `fast` 120ms, `base` 150ms,
+  `emphasis` 180ms, `slow` 200ms, with `standard`/`out`/`in` easing tokens. The
+  common UI transition rules use these tokens; long pulse/float/thinking-dot
+  keyframe durations stay local to those decorative animations.
 - The global guard in [app/ui/document.tsx](app/ui/document.tsx) disables
   transitions and animations under `prefers-reduced-motion: reduce`. JavaScript
   motion checks `prefersReducedMotion()` before starting view transitions, and
@@ -226,6 +247,9 @@ There is no breakpoint token module yet; new work should prefer 480/640/768/
 - The shared Button and custom action controls read the same `action.*` tokens,
   so `primary` has one visual role across native buttons, `buttonLink`s and
   bespoke controls.
+- The context-menu wrapper ([app/ui/theme/menu/style-values.ts](app/ui/theme/menu/style-values.ts))
+  derives every value from the theme contract too, so menus use the same brand,
+  danger and neutral tokens instead of a second palette.
 - Text-labelled buttons keep their action-token fills and borders and rely on
   the visible label (which already meets AA text contrast) to identify the
   control. Do not add the neutral control border to primary/danger fills,
@@ -263,11 +287,18 @@ There is no breakpoint token module yet; new work should prefer 480/640/768/
   footer ([app/ui/layout.tsx](app/ui/layout.tsx)). Admin pages use the sidebar
   shell; admin nav labels come from
   [app/ui/navigation.ts](app/ui/navigation.ts).
-- Use `PageSection` for a page title. `titleHidden` is only for a route where a
-  visible breadcrumb title (or another visible heading) already names the page;
-  do not remove the heading from the accessibility tree.
+- Use `PageSection` for every page-title header. Its `h1` is always visible
+  (the former `titleHidden` mode was removed in the 2026-12-18 pass, including
+  the Verwaltung grids and settings); the breadcrumb remains navigation context.
 - The main nav carries the logo, section links, command palette, notification
   bell, session actions and theme toggle. The drawer is the mobile equivalent.
+- The theme toggle is a state-aware pressed control: `aria-label="Dunkelmodus"`,
+  `aria-pressed` reflects the active mode, and the glyph switches between `sun`
+  (light) and `moon` (dark) after hydration; its tooltip is
+  “Dunkelmodus umschalten”. It follows OS preference changes when no explicit
+  choice is stored.
+- The forbidden page, 429/500 fallbacks, auth pages and product copy are German
+  under `<html lang="de">`; keep new copy in the same language.
 - The landing page is its own surface: `HomePage`, `HomeStyles` and the
   `--home-*` accent variables. Do not use its colours as product token values.
 
@@ -318,16 +349,15 @@ pointer/coarse input use a 44px target where the interaction requires it.
 5. State is not communicated by colour alone — badges pair colour with text and
    icons. Error messages are in the document/accessible tree, not colour-only.
 6. Form controls need a programmatic label; icon-only buttons need an
-   `aria-label`. The app's document language is German (`<html lang="de">` in
-   `app/ui/document.tsx`); the auth pages are still English. Treat that as an
-   open content decision, not an excuse to add mixed-language copy.
+   `aria-label`. The app's document language and product/auth copy are German
+   (`<html lang="de">` in `app/ui/document.tsx`); keep new copy in German and do
+   not add mixed-language copy.
 
 ## Content and language
 
-- Product copy is German. The landing page is German; the auth screens and
-  their breadcrumb labels are currently English under `lang="de"` — a known
-  open issue in the audit.
-- Use sentence case for headings and labels, not decorative title case.
+- Product copy is German, including the auth screens, breadcrumbs, 403 page and
+  standalone error pages, under `<html lang="de">`. Use sentence case for
+  headings and labels, not decorative title case.
 - Error copy names what happened and the next action; do not expose raw
   database/technical messages. Keep messages short enough for the dense grid
   layout; longer explanations belong in a description or help panel.
@@ -339,7 +369,7 @@ pointer/coarse input use a 44px target where the interaction requires it.
 
 - Use `theme.*` tokens in `css()` and inline styles. The conformance script
   rejects raw `var(--rmx-*)` and non-theme custom properties outside
-  `app/ui/theme/`.
+  `app/ui/theme/`, plus raw colour literals in unallowlisted TS/CSS files.
 - Add a token to `contract.ts` and both `Theme`/`DarkTheme` values together;
   the runtime throws when a contract leaf or value is missing. Update
   [app/ui/theme/contrast.test.ts](app/ui/theme/contrast.test.ts) when a new
@@ -347,10 +377,11 @@ pointer/coarse input use a 44px target where the interaction requires it.
 - Keep indigo single-sourced in `app/theme.tsx` (`brand` + `action.primary`).
   Do not add hex indigo constants or local `--home-accent-indigo` variables in
   nav or marketing components.
-- Raw colour literals are still present in print/PDF code, the marketing
-  palette, demo fixtures and standalone 429/500 error HTML. Those are explicit
-  exceptions; do not copy the pattern into product UI. Extending the
-  conformance check to catch literals is an open decision.
+- Raw colour literals outside the theme are rejected by
+  `scripts/check-theme-conformance.ts` for `.ts`, `.tsx` and `.css` files. The
+  allowlist is explicit: print/PDF code, the marketing palette, demo fixtures,
+  standalone 429/500 error HTML and tests/demos. Do not copy an allowlisted
+  pattern into product UI.
 - The 429/500 fallback pages use `light-dark()` and mirror the palette's
   text/surface values so they follow the OS scheme without loading the app
   shell.
@@ -363,42 +394,42 @@ pointer/coarse input use a 44px target where the interaction requires it.
 
 ## Open decisions
 
-The 2026-12-17 controls pass resolved **control-border contrast** by adding
-`colors.border.control` and migrating form boundaries and critical control
-edges to it; see the audit for the button and native-checkbox decisions. The
-following items remain open and are tracked in the audit:
+The 2026-12-17 controls pass and the 2026-12-18 follow-up closed the earlier
+open items:
 
-- **Typography and locale.** 108 raw `fontSize` declarations, the un-tokenized
-  Inter product/marketing split, inconsistent page-title/breadcrumb patterns,
-  and English auth copy under `lang="de"` need a content/type pass.
-- **Breakpoints and motion tokens.** Current breakpoints and durations are
-  inlined; introduce small JS token modules rather than more one-offs.
-- **Colour-literal guard.** Extend the conformance script (with explicit
-  print/demo/marketing exceptions) so raw literals cannot keep entering
-  product UI.
-- **Theme toggle state.** The button always shows the moon glyph and a generic
-  label; add a state-aware icon/label or `aria-pressed`.
+- **Typography and locale:** raw UI type declarations were migrated to theme
+  tokens, Inter is `fontFamily.display`, the marketing display sizes are
+  `displaySm`/`displayMd`, page titles are always visible `PageSection` `h1`s,
+  and auth copy, breadcrumbs and error pages are German under `lang="de"`.
+- **Breakpoints and motion:** `app/ui/theme/breakpoints.ts` and
+  `app/ui/theme/motion.ts` hold the preferred breakpoint scale and UI motion
+  tokens, and the hot media queries/transition rules consume them. Legacy
+  one-off widths outside the preferred scale may be migrated when touched;
+  decorative keyframe durations stay local by design.
+- **Colour-literal guard:** the conformance check now catches unallowlisted
+  hex/rgb/hsl literals, scans CSS and includes `app/ui/theme/menu/` in the
+  literal check; the context-menu wrapper uses theme tokens.
+- **Theme toggle state:** the toggle exposes `aria-pressed`, a state-neutral
+  German accessible name, a `sun`/`moon` state glyph and follows OS changes.
 
-The audit report contains the measurements, affected files and rationale behind
-each item. The 2026-12-17 fix pass resolved the invisible gradient headline,
-the text-token contrast failures, the danger-text/button cleanup, and the
-contrast of the password checklist and fallback error pages. The follow-up
-brand/action pass selected indigo as the single brand and primary-action accent,
-added `colors.brand`, removed the legacy red and duplicate local indigo
-palettes, and moved the shared Button onto the theme's `action.*` tokens. The
-controls pass added `colors.border.control` for WCAG 1.4.11 boundaries without
-darkening decorative borders.
+There are no open design-system decisions from the 2026-12-17 audit. Future
+token additions should still be added to `contract.ts` and both theme values
+together, and raw values should only be added through the documented
+print/marketing/showcase/standalone-error exemptions.
 
 ## Where to look
 
 - Tokens: [app/theme.tsx](app/theme.tsx),
   [app/ui/theme/contract.ts](app/ui/theme/contract.ts)
+- Breakpoints and motion: [app/ui/theme/breakpoints.ts](app/ui/theme/breakpoints.ts),
+  [app/ui/theme/motion.ts](app/ui/theme/motion.ts)
 - Theme runtime and bootstrap: [app/ui/theme/runtime.ts](app/ui/theme/runtime.ts),
   [app/ui/theme-bootstrap.ts](app/ui/theme-bootstrap.ts)
 - Document/theme rendering: [app/ui/document.tsx](app/ui/document.tsx)
 - Tokens in components: `app/ui/theme/button.ts`, `app/ui/mixins/input.ts`,
   [app/ui/mixins/admin-table.ts](app/ui/mixins/admin-table.ts),
-  [app/ui/page-primitives.tsx](app/ui/page-primitives.tsx)
+  [app/ui/page-primitives.tsx](app/ui/page-primitives.tsx),
+  [app/ui/theme/menu/style-values.ts](app/ui/theme/menu/style-values.ts)
 - Marketing surface: [app/ui/scaffold-home-page.tsx](app/ui/scaffold-home-page.tsx),
   [app/ui/home-colors.ts](app/ui/home-colors.ts),
   [app/ui/home-styles.tsx](app/ui/home-styles.tsx)

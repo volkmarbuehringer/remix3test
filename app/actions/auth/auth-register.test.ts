@@ -28,7 +28,7 @@ describe('Auth Register controller', () => {
     let html = await response.text()
 
     // Page structure
-    assert.ok(html.includes('Register'), 'page should contain "Register" heading')
+    assert.ok(html.includes('Konto erstellen'), 'page should contain "Konto erstellen" heading')
     assert.ok(html.includes('<form'), 'page should contain a form element')
     assert.ok(html.includes('method="POST"'), 'form method should be POST')
 
@@ -41,7 +41,7 @@ describe('Auth Register controller', () => {
 
     // Submit button
     assert.ok(html.includes('type="submit"'), 'should have submit button')
-    assert.ok(html.includes('Register'), 'button/link text should include Register')
+    assert.ok(html.includes('Konto erstellen'), 'button/link text should include Konto erstellen')
 
     // CSRF token
     assert.ok(html.includes('name="_csrf"'), 'form should include CSRF token input')

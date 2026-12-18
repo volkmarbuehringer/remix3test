@@ -38,6 +38,7 @@ import { dedupeFilterSuggestions, shortCapabilitySuggestions } from './filter-su
 import { AdminResourcesContextMenu } from '../actions/admin/public/admin-resources-context-menu.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
+import { media } from './theme/breakpoints.ts'
 
 interface AdminResourcesPageProps {
   rows: Resource[]
@@ -97,7 +98,7 @@ const capabilityLineStyle = css({ minHeight: '1.2em' })
  */
 const descriptionStackStyle = css({
   minWidth: 0,
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     flex: '1 1 auto',
     alignItems: 'flex-end',
     textAlign: 'right',
@@ -107,7 +108,7 @@ const descriptionStackStyle = css({
 /** Caps a line's width so its ellipsis engages inside the phone card's row. */
 const descriptionLineStyle = css({
   maxWidth: '100%',
-  '@media (max-width: 768px)': { textAlign: 'right' },
+  [media.lower.md]: { textAlign: 'right' },
 })
 
 const fieldHintStyle = css({
@@ -584,7 +585,7 @@ export function AdminResourcesPage(handle: Handle<AdminResourcesPageProps>) {
     }
 
     return (
-      <PageSection title="Ressourcen" titleHidden compact>
+      <PageSection title="Ressourcen" compact>
         <div mix={[table.page, verwaltungGridFill]}>{gridSection}</div>
       </PageSection>
     )

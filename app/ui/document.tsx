@@ -16,6 +16,7 @@ import { FlashAnnouncer } from './flash-announcer.browser.tsx'
 import { ToastHost } from './toast-host.browser.tsx'
 import { ConfirmDelete } from './confirm-delete.browser.tsx'
 import { APP_OVERLAY_ROOT_ID } from './overlay-root.tsx'
+import { motion } from './theme/motion.ts'
 
 interface DocumentProps {
   children?: RemixNode
@@ -153,7 +154,7 @@ export function Document(handle: Handle<DocumentProps>) {
               display: none;
             }
             html[data-frame-transition]::view-transition-group(admin-lists-content) {
-              animation-duration: 180ms;
+              animation-duration: ${motion.duration.emphasis};
             }
             /* Global reduced-motion guard: component-level CSS transitions
                (hover lifts, nav fades) have no local prefers-reduced-motion
@@ -204,7 +205,7 @@ export function Document(handle: Handle<DocumentProps>) {
             display: 'flex',
             flexDirection: 'column',
             minHeight: '100vh',
-            transition: 'background-color 150ms ease, color 150ms ease',
+            transition: `background-color ${motion.duration.base} ease, color ${motion.duration.base} ease`,
           })}
         >
           <RMX_01_GLYPHS />

@@ -92,7 +92,7 @@ const avatarStyle = css({
   color: theme.colors.text.secondary,
   fontSize: theme.fontSize.xxs,
   fontWeight: theme.fontWeight.bold,
-  letterSpacing: '0.02em',
+  letterSpacing: theme.letterSpacing.normal,
 })
 
 const avatarAdminStyle = css({

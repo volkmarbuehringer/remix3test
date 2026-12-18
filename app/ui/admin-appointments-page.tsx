@@ -687,7 +687,7 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
     }
 
     return (
-      <PageSection title="Termine" titleHidden compact>
+      <PageSection title="Termine" compact>
         <div mix={[table.page, verwaltungGridFill]}>
           {connection}
           {gridSection}

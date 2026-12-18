@@ -126,7 +126,7 @@ const dayHeaderStyle = css({
   fontSize: theme.fontSize.xxs,
   color: theme.colors.text.muted,
   textTransform: 'uppercase',
-  letterSpacing: '0.06em',
+  letterSpacing: theme.letterSpacing.meta,
   margin: '4px 0',
 })
 

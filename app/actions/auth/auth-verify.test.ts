@@ -56,7 +56,7 @@ describe('Auth verify controller', () => {
     assert.equal(login.status, 200)
     let loginHtml = await login.text()
     assert.ok(
-      loginHtml.includes('Email verified successfully! Please log in.'),
+      loginHtml.includes('E-Mail-Adresse erfolgreich bestätigt! Bitte melden Sie sich an.'),
       'the login page should render the one-shot verification message',
     )
 
@@ -64,7 +64,7 @@ describe('Auth verify controller', () => {
       headers: { Cookie: cookie },
     })
     assert.ok(
-      !(await loginAgain.text()).includes('Email verified successfully!'),
+      !(await loginAgain.text()).includes('E-Mail-Adresse erfolgreich bestätigt!'),
       'the flash must be consumed after one render',
     )
   })
@@ -74,6 +74,6 @@ describe('Auth verify controller', () => {
       `${BASE}${routes.auth.verify.href({ token: 'unknown-' + Date.now() })}`,
     )
     assert.equal(response.status, 400)
-    assert.ok((await response.text()).includes('Invalid verification link'))
+    assert.ok((await response.text()).includes('Ungültiger Bestätigungslink'))
   })
 })

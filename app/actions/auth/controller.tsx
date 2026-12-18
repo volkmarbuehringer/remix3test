@@ -92,10 +92,10 @@ function firstFieldMessages(
 // The login lockout state is shared with /api/login (see login-rate-limit.ts),
 // so both endpoints enforce the same escalating per-account tiers.
 const LOGIN_BLOCK_MESSAGES: Record<LoginBlockReason, string> = {
-  long: 'Account is locked due to too many failed attempts. Please try again later.',
-  medium: 'Account is temporarily locked. Please try again in a few minutes.',
-  short: 'Too many attempts. Please try again later.',
-  ip: 'Too many attempts from this IP. Please try again later.',
+  long: 'Das Konto ist wegen zu vieler fehlgeschlagener Versuche gesperrt. Bitte versuchen Sie es später erneut.',
+  medium: 'Das Konto ist vorübergehend gesperrt. Bitte versuchen Sie es in einigen Minuten erneut.',
+  short: 'Zu viele Versuche. Bitte versuchen Sie es später erneut.',
+  ip: 'Zu viele Versuche von dieser IP-Adresse. Bitte versuchen Sie es später erneut.',
 }
 
 /**
@@ -124,7 +124,7 @@ export const authLogin = createController(routes.auth.login, {
       if (!submission.success) {
         return context.render(
           <LoginPage
-            error="Invalid email or password format."
+            error="Ungültiges Format für E-Mail-Adresse oder Passwort."
             errors={firstFieldMessages(submission.errors.fields)}
             returnTo={returnTo}
             values={{ email: echoEmail(submission.values.email) }}
@@ -162,7 +162,7 @@ export const authLogin = createController(routes.auth.login, {
         await logSecurityEvent(context.db, { event_type: 'login_failed', email, ip })
         return context.render(
           <LoginPage
-            error="Invalid email or password."
+            error="E-Mail-Adresse oder Passwort ist ungültig."
             returnTo={returnTo}
             values={{ email: submission.value.email }}
           />,
@@ -569,8 +569,8 @@ export const authForgottenReset = createController(routes.auth.forgottenReset, {
       if (!passwordUpdated) {
         return context.render(
           <ResetErrorPage
-            title="Invalid reset link"
-            message="This reset link is invalid or has already been used."
+            title="Ungültiger Link zum Zurücksetzen"
+            message="Dieser Link zum Zurücksetzen des Passworts ist ungültig oder wurde bereits verwendet."
           />,
           { status: 400 },
         )
@@ -580,7 +580,7 @@ export const authForgottenReset = createController(routes.auth.forgottenReset, {
       if (session) {
         session.regenerateId(true)
         session.unset('auth')
-        flashSuccess(session, 'Password reset successfully! Please log in.')
+        flashSuccess(session, 'Passwort erfolgreich zurückgesetzt! Bitte melden Sie sich an.')
       }
 
       return redirect(routes.auth.login.index.href(), 303)
@@ -596,15 +596,21 @@ async function validateResetToken(
   | { error: null; user: { id: number; email: string } }
 > {
   if (!token) {
-    return { error: { title: 'Invalid reset link', message: 'This reset link is invalid.' } }
+    return {
+      error: {
+        title: 'Ungültiger Link zum Zurücksetzen',
+        message: 'Dieser Link zum Zurücksetzen ist ungültig.',
+      },
+    }
   }
 
   let user = await db.findOne(users, { where: { password_reset_token: hashToken(token) } })
   if (!user) {
     return {
       error: {
-        title: 'Invalid reset link',
-        message: 'This reset link is invalid or has already been used.',
+        title: 'Ungültiger Link zum Zurücksetzen',
+        message:
+          'Dieser Link zum Zurücksetzen des Passworts ist ungültig oder wurde bereits verwendet.',
       },
     }
   }
@@ -612,8 +618,9 @@ async function validateResetToken(
   if (user.password_reset_expires != null && user.password_reset_expires < Date.now()) {
     return {
       error: {
-        title: 'Link expired',
-        message: 'This reset link has expired. Please request a new one.',
+        title: 'Link abgelaufen',
+        message:
+          'Dieser Link zum Zurücksetzen ist abgelaufen. Bitte fordern Sie einen neuen Link an.',
       },
     }
   }
@@ -630,8 +637,8 @@ export async function verify(context: AppContext) {
   if (!verifyLimiter.attempt(ip)) {
     return context.render(
       <VerifyErrorPage
-        title="Too many attempts"
-        message="You have made too many verification attempts. Please try again later."
+        title="Zu viele Versuche"
+        message="Sie haben zu viele Bestätigungsversuche unternommen. Bitte versuchen Sie es später erneut."
       />,
       { status: 429 },
     )
@@ -646,8 +653,8 @@ export async function verify(context: AppContext) {
   if (!user) {
     return context.render(
       <VerifyErrorPage
-        title="Invalid verification link"
-        message="This verification link is invalid or has already been used."
+        title="Ungültiger Bestätigungslink"
+        message="Dieser Bestätigungslink ist ungültig oder wurde bereits verwendet."
       />,
       { status: 400 },
     )
@@ -656,8 +663,8 @@ export async function verify(context: AppContext) {
   if (user.verification_expires != null && user.verification_expires < Date.now()) {
     return context.render(
       <VerifyErrorPage
-        title="Link expired"
-        message="This verification link has expired. Please register again to receive a new link."
+        title="Link abgelaufen"
+        message="Dieser Bestätigungslink ist abgelaufen. Bitte registrieren Sie sich erneut, um einen neuen Link zu erhalten."
       />,
       { status: 400 },
     )
@@ -674,7 +681,7 @@ export async function verify(context: AppContext) {
     // `flashSuccess` keeps this on the shared `success` tone the login page's
     // banner reads; a bespoke key would not render and would be dropped by the
     // session merge.
-    flashSuccess(session, 'Email verified successfully! Please log in.')
+    flashSuccess(session, 'E-Mail-Adresse erfolgreich bestätigt! Bitte melden Sie sich an.')
   }
 
   return redirect(routes.auth.login.index.href())

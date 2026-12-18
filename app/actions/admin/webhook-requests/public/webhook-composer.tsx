@@ -380,7 +380,7 @@ const thKey = css({
   fontWeight: theme.fontWeight.semibold,
   color: theme.colors.text.muted,
   textTransform: 'uppercase',
-  letterSpacing: '0.06em',
+  letterSpacing: theme.letterSpacing.meta,
   background: theme.surface.lvl2,
   borderBottom: `1px solid ${theme.colors.border.default}`,
   width: '35%',
@@ -393,7 +393,7 @@ const thValue = css({
   fontWeight: theme.fontWeight.semibold,
   color: theme.colors.text.muted,
   textTransform: 'uppercase',
-  letterSpacing: '0.06em',
+  letterSpacing: theme.letterSpacing.meta,
   background: theme.surface.lvl2,
   borderBottom: `1px solid ${theme.colors.border.default}`,
 })
@@ -486,14 +486,14 @@ const previewLabel = css({
   fontWeight: theme.fontWeight.semibold,
   color: theme.colors.text.muted,
   textTransform: 'uppercase',
-  letterSpacing: '0.06em',
+  letterSpacing: theme.letterSpacing.meta,
   marginBottom: theme.space.sm,
 })
 
 const previewStyle = css({
   margin: 0,
   fontSize: theme.fontSize.sm,
-  fontFamily: 'monospace',
+  fontFamily: theme.fontFamily.mono,
   color: theme.colors.text.primary,
   whiteSpace: 'pre-wrap',
   wordBreak: 'break-word',

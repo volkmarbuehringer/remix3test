@@ -2,9 +2,11 @@ import { css } from 'remix/component'
 
 import { theme } from '../../../ui/theme/theme.ts'
 import type { ItemPriority } from './lists-state.ts'
+import { media } from '../../../ui/theme/breakpoints.ts'
+import { motion } from '../../../ui/theme/motion.ts'
 
 /** Desktop layout where the kebab reveals the floating action cluster. */
-const desktopOverlayMedia = '@media (hover: hover) and (min-width: 901px)'
+const desktopOverlayMedia = media.hoverHigher.lg
 
 export const multilineDisplayStyle = css({
   // The label is a child of the column `itemMainStyle` now, so it must not
@@ -31,7 +33,7 @@ export const gripStyle = css({
   userSelect: 'none',
   color: theme.colors.text.secondary,
   fontSize: theme.fontSize.lg,
-  lineHeight: 1,
+  lineHeight: theme.lineHeight.none,
   '&:active': {
     cursor: 'grabbing',
   },
@@ -61,7 +63,7 @@ export const itemMainStyle = css({
  * textarea and the metadata fields unusably narrow.
  */
 export const itemEditMainStyle = css({
-  '@media (hover: none), (max-width: 900px)': {
+  [media.hoverNoneOrLower.lg]: {
     flexBasis: '100%',
     marginTop: theme.space.xs,
   },
@@ -82,7 +84,7 @@ export const metaBadgeStyle = css({
   borderRadius: theme.radius.full,
   border: '1px solid transparent',
   fontSize: theme.fontSize.xs,
-  lineHeight: 1.5,
+  lineHeight: theme.lineHeight.normal,
   whiteSpace: 'nowrap',
 })
 
@@ -229,7 +231,7 @@ export const cardHeaderStyle = css({
   // The 900px step (not only the 768px phone step) matters because the card
   // keeps a ~220px sidebar column until 768px: at 820px the title input was
   // only ~157px wide and every save status wrapped to a third line.
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     alignItems: 'stretch',
     flexDirection: 'column',
     gap: theme.space.sm,
@@ -246,12 +248,12 @@ export const listContextStyle = css({
   marginBottom: theme.space.xs,
   fontSize: theme.fontSize.xs,
   fontWeight: theme.fontWeight.semibold,
-  letterSpacing: '0.06em',
+  letterSpacing: theme.letterSpacing.meta,
   textTransform: 'uppercase',
   color: theme.colors.text.muted,
 })
 
-export const titleHeadingStyle = css({ margin: 0, lineHeight: 1.2 })
+export const titleHeadingStyle = css({ margin: 0, lineHeight: theme.lineHeight.tight })
 
 export const titleInputStyle = css({
   width: '100%',
@@ -266,7 +268,7 @@ export const titleInputStyle = css({
   boxSizing: 'border-box',
   backgroundColor: 'transparent',
   color: theme.colors.text.primary,
-  transition: 'border-color 120ms ease',
+  transition: `border-color ${motion.duration.fast} ease`,
   '&:focus': {
     borderBottomColor: theme.colors.focus.ring,
   },
@@ -276,7 +278,7 @@ export const titleInputStyle = css({
   },
   // The xl title overflowed its 292px field at 390px. A step down keeps the
   // full title readable without changing the desktop hierarchy.
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     fontSize: theme.fontSize.lg,
   },
 })
@@ -297,7 +299,7 @@ export const cardHeaderActionsStyle = css({
   flexShrink: 0,
   // Below the title on phones; let the secondary actions wrap instead of
   // pushing the save-status pill off-screen.
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     flexWrap: 'wrap',
     justifyContent: 'flex-start',
     // A 4px gutter instead of 8px lets "Duplizieren / Speichern /
@@ -355,7 +357,7 @@ export const panelRightStyle = css({
   // The right-hand controls (sort, reorder, help, progress, count, menu) do
   // not fit one 294px line. Give the group its own wrapped row under the
   // filter instead of letting it overflow the card and clip the counter.
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     flexWrap: 'wrap',
     marginLeft: 0,
     rowGap: theme.space.xs,
@@ -367,7 +369,7 @@ export const panelFilterInputStyle = css({
   maxWidth: '260px',
   // Let the in-list search take the remaining width next to the select-all
   // checkbox on a phone; a fixed 260px max pushed the control row wide.
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     flex: 1,
     maxWidth: 'none',
   },
@@ -388,7 +390,7 @@ export const iconToolbarBtnStyle = css({
   cursor: 'pointer',
   fontFamily: theme.fontFamily.sans,
   fontSize: theme.fontSize.sm,
-  lineHeight: 1,
+  lineHeight: theme.lineHeight.none,
   ':hover': {
     background: theme.surface.lvl3,
     color: theme.colors.text.primary,
@@ -419,7 +421,7 @@ export const pressedControlStyle = css({
 // toolbar stays two rows at 390px. Desktop keeps the visible 26px cluster.
 export const touchOnlyToolbarActionStyle = css({
   display: 'inline-flex',
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     display: 'none',
   },
 })
@@ -468,7 +470,7 @@ export const menuTriggerStyle = css({
   color: theme.colors.text.secondary,
   cursor: 'pointer',
   fontSize: theme.fontSize.sm,
-  lineHeight: 1,
+  lineHeight: theme.lineHeight.none,
   userSelect: 'none',
   ':hover': {
     background: theme.surface.lvl3,
@@ -488,7 +490,7 @@ export const menuTriggerStyle = css({
 // reverse/shuffle/help actions live only here, so give every row the 44px
 // touch target the old folded buttons had.
 export const menuTouchActionStyle = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     '&[role^="menuitem"]': {
       minHeight: '44px',
     },
@@ -603,7 +605,7 @@ export const targetPickerOverlayStyle = css({
   justifyContent: 'center',
   overflow: 'hidden',
   '&::backdrop': {
-    background: 'rgba(0, 0, 0, 0.45)',
+    background: theme.colors.overlay.scrim,
   },
 })
 
@@ -649,7 +651,7 @@ export const targetPickerCloseStyle = css({
   color: theme.colors.text.secondary,
   cursor: 'pointer',
   fontSize: theme.fontSize.lg,
-  lineHeight: 1,
+  lineHeight: theme.lineHeight.none,
 })
 
 export const targetPickerBodyStyle = css({
@@ -769,7 +771,7 @@ export const viewOnlyHintStyle = css({
   fontSize: theme.fontSize.xxxs,
   fontWeight: theme.fontWeight.semibold,
   textTransform: 'uppercase',
-  letterSpacing: '0.04em',
+  letterSpacing: theme.letterSpacing.meta,
   whiteSpace: 'nowrap',
 })
 
@@ -785,7 +787,7 @@ export const statusBarStyle = css({
   padding: `0 ${theme.space.md}`,
   borderBottom: `1px solid ${theme.colors.border.default}`,
   backgroundColor: theme.surface.lvl0,
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     padding: `0 ${theme.space.xs}`,
   },
 })
@@ -833,7 +835,7 @@ export const statusTabStyle = css({
     outline: `2px solid ${theme.colors.focus.ring}`,
     outlineOffset: '-2px',
   },
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     padding: '0 2px',
     gap: '2px',
   },
@@ -874,7 +876,7 @@ export const hideDoneLabelStyle = css({
   whiteSpace: 'nowrap',
   // On a phone the label always takes its own line; right-aligning it there
   // left a large blank gap under the left-aligned tabs.
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     marginLeft: 0,
   },
 })
@@ -1033,7 +1035,7 @@ export const itemActionsStyle = css({
   // window: the card keeps its ~220px sidebar column until 768px, and at
   // 820px the five overlay buttons forced a 12.5rem right gutter that left
   // the label just 192px wide.
-  '@media (hover: none), (max-width: 900px)': {
+  [media.hoverNoneOrLower.lg]: {
     display: 'none',
   },
   [desktopOverlayMedia]: {
@@ -1055,8 +1057,8 @@ export const itemEditActionsStyle = css({
   alignItems: 'stretch',
   opacity: 1,
   pointerEvents: 'auto',
-  transition: 'opacity 0.12s ease',
-  '@media (hover: none), (max-width: 900px)': {
+  transition: `opacity ${motion.duration.fast} ease`,
+  [media.hoverNoneOrLower.lg]: {
     position: 'static',
     transform: 'none',
     justifyContent: 'flex-end',
@@ -1086,7 +1088,7 @@ export const itemMenuButtonStyle = css({
   color: theme.colors.text.secondary,
   cursor: 'pointer',
   fontSize: theme.fontSize.lg,
-  lineHeight: 1,
+  lineHeight: theme.lineHeight.none,
   '&:hover': {
     background: theme.surface.lvl3,
     color: theme.colors.text.primary,

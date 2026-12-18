@@ -44,11 +44,7 @@ describe('Settings controller', () => {
       let html = await response.text()
       assert.ok(html.includes('Einstellungen'), 'page should contain Einstellungen heading')
       let h1Count = (html.match(/<h1[\s>]/g) ?? []).length
-      assert.equal(
-        h1Count,
-        1,
-        'should render exactly one h1 (the breadcrumb carries the visible page title)',
-      )
+      assert.equal(h1Count, 1, 'should render exactly one visible page h1')
       assert.ok(html.includes('aria-label="Bereiche der Einstellungen"'), 'tab nav present')
       assert.ok(html.includes('data-rmx-target="settings-panel"'), 'tabs target the settings frame')
       assert.ok(html.includes('href="/settings?tab=profile"'), 'profile is the default tab')

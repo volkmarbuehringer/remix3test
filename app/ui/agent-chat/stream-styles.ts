@@ -1,6 +1,7 @@
 import { css } from 'remix/component'
 
 import { theme } from '../theme/theme.ts'
+import { motion } from '../theme/motion.ts'
 
 /**
  * Descendant-class rules for the agent surfaces that build markup as strings
@@ -13,15 +14,23 @@ import { theme } from '../theme/theme.ts'
  * rules because each mixin is attached to that surface's container.
  */
 export const customerChatStreamStyles = css({
-  '.chat-tool-icon': { opacity: 0.6, fontSize: '1em' },
+  '.chat-tool-icon': { opacity: 0.6, fontSize: theme.fontSize.md },
   '.chat-tool-caret': {
     marginLeft: 'auto',
-    fontSize: '0.75rem',
-    transition: 'transform 0.15s',
+    fontSize: theme.fontSize.xs,
+    transition: `transform ${motion.duration.base}`,
   },
-  '.chat-slots-hint': { fontSize: '0.8125rem', color: theme.colors.text.secondary },
-  '.chat-slot-title': { fontWeight: 600, fontSize: '1rem', marginBottom: '0.5rem' },
-  '.chat-slot-day': { fontSize: '0.85rem', fontWeight: 600, margin: '0.5rem 0 0.25rem' },
+  '.chat-slots-hint': { fontSize: theme.fontSize.sm, color: theme.colors.text.secondary },
+  '.chat-slot-title': {
+    fontWeight: theme.fontWeight.semibold,
+    fontSize: theme.fontSize.lg,
+    marginBottom: '0.5rem',
+  },
+  '.chat-slot-day': {
+    fontSize: theme.fontSize.sm,
+    fontWeight: theme.fontWeight.semibold,
+    margin: '0.5rem 0 0.25rem',
+  },
   '.chat-slot-btn': {
     display: 'inline-block',
     margin: '0.2rem',
@@ -31,8 +40,8 @@ export const customerChatStreamStyles = css({
     border: `1px solid ${theme.colors.border.default}`,
     borderRadius: 6,
     cursor: 'pointer',
-    fontSize: '0.9rem',
-    fontWeight: 500,
+    fontSize: theme.fontSize.md,
+    fontWeight: theme.fontWeight.medium,
   },
   '.chat-slot-pagination': {
     display: 'flex',
@@ -40,7 +49,7 @@ export const customerChatStreamStyles = css({
     justifyContent: 'center',
     gap: '0.75rem',
     marginTop: '0.75rem',
-    fontSize: '0.85rem',
+    fontSize: theme.fontSize.sm,
   },
   '.chat-page-btn': {
     padding: '0.3rem 0.75rem',
@@ -49,7 +58,7 @@ export const customerChatStreamStyles = css({
     border: `1px solid ${theme.colors.border.default}`,
     borderRadius: 4,
     cursor: 'pointer',
-    fontSize: '0.85rem',
+    fontSize: theme.fontSize.sm,
     '&:disabled': { opacity: 0.5 },
   },
   '.chat-slot-actions': {
@@ -67,7 +76,7 @@ export const customerChatStreamStyles = css({
     border: `1px solid ${theme.colors.border.default}`,
     borderRadius: 6,
     cursor: 'pointer',
-    fontSize: '0.85rem',
+    fontSize: theme.fontSize.sm,
   },
   '.chat-slot-close': {
     padding: '0.4rem 0.75rem',
@@ -76,7 +85,7 @@ export const customerChatStreamStyles = css({
     border: `1px solid ${theme.colors.border.default}`,
     borderRadius: 6,
     cursor: 'pointer',
-    fontSize: '0.85rem',
+    fontSize: theme.fontSize.sm,
   },
   '.chat-cancel': {
     padding: '0.25rem 0.75rem',
@@ -84,7 +93,7 @@ export const customerChatStreamStyles = css({
     color: theme.colors.text.secondary,
     border: `1px solid ${theme.colors.border.default}`,
     borderRadius: 6,
-    fontSize: '0.8125rem',
+    fontSize: theme.fontSize.sm,
     cursor: 'pointer',
   },
 })
@@ -103,10 +112,10 @@ export const agentEventsStreamStyles = css({
     alignItems: 'baseline',
     gap: '0.5rem',
     padding: '0.25rem 0',
-    fontSize: '0.8125rem',
-    lineHeight: 1.4,
+    fontSize: theme.fontSize.sm,
+    lineHeight: theme.lineHeight.normal,
   },
-  '.ae-badge': { flex: '0 0 1rem', textAlign: 'center', fontWeight: 600 },
+  '.ae-badge': { flex: '0 0 1rem', textAlign: 'center', fontWeight: theme.fontWeight.semibold },
   '.ae-badge-success': { color: theme.colors.success.foreground },
   '.ae-badge-active': { color: theme.colors.brand.accent },
   '.ae-badge-error': { color: theme.surface.dangerText },
@@ -114,7 +123,7 @@ export const agentEventsStreamStyles = css({
   '.ae-time': {
     flex: '0 0 4.5rem',
     fontFamily: theme.fontFamily.mono,
-    fontSize: '0.75rem',
+    fontSize: theme.fontSize.xs,
     color: theme.colors.text.muted,
   },
   '.ae-text': { color: theme.colors.text.primary, wordBreak: 'break-word' },

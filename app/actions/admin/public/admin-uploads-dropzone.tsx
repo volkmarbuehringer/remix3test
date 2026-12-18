@@ -21,7 +21,7 @@ const chipStyle = {
   alignItems: 'center',
   gap: '6px',
   padding: '0.2rem 0.5rem',
-  fontSize: '0.75rem',
+  fontSize: theme.fontSize.xs,
   background: theme.surface.lvl3,
   border: `1px solid ${theme.colors.border.default}`,
   borderRadius: '999px',
@@ -50,8 +50,8 @@ const chipRemoveStyle = {
   background: 'transparent',
   color: theme.colors.text.muted,
   cursor: 'pointer',
-  fontWeight: 'bold',
-  lineHeight: 1,
+  fontWeight: theme.fontWeight.bold,
+  lineHeight: theme.lineHeight.none,
 } as const
 
 const hiddenHostStyle = css({ display: 'none' })

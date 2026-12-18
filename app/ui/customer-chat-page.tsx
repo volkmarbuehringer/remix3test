@@ -12,8 +12,8 @@ import { ChatQuestionForm } from './agent-chat/question-form.tsx'
 import { tryGetCsrfToken } from './csrf-token-input.tsx'
 
 const headingStyle = css({
-  fontSize: '1.5rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.xxl,
+  fontWeight: theme.fontWeight.semibold,
   marginBottom: '0.5rem',
 })
 
@@ -42,7 +42,7 @@ const newButtonStyle = css({
   color: theme.colors.action.secondary.foreground,
   border: `1px solid ${theme.colors.action.secondary.border}`,
   borderRadius: theme.radius.md,
-  fontSize: '0.875rem',
+  fontSize: theme.fontSize.md,
   cursor: 'pointer',
   textDecoration: 'none',
   display: 'inline-block',

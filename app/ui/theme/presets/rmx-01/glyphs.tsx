@@ -465,6 +465,23 @@ export const glyphValues: GlyphValues = {
       strokeWidth: '1.5',
     }),
   ),
+  sun: symbol(
+    createElement('circle', {
+      cx: '8',
+      cy: '8',
+      r: '2.75',
+      fill: 'none',
+      stroke: 'currentColor',
+      strokeWidth: '1.5',
+    }),
+    createElement('path', {
+      d: 'M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M12.4 3.6l-1.05 1.05M4.65 11.35 3.6 12.4',
+      fill: 'none',
+      stroke: 'currentColor',
+      strokeLinecap: 'round',
+      strokeWidth: '1.5',
+    }),
+  ),
   send: symbol(
     createElement('path', {
       d: 'M2.5 7.75 13.5 2.5l-2.5 11-4-4.5-4.5-1.25Z',

@@ -3,6 +3,7 @@ import { css } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 import { frames } from '../routes.ts'
+import { media } from './theme/breakpoints.ts'
 
 const listStyle = css({
   display: 'flex',
@@ -103,7 +104,7 @@ const linkStyle = css({
   textDecoration: 'none',
   color: 'inherit',
   '&:hover': { background: theme.surface.lvl2 },
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     minHeight: '44px',
   },
 })

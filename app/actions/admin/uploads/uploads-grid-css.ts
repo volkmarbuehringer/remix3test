@@ -1,5 +1,7 @@
 import { css } from 'remix/component'
 import { theme } from '../../../ui/theme/theme.ts'
+import { media } from '../../../ui/theme/breakpoints.ts'
+import { motion } from '../../../ui/theme/motion.ts'
 
 export const formCss = css({
   display: 'flex',
@@ -38,7 +40,7 @@ export const submitCss = css({
   gap: theme.space.xs,
   // Phones wrap the button onto its own line (see `formRowCss`): make it span
   // the full width there instead of hugging the right edge.
-  '@media (max-width: 480px)': { flex: '1 1 100%' },
+  [media.lower.xs]: { flex: '1 1 100%' },
   '&:disabled': {
     opacity: 0.6,
     cursor: 'not-allowed',
@@ -93,7 +95,7 @@ export const tableCss = css({
     padding: '1px 4px',
     textAlign: 'left',
     verticalAlign: 'middle',
-    lineHeight: 1,
+    lineHeight: theme.lineHeight.none,
   },
   '& th': {
     fontWeight: theme.fontWeight.semibold,
@@ -119,7 +121,7 @@ export const tableCss = css({
   // their file landed; the next navigation clears the tint naturally.
   '& tbody tr[data-uploaded="true"]': { background: theme.colors.success.background },
   '& tbody tr:hover': { background: theme.surface.lvl3 },
-  '@media (max-width: 1024px)': {
+  [media.lower.xl]: {
     // The grid scrolls sideways below this (the table has a 740px floor), so both
     // edge columns are pinned: the select checkbox on the left, the row actions on
     // the right. Without the right pin the download/delete buttons sit ~400px
@@ -278,7 +280,7 @@ export const kindCountCss = css({
   color: theme.colors.text.secondary,
   fontSize: theme.fontSize.xxs,
   fontWeight: theme.fontWeight.semibold,
-  lineHeight: 1.5,
+  lineHeight: theme.lineHeight.normal,
 })
 
 export const kindCountActiveCss = css({
@@ -289,13 +291,13 @@ export const kindCountActiveCss = css({
 
 export const sortArrowCss = css({
   fontSize: theme.fontSize.xs,
-  lineHeight: 1,
+  lineHeight: theme.lineHeight.none,
   color: theme.colors.text.muted,
 })
 
 export const sortArrowActiveCss = css({
   fontSize: theme.fontSize.xs,
-  lineHeight: 1,
+  lineHeight: theme.lineHeight.none,
   color: theme.colors.text.primary,
   fontWeight: theme.fontWeight.bold,
 })
@@ -398,7 +400,7 @@ export const thActionsCss = css({
  * half of the Datum column. The cluster still sits directly against the kebab,
  * so moving from the trigger into the actions keeps the overlay open.
  */
-const floatingActionsMedia = '@media (min-width: 1200px) and (hover: hover)'
+const floatingActionsMedia = media.hoverHigher.xxl
 
 export const uploadsFloatingActionsHeader = css({
   [floatingActionsMedia]: {
@@ -544,7 +546,7 @@ export const bulkDownloadBtnCss = css({
   // Right edge of the joined group: round the outer corners, square the inner,
   // and separate from the delete button with a subtle divider.
   borderRadius: `0 ${theme.radius.md} ${theme.radius.md} 0`,
-  borderLeft: '1px solid rgba(255, 255, 255, 0.3)',
+  borderLeft: `1px solid color-mix(in srgb, ${theme.colors.action.primary.foreground} 30%, transparent)`,
   cursor: 'pointer',
   whiteSpace: 'nowrap',
   // Stacked group (see `bulkGroupCss`): standalone button, full row width, with
@@ -706,7 +708,7 @@ export const formRowCss = css({
   // On phones the row is too narrow for the dropzone label and the submit button
   // side by side; let the button wrap onto a full-width second line rather than
   // squeezing (and clipping) the dropzone.
-  '@media (max-width: 480px)': { flexWrap: 'wrap' },
+  [media.lower.xs]: { flexWrap: 'wrap' },
 })
 
 // The upload form is a flex row: the dropzone grows, the submit button hugs the
@@ -724,7 +726,7 @@ export const dropzoneCss = css({
   background: theme.surface.lvl1,
   color: theme.colors.text.muted,
   cursor: 'pointer',
-  transition: 'border-color 0.15s, background 0.15s',
+  transition: `border-color ${motion.duration.base}, background ${motion.duration.base}`,
   // The real <input type="file"> is visually hidden, so without this a keyboard
   // user tabbing to the dropzone gets no focus indicator at all (WCAG 2.4.7).
   // `:has()` keeps the ring on the visible box; `:focus-visible` keeps it off for
@@ -764,7 +766,7 @@ export const dropzoneHintCss = css({
   whiteSpace: 'nowrap',
   // Phones: the row cannot fit the label and the hint, and a nowrap hint would
   // spill over the submit button. The "Dateien auswählen" button is enough.
-  '@media (max-width: 640px)': { display: 'none' },
+  [media.lower.sm]: { display: 'none' },
 })
 
 // Policy line under the dropzone ("PDF, Bilder und Text · maximal 50 MB …"). It
@@ -870,7 +872,7 @@ export const quotaFillCss = css({
   height: '100%',
   background: theme.colors.action.primary.background,
   borderRadius: 999,
-  transition: 'width 0.2s ease',
+  transition: `width ${motion.duration.slow} ease`,
 })
 
 export const quotaFillNearCss = css({

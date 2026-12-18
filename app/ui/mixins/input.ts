@@ -1,5 +1,6 @@
 import { css } from 'remix/component'
 import { theme } from '../../ui/theme/theme.ts'
+import { motion } from '../theme/motion.ts'
 
 export const input = {
   base: css({
@@ -13,7 +14,7 @@ export const input = {
     fontFamily: theme.fontFamily.sans,
     outline: 'none',
     boxSizing: 'border-box',
-    transition: 'border-color 150ms ease, box-shadow 150ms ease',
+    transition: `border-color ${motion.duration.base} ease, box-shadow ${motion.duration.base} ease`,
     '&::placeholder': {
       color: theme.colors.text.muted,
     },

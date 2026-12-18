@@ -14,9 +14,11 @@ type ThemeBrandVariableGroup = ThemeActionVariableGroup &
 type ThemeVariableNames = {
   readonly space: ThemeVariableGroup<'none' | 'px' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl'>
   readonly radius: ThemeVariableGroup<'none' | 'sm' | 'md' | 'lg' | 'xl' | 'full'>
-  readonly fontFamily: ThemeVariableGroup<'sans' | 'mono'>
-  readonly fontSize: ThemeVariableGroup<'xxxs' | 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl'>
-  readonly lineHeight: ThemeVariableGroup<'tight' | 'normal' | 'relaxed'>
+  readonly fontFamily: ThemeVariableGroup<'sans' | 'mono' | 'display'>
+  readonly fontSize: ThemeVariableGroup<
+    'xxxs' | 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | 'displaySm' | 'displayMd'
+  >
+  readonly lineHeight: ThemeVariableGroup<'none' | 'tight' | 'normal' | 'relaxed'>
   readonly letterSpacing: ThemeVariableGroup<'tight' | 'normal' | 'meta' | 'wide'>
   readonly fontWeight: ThemeVariableGroup<'normal' | 'medium' | 'semibold' | 'bold'>
   readonly control: {
@@ -74,6 +76,7 @@ const themeVariableNamesSource: ThemeVariableNames = {
   fontFamily: {
     sans: '--rmx-font-family-sans',
     mono: '--rmx-font-family-mono',
+    display: '--rmx-font-family-display',
   },
   fontSize: {
     xxxs: '--rmx-font-size-xxxs',
@@ -84,8 +87,11 @@ const themeVariableNamesSource: ThemeVariableNames = {
     lg: '--rmx-font-size-lg',
     xl: '--rmx-font-size-xl',
     xxl: '--rmx-font-size-xxl',
+    displaySm: '--rmx-font-size-display-sm',
+    displayMd: '--rmx-font-size-display-md',
   },
   lineHeight: {
+    none: '--rmx-line-height-none',
     tight: '--rmx-line-height-tight',
     normal: '--rmx-line-height-normal',
     relaxed: '--rmx-line-height-relaxed',

@@ -128,7 +128,7 @@ const chatMessagesStyle = css({
   minHeight: 0,
   overflowY: 'auto',
   padding: '0.5rem 0.25rem',
-  fontSize: '0.8125rem',
+  fontSize: theme.fontSize.sm,
   color: theme.colors.text.secondary,
   display: 'flex',
   flexDirection: 'column',
@@ -151,7 +151,7 @@ const recentTitleStyle = css({
   fontWeight: theme.fontWeight.semibold,
   color: theme.colors.text.secondary,
   textTransform: 'uppercase',
-  letterSpacing: '0.05em',
+  letterSpacing: theme.letterSpacing.meta,
 })
 
 const recentLinkStyle = css({
@@ -174,11 +174,11 @@ const hintStyle = css({
   flexDirection: 'column',
   gap: '0.125rem',
   padding: '0.375rem 1rem',
-  fontSize: '0.75rem',
+  fontSize: theme.fontSize.xs,
   color: theme.colors.text.muted,
   background: theme.surface.lvl0,
   borderTop: `1px solid ${theme.colors.border.subtle}`,
-  lineHeight: '1.4',
+  lineHeight: theme.lineHeight.normal,
   flexShrink: 0,
 })
 

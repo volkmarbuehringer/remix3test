@@ -13,6 +13,8 @@ import { navCollapseCss } from './layout/nav-actions-styles.ts'
 import { CommandPaletteHost, type CommandPaletteItem } from './command-palette.browser.tsx'
 import { NotificationBell } from './notification-bell.browser.tsx'
 import { ThemeToggle } from './theme-toggle.browser.tsx'
+import { media } from './theme/breakpoints.ts'
+import { motion } from './theme/motion.ts'
 
 export function MainNav() {
   return () => {
@@ -303,8 +305,8 @@ const logoSvgCss = css({
 })
 
 const logoNameCss = css({
-  fontSize: '1rem',
-  fontWeight: 700,
+  fontSize: theme.fontSize.lg,
+  fontWeight: theme.fontWeight.bold,
   color: theme.colors.text.primary,
   letterSpacing: theme.letterSpacing.tight,
 })
@@ -320,7 +322,7 @@ const navLinksCss = css({
   // At the drawer breakpoint the section links and the settings/logout icons
   // are hidden, but the bell stays. Pushing the nav group right keeps the
   // bell next to the hamburger instead of stranding it beside the logo.
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     marginLeft: 'auto',
   },
 })
@@ -347,11 +349,11 @@ const sectionLabelCss = css({
 const navLinkCss = css({
   color: theme.colors.text.secondary,
   textDecoration: 'none',
-  fontSize: '0.8125rem',
-  fontWeight: 500,
+  fontSize: theme.fontSize.sm,
+  fontWeight: theme.fontWeight.medium,
   padding: '0.375rem 0.75rem',
   borderRadius: theme.radius.md,
-  transition: 'color 150ms ease, background-color 150ms ease',
+  transition: `color ${motion.duration.base} ease, background-color ${motion.duration.base} ease`,
   background: 'none',
   border: 'none',
   cursor: 'pointer',
@@ -370,13 +372,13 @@ const navBtnCss = css({
   gap: '0.375rem',
   color: theme.colors.action.primary.foreground,
   textDecoration: 'none',
-  fontSize: '0.8125rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.sm,
+  fontWeight: theme.fontWeight.semibold,
   padding: '0.375rem 1rem',
   borderRadius: theme.radius.md,
   background: theme.colors.action.primary.background,
   marginLeft: theme.space.sm,
-  transition: 'background-color 200ms ease, transform 200ms ease',
+  transition: `background-color ${motion.duration.slow} ease, transform ${motion.duration.slow} ease`,
   '&:hover': {
     background: theme.colors.action.primary.backgroundHover,
     transform: 'translateY(-1px)',
@@ -390,7 +392,7 @@ const navBtnCss = css({
 // breakpoint — this only affects the global header.
 const mobileOnlyCss = css({
   display: 'none',
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     display: 'flex',
   },
 })
@@ -442,7 +444,7 @@ const navDrawerCss = css({
   '&::backdrop': {
     background: 'transparent',
   },
-  '@media (min-width: 901px)': {
+  [media.higher.lg]: {
     display: 'none !important',
     // If the viewport grows while the drawer is open, keep it visible instead
     // of hiding an open modal in the top layer (which would leave the page
@@ -468,8 +470,8 @@ const drawerLogoGroupCss = css({
 })
 
 const drawerLogoTextCss = css({
-  fontSize: '1rem',
-  fontWeight: 700,
+  fontSize: theme.fontSize.lg,
+  fontWeight: theme.fontWeight.bold,
   color: theme.colors.text.primary,
   letterSpacing: theme.letterSpacing.tight,
 })
@@ -508,20 +510,20 @@ const drawerCtaCss = css({
   gap: '0.375rem',
   color: theme.colors.action.primary.foreground,
   textDecoration: 'none',
-  fontSize: '1.125rem',
-  fontWeight: 600,
+  fontSize: theme.fontSize.xl,
+  fontWeight: theme.fontWeight.semibold,
   padding: '0.75rem 2rem',
   borderRadius: theme.radius.md,
   background: theme.colors.action.primary.background,
-  transition: 'background 200ms ease',
+  transition: `background ${motion.duration.slow} ease`,
   '&:hover': { background: theme.colors.action.primary.backgroundHover },
 })
 
 const drawerLinkCss = css({
   color: theme.colors.text.secondary,
   textDecoration: 'none',
-  fontSize: '1rem',
-  fontWeight: 500,
+  fontSize: theme.fontSize.lg,
+  fontWeight: theme.fontWeight.medium,
   padding: '0.5rem 1rem',
   borderRadius: theme.radius.md,
   '&:hover': { color: theme.colors.text.primary, background: theme.surface.lvl2 },
@@ -539,8 +541,8 @@ const drawerLogoutFormCss = css({
 const drawerLogoutBtnCss = css({
   color: theme.colors.text.secondary,
   textDecoration: 'none',
-  fontSize: '1rem',
-  fontWeight: 500,
+  fontSize: theme.fontSize.lg,
+  fontWeight: theme.fontWeight.medium,
   padding: '0.5rem 1rem',
   borderRadius: theme.radius.md,
   background: 'none',

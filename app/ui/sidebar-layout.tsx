@@ -12,6 +12,8 @@ import { Breadcrumbs, getBreadcrumbs } from './breadcrumbs.tsx'
 import { NavLink } from './nav-link.tsx'
 import type { BaseNavItem } from './nav.ts'
 import { SidebarToggle } from './layout/sidebar-toggle.browser.tsx'
+import { media } from './theme/breakpoints.ts'
+import { motion } from './theme/motion.ts'
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -257,7 +259,7 @@ const sidebarHeaderStyle = css({
   color: theme.colors.text.secondary,
   fontSize: theme.fontSize.xs,
   textTransform: 'uppercase',
-  letterSpacing: '0.06em',
+  letterSpacing: theme.letterSpacing.meta,
   fontWeight: theme.fontWeight.semibold,
 })
 
@@ -291,7 +293,7 @@ export const navLinkStyle = css({
   padding: `${theme.space.sm} ${theme.space.md}`,
   borderRadius: theme.radius.md,
   borderLeft: '3px solid transparent',
-  transition: 'background-color 150ms ease, color 150ms ease, border-left-color 150ms ease',
+  transition: `background-color ${motion.duration.base} ease, color ${motion.duration.base} ease, border-left-color ${motion.duration.base} ease`,
   '&:hover': {
     background: theme.surface.lvl3,
     color: theme.colors.text.primary,
@@ -319,7 +321,7 @@ const groupLabelStyle = css({
   color: theme.colors.text.muted,
   fontSize: theme.fontSize.xs,
   textTransform: 'uppercase',
-  letterSpacing: '0.06em',
+  letterSpacing: theme.letterSpacing.meta,
   fontWeight: theme.fontWeight.semibold,
 })
 
@@ -347,7 +349,7 @@ const contentFullHeightStyle = css({
 /** Collapses the shell to a single column on phones so the page content is not
  *  squeezed into the sliver left over by the fixed 220px sidebar column. */
 export const shellResponsiveStyle = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     gridTemplateColumns: 'minmax(0, 1fr)',
     gap: theme.space.md,
   },
@@ -355,7 +357,7 @@ export const shellResponsiveStyle = css({
 
 /** On phones the sidebar is a drawer: hidden until the toggle opens it. */
 const sidebarResponsiveStyle = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     display: 'none',
     position: 'static',
     '&.is-open': {
@@ -367,7 +369,7 @@ const sidebarResponsiveStyle = css({
 /** Phone-only button that opens the sidebar drawer. */
 export const sidebarToggleStyle = css({
   display: 'none',
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: theme.space.xs,

@@ -71,19 +71,21 @@ export const ROUTE_LABELS: Record<string, string> = {
     ADMIN_NAV_GROUPS.flatMap((group) => group.items.map((item) => [item.route.href(), item.label])),
   ),
 
-  [routes.home.href()]: 'Home',
+  [routes.home.href()]: 'Startseite',
 
   // Auth
-  [routes.auth.login.index.href()]: 'Login',
-  [routes.auth.register.index.href()]: 'Register',
+  [routes.auth.login.index.href()]: 'Anmelden',
+  [routes.auth.register.index.href()]: 'Registrieren',
+  [routes.auth.registerSent.href()]: 'E-Mail prüfen',
+  [routes.auth.forgotten.index.href()]: 'Passwort vergessen',
 
   // Settings
   [routes.settings.index.href()]: 'Einstellungen',
 
   // Admin pages without a sidebar entry
-  [routes.admin.fragments.stats.href()]: 'Stats',
-  [routes.admin.fragments.recentActivity.href()]: 'Recent Activity',
-  [routeParentPath(routes.admin.fragments.userDetail)]: 'User Detail',
+  [routes.admin.fragments.stats.href()]: 'Statistiken',
+  [routes.admin.fragments.recentActivity.href()]: 'Letzte Aktivitäten',
+  [routeParentPath(routes.admin.fragments.userDetail)]: 'Benutzerdetails',
   [routes.admin.output.index.href()]: 'Benutzer-PDF',
 
   // Verwaltung
@@ -101,7 +103,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   [routes.verwaltung.usersPdf.index.href()]: 'Benutzer-PDF',
 
   // Lists
-  [routes.lists.index.href()]: 'Lists',
+  [routes.lists.index.href()]: 'Listen',
 
   // Appointment
   [routes.appointmentsNew.index.href()]: 'Neuer Termin',
@@ -110,6 +112,6 @@ export const ROUTE_LABELS: Record<string, string> = {
   [routes.appointment.types.index.href()]: 'Termintypen',
 
   // Client
-  [routeParentPath(routes.admin.clients.edit)]: 'Edit',
-  [routeParentPath(routes.admin.clientsService.edit)]: 'Edit',
+  [routeParentPath(routes.admin.clients.edit)]: 'Bearbeiten',
+  [routeParentPath(routes.admin.clientsService.edit)]: 'Bearbeiten',
 }

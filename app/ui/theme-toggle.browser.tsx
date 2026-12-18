@@ -5,6 +5,7 @@ import { theme } from './theme/theme.ts'
 import { Glyph } from './theme/glyph/glyph.tsx'
 import { Tooltip } from './theme/tooltip.tsx'
 import { prefersReducedMotion } from '../utils/motion.ts'
+import { motion } from './theme/motion.ts'
 
 /**
  * Dark/light switcher, rendered in the document shell (main-nav). The button
@@ -30,9 +31,20 @@ type ViewTransitionDocument = Document & {
   startViewTransition?: (update: () => void) => ViewTransitionLike | undefined
 }
 
+function currentThemeIsDark(): boolean {
+  let html = document.documentElement
+  let explicit = html.getAttribute('data-theme')
+  if (explicit === 'dark') return true
+  if (explicit === 'light') return false
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  )
+}
+
 function applyTheme(): void {
   let html = document.documentElement
-  let isDark = html.getAttribute('data-theme') === 'dark'
+  let isDark = currentThemeIsDark()
   if (isDark) {
     // Set an explicit `light` attribute (rather than removing it) so
     // `color-scheme: light` keeps vendor `light-dark(...)` styles in the app
@@ -53,10 +65,11 @@ function applyTheme(): void {
  * cross-fades; unsupported browsers and reduced-motion users get the plain
  * synchronous flip.
  */
-function toggleTheme(): void {
+function toggleTheme(onApplied?: () => void): void {
   let viewTransitionDocument = document as ViewTransitionDocument
   if (typeof viewTransitionDocument.startViewTransition !== 'function' || prefersReducedMotion()) {
     applyTheme()
+    onApplied?.()
     return
   }
 
@@ -64,6 +77,7 @@ function toggleTheme(): void {
   let update = () => {
     applied = true
     applyTheme()
+    onApplied?.()
   }
   try {
     let transition = viewTransitionDocument.startViewTransition(update)
@@ -75,18 +89,39 @@ function toggleTheme(): void {
   } catch {
     // If the platform refuses to start (hidden document, racing transition),
     // the setter must still run exactly once.
-    if (!applied) applyTheme()
+    if (!applied) {
+      applyTheme()
+      onApplied?.()
+    }
   }
 }
 
 export const ThemeToggle = clientEntry(
   import.meta.url + '#ThemeToggle',
-  function ThemeToggle(_handle: Handle) {
+  function ThemeToggle(handle: Handle) {
+    let ready = false
+    let isDark = false
+
+    function syncState(): void {
+      let next = currentThemeIsDark()
+      if (ready && next === isDark) return
+      ready = true
+      isDark = next
+      void handle.update()
+    }
+
+    handle.queueTask(() => {
+      syncState()
+      let query = window.matchMedia?.('(prefers-color-scheme: dark)')
+      query?.addEventListener?.('change', syncState, { signal: handle.signal })
+    })
+
     return () => (
-      <Tooltip label="Design umschalten">
+      <Tooltip label="Dunkelmodus umschalten">
         <button
           id="theme-toggle"
-          aria-label="Design umschalten"
+          aria-label="Dunkelmodus"
+          aria-pressed={isDark}
           mix={[
             themeBtnCss,
             tooltip.trigger(),
@@ -95,11 +130,13 @@ export const ThemeToggle = clientEntry(
             ref((el) => {
               el.dataset.themeToggleReady = 'true'
             }),
-            on('click', toggleTheme),
+            on('click', () => {
+              toggleTheme(syncState)
+            }),
           ]}
           type="button"
         >
-          <Glyph name="moon" width={16} height={16} />
+          <Glyph name={isDark ? 'moon' : 'sun'} width={16} height={16} />
         </button>
       </Tooltip>
     )
@@ -120,6 +157,6 @@ const themeBtnCss = css({
   minHeight: '2.75rem',
   borderRadius: theme.radius.md,
   marginLeft: theme.space.xs,
-  transition: 'color 150ms ease, background-color 150ms ease',
+  transition: `color ${motion.duration.base} ease, background-color ${motion.duration.base} ease`,
   '&:hover': { color: theme.colors.text.primary, background: theme.surface.lvl2 },
 })

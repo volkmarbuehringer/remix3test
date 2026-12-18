@@ -12,6 +12,7 @@ import type { AppointOffering, Resource } from '../data/schema.ts'
 import type { WeekAppointment } from '../data/appointments.ts'
 import type { AppData } from './appointment-grid-types.ts'
 import { parseDuring } from '../utils/during.ts'
+import { media } from './theme/breakpoints.ts'
 
 interface AppointmentPageProps {
   year: number
@@ -153,7 +154,7 @@ const shellStyle = css({
   // Stack the sidebar above the calendar on phone/compact widths. The fixed
   // 280px column left the grid only a few dozen pixels and forced the whole
   // page to scroll horizontally.
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     gridTemplateColumns: 'minmax(0, 1fr)',
   },
 })
@@ -165,7 +166,7 @@ const sidebarColumnStyle = css({
   minWidth: 0,
   position: 'sticky',
   top: theme.space.lg,
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     position: 'static',
     top: 'auto',
   },

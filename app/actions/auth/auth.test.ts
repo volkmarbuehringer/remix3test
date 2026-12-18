@@ -207,7 +207,7 @@ describe('auth e2e', () => {
     assert.equal(response.status, 401, 'wrong password should return 401')
     let html = await response.text()
     assert.ok(
-      html.includes('Invalid email or password'),
+      html.includes('E-Mail-Adresse oder Passwort ist ungültig.'),
       'should show error message for wrong password',
     )
   })
@@ -229,7 +229,7 @@ describe('auth e2e', () => {
     assert.equal(response.status, 401, 'non-existent email should return 401')
     let html = await response.text()
     assert.ok(
-      html.includes('Invalid email or password'),
+      html.includes('E-Mail-Adresse oder Passwort ist ungültig.'),
       'should show error message for non-existent email',
     )
   })
@@ -245,7 +245,10 @@ describe('auth e2e', () => {
     let html = await response.text()
 
     // Page heading
-    assert.ok(html.includes('Sign in to newapp'), 'page should contain "Sign in to newapp" heading')
+    assert.ok(
+      html.includes('Bei newapp anmelden'),
+      'page should contain "Bei newapp anmelden" heading',
+    )
 
     // Form structure
     assert.ok(html.includes('<form'), 'page should contain a form element')
@@ -277,10 +280,7 @@ describe('auth e2e', () => {
     let html = await response.text()
 
     // Page heading
-    assert.ok(
-      html.includes('Create your account'),
-      'page should contain "Create your account" heading',
-    )
+    assert.ok(html.includes('Konto erstellen'), 'page should contain "Konto erstellen" heading')
 
     // Form structure
     assert.ok(html.includes('<form'), 'page should contain a form element')

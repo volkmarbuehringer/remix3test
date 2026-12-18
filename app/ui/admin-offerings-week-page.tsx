@@ -38,7 +38,7 @@ const noteStyle = css({
   fontSize: theme.fontSize.sm,
   color: theme.colors.text.secondary,
   marginBottom: theme.space.md,
-  lineHeight: '1.4',
+  lineHeight: theme.lineHeight.normal,
 })
 
 const inlineErrorStyle = css({

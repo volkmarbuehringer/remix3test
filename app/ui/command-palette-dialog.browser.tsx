@@ -13,7 +13,7 @@ interface CommandPaletteDialogProps {
 }
 
 const backdropStyle = css({
-  backgroundColor: 'rgba(0, 0, 0, 0.4)',
+  backgroundColor: theme.colors.overlay.scrim,
   '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
 })
 

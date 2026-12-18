@@ -42,6 +42,7 @@ import type { OfferingRow, OfferingsResourceOption } from '../data/offerings-que
 import { formatDuring } from '../utils/during.ts'
 import { GridPagination } from './grid-pagination.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
+import { media } from './theme/breakpoints.ts'
 
 interface AdminOfferingsPageProps {
   rows: OfferingRow[]
@@ -83,7 +84,7 @@ const contextHintStyle = css({
   color: theme.colors.text.muted,
   whiteSpace: 'nowrap',
   '@media (hover: none)': { display: 'none' },
-  '@media (max-width: 768px)': { display: 'none' },
+  [media.lower.md]: { display: 'none' },
 })
 
 function buildEditUrl(
@@ -809,7 +810,7 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
     }
 
     return (
-      <PageSection title="Angebote" titleHidden compact>
+      <PageSection title="Angebote" compact>
         <div mix={[table.page, verwaltungGridFill]}>{gridSection}</div>
       </PageSection>
     )

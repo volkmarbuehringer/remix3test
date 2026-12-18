@@ -22,8 +22,8 @@ const formStyle = css({
 })
 
 const titleStyle = css({
-  fontWeight: 600,
-  fontSize: '0.875rem',
+  fontWeight: theme.fontWeight.semibold,
+  fontSize: theme.fontSize.md,
   marginBottom: '0.75rem',
   color: theme.surface.dangerText,
 })
@@ -36,7 +36,7 @@ const approveStyle = css({
   color: theme.colors.action.primary.foreground,
   border: 'none',
   borderRadius: '4px',
-  fontSize: '0.8125rem',
+  fontSize: theme.fontSize.sm,
   cursor: 'pointer',
 })
 
@@ -46,7 +46,7 @@ const declineStyle = css({
   color: theme.colors.text.primary,
   border: `1px solid ${theme.colors.border.default}`,
   borderRadius: '4px',
-  fontSize: '0.8125rem',
+  fontSize: theme.fontSize.sm,
   cursor: 'pointer',
 })
 

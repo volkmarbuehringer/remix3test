@@ -263,7 +263,7 @@ describe('API login shares the browser account lockout (H1)', () => {
 
     assert.equal(response.status, 429, 'the browser login must see the API-induced lockout')
     let html = await response.text()
-    assert.ok(html.includes('Too many attempts'), 'the browser surfaces the lockout message')
+    assert.ok(html.includes('Zu viele Versuche'), 'the browser surfaces the lockout message')
   })
 
   it('counts only failures and clears stale failures on success', async () => {

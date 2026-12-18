@@ -20,6 +20,8 @@ import { AppointmentsNewStep2Live } from './appointments-new-step2.browser.tsx'
 import { AppointmentTitleAutocomplete } from './appointment-title-autocomplete.browser.tsx'
 import { WizardSteps } from './appointments-new-steps.tsx'
 import { FormErrorFocus } from './form-error-focus.browser.tsx'
+import { media } from './theme/breakpoints.ts'
+import { motion } from './theme/motion.ts'
 
 const inlineErrorStyle = css({
   color: theme.surface.dangerText,
@@ -54,7 +56,7 @@ const resourceSummaryLabel = css({
   fontWeight: theme.fontWeight.semibold,
   color: theme.colors.text.secondary,
   textTransform: 'uppercase',
-  letterSpacing: '0.06em',
+  letterSpacing: theme.letterSpacing.meta,
 })
 
 const resourceSummaryName = css({
@@ -92,7 +94,7 @@ const dayCard = css({
 const daySummary = css({
   cursor: 'pointer',
   padding: 0,
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     minHeight: '44px',
     paddingTop: theme.space.xs,
     paddingBottom: theme.space.xs,
@@ -136,7 +138,7 @@ const timeChip = css({
   color: theme.colors.text.primary,
   fontSize: theme.fontSize.sm,
   cursor: 'pointer',
-  transition: 'border-color 150ms ease, background 150ms ease',
+  transition: `border-color ${motion.duration.base} ease, background ${motion.duration.base} ease`,
   '&:has(input:checked)': {
     borderColor: theme.colors.brand.accent,
     background: theme.colors.brand.subtle,
@@ -147,7 +149,7 @@ const timeChip = css({
     outline: `2px solid ${theme.colors.focus.ring}`,
     outlineOffset: '2px',
   },
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     minWidth: '56px',
     minHeight: '44px',
   },
@@ -193,13 +195,13 @@ const emptyTextStyle = css({
 })
 
 const weekNavBtnCss = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     minHeight: '44px',
   },
 })
 
 const touchTargetStyle = css({
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     minHeight: '44px',
   },
 })
@@ -220,7 +222,7 @@ const headerCancelStyle = css({
   color: theme.colors.text.secondary,
   fontSize: theme.fontSize.xs,
   fontWeight: theme.fontWeight.medium,
-  '@media (max-width: 768px)': {
+  [media.lower.md]: {
     minHeight: '44px',
     paddingLeft: theme.space.sm,
   },
@@ -390,7 +392,7 @@ export function Step2(handle: Handle<Step2Props>) {
                   flexWrap: 'wrap',
                   gap: theme.space.sm,
                   marginBottom: theme.space.sm,
-                  '@media (max-width: 768px)': {
+                  [media.lower.md]: {
                     rowGap: theme.space.sm,
                   },
                 })}
@@ -423,7 +425,7 @@ export function Step2(handle: Handle<Step2Props>) {
                     fontWeight: theme.fontWeight.semibold,
                     fontSize: theme.fontSize.sm,
                     textAlign: 'center',
-                    '@media (max-width: 768px)': {
+                    [media.lower.md]: {
                       flexBasis: '100%',
                       order: -1,
                     },

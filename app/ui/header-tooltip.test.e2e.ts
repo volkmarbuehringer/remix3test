@@ -72,7 +72,7 @@ describe('header tooltips', () => {
 
     await page.locator('#theme-toggle').focus()
     await page
-      .locator('[data-app-tooltip]', { hasText: 'Design umschalten' })
+      .locator('[data-app-tooltip]', { hasText: 'Dunkelmodus umschalten' })
       .first()
       .waitFor({ state: 'visible', timeout: 5_000 })
 

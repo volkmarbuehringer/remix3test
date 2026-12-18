@@ -641,7 +641,7 @@ const metaGrid = css({
 const metaLabel = css({
   fontSize: theme.fontSize.xxs,
   textTransform: 'uppercase',
-  letterSpacing: '0.06em',
+  letterSpacing: theme.letterSpacing.meta,
   color: theme.colors.text.muted,
   fontWeight: theme.fontWeight.semibold,
   marginBottom: '2px',
@@ -664,7 +664,7 @@ const detailTitle = css({
   margin: `0 0 ${theme.space.xs}`,
   fontSize: theme.fontSize.xs,
   textTransform: 'uppercase',
-  letterSpacing: '0.06em',
+  letterSpacing: theme.letterSpacing.meta,
   color: theme.colors.text.muted,
   fontWeight: theme.fontWeight.semibold,
 })

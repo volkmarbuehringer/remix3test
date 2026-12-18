@@ -65,7 +65,7 @@ describe('ForbiddenPage', () => {
 
     // Assert
     assert.ok(
-      html.includes("You don't have admin access to this section."),
+      html.includes('Sie haben keine Administratorberechtigung für diesen Bereich.'),
       'should show the default forbidden message',
     )
   })
@@ -82,7 +82,7 @@ describe('ForbiddenPage', () => {
     let html = await response.text()
 
     // Assert
-    assert.ok(html.includes('Back to Home'), 'should include a link with "Back to Home" text')
+    assert.ok(html.includes('Zur Startseite'), 'should include a link with "Zur Startseite" text')
     assert.ok(html.includes('href="/"'), 'should include a link pointing to "/"')
   })
 

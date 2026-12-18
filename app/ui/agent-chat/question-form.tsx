@@ -25,21 +25,21 @@ const formStyle = css({
 })
 
 const titleStyle = css({
-  fontWeight: 600,
-  fontSize: '1rem',
+  fontWeight: theme.fontWeight.semibold,
+  fontSize: theme.fontSize.lg,
   marginBottom: '0.75rem',
   color: theme.colors.warning.foreground,
 })
 
 const optionStyle = css({ display: 'block', margin: '4px 0', cursor: 'pointer' })
-const optionDescriptionStyle = css({ opacity: 0.6, fontSize: '0.85em' })
+const optionDescriptionStyle = css({ opacity: 0.6, fontSize: theme.fontSize.xs })
 
 const freeTextStyle = css({
   width: '100%',
   padding: '0.5rem',
   border: `1px solid ${theme.colors.border.control}`,
   borderRadius: '6px',
-  fontSize: '0.9rem',
+  fontSize: theme.fontSize.md,
   boxSizing: 'border-box',
 })
 
@@ -51,7 +51,7 @@ const answerStyle = css({
   color: theme.colors.action.primary.foreground,
   border: 'none',
   borderRadius: '6px',
-  fontSize: '0.9rem',
+  fontSize: theme.fontSize.md,
   cursor: 'pointer',
 })
 

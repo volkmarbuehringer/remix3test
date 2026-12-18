@@ -34,6 +34,7 @@ import {
 import { dataGridFill, dataGridWrap } from './mixins/data-grid.ts'
 import { formatCompactDateDE } from '../utils/date-utils.ts'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
+import { media } from './theme/breakpoints.ts'
 
 const ADMIN_BASE = routes.admin.lists.index.href()
 
@@ -78,7 +79,7 @@ const fieldErrorStyle = css({
 const smallBtnStyle = css({
   minHeight: '1.75rem',
   paddingInline: '0.5rem',
-  fontSize: '0.75rem',
+  fontSize: theme.fontSize.xs,
 })
 
 const titleCellStyle = css({
@@ -223,7 +224,7 @@ const detailsStyle = css({
   background: theme.surface.lvl0,
   borderRadius: theme.radius.md,
   border: '1px solid ' + theme.colors.border.subtle,
-  lineHeight: 1.6,
+  lineHeight: theme.lineHeight.relaxed,
   maxHeight: '10rem',
   overflowY: 'auto',
   overflowX: 'hidden',
@@ -302,7 +303,7 @@ const descriptionStyle = css({
   fontSize: theme.fontSize.sm,
   // Phones already spend their first screen on the toolbar; the explanatory
   // line is supplementary and would push the first card further down.
-  '@media (max-width: 768px)': { display: 'none' },
+  [media.lower.md]: { display: 'none' },
 })
 
 /** Groups the preview chips and the "Alle N Elemente" disclosure so the phone
@@ -310,7 +311,7 @@ const descriptionStyle = css({
 const previewCellStyle = css({
   minWidth: 0,
   maxWidth: '100%',
-  '@media (max-width: 768px)': { flex: '1 1 auto' },
+  [media.lower.md]: { flex: '1 1 auto' },
 })
 
 /** Two-line date/time stack: the full "26.10.2026, 19:44" no longer fits the
@@ -429,7 +430,7 @@ const mobileSortLabelStyle = css({
  *  mid-control. */
 const paginationBarStyle = css({
   gap: theme.space.sm,
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     flexDirection: 'column',
     alignItems: 'stretch',
   },
@@ -441,7 +442,7 @@ const paginationControlsStyle = css({
   flexWrap: 'wrap',
   gap: theme.space.sm,
   marginLeft: 'auto',
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     marginLeft: 0,
     justifyContent: 'space-between',
   },

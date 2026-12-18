@@ -23,12 +23,15 @@ describe('Auth Forgot Password controller', () => {
       assert.equal(response.status, 200)
       let html = await response.text()
 
-      assert.ok(html.includes('Forgot your password?'), 'page should contain heading')
+      assert.ok(html.includes('Passwort vergessen?'), 'page should contain heading')
       assert.ok(html.includes('<form'), 'page should contain a form element')
       assert.ok(html.includes('method="POST"'), 'form method should be POST')
       assert.ok(html.includes('name="email"'), 'should have email input')
       assert.ok(html.includes('type="submit"'), 'should have submit button')
-      assert.ok(html.includes('Send reset link'), 'should have send-reset-link button text')
+      assert.ok(
+        html.includes('Link zum Zurücksetzen senden'),
+        'should have send-reset-link button text',
+      )
       assert.ok(html.includes('name="_csrf"'), 'form should include CSRF token input')
     })
   })
@@ -64,8 +67,11 @@ describe('Auth Forgot Password controller', () => {
       })
       assert.equal(follow.status, 200)
       let html = await follow.text()
-      assert.ok(html.includes('Check your email'), 'should show success message')
-      assert.ok(html.includes('sent a password reset link'), 'should mention reset link sent')
+      assert.ok(html.includes('E-Mail prüfen'), 'should show success message')
+      assert.ok(
+        html.includes('Link zum Zurücksetzen des Passworts gesendet'),
+        'should mention reset link sent',
+      )
     })
 
     it('stores only the SHA-256 hash of the reset token, never the raw token (M1)', async () => {
@@ -123,8 +129,11 @@ describe('Auth Forgot Password controller', () => {
         headers: { Cookie: cookie },
       })
       let html = await follow.text()
-      assert.ok(html.includes('Check your email'), 'should show same success message')
-      assert.ok(html.includes('sent a password reset link'), 'should mention reset link sent')
+      assert.ok(html.includes('E-Mail prüfen'), 'should show same success message')
+      assert.ok(
+        html.includes('Link zum Zurücksetzen des Passworts gesendet'),
+        'should mention reset link sent',
+      )
     })
 
     it('does not rotate the reset token when the confirmation page is refreshed', async () => {
@@ -244,10 +253,10 @@ describe('Auth Forgot Password controller', () => {
       assert.equal(response.status, 200)
       let html = await response.text()
 
-      assert.ok(html.includes('Set a new password'), 'should contain reset heading')
+      assert.ok(html.includes('Neues Passwort festlegen'), 'should contain reset heading')
       assert.ok(html.includes('name="password"'), 'should have password input')
       assert.ok(html.includes('name="confirmPassword"'), 'should have confirm password input')
-      assert.ok(html.includes('Reset password'), 'should have reset button')
+      assert.ok(html.includes('Neues Passwort speichern'), 'should have reset button')
       assert.ok(html.includes('name="_csrf"'), 'form should include CSRF token input')
     })
 
@@ -269,7 +278,7 @@ describe('Auth Forgot Password controller', () => {
 
       assert.equal(response.status, 400)
       let html = await response.text()
-      assert.ok(html.includes('expired'), 'should show expired error')
+      assert.ok(html.includes('abgelaufen'), 'should show expired error')
     })
 
     it('with unknown token shows error', async () => {
@@ -279,7 +288,7 @@ describe('Auth Forgot Password controller', () => {
 
       assert.equal(response.status, 400)
       let html = await response.text()
-      assert.ok(html.includes('Invalid reset link'), 'should show invalid link error')
+      assert.ok(html.includes('Ungültiger Link zum Zurücksetzen'), 'should show invalid link error')
     })
   })
 
@@ -330,7 +339,7 @@ describe('Auth Forgot Password controller', () => {
       assert.equal(login.status, 200)
       let loginHtml = await login.text()
       assert.ok(
-        loginHtml.includes('Password reset successfully! Please log in.'),
+        loginHtml.includes('Passwort erfolgreich zurückgesetzt! Bitte melden Sie sich an.'),
         'the login page should render the one-shot reset message',
       )
 
@@ -338,7 +347,7 @@ describe('Auth Forgot Password controller', () => {
         headers: { Cookie: loginCookie },
       })
       assert.ok(
-        !(await loginAgain.text()).includes('Password reset successfully!'),
+        !(await loginAgain.text()).includes('Passwort erfolgreich zurückgesetzt!'),
         'the flash must be consumed after one render',
       )
 
@@ -521,7 +530,7 @@ describe('Auth Forgot Password controller', () => {
 
       assert.equal(response.status, 400)
       let html = await response.text()
-      assert.ok(html.includes('Invalid reset link'), 'should show invalid link error')
+      assert.ok(html.includes('Ungültiger Link zum Zurücksetzen'), 'should show invalid link error')
     })
   })
 })

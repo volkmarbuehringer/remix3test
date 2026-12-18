@@ -6,6 +6,7 @@ import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 import { formatDateRange } from '../utils/appointment.ts'
 import { frames, routes } from '../routes.ts'
 import { CsrfTokenInput } from './csrf-token-input.tsx'
+import { media } from './theme/breakpoints.ts'
 
 const YEARS = [2026, 2027, 2028, 2029, 2030] as const
 const WEEKS = Array.from({ length: 52 }, (_, i) => i + 1)
@@ -148,7 +149,7 @@ const sidebarStyle = css({
   minHeight: 0,
   overflow: 'hidden',
   width: '280px',
-  '@media (max-width: 900px)': {
+  [media.lower.lg]: {
     width: '100%',
   },
 })
@@ -264,7 +265,7 @@ const navArrowStyle = css({
   display: 'inline-flex',
   justifyContent: 'center',
   fontSize: theme.fontSize.md,
-  lineHeight: 1,
+  lineHeight: theme.lineHeight.none,
   height: '28px',
   width: '28px',
   padding: 0,
