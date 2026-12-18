@@ -195,6 +195,25 @@ describe('row affordances', () => {
     )
   })
 
+  it('delegates row keyboard navigation from the element-list container', async () => {
+    let result = mount()
+    let container = result.container as HTMLElement
+    let rows = [...container.querySelectorAll<HTMLElement>('[data-item-id]')]
+    let first = rows[0]!
+    let second = rows[1]!
+    first.focus()
+    let event = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      bubbles: true,
+      cancelable: true,
+    })
+    await result.act(() => {
+      first.dispatchEvent(event)
+    })
+    assert.equal(event.defaultPrevented, true, 'the delegated row keydown is handled')
+    assert.ok(await waitFor(() => document.activeElement === second), 'focus moves to the next row')
+  })
+
   it('uses the trash glyph for delete and keeps the manual save secondary', async () => {
     let result = mount()
     let container = result.container as HTMLElement

@@ -38,6 +38,35 @@ type Counts = {
   visibleItems: number
   activeItemId: number
   reorderLocked: number
+  eventDescriptors: number
+}
+
+// Walk the JSX tree built by `renderListsEditor` and collect unique direct
+// `on()` descriptor objects. Reusing one descriptor across rows/buttons keeps
+// the row loop from allocating O(rows) listeners on every handle.update().
+function collectUniqueEventDescriptors(node: unknown, found: Set<object>): void {
+  if (Array.isArray(node)) {
+    for (let child of node) collectUniqueEventDescriptors(child, found)
+    return
+  }
+  if (!node || typeof node !== 'object') return
+  let vnode = node as { $rmx?: boolean; props?: Record<string, unknown> }
+  if (vnode.$rmx !== true) return
+
+  let mix = vnode.props?.mix
+  let collectMix = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (let item of value) collectMix(item)
+      return
+    }
+    if (!value || typeof value !== 'object') return
+    let args = (value as { args?: unknown }).args
+    if (Array.isArray(args) && typeof args[0] === 'string') found.add(value)
+  }
+  collectMix(mix)
+  if (vnode.props && 'children' in vnode.props) {
+    collectUniqueEventDescriptors(vnode.props.children, found)
+  }
 }
 
 const inertDrag: Mixable<HTMLElement> = {
@@ -53,7 +82,7 @@ const inertInput: Mixable<HTMLInputElement> = {
 }
 
 function renderWithSpy(items: ListItem[]): Counts {
-  let counts: Counts = { visibleItems: 0, activeItemId: 0, reorderLocked: 0 }
+  let counts: Counts = { visibleItems: 0, activeItemId: 0, reorderLocked: 0, eventDescriptors: 0 }
   let noop = () => {}
   let noopAsync = async () => {}
 
@@ -190,7 +219,10 @@ function renderWithSpy(items: ListItem[]): Counts {
     onLiveRegion: noop,
   }
 
-  renderListsEditor(view)
+  let tree = renderListsEditor(view)
+  let eventDescriptors = new Set<object>()
+  collectUniqueEventDescriptors(tree, eventDescriptors)
+  counts.eventDescriptors = eventDescriptors.size
   return counts
 }
 
@@ -226,6 +258,12 @@ describe('lists editor render complexity', () => {
       large.visibleItems,
       small.visibleItems,
       'visibleItems call count is independent of item count',
+    )
+    assert.ok(large.eventDescriptors > 0, 'delegated list listeners must still exist')
+    assert.equal(
+      large.eventDescriptors,
+      small.eventDescriptors,
+      `direct event descriptors must be shared across rows (${small.eventDescriptors} vs ${large.eventDescriptors})`,
     )
   })
 

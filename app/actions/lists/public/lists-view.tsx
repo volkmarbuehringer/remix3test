@@ -128,19 +128,29 @@ import {
 /** Mirrors the server-side item-label cap (`LIST_ITEM_LABEL_MAX_CHARS`). */
 const ITEM_LABEL_MAX_LENGTH = 2_000
 
+const tooltipTrigger = tooltip.trigger()
+
 /**
  * Keeps the hover-revealed row toolbar visible while one of its tooltips is
  * open. The pointer can otherwise leave the row on the way to the popup and
  * fade the cluster out from under its own tooltip.
+ *
+ * One shared descriptor keeps the per-row render path from minting a new
+ * handler and `on()` descriptor for every tooltip button; `currentTarget`
+ * identifies the button's row.
  */
-function keepRowActionsVisible() {
-  return tooltip.onTooltipOpenChange<HTMLElement>((event) => {
-    let row = event.currentTarget.closest<HTMLElement>('[data-item-id]')
-    if (!row) return
-    if (event.open) row.setAttribute('data-tooltip-open', '')
-    else row.removeAttribute('data-tooltip-open')
-  })
-}
+const rowActionsKeepVisible = tooltip.onTooltipOpenChange<HTMLElement>((event) => {
+  let row = event.currentTarget.closest<HTMLElement>('[data-item-id]')
+  if (!row) return
+  if (event.open) row.setAttribute('data-tooltip-open', '')
+  else row.removeAttribute('data-tooltip-open')
+})
+
+// The ↑/↓ buttons exist on every row. Reuse the two behavior descriptors
+// instead of minting a fresh `buttonBehavior({ disabled: … })` descriptor per
+// button during each render.
+const rowMoveButtonEnabled = buttonBehavior({ focusableWhenDisabled: true })
+const rowMoveButtonDisabled = buttonBehavior({ disabled: true, focusableWhenDisabled: true })
 
 /** Download URL for the open list's current view (filters and ordering). */
 function pdfViewHref(
@@ -477,25 +487,36 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
   // Tag suggestions are already-used tags from the current list. Matching is
   // consumer-owned (vendor autocomplete): only the token after the last comma
   // narrows the list, so earlier tags stay visible context rather than search
-  // terms.
-  let normalizedTagQuery = tagQuery.trim().toLocaleLowerCase('de-DE')
-  let tagMatches = distinctTags(items)
-    .filter(
-      (tag) =>
-        normalizedTagQuery === '' || tag.toLocaleLowerCase('de-DE').includes(normalizedTagQuery),
-    )
-    .slice(0, 12)
+  // terms. Only the single row being edited renders the autocomplete, so skip
+  // the full-list distinct-tag scan on the common non-editing render.
+  let editingAny = editingIndex !== null
+  let normalizedTagQuery = editingAny ? tagQuery.trim().toLocaleLowerCase('de-DE') : ''
+  let tagMatches = editingAny
+    ? distinctTags(items)
+        .filter(
+          (tag) =>
+            normalizedTagQuery === '' ||
+            tag.toLocaleLowerCase('de-DE').includes(normalizedTagQuery),
+        )
+        .slice(0, 12)
+    : []
 
   let vis = visibleItems()
-  // One-pass visible→real index map. The row loop runs inside a `vis.map`, and
-  // every visible row needs its position in the full `items` array (mutations
-  // address the real array, and the filter can reorder/hide rows). Calling
-  // `items.findIndex` per row made each `handle.update()` — fired on every
-  // member edit commit — O(n²). This keeps the render linear.
+  // One-pass visible→real index map and count aggregation. The row loop runs
+  // inside a `vis.map`, and every visible row needs its position in the full
+  // `items` array (mutations address the real array, and the filter can
+  // reorder/hide rows). Calling `items.findIndex` per row made each
+  // `handle.update()` — fired on every member edit commit — O(n²). This keeps
+  // the render linear and avoids the extra `filter()` allocations for the
+  // progress and selection counts.
   let realIndexById = new Map<string, number>()
+  let doneCount = 0
+  let selectedExistingCount = 0
   for (let i = 0; i < items.length; i++) {
-    let id = items[i]!.id
-    if (!realIndexById.has(id)) realIndexById.set(id, i)
+    let item = items[i]!
+    if (!realIndexById.has(item.id)) realIndexById.set(item.id, i)
+    if (item.done === true) doneCount++
+    if (selectedItemIds.has(item.id)) selectedExistingCount++
   }
   // The roving-tabindex id and the reorder-disabled flag are constant for the
   // whole render. `activeItemId()` is O(n) (`items.some(...)` plus a full
@@ -510,16 +531,120 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
   let rowMovable = !visibleReorderLocked()
   // Progress reflects the whole list, not the filtered view: hiding done rows
   // must not turn "4 von 10 erledigt" into a misleading "0 von 6".
-  let doneCount = items.filter((item) => item.done === true).length
   let totalCount = items.length
   let counts = statusCounts()
   // The All tab count must match what the tab will actually show when the
   // hide-done shortcut is active.
   let allTabCount = hideDone && statusFilter !== 'done' ? counts.open : counts.all
-  let allVisibleSelected = vis.length > 0 && vis.every((item) => selectedItemIds.has(item.id))
-  let selectedExistingCount = items.filter((item) => selectedItemIds.has(item.id)).length
-  let visibleSelectedCount = vis.filter((item) => selectedItemIds.has(item.id)).length
+  let visibleSelectedCount = 0
+  for (let item of vis) {
+    if (selectedItemIds.has(item.id)) visibleSelectedCount++
+  }
+  let allVisibleSelected = vis.length > 0 && visibleSelectedCount === vis.length
   let hiddenSelectedCount = Math.max(0, selectedExistingCount - visibleSelectedCount)
+
+  // Delegate row interactions from the single element-list container. The row
+  // loop used to mint a fresh closure + `on()` descriptor for every row,
+  // checkbox, tag chip, kebab, and action button (dozens per row on every
+  // handle.update). These descriptors are built once per render and resolve the
+  // row id/index from the DOM when the event fires.
+  let rowIndexOf = (row: HTMLElement): number => parseInt(row.dataset.index || '0', 10)
+
+  let onListChange = on<HTMLDivElement, 'change'>('change', (event) => {
+    let target = event.target
+    if (!(target instanceof HTMLInputElement)) return
+    if (target.dataset.selectItem !== undefined) {
+      toggleSelected(target.dataset.selectItem)
+      return
+    }
+    if (target.dataset.doneItem !== undefined) {
+      let row = target.closest<HTMLElement>('[data-item-id]')
+      toggleDone(row ? rowIndexOf(row) : 0)
+    }
+  })
+
+  let onListKeyDown = on<HTMLDivElement, 'keydown'>('keydown', (event) => {
+    let target = event.target
+    if (!(target instanceof HTMLElement) || !target.matches('[role="listitem"][data-item-id]')) {
+      return
+    }
+    handleRowKeyDown(event, rowIndexOf(target))
+  })
+
+  let onListClick = on<HTMLDivElement, 'click'>('click', (event) => {
+    let target = event.target
+    if (!(target instanceof Element)) return
+    let row = target.closest<HTMLElement>('[data-item-id]')
+    if (!row) return
+    let rowId = row.dataset.itemId
+    if (rowId !== undefined) view.setFocusedId(rowId)
+    if (target.closest('[disabled], [aria-disabled="true"]')) return
+
+    let tagTrigger = target.closest<HTMLElement>('[data-tag-filter]')
+    if (tagTrigger) {
+      let tag = tagTrigger.dataset.tagFilter
+      if (tag !== undefined) view.applyTagFilter(tag)
+      return
+    }
+
+    let menuTrigger = target.closest<HTMLElement>('[data-item-menu-button]')
+    if (menuTrigger) {
+      let itemId = menuTrigger.dataset.itemMenuButton
+      if (itemId !== undefined) toggleItemMenu(itemId)
+      return
+    }
+
+    let actionTrigger = target.closest<HTMLElement>('[data-row-action]')
+    if (actionTrigger) {
+      if (rowId === undefined) return
+      let index = rowIndexOf(row)
+      switch (actionTrigger.dataset.rowAction) {
+        case 'save':
+          saveEdit()
+          break
+        case 'cancel':
+          cancelEdit()
+          break
+        case 'edit':
+          startEditing(index)
+          break
+        case 'move':
+          openItemMovePicker(rowId, actionTrigger)
+          break
+        case 'menu-move':
+          openItemMovePicker(rowId, null)
+          break
+        case 'delete':
+          deleteItem(index)
+          break
+        case 'up':
+          closeItemMenu()
+          moveUp(index)
+          focusItemAction(rowId, 'Nach oben')
+          break
+        case 'down':
+          closeItemMenu()
+          moveDown(index)
+          focusItemAction(rowId, 'Nach unten')
+          break
+        case 'menu-up':
+          closeItemMenu()
+          moveUp(index)
+          focusItemTrigger(rowId)
+          break
+        case 'menu-down':
+          closeItemMenu()
+          moveDown(index)
+          focusItemTrigger(rowId)
+          break
+      }
+      return
+    }
+
+    if (event.detail !== 2) return
+    if (target.closest('input, button, a, textarea, select')) return
+    startEditing(rowIndexOf(row))
+  })
 
   return (
     <div
@@ -879,7 +1004,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                 mix={[
                   button({ tone: 'secondary' }),
                   css({ fontSize: theme.fontSize.xs }),
-                  tooltip.trigger(),
+                  tooltipTrigger,
                   on('click', undo),
                 ]}
               >
@@ -1237,7 +1362,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                     mix={[
                       menuTriggerStyle,
                       menu.trigger({ placement: 'bottom-end', offset: 4 }),
-                      tooltip.trigger(),
+                      tooltipTrigger,
                     ]}
                   >
                     ⋯
@@ -1734,6 +1859,11 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                 // Browser-only `ListsItemMenuController` Mixable: binds the
                 // row menu's outside-pointer/Escape listeners to this container.
                 view.itemMenu,
+                // One delegated listener set for every row action, checkbox,
+                // tag chip, kebab, and keyboard step. Built once per render.
+                onListClick,
+                onListChange,
+                onListKeyDown,
               ]}
             >
               {vis.map((item, index) => {
@@ -1751,24 +1881,6 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                     mix={[
                       listItemRowStyle,
                       listItemRowToneStyle(index, vis.length),
-                      on('keydown', (e) => handleRowKeyDown(e, index)),
-                      on('click', (event) => {
-                        view.setFocusedId(item.id)
-                        // The second click of a native double click carries
-                        // detail === 2; this is the row-level edit affordance
-                        // alongside the pencil button. Ignore double clicks on
-                        // nested controls (checkbox, kebab, action buttons, tag
-                        // chips) so they keep their own behavior.
-                        if (event.detail !== 2) return
-                        let target = event.target
-                        if (
-                          target instanceof Element &&
-                          target.closest('input, button, a, textarea, select')
-                        ) {
-                          return
-                        }
-                        startEditing(realIndex)
-                      }),
                       ...(view.enteringItemIds.has(item.id)
                         ? [animateEntrance(entrance(rowEntranceConfig))]
                         : []),
@@ -1794,7 +1906,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                           ? 'Element von der Auswahl entfernen'
                           : 'Element auswählen'
                       }
-                      mix={[selectionCheckboxStyle, on('change', () => toggleSelected(item.id))]}
+                      mix={selectionCheckboxStyle}
                     />
                     <span mix={gripStyle} data-grip="" aria-hidden="true">
                       ⠿
@@ -1807,17 +1919,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                         item.done === true ? 'Als offen markieren' : 'Als erledigt markieren'
                       }
                       title={item.done === true ? 'Als offen markieren' : 'Als erledigt markieren'}
-                      mix={[
-                        doneCheckboxStyle,
-                        on('change', (e) => {
-                          let idx = parseInt(
-                            (e.currentTarget.closest('[data-index]') as HTMLElement | null)?.dataset
-                              .index || '0',
-                            10,
-                          )
-                          toggleDone(idx)
-                        }),
-                      ]}
+                      mix={doneCheckboxStyle}
                     />
                     {rowEditing ? (
                       <div mix={[itemMainStyle, itemEditMainStyle]}>
@@ -1986,12 +2088,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                                 key={tag}
                                 type="button"
                                 data-tag-filter={tag}
-                                mix={[
-                                  metaBadgeStyle,
-                                  tagChipStyle,
-                                  tagChipButtonStyle,
-                                  on('click', () => view.applyTagFilter(tag)),
-                                ]}
+                                mix={[metaBadgeStyle, tagChipStyle, tagChipButtonStyle]}
                                 title={`Nach Tag „${tag}" filtern`}
                                 aria-label={`Elemente mit Tag ${tag} anzeigen`}
                               >
@@ -2012,12 +2109,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                             data-item-menu-button={item.id}
                             aria-label={`Weitere Aktionen für ${item.label}`}
                             aria-expanded={menuOpen}
-                            mix={[
-                              itemMenuButtonStyle,
-                              tooltip.trigger(),
-                              keepRowActionsVisible(),
-                              on('click', () => toggleItemMenu(item.id)),
-                            ]}
+                            mix={[itemMenuButtonStyle, tooltipTrigger, rowActionsKeepVisible]}
                           >
                             ⋯
                           </button>
@@ -2035,12 +2127,12 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                           <>
                             <Tooltip label="Speichern">
                               <button
+                                data-row-action="save"
                                 mix={[
                                   iconActionStyle,
                                   iconActionFirstStyle,
-                                  tooltip.trigger(),
-                                  keepRowActionsVisible(),
-                                  on('click', saveEdit),
+                                  tooltipTrigger,
+                                  rowActionsKeepVisible,
                                 ]}
                                 aria-label="Speichern"
                               >
@@ -2049,12 +2141,12 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                             </Tooltip>
                             <Tooltip label="Abbrechen">
                               <button
+                                data-row-action="cancel"
                                 mix={[
                                   iconActionStyle,
                                   iconActionLastStyle,
-                                  tooltip.trigger(),
-                                  keepRowActionsVisible(),
-                                  on('click', cancelEdit),
+                                  tooltipTrigger,
+                                  rowActionsKeepVisible,
                                 ]}
                                 aria-label="Abbrechen"
                               >
@@ -2066,15 +2158,12 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                           <>
                             <Tooltip label="Bearbeiten">
                               <button
+                                data-row-action="edit"
                                 mix={[
                                   iconActionStyle,
                                   iconActionFirstStyle,
-                                  tooltip.trigger(),
-                                  keepRowActionsVisible(),
-                                  on('click', () => {
-                                    closeItemMenu()
-                                    startEditing(realIndex)
-                                  }),
+                                  tooltipTrigger,
+                                  rowActionsKeepVisible,
                                 ]}
                                 aria-label="Bearbeiten"
                               >
@@ -2084,15 +2173,8 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                             <Tooltip label="In Liste verschieben">
                               <button
                                 data-item-move-button={item.id}
-                                mix={[
-                                  iconActionStyle,
-                                  tooltip.trigger(),
-                                  keepRowActionsVisible(),
-                                  on('click', (event) => {
-                                    closeItemMenu()
-                                    openItemMovePicker(item.id, event.currentTarget)
-                                  }),
-                                ]}
+                                data-row-action="move"
+                                mix={[iconActionStyle, tooltipTrigger, rowActionsKeepVisible]}
                                 aria-label="In Liste verschieben"
                               >
                                 <Glyph name="arrowRight" width={16} height={16} />
@@ -2100,16 +2182,12 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                             </Tooltip>
                             <Tooltip label="Löschen">
                               <button
+                                data-row-action="delete"
                                 mix={[
                                   iconActionStyle,
                                   iconActionDangerStyle,
-                                  tooltip.trigger(),
-                                  keepRowActionsVisible(),
-                                  on('click', () => {
-                                    // deleteItem closes the menu in a separate
-                                    // commit before the exit animation starts.
-                                    deleteItem(realIndex)
-                                  }),
+                                  tooltipTrigger,
+                                  rowActionsKeepVisible,
                                 ]}
                                 aria-label="Löschen"
                               >
@@ -2120,19 +2198,12 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                               <>
                                 <Tooltip label="Nach oben">
                                   <button
+                                    data-row-action="up"
                                     mix={[
                                       iconActionStyle,
-                                      buttonBehavior({
-                                        disabled: index === 0,
-                                        focusableWhenDisabled: true,
-                                      }),
-                                      tooltip.trigger(),
-                                      keepRowActionsVisible(),
-                                      on('click', () => {
-                                        closeItemMenu()
-                                        moveUp(realIndex)
-                                        focusItemAction(item.id, 'Nach oben')
-                                      }),
+                                      index === 0 ? rowMoveButtonDisabled : rowMoveButtonEnabled,
+                                      tooltipTrigger,
+                                      rowActionsKeepVisible,
                                     ]}
                                     aria-label="Nach oben"
                                   >
@@ -2141,20 +2212,15 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                                 </Tooltip>
                                 <Tooltip label="Nach unten">
                                   <button
+                                    data-row-action="down"
                                     mix={[
                                       iconActionStyle,
                                       iconActionLastStyle,
-                                      buttonBehavior({
-                                        disabled: index === vis.length - 1,
-                                        focusableWhenDisabled: true,
-                                      }),
-                                      tooltip.trigger(),
-                                      keepRowActionsVisible(),
-                                      on('click', () => {
-                                        closeItemMenu()
-                                        moveDown(realIndex)
-                                        focusItemAction(item.id, 'Nach unten')
-                                      }),
+                                      index === vis.length - 1
+                                        ? rowMoveButtonDisabled
+                                        : rowMoveButtonEnabled,
+                                      tooltipTrigger,
+                                      rowActionsKeepVisible,
                                     ]}
                                     aria-label="Nach unten"
                                   >
@@ -2200,11 +2266,8 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                       >
                         <button
                           type="button"
-                          mix={[
-                            button({ tone: 'secondary' }),
-                            itemMenuItemStyle,
-                            on('click', () => startEditing(realIndex)),
-                          ]}
+                          data-row-action="edit"
+                          mix={[button({ tone: 'secondary' }), itemMenuItemStyle]}
                         >
                           Bearbeiten
                         </button>
@@ -2217,36 +2280,24 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                           <>
                             <button
                               type="button"
+                              data-row-action="menu-up"
                               mix={[
                                 button({ tone: 'secondary' }),
                                 itemMenuItemStyle,
-                                buttonBehavior({
-                                  disabled: index === 0,
-                                  focusableWhenDisabled: true,
-                                }),
-                                on('click', () => {
-                                  closeItemMenu()
-                                  moveUp(realIndex)
-                                  focusItemTrigger(item.id)
-                                }),
+                                index === 0 ? rowMoveButtonDisabled : rowMoveButtonEnabled,
                               ]}
                             >
                               Nach oben
                             </button>
                             <button
                               type="button"
+                              data-row-action="menu-down"
                               mix={[
                                 button({ tone: 'secondary' }),
                                 itemMenuItemStyle,
-                                buttonBehavior({
-                                  disabled: index === vis.length - 1,
-                                  focusableWhenDisabled: true,
-                                }),
-                                on('click', () => {
-                                  closeItemMenu()
-                                  moveDown(realIndex)
-                                  focusItemTrigger(item.id)
-                                }),
+                                index === vis.length - 1
+                                  ? rowMoveButtonDisabled
+                                  : rowMoveButtonEnabled,
                               ]}
                             >
                               Nach unten
@@ -2255,26 +2306,15 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                         )}
                         <button
                           type="button"
-                          mix={[
-                            button({ tone: 'secondary' }),
-                            itemMenuItemStyle,
-                            on('click', () => openItemMovePicker(item.id, null)),
-                          ]}
+                          data-row-action="menu-move"
+                          mix={[button({ tone: 'secondary' }), itemMenuItemStyle]}
                         >
                           In Liste verschieben
                         </button>
                         <button
                           type="button"
-                          mix={[
-                            button({ tone: 'dangerOutline' }),
-                            itemMenuItemStyle,
-                            on('click', () => {
-                              // deleteItem closes the menu in a separate
-                              // commit, focuses the neighbour, and starts the
-                              // exit animation.
-                              deleteItem(realIndex)
-                            }),
-                          ]}
+                          data-row-action="delete"
+                          mix={[button({ tone: 'dangerOutline' }), itemMenuItemStyle]}
                         >
                           Löschen
                         </button>

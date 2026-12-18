@@ -1686,8 +1686,15 @@ export const ListsClient = clientEntry(
     let handleRowKeyDown = (e: KeyboardEvent, index: number) => {
       // Only handle keydowns that originate on the row itself. Bubbled events
       // from nested controls (checkbox, edit textarea, action buttons) must
-      // keep their own semantics.
-      if (e.target !== e.currentTarget) return
+      // keep their own semantics. The row listener is delegated from the
+      // element-list container, so `currentTarget` is the container rather
+      // than the row; inspect the target instead.
+      if (
+        !(e.target instanceof HTMLElement) ||
+        !e.target.matches('[role="listitem"][data-item-id]')
+      ) {
+        return
+      }
 
       // While the view hides rows or applies a view-only order, reordering is
       // view-only: arrow keys / Home / End / typeahead only move focus among the
