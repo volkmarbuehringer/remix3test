@@ -33,6 +33,7 @@ const cardBaseCss = {
   padding: '1.25rem',
   boxShadow: theme.shadow.sm,
   border: '1px solid ' + theme.colors.border.default,
+  minWidth: 0,
 }
 
 const cardStyle = css(cardBaseCss)
@@ -77,6 +78,7 @@ const iconStyle = css({
 const cardTitleStyle = css({
   fontSize: theme.fontSize.xl,
   fontWeight: theme.fontWeight.semibold,
+  overflowWrap: 'anywhere',
 })
 
 const cardDescStyle = css({

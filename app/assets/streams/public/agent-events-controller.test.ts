@@ -79,7 +79,7 @@ describe('AgentEventsStreamController', () => {
     assert.deepEqual(state.recorded[0], { op: 'setFormEnabled', enabled: false })
     assert.deepEqual(state.recorded[3], {
       op: 'showInfo',
-      text: 'Processing…',
+      text: 'Verarbeitung…',
       kind: 'active',
     })
     await new Promise((r) => setTimeout(r, 20))
@@ -102,12 +102,12 @@ describe('AgentEventsStreamController', () => {
       globalThis.fetch = originalFetch
     }
     assert.ok(
-      state.replaced[0]!.includes('Processing…'),
-      'the Processing row is buffered into the pipeline frame',
+      state.replaced[0]!.includes('Verarbeitung…'),
+      'the Verarbeitung row is buffered into the pipeline frame',
     )
     assert.ok(state.replaced[1]!.includes('validating'), 'status rows buffer into the frame')
     let finished = calls(state, 'showInfo')[0] as Record<string, unknown>
-    assert.deepEqual(finished, { op: 'showInfo', text: 'Action completed', kind: 'success' })
+    assert.deepEqual(finished, { op: 'showInfo', text: 'Aktion abgeschlossen', kind: 'success' })
     assert.ok(calls(state, 'hideConfirmGate').length >= 1)
   })
 

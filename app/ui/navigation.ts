@@ -106,7 +106,10 @@ export const ROUTE_LABELS: Record<string, string> = {
   [routes.lists.index.href()]: 'Listen',
 
   // Appointment
-  [routes.appointmentsNew.index.href()]: 'Neuer Termin',
+  // The `/appointments/new` route renders the editable "Meine Termine" list
+  // (the create flow opens from it), so the breadcrumb uses the visible h1
+  // label instead of the old "Neuer Termin" shortcut label.
+  [routes.appointmentsNew.index.href()]: 'Meine Termine',
   [routes.appointment.index.href()]: 'Terminbuchung',
   [routes.appointment.events.href()]: 'Termine',
   [routes.appointment.types.index.href()]: 'Termintypen',

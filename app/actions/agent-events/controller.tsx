@@ -199,7 +199,7 @@ function AgentEventsEmptyState(_handle: Handle) {
           color: theme.colors.text.primary,
         })}
       >
-        No agent events yet
+        Noch keine Agent-Events
       </div>
       <p
         mix={css({
@@ -210,8 +210,8 @@ function AgentEventsEmptyState(_handle: Handle) {
           color: theme.colors.text.muted,
         })}
       >
-        Send a command below to watch the event pipeline — input validation, intent classification,
-        entity resolution and confirmation gates will stream here.
+        Sende unten einen Befehl, um die Event-Pipeline zu beobachten — Eingabevalidierung,
+        Absichtserkennung, Entitätsauflösung und Bestätigungsschritte erscheinen hier.
       </p>
       <div
         mix={css({
@@ -242,7 +242,7 @@ function AgentEventsEmptyState(_handle: Handle) {
  * default without running the wrapped schema, so a *missing* field would parse
  * as `''` and fall into the SSE pipeline instead of failing fast like the
  * pre-schema code did. Without it, a missing field fails the `s.string()` type
- * check, which `promptIssueMessage` maps back to "Message is required".
+ * check, which `promptIssueMessage` maps back to "Nachricht ist erforderlich".
  *
  * Length is checked against the untrimmed value first, then the value is
  * trimmed — so the two canonical failure messages surface in the same order as
@@ -255,10 +255,10 @@ export const promptSchema = f.object({
       .string()
       .refine(
         (value) => value.length <= MAX_MESSAGE_LENGTH,
-        `Message too long (max ${MAX_MESSAGE_LENGTH})`,
+        `Nachricht ist zu lang (max. ${MAX_MESSAGE_LENGTH} Zeichen)`,
       )
       .transform((value) => value.trim())
-      .refine((value) => value.length > 0, 'Message is required'),
+      .refine((value) => value.length > 0, 'Nachricht ist erforderlich'),
   ),
 })
 
@@ -267,12 +267,12 @@ export const promptSchema = f.object({
  * documented error contract promises. Schema-level type failures (a missing or
  * non-string `message` field) surface their generic messages ("Expected
  * string", "Expected text field") to admins, so they are folded into
- * "Message is required" here instead.
+ * "Nachricht ist erforderlich" here instead.
  */
 export function promptIssueMessage(first: string | undefined): string {
-  return first === 'Message is required' || first?.startsWith('Message too long')
+  return first === 'Nachricht ist erforderlich' || first?.startsWith('Nachricht ist zu lang')
     ? first
-    : 'Message is required'
+    : 'Nachricht ist erforderlich'
 }
 
 export default createController(routes.admin.agentEvents, {
@@ -318,7 +318,9 @@ export default createController(routes.admin.agentEvents, {
 
             switch (event.type) {
               case 'request.validated':
-                controller.enqueue(sseEvent('status', { text: 'Input validated', kind: 'success' }))
+                controller.enqueue(
+                  sseEvent('status', { text: 'Eingabe validiert', kind: 'success' }),
+                )
                 break
 
               case 'request.invalid':
@@ -329,7 +331,7 @@ export default createController(routes.admin.agentEvents, {
               case 'intent.classified':
                 controller.enqueue(
                   sseEvent('status', {
-                    text: `Intent resolved: ${event.intent}`,
+                    text: `Absicht erkannt: ${event.intent}`,
                     kind: 'success',
                   }),
                 )
@@ -343,7 +345,7 @@ export default createController(routes.admin.agentEvents, {
 
               case 'entities.resolved':
                 controller.enqueue(
-                  sseEvent('status', { text: 'Entities resolved', kind: 'success' }),
+                  sseEvent('status', { text: 'Entitäten aufgelöst', kind: 'success' }),
                 )
                 break
 
@@ -415,7 +417,9 @@ export default createController(routes.admin.agentEvents, {
                   console.error('[agentEvents] start workflow error:', err)
                   try {
                     controller.enqueue(
-                      sseEvent('agent-error', { error: 'Failed to start workflow' }),
+                      sseEvent('agent-error', {
+                        error: 'Workflow konnte nicht gestartet werden',
+                      }),
                     )
                   } catch {
                     /* already errored */

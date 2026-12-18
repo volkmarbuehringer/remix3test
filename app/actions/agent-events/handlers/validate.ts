@@ -7,9 +7,12 @@ export const validateHandler: EventHandler = {
     let e = event as BaseEvent & { type: 'request.received' }
     let message = e.message.trim()
     if (!message) {
-      emit({ type: 'request.invalid', error: 'Message is required' })
+      emit({ type: 'request.invalid', error: 'Nachricht ist erforderlich' })
     } else if (message.length > MAX_MESSAGE_LENGTH) {
-      emit({ type: 'request.invalid', error: `Message too long (max ${MAX_MESSAGE_LENGTH})` })
+      emit({
+        type: 'request.invalid',
+        error: `Nachricht ist zu lang (max. ${MAX_MESSAGE_LENGTH} Zeichen)`,
+      })
     } else {
       emit({
         type: 'request.validated',

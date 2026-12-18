@@ -199,7 +199,7 @@ export default function FoundationsDemo(_handle: Handle) {
           {typeSamples.map((item) => (
             <div key={item.label} mix={typeRowCss}>
               <code mix={codeLabelCss}>{item.token}</code>
-              <span mix={item.mix}>Verwaltung {item.label}</span>
+              <span mix={[item.mix, typeSampleCss]}>Verwaltung {item.label}</span>
             </div>
           ))}
         </div>
@@ -305,6 +305,7 @@ export default function FoundationsDemo(_handle: Handle) {
 const rootCss = css({
   display: 'grid',
   gap: theme.space.xl,
+  minWidth: 0,
   fontSize: theme.fontSize.sm,
   lineHeight: theme.lineHeight.normal,
   color: theme.colors.text.primary,
@@ -333,7 +334,7 @@ const sectionTitleCss = css({
 
 const tileGridCss = css({
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(11rem, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(11rem, 100%), 1fr))',
   gap: theme.space.sm,
 })
 
@@ -388,6 +389,7 @@ const hintCss = css({
 const typeListCss = css({
   display: 'grid',
   gap: theme.space.xs,
+  minWidth: 0,
 })
 
 const typeRowCss = css({
@@ -395,11 +397,19 @@ const typeRowCss = css({
   alignItems: 'baseline',
   gap: theme.space.md,
   flexWrap: 'wrap',
+  minWidth: 0,
+})
+
+const typeSampleCss = css({
+  minWidth: 0,
+  maxWidth: '100%',
+  overflowWrap: 'anywhere',
 })
 
 const stackCss = css({
   display: 'grid',
   gap: theme.space.sm,
+  minWidth: 0,
 })
 
 const inlineRowCss = css({
@@ -407,12 +417,14 @@ const inlineRowCss = css({
   flexWrap: 'wrap',
   alignItems: 'center',
   gap: theme.space.md,
+  minWidth: 0,
 })
 
 const geometryGridCss = css({
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(15rem, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(15rem, 100%), 1fr))',
   gap: theme.space.xl,
+  minWidth: 0,
 })
 
 const spaceRowCss = css({
@@ -457,9 +469,10 @@ const controlBoxCss = css({
 
 const fieldGridCss = css({
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(15rem, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(15rem, 100%), 1fr))',
   gap: theme.space.md,
   maxWidth: '48rem',
+  minWidth: 0,
 })
 
 const fieldCss = css({

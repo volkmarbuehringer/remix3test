@@ -2,6 +2,7 @@ import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 
 import { MOBILE_ITEMS, NAV_SECTIONS, navSectionsForRole } from './nav.ts'
+import { ROUTE_LABELS } from './navigation.ts'
 
 describe('NAV_SECTIONS', () => {
   it('has one section', () => {
@@ -78,6 +79,12 @@ describe('navSectionsForRole', () => {
   it('treats an anonymous visitor like a non-admin', () => {
     let items = navSectionsForRole(undefined).flatMap((s) => s.items)
     assert.ok(!items.some((i) => i.adminOnly), 'anonymous should not see admin-only items')
+  })
+})
+
+describe('ROUTE_LABELS', () => {
+  it('uses the visible page title for /appointments/new breadcrumbs', () => {
+    assert.equal(ROUTE_LABELS['/appointments/new'], 'Meine Termine')
   })
 })
 

@@ -985,6 +985,9 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                 resize: 'vertical',
                 backgroundColor: theme.surface.lvl0,
                 color: theme.colors.text.primary,
+                '&::placeholder': {
+                  color: theme.colors.text.muted,
+                },
                 '&:focus': {
                   borderColor: theme.colors.focus.ring,
                   boxShadow: `0 0 0 3px ${theme.colors.focus.ring}33`,
@@ -1002,6 +1005,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
               ref((el) => view.onNewItemRef(el)),
             ]}
             placeholder="Neues Element eingeben…"
+            aria-label="Neues Element"
             rows={1}
             maxLength={ITEM_LABEL_MAX_LENGTH}
             wrap="soft"

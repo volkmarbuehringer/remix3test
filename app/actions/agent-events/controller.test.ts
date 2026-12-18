@@ -206,7 +206,7 @@ describe('validate handler', () => {
     })) {
       emitted.push(event.type)
       if (event.type === 'request.invalid') {
-        assert.ok(event.error.includes('required'))
+        assert.equal(event.error, 'Nachricht ist erforderlich')
       }
     }
 
@@ -885,6 +885,12 @@ describe('AgentEvents route (GET)', () => {
     assert.ok(text.includes('agent-events-form'), 'should have form')
     assert.ok(text.includes('agent-events-input'), 'should have input')
     assert.ok(text.includes('</textarea>'), 'input should be a textarea')
+    assert.ok(
+      text.includes('aria-label="Nachricht an Agent-Events"'),
+      'the composer textarea needs an accessible name',
+    )
+    assert.ok(text.includes('>Senden<'), 'the submit button must use German copy')
+    assert.ok(text.includes('Aktivität'), 'the status bar heading must use German copy')
     assert.ok(text.includes('ae-status-bar'), 'should have status bar')
 
     let marker = text.indexOf('id="agent-events-form"')
@@ -907,6 +913,9 @@ describe('AgentEvents route (GET)', () => {
       headers: { Cookie: session.cookie },
     })
     assert.equal(response.status, 200)
+    let html = await response.text()
+    assert.ok(html.includes('Noch keine Agent-Events'), 'empty state uses German copy')
+    assert.ok(html.includes('Sende unten einen Befehl'), 'empty-state hint uses German copy')
   })
 
   it('redirects to login for unauthenticated requests', async () => {

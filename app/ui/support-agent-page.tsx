@@ -31,7 +31,8 @@ const headerTitleWrapStyle = css({
 
 const headingStyle = css({
   margin: 0,
-  fontSize: theme.fontSize.md,
+  fontSize: theme.fontSize.xl,
+  lineHeight: theme.lineHeight.tight,
   fontWeight: theme.fontWeight.semibold,
   color: theme.colors.text.primary,
 })

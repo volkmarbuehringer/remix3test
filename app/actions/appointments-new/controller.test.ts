@@ -817,12 +817,17 @@ describe('Appointments new frame navigation', () => {
       'the period/status links target the frame',
     )
     // The blocking frame resolves its src during SSR, so the page body is part
-    // of the initial HTML (and the no-JS first paint).
+    // of the initial HTML (and the no-JS first paint). Match the h1 specifically
+    // because the breadcrumb also uses the same "Meine Termine" page label.
     assert.ok(html.includes('Meine Termine'), 'the frame content is inlined')
     assert.equal(
-      (html.match(/Meine Termine/g) ?? []).length,
+      (html.match(/<h1[^>]*>Meine Termine<\/h1>/g) ?? []).length,
       1,
       'the shell must not nest the page body',
+    )
+    assert.ok(
+      /<span[^>]*aria-current="page"[^>]*>Meine Termine<\/span>/.test(html),
+      'the breadcrumb should match the visible page title',
     )
   })
 

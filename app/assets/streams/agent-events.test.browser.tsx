@@ -14,14 +14,14 @@ function setupAgentEventsDom() {
     <div id="ae-confirm-gate"></div>
     <div id="ae-status-bar">
       <div id="ae-status-header">
-        <span>Activity</span>
-        <button id="ae-clear-log" type="button">Clear</button>
+        <span>Aktivität</span>
+        <button id="ae-clear-log" type="button">Leeren</button>
       </div>
       <div id="ae-status-body"></div>
     </div>
     <form id="agent-events-form">
       <textarea id="agent-events-input" name="message"></textarea>
-      <button id="agent-events-submit" type="submit">Send</button>
+      <button id="agent-events-submit" type="submit">Senden</button>
     </form>
     <span id="ae-char-count"></span>
   `
@@ -177,7 +177,7 @@ describe('Agent events pipeline', () => {
 
     let bar = document.getElementById('ae-status-bar')!
     assert.ok(
-      bar.textContent?.includes('Navigating to /admin/users...'),
+      bar.textContent?.includes('Navigiere zu /admin/users…'),
       'navigate notice shows in status bar',
     )
     assert.ok(
@@ -218,7 +218,7 @@ describe('Agent events pipeline', () => {
 
     let gate = document.getElementById('ae-confirm-gate')!
     assert.ok(gate.textContent?.includes('Cancel Jane Doe?'), 'question renders in the gate')
-    assert.ok(gate.textContent?.includes('3 pending appointments'), 'preflight detail renders')
+    assert.ok(gate.textContent?.includes('3 Termine ausstehend'), 'preflight detail renders')
 
     let confirmBtn = gate.querySelector('button')!
     confirmBtn.click()
@@ -257,7 +257,7 @@ describe('Agent events pipeline', () => {
     })
     let gate = document.getElementById('ae-confirm-gate')!
     assert.ok(gate.textContent?.includes('Cancel Jane Doe?'), 'reconnected question renders')
-    assert.ok(gate.textContent?.includes('3 pending appointments'), 'reconnected preflight renders')
+    assert.ok(gate.textContent?.includes('3 Termine ausstehend'), 'reconnected preflight renders')
 
     let reconnectCall = calls.find((c) => c.url.includes('/reconnect'))
     assert.ok(reconnectCall, 'reconnect probe fires on mount')
@@ -316,7 +316,7 @@ describe('Agent events pipeline', () => {
     assert.equal(counter.style.color, '', 'counter is neutral below the max length')
   })
 
-  it('hides the confirm gate and clears the log via the Clear button', async () => {
+  it('hides the confirm gate and clears the log via the Leeren button', async () => {
     setupAgentEventsDom()
     let sse = createControllableSse()
     stubFetchWithReconnect(sse)

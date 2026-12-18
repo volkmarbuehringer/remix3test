@@ -82,7 +82,7 @@ class AgentEventsStreamController implements Mixable<HTMLElement> {
     if (input) input.disabled = !enabled
     if (submit) {
       submit.disabled = !enabled
-      submit.textContent = enabled ? 'Send' : 'Sending…'
+      submit.textContent = enabled ? 'Senden' : 'Senden …'
     }
   }
 
@@ -173,7 +173,7 @@ class AgentEventsStreamController implements Mixable<HTMLElement> {
     renderAgentApprovalCard({
       variant: 'workflow',
       container,
-      question: String(suspendPayload.question || 'Confirm?'),
+      question: String(suspendPayload.question || 'Bestätigen?'),
       actionType: String(suspendPayload.actionType || ''),
       targetUserName: String(suspendPayload.targetUserName || ''),
       pendingCount: Number(suspendPayload.pendingCount || 0),
@@ -197,7 +197,7 @@ class AgentEventsStreamController implements Mixable<HTMLElement> {
     this.#updateCharCount()
 
     // beginCommand owns the gate/status/pipeline reset (hideConfirmGate,
-    // clearStatusBar, resetPipeline, 'Processing…' row) and the run state.
+    // clearStatusBar, resetPipeline, 'Verarbeitung…' row) and the run state.
     this.#controller.beginCommand(routes.admin.agentEvents.index.href(), formData)
   }
 
@@ -224,7 +224,9 @@ class AgentEventsStreamController implements Mixable<HTMLElement> {
     let frame = this.#getPipelineFrame()
     if (frame) {
       frame.reload().catch((err) => {
-        this.#showInfo('Log reset failed: ' + String(err), { kind: 'error' })
+        this.#showInfo('Protokoll konnte nicht zurückgesetzt werden: ' + String(err), {
+          kind: 'error',
+        })
       })
     }
   }

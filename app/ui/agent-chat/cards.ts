@@ -241,12 +241,12 @@ function workflowConfirmGate(options: WorkflowConfirmGateOptions): HTMLElement {
   header.appendChild(glyph)
 
   let label = document.createElement('span')
-  label.textContent = 'Action requires confirmation'
+  label.textContent = 'Aktion erfordert eine Bestätigung'
   header.appendChild(label)
   container.appendChild(header)
 
   let q = document.createElement('div')
-  q.textContent = options.question || 'Confirm?'
+  q.textContent = options.question || 'Bestätigen?'
   q.style.fontWeight = theme.fontWeight.semibold
   q.style.fontSize = theme.fontSize.md
   q.style.color = theme.colors.text.primary
@@ -255,8 +255,24 @@ function workflowConfirmGate(options: WorkflowConfirmGateOptions): HTMLElement {
   let actionType = String(options.actionType || '')
   let userName = String(options.targetUserName || '')
   let pendingCount = Number(options.pendingCount || 0)
-  let detailsText = actionType ? `${actionType} ${userName}`.trim() : userName
-  if (pendingCount > 0) detailsText += ` — ${pendingCount} pending appointments`
+  let actionLabel =
+    actionType === 'cancel'
+      ? 'Termine stornieren'
+      : actionType === 'lock'
+        ? 'Benutzer sperren'
+        : actionType === 'unlock'
+          ? 'Benutzer entsperren'
+          : actionType === 'delete-appointments'
+            ? 'Termine löschen'
+            : actionType
+  let detailsText = actionLabel
+    ? userName
+      ? `${actionLabel}: ${userName}`
+      : actionLabel
+    : userName
+  if (pendingCount > 0) {
+    detailsText += ` — ${pendingCount} ${pendingCount === 1 ? 'Termin' : 'Termine'} ausstehend`
+  }
   if (detailsText) {
     let details = document.createElement('div')
     details.style.fontSize = theme.fontSize.xs

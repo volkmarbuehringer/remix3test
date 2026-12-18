@@ -18,6 +18,31 @@ import { isFirefox } from '../../../test/utils.ts'
 // ---------------------------------------------------------------------------
 
 describe('UI gallery hydration', () => {
+  it('keeps the design foundations demo inside phone and tablet widths', async (t) => {
+    let server = await createTestServer((request) => router.fetch(request))
+    let page = await t.serve(server)
+
+    await page.goto('/ui/demo/theme/foundations.demo.tsx')
+    await page.locator('[data-gallery-demo]').waitFor()
+
+    for (let width of [360, 390, 768]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      )
+      let overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
+      assert.ok(
+        overflow <= 1,
+        `foundations demo must not overflow at ${width}px, got ${overflow}px`,
+      )
+    }
+  })
+
   it('hydrates the nested counter client entry', async (t) => {
     let server = await createTestServer((request) => router.fetch(request))
     let page = await t.serve(server)

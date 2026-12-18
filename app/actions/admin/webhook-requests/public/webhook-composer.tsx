@@ -267,13 +267,13 @@ export const WebhookComposer = clientEntry(
               <table mix={gridTable}>
                 <thead>
                   <tr>
-                    <th mix={thKey}>Key</th>
-                    <th mix={thValue}>Value</th>
+                    <th mix={thKey}>Schlüssel</th>
+                    <th mix={thValue}>Wert</th>
                     <th mix={thAction}></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {controller.rows.map((row) => (
+                  {controller.rows.map((row, index) => (
                     <tr
                       key={row.id}
                       data-webhook-row={row.id}
@@ -288,7 +288,8 @@ export const WebhookComposer = clientEntry(
                         <input
                           type="text"
                           value={row.key}
-                          placeholder="key"
+                          placeholder="Schlüssel"
+                          aria-label={`Schlüssel ${index + 1}`}
                           mix={[
                             inputStyle,
                             on('input', (e) =>
@@ -301,7 +302,8 @@ export const WebhookComposer = clientEntry(
                         <input
                           type="text"
                           value={row.value}
-                          placeholder="value"
+                          placeholder="Wert"
+                          aria-label={`Wert ${index + 1}`}
                           mix={[
                             inputStyle,
                             on('input', (e) =>
@@ -313,6 +315,7 @@ export const WebhookComposer = clientEntry(
                       <td mix={tdAction}>
                         <button
                           type="button"
+                          aria-label={`Zeile ${index + 1} entfernen`}
                           mix={[removeBtnStyle, on('click', () => controller.removeRow(row.id))]}
                         >
                           ✕
@@ -329,11 +332,11 @@ export const WebhookComposer = clientEntry(
               data-webhook-add-row=""
               mix={[addBtnStyle, on('click', controller.addRow)]}
             >
-              + Add Row
+              + Zeile hinzufügen
             </button>
 
             <div mix={previewSection}>
-              <span mix={previewLabel}>Preview</span>
+              <span mix={previewLabel}>Vorschau</span>
               <pre mix={previewStyle}>{jsonStr}</pre>
             </div>
 

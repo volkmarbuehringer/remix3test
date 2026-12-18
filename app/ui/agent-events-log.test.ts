@@ -74,11 +74,12 @@ describe('agent-events-log', () => {
     assert.ok(/^\d{1,2}:\d{2}:\d{2}/.test(out), `expected time-like string, got "${out}"`)
   })
 
-  it('examplePlaceholder quotes the first two example commands', () => {
+  it('examplePlaceholder quotes the first two example commands in German copy', () => {
     let out = examplePlaceholder()
     assert.ok(
       out.includes(EXAMPLE_COMMANDS[0]!) && out.includes(EXAMPLE_COMMANDS[1]!),
       'placeholder surfaces the shared example commands',
     )
+    assert.ok(out.startsWith('z. B. '), `placeholder should use German copy, got "${out}"`)
   })
 })

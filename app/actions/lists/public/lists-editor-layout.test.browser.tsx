@@ -30,11 +30,14 @@ function defineAccentTokens() {
   let root = document.documentElement
   let previousRing = root.style.getPropertyValue('--rmx-color-focus-ring')
   let previousSuccess = root.style.getPropertyValue('--rmx-color-success-foreground')
+  let previousMuted = root.style.getPropertyValue('--rmx-color-text-muted')
   root.style.setProperty('--rmx-color-focus-ring', '#2563eb')
   root.style.setProperty('--rmx-color-success-foreground', '#16a34a')
+  root.style.setProperty('--rmx-color-text-muted', 'rgb(12, 34, 56)')
   removeThemeVars = () => {
     root.style.setProperty('--rmx-color-focus-ring', previousRing)
     root.style.setProperty('--rmx-color-success-foreground', previousSuccess)
+    root.style.setProperty('--rmx-color-text-muted', previousMuted)
   }
 }
 
@@ -98,6 +101,20 @@ describe('lists editor layout', () => {
     let label = container.querySelector('[data-item-id="op-open"] > div > span') as HTMLElement
     assert.ok(label, 'the open item label must render')
     assert.ok(label.offsetHeight > 10, `label should be visible, got ${label.offsetHeight}px`)
+  })
+
+  it('styles the new-item placeholder with the muted token and labels the field', () => {
+    let container = renderEditor()
+    let field = container.querySelector<HTMLTextAreaElement>(
+      'textarea[placeholder="Neues Element eingeben…"]',
+    )
+    assert.ok(field, 'the new-item field must render')
+    assert.equal(field.getAttribute('aria-label'), 'Neues Element')
+    assert.equal(
+      getComputedStyle(field, '::placeholder').color,
+      'rgb(12, 34, 56)',
+      'the new-item placeholder must use the muted theme token',
+    )
   })
 
   it('clamps item labels to two lines', () => {

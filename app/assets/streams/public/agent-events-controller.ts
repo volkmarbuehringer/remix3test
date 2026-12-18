@@ -140,10 +140,10 @@ export function createAgentEventsStreamController(
     )
 
     // The workflow is not streaming anything while it waits at the gate, so
-    // "Sending…" is misleading. Keep the composer disabled (a run is pending)
+    // "Senden …" is misleading. Keep the composer disabled (a run is pending)
     // but say so honestly.
     let submit = document.getElementById('agent-events-submit') as HTMLButtonElement | null
-    if (submit && submit.disabled) submit.textContent = 'Waiting…'
+    if (submit && submit.disabled) submit.textContent = 'Wartet…'
   }
 
   function abort() {
@@ -174,7 +174,7 @@ export function createAgentEventsStreamController(
     try {
       let outcome = await fetchSseStream(url, init, signal)
       if (!outcome.ok) {
-        ui.showInfo('Error: ' + outcome.message, { kind: 'error' })
+        ui.showInfo('Fehler: ' + outcome.message, { kind: 'error' })
         ui.setFormEnabled(true)
         return
       }
@@ -198,34 +198,41 @@ export function createAgentEventsStreamController(
               currentRunId = null
               ui.hideConfirmGate()
               if (parsed.success) {
-                ui.showInfo('Action completed', { kind: 'success' })
+                ui.showInfo('Aktion abgeschlossen', { kind: 'success' })
                 let theFrame = getPipelineFrame()
                 if (theFrame) {
                   theFrame.reload().catch((err) => {
-                    ui.showInfo('Panel reload failed: ' + String(err), { kind: 'error' })
+                    ui.showInfo('Panel konnte nicht neu geladen werden: ' + String(err), {
+                      kind: 'error',
+                    })
                   })
                 } else {
-                  ui.showInfo('Panel reload failed: frame not found', { kind: 'error' })
+                  ui.showInfo('Panel konnte nicht neu geladen werden: Frame nicht gefunden', {
+                    kind: 'error',
+                  })
                 }
               } else {
-                ui.showInfo('Action failed: ' + String(parsed.error ?? 'unknown'), {
+                ui.showInfo('Aktion fehlgeschlagen: ' + String(parsed.error ?? 'unbekannt'), {
                   kind: 'error',
                 })
               }
             } else if (eventType === 'workflow-error') {
               currentRunId = null
               ui.hideConfirmGate()
-              ui.showInfo('Action failed: ' + String(parsed.error ?? 'unknown'), { kind: 'error' })
+              ui.showInfo('Aktion fehlgeschlagen: ' + String(parsed.error ?? 'unbekannt'), {
+                kind: 'error',
+              })
             } else if (eventType === 'navigate') {
               didNavigate = true
               let href = String(parsed.href)
               let target = (parsed.target as string) || frames.agentEventsPanel
-              ui.showInfo('Navigating to ' + href + '...', { kind: 'info' })
+              ui.showInfo('Navigiere zu ' + href + '…', { kind: 'info' })
               let frame = getFrame(target)
               if (frame) {
                 frame.reload({ src: href }).then(
                   () => restoreFilterValue(href),
-                  (err) => ui.showInfo('Navigation failed: ' + String(err), { kind: 'error' }),
+                  (err) =>
+                    ui.showInfo('Navigation fehlgeschlagen: ' + String(err), { kind: 'error' }),
                 )
                 let historyMode = parsed.history as string | undefined
                 if (!historyMode || historyMode !== 'skip') {
@@ -248,7 +255,7 @@ export function createAgentEventsStreamController(
               ui.hideConfirmGate()
               ui.setFormEnabled(true)
             } else if (eventType === 'agent-error') {
-              let msg = 'Error: ' + String(parsed.error ?? 'unknown')
+              let msg = 'Fehler: ' + String(parsed.error ?? 'unbekannt')
               ui.hideConfirmGate()
               pushRow(msg, 'error')
               ui.showInfo(msg, { kind: 'error' })
@@ -264,7 +271,7 @@ export function createAgentEventsStreamController(
       ui.setFormEnabled(true)
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') return
-      ui.showInfo('Error: ' + String(err), { kind: 'error' })
+      ui.showInfo('Fehler: ' + String(err), { kind: 'error' })
       ui.setFormEnabled(true)
     } finally {
       // The stream has settled: clear the "run active" marker so the
@@ -284,7 +291,7 @@ export function createAgentEventsStreamController(
     ui.hideConfirmGate()
     ui.clearStatusBar()
     resetPipeline()
-    pushRow('Processing…', 'active')
+    pushRow('Verarbeitung…', 'active')
 
     void startStream(url, { method: 'POST', body: formData })
   }

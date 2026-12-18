@@ -161,6 +161,44 @@ describe('admin uploads: UX', () => {
     assert.equal(await input.inputValue(), '', 'the cleared field should stay empty')
   })
 
+  it('keeps the uploads grid inside phone and tablet viewports without horizontal overflow', async (t) => {
+    await seed([['test-ux-overflow.pdf', 'application/pdf']])
+    let page = await openUploadsPage(t)
+    await page.locator('[data-uploads-table]').waitFor({ timeout: 15_000 })
+
+    for (let width of [360, 390, 768]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      )
+      let overflow = await page.evaluate(() => {
+        let scroller = document.querySelector('[data-page-scroller]') as HTMLElement
+        let actions = document.querySelector(
+          '[data-uploads-table] tbody [aria-label="Zeilenaktionen"]',
+        ) as HTMLElement | null
+        let scrollerRect = scroller.getBoundingClientRect()
+        let actionsRect = actions?.getBoundingClientRect()
+        return {
+          scroller: scroller.scrollWidth - scroller.clientWidth,
+          actionRight: actionsRect ? actionsRect.right : 0,
+          scrollerRight: scrollerRect.right,
+        }
+      })
+
+      assert.ok(
+        overflow.scroller <= 1,
+        `uploads scroller must not overflow at ${width}px, got ${overflow.scroller}px`,
+      )
+      assert.ok(
+        overflow.actionRight <= overflow.scrollerRight + 1,
+        `row actions must stay inside the scroller at ${width}px`,
+      )
+    }
+  })
+
   it('lets a phone scroll the page instead of a short nested row region', async (t) => {
     await seed(
       Array.from({ length: 10 }, (_, index) => [`test-ux-mobile-${index}.txt`, 'text/plain']) as [

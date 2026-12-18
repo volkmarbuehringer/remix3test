@@ -21,7 +21,7 @@ export const EXAMPLE_COMMANDS = [
 
 export function examplePlaceholder(): string {
   let [a = 'cancel user 42', b = 'show appointments'] = EXAMPLE_COMMANDS
-  return `e.g. '${a}' or '${b}'`
+  return `z. B. '${a}' oder '${b}'`
 }
 
 export function formatTime(ts: number): string {

@@ -180,6 +180,9 @@ const inlineTextareaStyle = css({
   minHeight: '3.6rem',
   maxHeight: '10rem',
   overflowY: 'auto',
+  '&::placeholder': {
+    color: theme.colors.text.muted,
+  },
   '&:focus': {
     borderColor: theme.colors.focus.ring,
     boxShadow: `0 0 0 2px ${theme.colors.focus.ring}`,
@@ -247,6 +250,9 @@ const stackedTextareaStyle = css({
   resize: 'vertical',
   outline: 'none',
   boxSizing: 'border-box',
+  '&::placeholder': {
+    color: theme.colors.text.muted,
+  },
   '&:focus': {
     borderColor: theme.colors.focus.ring,
     boxShadow: `0 0 0 2px ${theme.colors.focus.ring}`,

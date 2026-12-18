@@ -21,7 +21,7 @@ describe('promptSchema', () => {
   it('rejects a whitespace-only message as required', () => {
     let parsed = s.parseSafe(promptSchema, submission({ message: '   \n\t ' }))
     assert.ok(!parsed.success)
-    assert.equal(promptIssueMessage(parsed.issues[0]?.message), 'Message is required')
+    assert.equal(promptIssueMessage(parsed.issues[0]?.message), 'Nachricht ist erforderlich')
   })
 
   it('rejects a missing message field (no silent empty catch-all)', () => {
@@ -30,7 +30,7 @@ describe('promptSchema', () => {
     // fails fast like the pre-schema hand-rolled check did.
     let parsed = s.parseSafe(promptSchema, submission({}))
     assert.ok(!parsed.success)
-    assert.equal(promptIssueMessage(parsed.issues[0]?.message), 'Message is required')
+    assert.equal(promptIssueMessage(parsed.issues[0]?.message), 'Nachricht ist erforderlich')
   })
 
   it('checks length before trimming, so padded overlong input is rejected as too long', () => {
@@ -39,7 +39,7 @@ describe('promptSchema', () => {
     assert.ok(!parsed.success)
     assert.equal(
       promptIssueMessage(parsed.issues[0]?.message),
-      `Message too long (max ${MAX_MESSAGE_LENGTH})`,
+      `Nachricht ist zu lang (max. ${MAX_MESSAGE_LENGTH} Zeichen)`,
     )
 
     // The same content, unpadded, fits and survives.
@@ -52,22 +52,22 @@ describe('promptSchema', () => {
   it('maps a non-string message (posted File) to the required message', () => {
     let parsed = s.parseSafe(promptSchema, submission({ message: new File(['x'], 'x.txt') }))
     assert.ok(!parsed.success)
-    assert.equal(promptIssueMessage(parsed.issues[0]?.message), 'Message is required')
+    assert.equal(promptIssueMessage(parsed.issues[0]?.message), 'Nachricht ist erforderlich')
   })
 })
 
 describe('promptIssueMessage', () => {
   it('passes the two canonical messages through verbatim', () => {
-    assert.equal(promptIssueMessage('Message is required'), 'Message is required')
+    assert.equal(promptIssueMessage('Nachricht ist erforderlich'), 'Nachricht ist erforderlich')
     assert.equal(
-      promptIssueMessage(`Message too long (max ${MAX_MESSAGE_LENGTH})`),
-      `Message too long (max ${MAX_MESSAGE_LENGTH})`,
+      promptIssueMessage(`Nachricht ist zu lang (max. ${MAX_MESSAGE_LENGTH} Zeichen)`),
+      `Nachricht ist zu lang (max. ${MAX_MESSAGE_LENGTH} Zeichen)`,
     )
   })
 
-  it('folds schema type messages into "Message is required"', () => {
-    assert.equal(promptIssueMessage('Expected string'), 'Message is required')
-    assert.equal(promptIssueMessage('Expected text field "message"'), 'Message is required')
-    assert.equal(promptIssueMessage(undefined), 'Message is required')
+  it('folds schema type messages into "Nachricht ist erforderlich"', () => {
+    assert.equal(promptIssueMessage('Expected string'), 'Nachricht ist erforderlich')
+    assert.equal(promptIssueMessage('Expected text field "message"'), 'Nachricht ist erforderlich')
+    assert.equal(promptIssueMessage(undefined), 'Nachricht ist erforderlich')
   })
 })

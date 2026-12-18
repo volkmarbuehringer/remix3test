@@ -28,7 +28,8 @@ const pageHeaderStyle = css({
 
 const pageHeadingStyle = css({
   margin: 0,
-  fontSize: theme.fontSize.md,
+  fontSize: theme.fontSize.xl,
+  lineHeight: theme.lineHeight.tight,
   fontWeight: theme.fontWeight.semibold,
   color: theme.colors.text.primary,
 })
@@ -112,16 +113,17 @@ export function AgentEventsPage(_handle: Handle) {
             name: 'message',
             rows: 2,
             required: true,
+            ariaLabel: 'Nachricht an Agent-Events',
             placeholder: examplePlaceholder(),
             autoComplete: 'off',
             maxLength: MAX_MESSAGE_LENGTH,
           }}
           submitId="agent-events-submit"
-          submitLabel="Send"
+          submitLabel="Senden"
           align="flex-end"
           wrapTextarea
           counter={{ id: 'ae-char-count', initial: `0 / ${MAX_MESSAGE_LENGTH}` }}
-          meta="Enter ↵ send · Shift+Enter newline"
+          meta="Enter zum Senden · Shift+Enter für eine neue Zeile"
         />
       }
       stream={<AgentEventsStream />}
@@ -134,7 +136,7 @@ export function AgentEventsPage(_handle: Handle) {
         <Frame
           name={frames.agentEventsPanel}
           src={routes.admin.agentEvents.panel.href()}
-          fallback={<FrameFallback label="Loading pipeline…" name={frames.agentEventsPanel} />}
+          fallback={<FrameFallback label="Pipeline wird geladen…" name={frames.agentEventsPanel} />}
         />
       </div>
 
@@ -142,9 +144,9 @@ export function AgentEventsPage(_handle: Handle) {
 
       <div id="ae-status-bar" mix={statusBarStyle}>
         <div mix={statusHeaderStyle}>
-          <span>Activity</span>
+          <span>Aktivität</span>
           <button id="ae-clear-log" type="button" mix={clearBtnStyle}>
-            Clear
+            Leeren
           </button>
         </div>
         <div id="ae-status-body" mix={statusBodyStyle} />

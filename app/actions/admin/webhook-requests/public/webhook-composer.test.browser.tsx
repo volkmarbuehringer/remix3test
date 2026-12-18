@@ -5,6 +5,43 @@ import { render, type RenderResult } from 'remix/component/test'
 import { routes } from '../../../../routes.ts'
 import { WebhookComposer } from './webhook-composer.tsx'
 
+describe('WebhookComposer accessibility', () => {
+  it('labels every row input and remove control with German names', async (t) => {
+    let result = render(
+      <WebhookComposer csrfToken="csrf-test" initialPayload='{"alpha":"1","beta":"2"}' />,
+    )
+    t.after(result.cleanup)
+
+    let headers = [...result.container.querySelectorAll('thead th')].map((cell) =>
+      (cell.textContent ?? '').trim(),
+    )
+    assert.deepEqual(headers, ['Schlüssel', 'Wert', ''])
+
+    let inputs = [
+      ...result.container.querySelectorAll<HTMLInputElement>('tbody input[type="text"]'),
+    ]
+    assert.deepEqual(
+      inputs.map((input) => input.getAttribute('aria-label')),
+      ['Schlüssel 1', 'Wert 1', 'Schlüssel 2', 'Wert 2'],
+    )
+    assert.deepEqual(
+      inputs.map((input) => input.placeholder),
+      ['Schlüssel', 'Wert', 'Schlüssel', 'Wert'],
+    )
+
+    let removes = [...result.container.querySelectorAll<HTMLButtonElement>('tbody button')]
+    assert.deepEqual(
+      removes.map((button) => button.getAttribute('aria-label')),
+      ['Zeile 1 entfernen', 'Zeile 2 entfernen'],
+    )
+
+    let add = result.container.querySelector<HTMLButtonElement>('[data-webhook-add-row]')
+    assert.ok(add, 'add-row control renders')
+    assert.equal(add!.textContent?.trim(), '+ Zeile hinzufügen')
+    assert.ok(result.container.textContent?.includes('Vorschau'), 'preview label uses German')
+  })
+})
+
 // A webhook composer in the admin webhook-requests grid is a client entry in a
 // frame-reconciled region. Opening another row's editor reloads the frame, and
 // the runtime reuses this entry in place: setup state (the draft rows) survives

@@ -391,6 +391,11 @@ export const thActionsCss = css({
   // enough for the "Aktionen" header too, so the label cannot overhang the
   // panel and add a horizontal scrollbar.
   width: '76px',
+  // Phones/tablets: the coarse-pointer touch targets grow to 44px each
+  // (2 × 44px + borders), so the Aktionen column needs the same 100px gutter
+  // the aged desktop overlay reserves; 76px made the action cluster overflow
+  // the fixed-layout table and added a horizontal scrollbar.
+  [media.lower.md]: { width: '100px' },
 })
 
 /**
