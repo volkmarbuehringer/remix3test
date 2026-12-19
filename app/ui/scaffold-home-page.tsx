@@ -2,7 +2,8 @@ import { css } from 'remix/component'
 import type { Handle } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
-import { legal, routes } from '../routes.ts'
+import { routes } from '../routes.ts'
+import { AppFooter } from './app-footer.tsx'
 import { MainNav } from './main-nav.tsx'
 import { accentText, amber, emerald, rose } from './home-colors.ts'
 import { media } from './theme/breakpoints.ts'
@@ -17,7 +18,7 @@ export function HomePage() {
         <AiSection />
         <ValueStrip />
       </main>
-      <MiniFooter />
+      <AppFooter />
     </div>
   )
 }
@@ -211,25 +212,6 @@ function ValueStrip() {
       </div>
     )
   }
-}
-
-function MiniFooter() {
-  return () => (
-    <footer mix={miniFooterCss}>
-      <nav mix={miniFooterNavCss} aria-label="Rechtliches">
-        <a href={legal.impressum.href()} mix={miniFooterLinkCss}>
-          Impressum
-        </a>
-        <a href={legal.datenschutz.href()} mix={miniFooterLinkCss}>
-          Datenschutz
-        </a>
-        <a href="mailto:hallo@newapp.example" mix={miniFooterLinkCss}>
-          Kontakt
-        </a>
-      </nav>
-      <p mix={miniFooterTextCss}>&copy; {new Date().getFullYear()} newapp.</p>
-    </footer>
-  )
 }
 
 // ── CSS ──
@@ -725,58 +707,4 @@ const valueStripDescCss = css({
   fontSize: theme.fontSize.xs,
   color: theme.colors.text.secondary,
   lineHeight: theme.lineHeight.normal,
-})
-
-// ── Footer ──
-
-const miniFooterCss = css({
-  flexShrink: 0,
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: `0 ${theme.space.lg}`,
-  borderTop: `1px solid ${theme.colors.border.subtle}`,
-  // Match the shared layout footer's vertical footprint so the landing does
-  // not read as having a second, taller footer bar.
-  padding: '2px 0',
-  textAlign: 'center',
-})
-
-const miniFooterNavCss = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'center',
-  gap: theme.space.lg,
-})
-
-const miniFooterLinkCss = css({
-  position: 'relative',
-  display: 'inline-flex',
-  alignItems: 'center',
-  // Keep the footer on the same single-line height as Layout (the copyright
-  // line is the tallest item) while a pseudo-element gives each 12px label a
-  // >=24px pointer target without growing the footer.
-  lineHeight: theme.lineHeight.none,
-  fontSize: theme.fontSize.xs,
-  color: theme.colors.text.secondary,
-  textDecoration: 'none',
-  '&::before': {
-    content: '""',
-    position: 'absolute',
-    left: '-0.25rem',
-    right: '-0.25rem',
-    bottom: '-0.25rem',
-    height: '1.5rem',
-  },
-  '&:hover': {
-    color: theme.colors.text.primary,
-    textDecoration: 'underline',
-  },
-})
-
-const miniFooterTextCss = css({
-  margin: 0,
-  fontSize: theme.fontSize.xxs,
-  color: accentText.muted,
 })

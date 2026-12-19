@@ -3,6 +3,7 @@ import { css } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
 import { getContext } from 'remix/middleware/async-context'
 
+import { AppFooter } from './app-footer.tsx'
 import { Document } from './document.tsx'
 import { FlashBanner } from './flash-banner.tsx'
 import { MainNav } from './main-nav.tsx'
@@ -42,9 +43,7 @@ export function Layout(handle: Handle<LayoutProps>) {
               {children}
             </div>
           </main>
-          <footer mix={footerStyle}>
-            <p mix={footerTextCss}>&copy; {new Date().getFullYear()} newapp. Built with Remix.</p>
-          </footer>
+          <AppFooter surface="app" />
           <PageScrollReset />
           <GridStatusAnnouncer />
         </div>
@@ -86,17 +85,4 @@ const pageStyle = css({
   paddingTop: theme.space.lg,
   paddingBottom: 0,
   boxSizing: 'border-box',
-})
-
-const footerStyle = css({
-  borderTop: `1px solid ${theme.colors.border.default}`,
-  padding: `2px 0`,
-  flexShrink: 0,
-  textAlign: 'center',
-})
-
-const footerTextCss = css({
-  margin: 0,
-  fontSize: theme.fontSize.xxs,
-  color: theme.colors.text.muted,
 })

@@ -1,6 +1,7 @@
 import { css } from 'remix/component'
 import type { Handle, RemixNode } from 'remix/component'
 
+import { AppFooter } from './app-footer.tsx'
 import { Document } from './document.tsx'
 import { MainNav } from './main-nav.tsx'
 import { theme } from './theme/theme.ts'
@@ -25,6 +26,7 @@ function LegalShell(handle: Handle<LegalShellProps>) {
           <h1 mix={h1Css}>{title}</h1>
           {children}
         </main>
+        <AppFooter />
       </Document>
     )
   }

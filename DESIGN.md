@@ -299,6 +299,12 @@ one-off width instead of extending the breakpoint tokens.
   the Verwaltung grids and settings); the breadcrumb remains navigation context.
 - The main nav carries the logo, section links, command palette, notification
   bell, session actions and theme toggle. The drawer is the mobile equivalent.
+- Every full-document shell uses the shared `AppFooter`
+  ([app/ui/app-footer.tsx](app/ui/app-footer.tsx)): copyright left, legal and
+  contact links centre, and real utilities right (command-palette trigger; the
+  `surface="app"` variant also adds “Nach oben” for the bounded page scroller).
+  Keep it one compact row on desktop and let it wrap at <=768px. Do not add
+  bespoke footers, duplicate the main nav, or put admin destinations there.
 - The theme toggle is a state-aware pressed control: `aria-label="Dunkelmodus"`,
   `aria-pressed` reflects the active mode, and the glyph switches between `sun`
   (light) and `moon` (dark) after hydration; its tooltip is
@@ -458,6 +464,9 @@ when touched.
 - Theme runtime and bootstrap: [app/ui/theme/runtime.ts](app/ui/theme/runtime.ts),
   [app/ui/theme-bootstrap.ts](app/ui/theme-bootstrap.ts)
 - Document/theme rendering: [app/ui/document.tsx](app/ui/document.tsx)
+- Shared footer: [app/ui/app-footer.tsx](app/ui/app-footer.tsx),
+  [app/ui/footer-styles.ts](app/ui/footer-styles.ts),
+  [app/ui/footer-back-to-top.browser.tsx](app/ui/footer-back-to-top.browser.tsx)
 - Tokens in components: `app/ui/theme/button.ts`, `app/ui/mixins/input.ts`,
   [app/ui/mixins/admin-table.ts](app/ui/mixins/admin-table.ts),
   [app/ui/page-primitives.tsx](app/ui/page-primitives.tsx),

@@ -80,18 +80,21 @@ export const CommandPaletteHost = clientEntry(
     let triggerEl: HTMLButtonElement | null = null
     let returnFocus: HTMLElement | null = null
 
-    function captureReturnFocus() {
+    function captureReturnFocus(fallbackTrigger?: HTMLElement | null) {
       if (open) return
       let active = document.activeElement
-      returnFocus = active instanceof HTMLElement && active !== document.body ? active : triggerEl
+      returnFocus =
+        active instanceof HTMLElement && active !== document.body
+          ? active
+          : (fallbackTrigger ?? triggerEl)
     }
 
     function warm() {
       void loadDialog().catch((error) => console.error('Failed to load command palette:', error))
     }
 
-    function requestOpen() {
-      captureReturnFocus()
+    function requestOpen(fallbackTrigger?: HTMLElement | null) {
+      captureReturnFocus(fallbackTrigger)
       if (PaletteDialog) {
         open = true
         void handle.update()
@@ -141,6 +144,22 @@ export const CommandPaletteHost = clientEntry(
                 },
                 { signal },
               )
+              // Delegated opener for the shared footer trigger. Footer is
+              // rendered outside this component and stays server-only, so a
+              // data attribute avoids a second client entry just to open the
+              // dialog.
+              document.addEventListener(
+                'click',
+                (event) => {
+                  let target = event.target
+                  if (!(target instanceof Element)) return
+                  let trigger = target.closest<HTMLElement>('[data-command-palette-open]')
+                  if (!trigger) return
+                  event.preventDefault()
+                  requestOpen(trigger)
+                },
+                { signal },
+              )
             }),
           ]}
         />
@@ -156,7 +175,7 @@ export const CommandPaletteHost = clientEntry(
             }),
             on('pointerenter', warm),
             on('focus', warm),
-            on('click', requestOpen),
+            on('click', () => requestOpen()),
           ]}
         >
           <Glyph name="search" width={18} height={18} />
