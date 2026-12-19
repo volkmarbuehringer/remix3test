@@ -2,7 +2,7 @@
 
 **Source:** consolidated from `remix3-bun-runtime` notes (entrypoint, MIME, pnpm shim, runner, SSR signal, TS scoping, validation)
 
-**Extracted:** 2026-09-19; Bun HMR section added 2026-12-16 at preview release `v0.0.20261217-main-9514c0df` / source `9514c0df` (Bun 1.4.5); previous vendor re-check 2026-12-08 at `v0.0.20261210-main-d0a8767a` / source `d0a8767a`
+**Extracted:** 2026-09-19; Bun HMR section added 2026-12-16 at preview release `v0.0.20261217-main-9514c0df` / source `9514c0df` (Bun 1.4.5); Bun 1.5.0 re-check 2026-12-19; previous vendor re-check 2026-12-08 at `v0.0.20261210-main-d0a8767a` / source `d0a8767a`
 **Context:** Running this app under Bun (`server.bun.ts`, `test:bun`) and the Node/Bun divergences that don't show up in the Node suite.
 
 ## Entrypoint shares the router and handler
@@ -25,6 +25,8 @@ const server = Bun.serve({
 ```
 
 `server.requestIP()` is the TCP socket address, so `X-Client-Ip` stays unspoofable (see `security-gotchas` → `references/security-gotchas/security-middleware.md`). Bun auto-loads `.env` — no `--env-file` flag.
+
+**Bun 1.5 production default.** Since Bun 1.5, `Bun.serve()` runs in production mode unless the process is started with `--hot`/`--watch` or the server passes an explicit `development` option; setting `NODE_ENV=development` no longer turns development mode on. `server.bun.ts` passes `development: !isProduction`, so `dev:bun` (also `--watch`), `hmr:bun`, and `start:bun` keep their previous modes. Do not drop it: `NODE_ENV` still decides which `.env` files load and the app's `isProduction` branches, but it is no longer the mode switch for `Bun.serve()`. Also, `development: false` no longer implies `reusePort`; this app is single-process and does not rely on it.
 
 ## Bun HMR (`npm run hmr:bun`)
 
@@ -103,6 +105,8 @@ Plain `bun run remix test` goes through the pnpm shim and runs the whole suite u
 
 `@remix-run/test` is Bun-aware (`src/lib/runtime.ts`: `IS_BUN = typeof process.versions.bun === 'string'`): native Bun `Glob` for discovery (pnpm symlink cycles), `importModule()` skips `@remix-run/node-tsx` (Node APIs that fail in Bun if statically imported), and the Node V8 coverage loader is skipped — `--coverage` is not meaningful under Bun. Browser and e2e tests work under Bun, but upstream #12492 scopes its Bun scripts to server + e2e (`--type server --type e2e`); this app's `test:bun` follows that, leaving the browser suite to Node (`npm run test:browser`). E2E remains in the Bun job and Playwright needs no adjustment.
 
+**Bun 1.5 test changes are unreachable here.** Bun 1.5 made async `.resolves`/`.rejects`/async `toThrow` return promises that must be awaited, hoisted `vi.mock()`/`jest.mock()`, and made `"vitest"` imports behave like Vitest. Those rules apply to tests importing `bun:test` or `vitest`; this app uses `remix/test` + `remix/assert` (and `assert.rejects` calls are already awaited), with no vitest/jest imports. Re-checked at Bun 1.5.0: server-startup and both Bun HMR tests pass (3 pass; the 3 Node-entry cases skip under Bun), a browser file also runs under Bun (ThemeToggle 22/22 on Chromium + Firefox), and `test:bun` is green at Bun 1.5.0.
+
 ## SSR `handle.signal` is not an `AbortSignal`
 
 `@remix-run/component`'s server runtime gives every component `signal: ssrSignal`, a frozen plain object (`dist/server/stream.js`), not an `AbortSignal`. Registering `handle.frame.addEventListener(type, fn, { signal: handle.signal })` during SSR throws `TypeError: Type error` under Bun. Node duck-types the shape (it exposes `aborted` plus no-op `addEventListener`), so the Node suite stays green on unguarded code.
@@ -148,7 +152,9 @@ Bun's global `fetch` type requires `preconnect`, so putting `"bun"` in the main 
 - `typecheck`: `tsc --noEmit && tsc -p tsconfig.bun.json --noEmit`.
 - `typecheck:bun` (opt-in): `bun check && bun check -p tsconfig.bun.json`.
 
-`bun check` (Bun ≥ 1.4.3) uses the TypeScript 7 checker on all cores and reads the same programs; it matches `tsc --noEmit` (including `noUncheckedIndexedAccess`), runs ~1.4s vs ~16s for two `tsc` runs, only checks, exits `1` on errors (tsc exits `2`), and exits non-zero on an empty program. Keep Node-first `typecheck` as the default.
+`bun check` (Bun ≥ 1.4.3) uses the TypeScript 7 checker on all cores and reads the same programs; it matches `tsc --noEmit` (including `noUncheckedIndexedAccess`), runs ~1.4s vs ~16s for two `tsc` runs, only checks, exits `1` on errors (tsc exits `2`), and exits non-zero on an empty program. Keep Node-first `typecheck` as the default. Since Bun 1.5, `bun check` follows TypeScript 7.1 (matching the app's `typescript` 7.1.2) and defaults `target` to `es2026`; this app sets `target: ESNext` and neither `incremental` nor `composite`, so Bun writes no `tsconfig.bun-check.tsbuildinfo`. `@types/bun` is bumped to 1.5.0 to match the installed Bun 1.5.0 runtime.
+
+**Bun 1.5 built-in commands yield to package scripts.** Bun 1.5 exposes built-in `bun lint`/`bun fmt`/`bun check`/`bun compile`, but an existing package script with the same name wins: `bun lint` here executes the `lint` script (oxlint + theme conformance) and appends extra CLI flags to that shell command. `bun check` runs the built-in because there is no `check` script, and `bun fmt` runs the built-in because the script is named `format`. Pass `--no-script` (for example, `bun lint --no-script`) to force the built-in tool. The repo keeps oxlint/oxfmt as the canonical Node-first commands for CI.
 
 **Bun's global `File` rejects vendor structural file types.** Bun merges its own `File` (which adds `image()`) onto the DOM `File`, so `FileLike = File` in `remix/file-storage` rejects the streaming `FileUpload` even though the runtime only reads `name`/`type`/`size`/`stream()`:
 
@@ -169,4 +175,4 @@ Do not widen `FileUpload`, edit vendor types, or add `"bun"` to the main program
 
 ## Validation result
 
-Under Bun the suites match Node (server/browser/e2e all green; ~8% faster in the 2026-09-24 run). Keep pnpm for installs: it is what the scripts, Dockerfile, and CI use. The old blocker — `bun install` choking on the `remix@github:…#path:packages/remix` lockfile entry and 404ing — is historical. Since the 2026-11-04 preview-release migration the package specs are plain `https://github.com/remix-run/previews/releases/download/<tag>/*.tgz` URLs (the 2026-11-03 retained-tarball form resolved cleanly with `bun install --dry-run --lockfile-only`, Bun 1.4.4); re-verify the release-asset form before switching the install workflow. The supported path is still `pnpm install`.
+Under Bun the suites match Node (server/browser/e2e all green; ~8% faster in the 2026-09-24 run). Re-checked on Bun 1.5.0 / Node 26.15.0 (2026-12-19): `npm run typecheck` and `npm run typecheck:bun` clean, focused Bun server-startup/HMR tests 3/3 with Node-only skips, ThemeToggle browser test 22/22 under Chromium + Firefox, and `test:bun` green. Keep pnpm for installs: it is what the scripts, Dockerfile, and CI use. The old blocker — `bun install` choking on the `remix@github:…#path:packages/remix` lockfile entry and 404ing — is historical. Since the 2026-11-04 preview-release migration the package specs are plain `https://github.com/remix-run/previews/releases/download/<tag>/*.tgz` URLs (the 2026-11-03 retained-tarball form resolved cleanly with `bun install --dry-run --lockfile-only`, Bun 1.4.4); re-verify the release-asset form before switching the install workflow. The supported path is still `pnpm install`.
