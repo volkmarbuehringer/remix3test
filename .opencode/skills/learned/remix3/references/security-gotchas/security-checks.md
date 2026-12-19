@@ -4,6 +4,7 @@
 
 **Extracted:** 2026-07-09 … 2026-09-17
 **Revalidated:** 2026-11-11 against preview release `v0.20261113.33720-main-5af14d52` / source `5af14d52` — CSP now comes from the vendor `csp()` middleware, not a local implementation.
+**Chapter 12 re-audit (2026-12-19):** preview `v0.0.20261218-main-b6da231c` / source `b6da231c` authored the browser-trust section; CSP nonce middleware, `allowFiles` boundary, and the app's no-module-allowlist `loadModule` remain aligned, no source change.
 **Re-validated (uploads, 2026-12-15):** against `v0.0.20261215-main-8c0f8106` / source `8c0f8106` — the upload parser's storage handler must be selected only for `POST`; see the request-scoped claim section below.
 **Context:** Four request-boundary checks that are easy to get subtly wrong. For CSRF/authz see `security-middleware.md`; IDOR ownership is §"Ownership-Claim Write Bypass During IDOR Fixes" below.
 

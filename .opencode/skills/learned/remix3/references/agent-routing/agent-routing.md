@@ -369,7 +369,7 @@ intentionally not reworked — the fix needs a server-issued token mechanism.
 
 **Source:** session 2026-10-16 (interactivity item #3 research; implemented the
 same day). Mechanism re-checked 2026-12-18 at preview release
-`v0.0.20261218-main-39339fae` / source `39339fae` (remix 3.5.0,
+`v0.0.20261218-main-b6da231c` / source `b6da231c` (remix 3.5.0,
 `@remix-run/component` 1.5.0; `src/runtime/frame.ts:2913` guards `onFormData`
 with `event.currentTarget !== null || event.defaultPrevented` since #12391, and
 `src/runtime/run.ts:1150` still reads `data-rmx-target`).
@@ -398,7 +398,7 @@ real attribute bug (fixed in item #3):
 Vendor form interception resolves through an **uncanceled** native submit:
 `createFormNavigationResolver`'s `onFormData` bails while the submit event is
 still dispatching or was canceled — `event.currentTarget !== null ||
-event.defaultPrevented` (`frame.ts:2917` at source `39339fae`), so
+event.defaultPrevented` (`frame.ts:2917` at source `b6da231c`), so
 
 - an app listener that calls `e.preventDefault()` in the `submit` handler
   cancels the submission entirely — no `formdata`, no runtime frame fetch;
