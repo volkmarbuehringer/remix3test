@@ -186,23 +186,23 @@ importers:
   .:
     dependencies:
       '@mastra/core':
-        specifier: ^1.89.0
-        version: 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+        specifier: ^1.91.0
+        version: 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
       '@mastra/evals':
-        specifier: ^1.10.14
-        version: 1.10.14(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))
+        specifier: ^1.10.15
+        version: 1.10.15(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))
       '@mastra/loggers':
         specifier: ^1.3.12
-        version: 1.3.12(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))
+        version: 1.3.12(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))
       '@mastra/memory':
-        specifier: ^1.44.0
-        version: 1.44.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)
+        specifier: ^1.45.0
+        version: 1.45.0(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)
       '@mastra/observability':
-        specifier: ^1.25.1
-        version: 1.25.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
+        specifier: ^1.25.3
+        version: 1.25.3(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
       '@mastra/pg':
-        specifier: ^1.40.1
-        version: 1.40.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))
+        specifier: ^1.41.1
+        version: 1.41.1(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))
       '@remix-run/ui':
         specifier: https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/ui.tgz
         version: https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/ui.tgz
@@ -220,7 +220,7 @@ importers:
         version: 8.23.1
       remix:
         specifier: https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/remix.tgz
-        version: https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/remix.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.66.0)
+        version: https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/remix.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.66.1)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -253,23 +253,23 @@ importers:
         specifier: ^6.56.2
         version: 6.56.2(@clack/prompts@1.9.0)
       mastra:
-        specifier: ^1.43.0
-        version: 1.43.0(@bufbuild/protobuf@2.17.0)(@hono/node-server@2.1.11(hono@4.13.24))(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/mcp@2.13.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7))(@mastra/pg@1.40.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)))(@opentelemetry/api@1.10.0)(bare-buffer@3.7.4)(debug@4.4.3(supports-color@7.2.0))(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+        specifier: ^1.44.1
+        version: 1.44.1(@bufbuild/protobuf@2.17.0)(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/mcp@2.13.2(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7))(@mastra/pg@1.41.1(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)))(@opentelemetry/api@1.10.0)(bare-buffer@3.7.4)(debug@4.4.3(supports-color@7.2.0))(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
       oxfmt:
         specifier: ^0.83.0
         version: 0.83.0
       oxlint:
         specifier: ^1.98.0
-        version: 1.98.0(oxlint-tsgolint@7.0.2009)
+        version: 1.98.0(oxlint-tsgolint@7.1.2000)
       oxlint-tsgolint:
-        specifier: ^7.0.2009
-        version: 7.0.2009
+        specifier: ^7.1.2000
+        version: 7.1.2000
       playwright:
-        specifier: ^1.66.0
-        version: 1.66.0
+        specifier: ^1.66.1
+        version: 1.66.1
       typescript:
-        specifier: 7.0.2
-        version: 7.0.2
+        specifier: 7.1.2
+        version: 7.1.2
 
 packages:
 
@@ -303,14 +303,14 @@ packages:
       express:
         optional: true
 
-  '@ai-sdk/provider-utils@4.0.66':
-    resolution: {integrity: sha512-tITCIYBJlxD4PmDIAI2VXb67yEbWRepvJBJrv2pIY5vMRUta51AFRxLlxm0IexRGdIBGuQ10+ClClZMXtawkbA==}
+  '@ai-sdk/provider-utils@4.0.69':
+    resolution: {integrity: sha512-j4coUNodGSDug1pGqmBOdRJKSoJ+QwbVs+gsfufLUx6YPuO87b3Q5ryUfsk1G5xL7IvGLFH+SNih26Oh8Ucv2Q==}
     engines: {node: '>=18.17'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
 
-  '@ai-sdk/provider-utils@5.0.81':
-    resolution: {integrity: sha512-pfvvdQ3d1WxdBuug/mnGEP6E48cPokwD8dMBnsFeeAUp0/rb/H2aj0f3mwOiY62gu/Cu5GO44e+SE5nDHyBWMA==}
+  '@ai-sdk/provider-utils@5.0.92':
+    resolution: {integrity: sha512-Eg94P7wF2/iaVn5hYcpbfCbvy+6PO9e7srTQS9+6sx/rXyzcP00iOrTz4inRjfsV5m+csThYt5jg6WR04GLY/g==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -323,32 +323,32 @@ packages:
     resolution: {integrity: sha512-5lWq7zSfRaU5ylDESn3sDQjgGl2AI1vjZKO/6JY3aFW70ct4zcP1kN+ZUYOuTXr28fVsYbyu2YFhddLdIgQFZQ==}
     engines: {node: '>=18'}
 
-  '@ai-sdk/provider@4.0.38':
-    resolution: {integrity: sha512-GElz70UUCuDFFyD6m6aQJFgRY0HEABQzB5otzgkrisYaF5mnss7o0upAmbBTSD6KWiM9h7lZm1ls2c7xzHR8CA==}
+  '@ai-sdk/provider@4.0.40':
+    resolution: {integrity: sha512-NtOF+ZFG6L1LIADoPAWy3yKMJgUOMlnB26eF/Qo9G5rMT6QkorqjJ03jX+i0t0Qm8fpC6ZkL7cInn92r6cmngA==}
     engines: {node: '>=22'}
 
-  '@azure/msal-common@16.18.0':
-    resolution: {integrity: sha512-s8KSGftv9kpQDD4RpOPTdsyK3SjSIKdCNDfAjeWOQAKi/EkNZ0Bk9ePZS+rUdYXXSSuQH5n992+zOZFP60W+uw==}
+  '@azure/msal-common@16.18.1':
+    resolution: {integrity: sha512-TIVEKteNU/wwaGYhdxr399oRfE/J9XR4tJVW5SSrh5q97sSrjT/FMuJtZx1YrXaRO1zd1vEFreZWEStiL29Hcg==}
     engines: {node: '>=0.8.0'}
 
-  '@azure/msal-node@7.2.4':
-    resolution: {integrity: sha512-zJxXVdSuWgog5ZVKGfS/OqZqKGkNu/N55xHlyGYvwJzjgWJWqCg0zy9meOCa7CFG1npTGdX4bvtNS/zZ7tQdzg==}
+  '@azure/msal-node@7.2.5':
+    resolution: {integrity: sha512-DmgN4jTdXbxDY4z8L4rnwOPzEllidzKAH5ep5AlLPxejMPW1w42KxlGbyKpYdiDukopt0CKDnNKU9hPz47fd+g==}
     engines: {node: '>=20'}
 
-  '@babel/code-frame@8.1.5':
-    resolution: {integrity: sha512-17l1zOyhEd2QopJWkvr3vhg0r5ocqchm3vGfSYx2ehswZe3TWPwggvv/5YymwNWi5ZXwq/9R/PisbCtQDY9v+A==}
+  '@babel/code-frame@8.1.8':
+    resolution: {integrity: sha512-hGrKOLATDcAKhbZEZOvVCXmdPaDKNoD415hYBRtZ8uzfDmibQ9kYYOnemmQ/jQMrcocBrZc2cXuSyEjQB3+6nw==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/compat-data@8.1.5':
-    resolution: {integrity: sha512-TxpR6ijt8re3zdg0iKFzL7IENTGVOc5x4/dMx7uZbOiOocycU4sFEZ4ZPo9LSq8gq3Wur3np1MyTqxeSa2gg4A==}
+  '@babel/compat-data@8.1.7':
+    resolution: {integrity: sha512-gOxeOLcQCvKeFPhzN1Z4prY+x5nHSCOPEj5Qs7VgL5LwVum2EMzh0C+cgNM02LHhSaJFIQu69LcHwF0cQqKixQ==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/core@8.1.5':
-    resolution: {integrity: sha512-dBFtRw4siLWYIs59nSIwq8aCVjAADJa1Y/J26p1Wo5DOn0dZP946eXqHcqG3+vsHPF7qsJNLHBkRvzB9nOW23w==}
+  '@babel/core@8.1.8':
+    resolution: {integrity: sha512-OjxntTfWAy184nySj9rZPkN3XqW2VAN9E9r1dvla61+HMUiPMlOrl8mN59i22MoFAVooE20rnZrezM8JGpI2mA==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/generator@8.1.5':
-    resolution: {integrity: sha512-0/OWwu+QyJEgM8YXfJ9UVgoDY9JxsqD+Ue8aVvfdgjbknxbWXDGlYB4ZLF+5O+16oOxj5GZTPa72PQM1pASNSQ==}
+  '@babel/generator@8.1.8':
+    resolution: {integrity: sha512-cc0SiuGKgdSOW4Mi8RUg2Z7LOwP+ZF+eBKb4C1gfHH+GPxYNLdyV6rjnDycX/t7pcaf08WUxFaUgPxOUc8TEKg==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/helper-annotate-as-pure@8.1.5':
@@ -359,26 +359,26 @@ packages:
     resolution: {integrity: sha512-9Sf3WnKz3YU9FsVQX8Xh/djO6pRRS4uUVPsLfm2npMlHIPxweMsXcZmMspkaLmwsA6edrHw4WmmOKQawgjc8mA==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/helper-create-class-features-plugin@8.1.6':
-    resolution: {integrity: sha512-shk+UVdNuZqO1doQ3gbknIgQbVgl4SGetgJh/a1uO33ikyKM/yZweER+Vo74+Gxt34AZ/OgjDbcZfWu1EpMllg==}
+  '@babel/helper-create-class-features-plugin@8.1.8':
+    resolution: {integrity: sha512-DgA5BEMIZp7wXCvIKhlq5k9JRn4BfjGsFmxvHoLA0dkwkkl3R6fa7xIvDbNMADAmKiUbkeMYT2G62xnQAgn3jA==}
     engines: {node: ^22.18.0 || >=24.11.0}
     peerDependencies:
       '@babel/core': ^8.0.0
 
-  '@babel/helper-globals@8.1.5':
-    resolution: {integrity: sha512-gT1y8qmSMjjwPYN+2KfnQhEwRLOqxUQaH/iYSkNX+GNzeAY42S/j8ZalzPs9+lJ0SebL3TYqN36JtDQe19LQcA==}
+  '@babel/helper-globals@8.1.7':
+    resolution: {integrity: sha512-2JrqTL6rVuypSl7S124PRHaqZd1oKcwpoK+jCC27YSE0ecHLKL1SV/ZkqXj3nEAK3VoH411VwHfrFL17ynzm5Q==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/helper-member-expression-to-functions@8.1.6':
-    resolution: {integrity: sha512-nc9PLYb1BN5Rbb+f/3Gq5rXehrEK5rUaXyy3pfYmQ7PySPMMQjohBJbZzRGkvVozoMb6Gg0cnxJcgpTfVfHB9g==}
+  '@babel/helper-member-expression-to-functions@8.1.8':
+    resolution: {integrity: sha512-R/UY3uTIpY/7128S+lFZoy7fBHJQpNQ+AZ0oqN6dV3YUGOCy8ClbWs4rfcMLazUH1GspJvyW1N0R6wH2HtlX+w==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/helper-module-imports@8.1.5':
     resolution: {integrity: sha512-EPi1nfE1EOMlRF2NslWvYFzLKYsKAWloufdKB5JE3x5bohhuhwchWpAg5W8dj6Zt0IsVLgqLoE5V7Pm30B0bfA==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/helper-module-transforms@8.1.5':
-    resolution: {integrity: sha512-Z/IHCofKw0oIGQhOrbITycvulSm20KMJbR38MOo+C2vkVIanfMVvhA8hchObBYNCoRIh7mlGvYYLxjBqnT2oUA==}
+  '@babel/helper-module-transforms@8.1.8':
+    resolution: {integrity: sha512-U37AOD9tpy7VmB0VBh/6rLEfrv/3AfT3UN/0AtVP7MVafUoSD+AHGlAXQcYYa28Hvel8RhCs7qAduGHodKEWCg==}
     engines: {node: ^22.18.0 || >=24.11.0}
     peerDependencies:
       '@babel/core': ^8.0.0
@@ -399,28 +399,28 @@ packages:
     peerDependencies:
       '@babel/core': ^8.0.0
 
-  '@babel/helper-skip-transparent-expression-wrappers@8.1.5':
-    resolution: {integrity: sha512-xYWSTUqwlURgTt2Pslm46GaGUzxC3bdQMjqNRvkRtmZrzDU7jz5AOhdMOY6mPgHbb4iegjpJevlWFm87WXtoZw==}
+  '@babel/helper-skip-transparent-expression-wrappers@8.1.8':
+    resolution: {integrity: sha512-KZ1AmNfGrP2/HVyAEi83okHN6IjUh+HO90Zvt+CqhZQRBgm6SU3dQ050Ewhic733cXsYEJMvoXRBRponraf4pQ==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/helper-string-parser@8.1.5':
-    resolution: {integrity: sha512-Bum324sUteUXxK0d5sAEyeuXxevfBamn+SmZL6PCD9dn7qq7kjItMBIPl4Eh2lrg/Geuzncz/VSb4gAh5EmDVA==}
+  '@babel/helper-string-parser@8.1.8':
+    resolution: {integrity: sha512-yChLiSYYpijYyl5NaJLhLMhO6gklmgKBG1BwibczlNPZ1U2PHMbv/y32xaHRabHOYVnicMkJdjRuXz0YrEXrjA==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/helper-validator-identifier@8.1.5':
-    resolution: {integrity: sha512-NRlPW1cWEuh3BRjDsro0vFFjKyqRKP4Xkan1CDcYu5igr4mXgnQ3xjWRTBl7gXyEX3UUvZl1MBbPPdqsTvPflg==}
+  '@babel/helper-validator-identifier@8.1.8':
+    resolution: {integrity: sha512-AsMTyD+ItvJOXOuGcAWztopWLgcJ1lm8EJzuaPLRF73jsQoQav09idG8ytLXKVixDZuaaU/x0Udp8+c9ixlj9w==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/helper-validator-option@8.1.5':
     resolution: {integrity: sha512-56nVERcpvmUXKOZTalX2CY2AC1/TXGAzXOsvheWYbxOXOJQHHk3SaB5ONz/DNDt/dLeJ/eXhLPn8L3pvCKJA4A==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/helpers@8.1.5':
-    resolution: {integrity: sha512-5zrfe5e2MpzmB172667S2TvOPEaE7KNRcGv5JLeMnIU9EUyAWAX/7Jb4wEZhCCbTM058WkVCXiQRtyBxbVn+NA==}
+  '@babel/helpers@8.1.8':
+    resolution: {integrity: sha512-X3tVP0Napyf0bR+M0WiaIUldHl6dQrNeu7V0ASxELae48GeW3SKk3WXcHEbUcC7dZxVm951NlkvTxQpTumUsbQ==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/parser@8.1.6':
-    resolution: {integrity: sha512-ewaBwtMMn8yE9QWL1HFqeLuUYn+x99czIYeK+zy0Be6RvVsSLbXf8T9/MO4u9WUHBtmAfjLbIBNbQUvPuDRE/Q==}
+  '@babel/parser@8.1.8':
+    resolution: {integrity: sha512-vkFZwndN5f1M+pAPAYVqZo8G00Sc4UA3YnHfPbv5yKAgyPq6PwmDnX/W16/7cW3/p52EF1S6aoh+Ex8oSEGo3w==}
     engines: {node: ^22.18.0 || >=24.11.0}
     hasBin: true
 
@@ -436,14 +436,14 @@ packages:
     peerDependencies:
       '@babel/core': ^8.0.0
 
-  '@babel/plugin-transform-typescript@8.1.6':
-    resolution: {integrity: sha512-/1PBsa40OXjjfkOAtpfaCKPFH0yB7Ce4GG4gQwMQElUzuqXJHHwYiRCn6iSiVIVN0sugQU3oF/yIaJ35HtZ73w==}
+  '@babel/plugin-transform-typescript@8.1.8':
+    resolution: {integrity: sha512-qpwuUll3SnsKZL85pL4iuRfXNTRYZ7qbX1/Uc3OYyhcRQ0FlRp+0FbNRisSW7mceiHxtg0rIZkYhDgEV7kGBjw==}
     engines: {node: ^22.18.0 || >=24.11.0}
     peerDependencies:
       '@babel/core': ^8.0.0
 
-  '@babel/preset-typescript@8.1.5':
-    resolution: {integrity: sha512-m8J8PgQnSc1reeGEzD5q5UYms9Nijqh3btDmcd/BbslDdiDzxilJ5n/EQje3uZePrpqBBKpOYlqdu9awaOiX+g==}
+  '@babel/preset-typescript@8.1.8':
+    resolution: {integrity: sha512-jzjcatD/s2dJL3oyz15I6Eiv8tyRt2AQIxbTOJDHoQRUiOWcFhEespgv/ZTbjZ5ebn3htJECLRbpnkBEqV0ZZA==}
     engines: {node: ^22.18.0 || >=24.11.0}
     peerDependencies:
       '@babel/core': ^8.0.0
@@ -452,39 +452,39 @@ packages:
     resolution: {integrity: sha512-TQ93WXLEzq68PqHYWlw/vvB73czGWcwWM0zTwvojSrXcf08hMormBOzGWeYAUt0d1RhzususbwCmF9WAynnPdQ==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/traverse@8.1.6':
-    resolution: {integrity: sha512-ozfaqpVaO4yW7GxTV8JirKIW0ZrAilzfm/7RpoLo1K1OlZCpJAnUISrcwn7fMaIF/5IB0VVVF8HuKTrAaCg5YA==}
+  '@babel/traverse@8.1.8':
+    resolution: {integrity: sha512-vQWYv4POkUnxVKHzKnpuBdwGkDRo6e1mIwoXEVJFknD1j9cHQ6IMkELzKdwvLAVQwbthDemHYe+HeIGxlHUaFA==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
-  '@babel/types@8.1.6':
-    resolution: {integrity: sha512-lEAb30uuZWs3Ws32qKeh6nWBFz5j9z+Ek8U64bNGkK1VDfd262tjPEFd6c11N9nHFvFGEnAEDTgYcM5VV+AQdA==}
+  '@babel/types@8.1.8':
+    resolution: {integrity: sha512-w3mTVpalNxUkJYefGAdlRZv+58cxy/DbyR1/78a98hZosWRkGxWGy4Kj4kuMxB0N25vOrKo26G1TU4N+43Loqw==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@bufbuild/protobuf@2.17.0':
     resolution: {integrity: sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==}
 
-  '@chat-adapter/catalog@4.47.0':
-    resolution: {integrity: sha512-9Pm8JQX2IYJZWkDNpLla0l32KZEFPRFHlQJbLKqNvIDn4PyhOuvyNAymBHf37WHAx7BSgApAlxZ0C1k8Uo54RQ==}
+  '@chat-adapter/catalog@4.49.0':
+    resolution: {integrity: sha512-YGKiOb9MQRq4sT6IUm9faAsjTO2Aj8SYJb76eXbLUDWvHzOD4R8XA5n3Ve70gaBAA+tLksMuB7qRGNXMl4vB4g==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/discord@4.47.0':
-    resolution: {integrity: sha512-kBQs4ZQRlviLuPoPbj+sK4BAazlAdenoi+nz+CL26+YPSS9laAJ20KYAgfTN7hS699qgG8pX0w9dbgsoWuo78w==}
+  '@chat-adapter/discord@4.49.0':
+    resolution: {integrity: sha512-xVvVzpSRXbEPu5Zzh3x46qwMchvcKlzM1+Psjtb3IUVsowP0nPpx8Gfjn27spfUIQsGwJUebjDXGxcdL3ExE+g==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/shared@4.47.0':
-    resolution: {integrity: sha512-5KXLVnkLODw0VM4rOD4cfHqYMXGiNPvshBHLNtmNxQnUOuptznOxyOI+NabuZqjfLa5dg8GtjPay7J2ZkuJpHg==}
+  '@chat-adapter/shared@4.49.0':
+    resolution: {integrity: sha512-Y4gkgNyup9elR4vu4ALzOgKmUR9G3l7FfF4lnF+xiTdW8+z78lS/UhtOcoAFsl5lT1wHVnyPwBoAlK153ON6Hg==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/slack@4.47.0':
-    resolution: {integrity: sha512-Cw8PbMpVGLdrFKtKqNQs3SVM69ns5OoefXv3nleY9lW3aZr482ULznb3bzA6tMn6gnCteEEeQFcPsn55XFVc2Q==}
+  '@chat-adapter/slack@4.49.0':
+    resolution: {integrity: sha512-/Fe2RK4GpjaUdZ1d1eA/BBRPAKOQulcXYnfW+AOYH+FJQ7fQjJcf+nfbqrTmowp3u7vFEcz3sXStlUGIXWi+/g==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/teams@4.47.0':
-    resolution: {integrity: sha512-Np15WmfMwETAaqQHzklxWQC06AsZT4fBGh0KygSz7/ZR2HV3mhN2w0cSaP+6bmZs+Qn0lCiUtY6FNrIBnvXJvw==}
+  '@chat-adapter/teams@4.49.0':
+    resolution: {integrity: sha512-rHauOaDgpvOkz92kHban6H3PSA6qejFjYf2bmAwW/MZIzEL3lTDdUruxQ8C54aZWkB4AFuRpsI4m5LwhWwpjgg==}
     engines: {node: '>=20'}
 
-  '@chat-adapter/telegram@4.47.0':
-    resolution: {integrity: sha512-FHDuc/mKdQ3DBfm22BCs9Hwtx8KeOhqADTGOrr5gKsHgxuIP4wA0qle1rYnzwF2iQu5OiM/1Y0xhZtQl0NoQEQ==}
+  '@chat-adapter/telegram@4.49.0':
+    resolution: {integrity: sha512-SmtVZpJj0/CLfpzXX7DR9V+YZyLPsXYZ2QkXMgIjADHc07TKeIeP3z8MD3e84G75ZtTPaMA06T7p0DLmbe6p+A==}
     engines: {node: '>=20'}
 
   '@clack/core@1.6.0':
@@ -495,14 +495,14 @@ packages:
     resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
     engines: {node: '>= 20.12.0'}
 
-  '@connectrpc/connect-web@2.3.2':
-    resolution: {integrity: sha512-ogSvq6s6ZLa31jACW4gLSBCm4xdHNbMpXIYE2qkOnydLKbs4Wed4d/hgpXNX4pOQL++RZ+rauGKF/UjlSSyimQ==}
+  '@connectrpc/connect-web@2.4.1':
+    resolution: {integrity: sha512-qN6zu6WfL4rGUf+1EoMzU+TwV8UlBq2HDhXw/5DKAzmTQn1uLcPWBH29gi1wfB7Q17Yu3Lj+fAPXkjw6dsvD2Q==}
     peerDependencies:
       '@bufbuild/protobuf': ^2.7.0
-      '@connectrpc/connect': 2.3.2
+      '@connectrpc/connect': 2.4.1
 
-  '@connectrpc/connect@2.3.2':
-    resolution: {integrity: sha512-xW3AvCokl4BSnf8V5aiucC+W7Z/c1rtc3vIw5kZNVEWt74kt0yRFUtQOHOXvbBH/J7X99jZMyZxYOOvKzOFrHQ==}
+  '@connectrpc/connect@2.4.1':
+    resolution: {integrity: sha512-Ks663P4Zr4+VEkiw5MNW0egdpZ7u6XBN2SIeWilzQr83/wgoxc4N2tILJhFdj7HH4i3XfrTZwvkK9OTiiuk7RA==}
     peerDependencies:
       '@bufbuild/protobuf': ^2.7.0
 
@@ -534,8 +534,8 @@ packages:
     resolution: {integrity: sha512-wPlQDxEmlDg5IxhJPuxXr3Vy9AjYq5xCvFWGJyD7w7Np8ZGu+Mc+97LCoEc/+AYCo2IDpKioiH0/c/mj5ZR9Uw==}
     engines: {node: '>=16.11.0'}
 
-  '@e2b/dockerfile-utils@0.1.2':
-    resolution: {integrity: sha512-05xv2gW5JRlHe/AJK6bpO7ux/+1CQDKT27icQWeH1caqq7YySfQ7NwuN4WHRe5rM2jCJH79fML0JWXTkbn4d6A==}
+  '@e2b/dockerfile-utils@0.1.3':
+    resolution: {integrity: sha512-OzhVg7KXbNLyt6mx/bcsnJwhhKCBM0G9TCFe4Wwu/O9dBzMnSIQCK/4WJbO//xEFAGXadJGVpME5m9ZQ5DNd5A==}
     engines: {node: '>=22'}
 
   '@emnapi/core@2.0.0-beta.3':
@@ -874,24 +874,11 @@ packages:
     resolution: {integrity: sha512-BlN5wLlbjuBso/D7JbpRC5nizJkXi2WXmayZOJL3dc9R3a6RoCeIFp0aowqMdIcuETF2qpOM1OBoP6rUgW1eBg==}
     engines: {node: '>=12.0.0'}
 
-  '@hono/node-server@2.1.11':
-    resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
+  '@hono/node-server@2.1.13':
+    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
-
-  '@hono/node-ws@1.3.2':
-    resolution: {integrity: sha512-+AmbA68lcspwOTzqTTZlehv0uT5Uc0CPKzTjEOa57LFDz2uyj77Tof1DKu1Eiri2WO1ig4WA1vayExdYDtu5Lg==}
-    engines: {node: '>=18.14.1'}
-    peerDependencies:
-      '@hono/node-server': ^2.1.6
-      hono: ^4.6.0
-
-  '@hono/standard-validator@0.4.1':
-    resolution: {integrity: sha512-Q0+1dgMKAXEvsmJ5FNoamwnfrf/I5JNnKn7WzfynH8nJlNe1lNOW1+vlKpEQZbrBLEgmxIeys6HjRotDvZzq+A==}
-    peerDependencies:
-      '@standard-schema/spec': ^1.0.0
-      hono: '>=4.11.2'
 
   '@html-validate/stylish@6.2.0':
     resolution: {integrity: sha512-KBuDUKbUGGQ2BE5Ld2dYB5vrs7OHga5mm5igrafdK8qySPWV0fhsV8uKfsBb6TYSMtzPrM8/7+EaZ6i15R78bQ==}
@@ -1035,8 +1022,8 @@ packages:
     resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
     engines: {node: '>=18.0.0'}
 
-  '@isaacs/nonrecursive-glob-match@1.1.0':
-    resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
+  '@isaacs/nonrecursive-glob-match@1.1.9':
+    resolution: {integrity: sha512-uXuV6TxU6czn7KUFnzIMwFCv4WJjOQWFViuBHIagewb5IVG4wvziEE6PIecZ68onEFrvfIRFoI1CqsQrKnC3tA==}
 
   '@isaacs/ttlcache@2.1.5':
     resolution: {integrity: sha512-VwGZqqjAWPICTmxUZnbpEfO60LhPWzquik+bmyXGY7pYRn6diEvCI5i6Ca+J6o2y4vS73HrpuMTo2dOvUevH8w==}
@@ -1063,28 +1050,28 @@ packages:
     resolution: {integrity: sha512-qC72D4+CDdjGqJvkFMMEAtancHUQ7/d/tAiHf64z8MopFDmcrtbcJuerDtFceuAfQJ2pDSfCKCtbqoGBNnwg0w==}
     engines: {node: '>=8'}
 
-  '@mastra/agent-browser@0.8.0':
-    resolution: {integrity: sha512-GQBIGKSXIlwLldsXbHEpbGj2JP19nDKuT3jB/WDo7Y6zuVN2e/bKXo70ts2M12YGD8PDFWq1s1oGeXV3d+Fdgg==}
+  '@mastra/agent-browser@0.8.1':
+    resolution: {integrity: sha512-kzkFA8gHWgh4McxnZnnXoX0qOOtT/d2PEsq9LREDTcZiXd9dKphlrVRzF26e/re5cZO76IvJe2D1qDge0BZP1A==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@mastra/core': '>=1.22.0-0 <2.0.0-0'
       zod: ^3.25.0 || ^4.0.0
 
-  '@mastra/client-js@1.65.0':
-    resolution: {integrity: sha512-6R1NtqWncYGqh/jgC+cggYEKZiqnR8WA3DcLGOWKkbfRcG/OqG8TW7BJaQqwWjA5XohDIM23xUhNiuCevo11zQ==}
+  '@mastra/client-js@1.66.1':
+    resolution: {integrity: sha512-ZymuyVPFhtLe7mFbQUrFrUrxrO1nNYaunMgydPOz+SRFaWX79UDEkzChY+tQNHKHKUy3PaIfrgbqhDPqF1H4cw==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
 
-  '@mastra/connect@1.6.1':
-    resolution: {integrity: sha512-cFyRFq4yeDdGBmLGT5utkL2WgN95vazuXt2eWRvRYo9i8JMVZVFsY7vPDlkK99SBXT5E+Pvzv2HCBbswq62XXg==}
+  '@mastra/connect@1.7.1':
+    resolution: {integrity: sha512-0ICoMdM6U+Gq10lG7xbikNQr7DJuPwTKIyxyX/OcSpGc3kgP5E9KfODpirYHyRAU+yHfKX53gF1xxfFQAg6jOQ==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@mastra/core': '>=1.86.0-0 <2.0.0-0'
       zod: '>=3.0.0 || >=4.0.0'
 
-  '@mastra/core@1.89.0':
-    resolution: {integrity: sha512-3bXVXrKgzxcu0dNeQp54uPsVByXRM80OE6D6+j4l3EKhHuHTIhWpMdoPNGWlkIyyjZprva2JahMAc1+2LTsB8A==}
+  '@mastra/core@1.91.0':
+    resolution: {integrity: sha512-QOd+2zBZNM9xu2QwuwXCe+SD4TEABl8rkoPSv7JeuovxfsMtZOoU5/Sc9MTUyC3eUGOdIj+gvuSaJ17ZPsgmDw==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@json-render/chat': ^0.22.0
@@ -1093,8 +1080,8 @@ packages:
       '@json-render/chat':
         optional: true
 
-  '@mastra/deployer@1.89.0':
-    resolution: {integrity: sha512-0FpHgMz95K1zOMllJGTVaIT6i7Ei8t5SJFvbzDTrPuio7mEODUxPdts/wiOYyuIKnJVM7k2S9B1473XOQWJoRA==}
+  '@mastra/deployer@1.91.0':
+    resolution: {integrity: sha512-kTjuDpUIge7rUod/BW1O90zxz4Et6IJQGFNcUovFGPiJKyxe8rPNogL/RFBiaSSO68Oh8cL887NK7TBS6jFfIA==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@mastra/core': '>=1.86.0-0 <2.0.0-0'
@@ -1105,8 +1092,8 @@ packages:
     peerDependencies:
       '@mastra/core': '>=1.22.0 <2.0.0'
 
-  '@mastra/evals@1.10.14':
-    resolution: {integrity: sha512-pB0wymJ1h473vLfFv9rP5vWLtkDCudWnoWK1mO97T7Swn6SX0VTeMNO0J0bs1GDCt86WFyus8eU/YTX99vj94g==}
+  '@mastra/evals@1.10.15':
+    resolution: {integrity: sha512-6NnzxrQ8IBb92+Q6iS8gOOS7qNeTOUG+O1CYssihDXaazoE8tJoDNS8/m2jKoIHbei4v7RAY6Aa/ZcUWQqcu5A==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@mastra/core': '>=1.0.0-0 <2.0.0-0'
@@ -1121,8 +1108,8 @@ packages:
     peerDependencies:
       '@mastra/core': '>=1.0.0-0 <2.0.0-0'
 
-  '@mastra/mcp@2.13.0':
-    resolution: {integrity: sha512-UixgCvpGpGnryA86ORUwCgfLQcTkdioa1h7/wccZfYt430zPZNxGu5M30IQIB2iYwajhJ2sz8+ATYT5o3ylTQg==}
+  '@mastra/mcp@2.13.2':
+    resolution: {integrity: sha512-PrhPaMR+pUxCpgmWMII7QLbpu9PtpIr5XCVDhU2Wp3LPBEhuI+rZ2Ifc5FtCMNVPkCuPdMdx3JzYAuNh5cOyHg==}
     engines: {node: '>=22.13.0'}
     hasBin: true
     peerDependencies:
@@ -1136,36 +1123,36 @@ packages:
       tsx:
         optional: true
 
-  '@mastra/memory@1.44.0':
-    resolution: {integrity: sha512-wM9AAr3KR37BCisFKAhPHvE883OkTAkGK+EhO0jGQaF9regH9QSHC9vxRj0kWzoBnmVuHeqnGpBtvKBp+n5wgg==}
+  '@mastra/memory@1.45.0':
+    resolution: {integrity: sha512-IpoP+rEjCDZJG2SymK9ydZ9oRoSkfvWF5WYlanC5FvbtOCyb+bRJkpQuW/zl5AqSxGpUdNRA0z6LSVdtYSNbrw==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@mastra/core': '>=1.86.0-0 <2.0.0-0'
 
-  '@mastra/observability@1.25.1':
-    resolution: {integrity: sha512-A/wEmFPbmTFXim8CEl5M6zpgrzaiy5pIcbsI1zlFIessTO5/GmXZ1E45ZWCMoz+nG8HRwHWhbvz93I+cf+4L9Q==}
+  '@mastra/observability@1.25.3':
+    resolution: {integrity: sha512-j4RhhUVYzAkXnU0W7wM2fsjZ51aRzoJSFBVpHc46boAfE4buwSlfK3lFNylU/KRlS8kO10zJ19T5NEBEyNCrJg==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@mastra/core': '>=1.16.0-0 <2.0.0-0'
       zod: ^3.25.0 || ^4.0.0
 
-  '@mastra/pg@1.40.1':
-    resolution: {integrity: sha512-9e+Ef4SfoIZEuE4msyvScXxwiKCKBf2VoCszUrYZMl5GvwLp67IAbDt+Q1smZ2M9kKCtBMIcpKaWVazK3PyL8Q==}
+  '@mastra/pg@1.41.1':
+    resolution: {integrity: sha512-JsiRQmQrYV00v2FjZbfHUUdkhAKqwRA1DeBFhQxKiT5LGpG9FQEY6ZkY2vuZaWvsxjBQU8osQ8M7XXlDBS6Ouw==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
-      '@mastra/core': '>=1.87.0-0 <2.0.0-0'
+      '@mastra/core': '>=1.90.0-alpha.15 <2.0.0-0'
 
-  '@mastra/platform-workspace@2.0.1':
-    resolution: {integrity: sha512-Gq9uuU5dwDbu/JOnvLUmg9kY7AStaX4yT0MS2pa1hIukuuPeH59rsZBcewZfHJ6zIuPqnQGGCUH74D3xADTKxA==}
+  '@mastra/platform-workspace@2.2.0':
+    resolution: {integrity: sha512-I/4GaR67vjOf3KnynxH1jnRqCMRmsAF7E1Zn3XmluYxf9mCEZLGN2G06DbPz3jR3rnp6Za0lEuweA2lFLLVM6A==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@mastra/core': '>=1.80.0-0 <2.0.0-0'
 
-  '@mastra/platform@0.4.1':
-    resolution: {integrity: sha512-pwk859xKNebGddr8jvK2oyXQKRBJAi6oU7p/jFCvOdgjt/4Hjk4Sj5A8cq18/e65cukdIQMQUVCHM9YzvmlQfA==}
+  '@mastra/platform@0.5.1':
+    resolution: {integrity: sha512-H5zzGww1LabghrxudO32dRa2oSJST7J3McaN/0HWFgGaUiC6hKIzDc5qzlnp02Qg5yfK03u/po0dPeD9gimoug==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
-      '@mastra/core': '>=1.86.0-0 <2.0.0-0'
+      '@mastra/core': '>=1.90.0-alpha.8 <2.0.0-0'
       '@mastra/libsql': '>=1.0.0-0 <2.0.0-0'
       '@mastra/pg': '>=1.0.0-0 <2.0.0-0'
       '@mastra/redis': '>=1.0.0-0 <2.0.0-0'
@@ -1178,28 +1165,25 @@ packages:
       '@mastra/redis':
         optional: true
 
-  '@mastra/schema-compat@1.4.3':
-    resolution: {integrity: sha512-W7Xq/oSsg2F6YlorbcsJk7iOkyGztTSmOOD1apKyoZHmYuEfngv24h7Dc8OkoMTioVc4DmoZT0JZw0mn/c14pA==}
+  '@mastra/schema-compat@1.4.4':
+    resolution: {integrity: sha512-ueLaTZeA5xqGDPHkFWrKKLMxaqT9vtkAzDRsA4YRHBZPbwvHTboCyMabbYQ7kBiYW8h3BIBWhAhq6gy99EqyKA==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
 
-  '@mastra/server@1.89.0':
-    resolution: {integrity: sha512-CCP8Ryhun0XXq7t3IwkZd7N+zWfTLiMT0dIeEqSgVjW/nJA9JyuncfHimLFd+T0D0C1sWg9IyuUQN3b+9NXVeA==}
+  '@mastra/server@1.91.0':
+    resolution: {integrity: sha512-173JMwTu/0X+pq7RQCbRhs3Yqc7eJ4WUIjwhHDcRFxjLnMhBa7ePzzkhd6+/xE0AxgKITdowVsxY0UuV7FvJ1w==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@mastra/core': '>=1.86.0-0 <2.0.0-0'
       '@mastra/mcp': '>=2.9.0-alpha.3 <3.0.0-0'
-      '@mastra/mcp-apps-components': '>=0.1.0-0 <1.0.0-0'
       zod: ^3.25.0 || ^4.0.0
     peerDependenciesMeta:
       '@mastra/mcp':
         optional: true
-      '@mastra/mcp-apps-components':
-        optional: true
 
-  '@mastra/slack@1.12.0':
-    resolution: {integrity: sha512-YVCagOA/iCua1vbeZFPcfBIKqmU357z1SmbDvWrlUbLJI8CBxmGbsFbzNlz4EBgGye2Ap0kL/JzHbd+gNj6yGg==}
+  '@mastra/slack@1.13.0':
+    resolution: {integrity: sha512-Ks6fxAMUhQ8C+abp7BUY+alextxoSEj1/xEVFOx10NKwA1o/5iQRRE6E4pYOb3cszjuJYyFpcbkjvd4mvz9pDQ==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@mastra/core': '>=1.86.0-0 <2.0.0-0'
@@ -1216,31 +1200,36 @@ packages:
     peerDependencies:
       '@mastra/core': '>=1.22.0 <2.0.0'
 
-  '@microsoft/signalr@10.0.11':
-    resolution: {integrity: sha512-FulOJ2EEtKvLQcswe/U7v8pzyXyk7Jua5xgWJPPwyQU/2Z9ORvKcVjyO75VvLsem+CJ1ORRexJ+7Bz1FCei2aw==}
+  '@microsoft/signalr@11.0.0':
+    resolution: {integrity: sha512-NNYwAOYFaVH8HRt3YWUFJYETZ66G8P3K/g3Ch/6Od+Rrdpe/Uafe8iZp81UI7TIM7qRzjDe5DKUAuwsnt391zg==}
 
-  '@microsoft/teams.api@2.2.2':
-    resolution: {integrity: sha512-jQHRr+sedprpc8KIifqxFSJMsxPq0LQ7XvFOGEaOLAam139R6s6BZ92S3r6p5czHmAYSYOn+V5pknY0k/S8cgA==}
+  '@microsoft/teams.api@2.3.0':
+    resolution: {integrity: sha512-uUR76N+oqvK7j0BbxLQh2DlKvhiQZhEeTzYgehU8krwVMjidv8ksMy1coOZpSQNzFpWhkLKPdSzE4imoMWZvtw==}
     engines: {node: '>=22.12.0'}
 
-  '@microsoft/teams.apps@2.2.2':
-    resolution: {integrity: sha512-VS5DYCR28IpMqOCoe2L1C7z9Yncs4jn1lEThwsaiPgBaZuVgJIbQt4AQFqm5ZR9GLhHLoS2xfocFgVVSle5eLQ==}
+  '@microsoft/teams.apps@2.3.0':
+    resolution: {integrity: sha512-ZygsBgN5ylR8WZaF8JX4Rx8l/iM7lNOBBOa596S+cRn/j8J+myNeOd6va3u+jjNeoCbb5cg6uhVRo5AI7P+jLg==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      node-forge: ^1.4.4
+    peerDependenciesMeta:
+      node-forge:
+        optional: true
+
+  '@microsoft/teams.cards@2.3.0':
+    resolution: {integrity: sha512-t+At4w8dDOtYDYRWHIXzvHWq5IQuFj6Koik9Y/fze0hdqapwdAaN4RKllpsCnFrpdITb0hpMk+pMFDM1f0/nTg==}
     engines: {node: '>=22.12.0'}
 
-  '@microsoft/teams.cards@2.2.2':
-    resolution: {integrity: sha512-xbCfi2CAoYcozO11RG3E00s9VQAroAYH0Sy4HX5U0m22cHLtfymPJLYL/9XjrhtpblVP6seDdLex3owDIjsGhw==}
+  '@microsoft/teams.common@2.3.0':
+    resolution: {integrity: sha512-mSVPyKtsyaY0g5Otzptvq350pqzGwyUpxhvYByu8iqrRf1x8j/4vGCHXymtCffLeZ4ubrw6k4pKfj35go01EZQ==}
     engines: {node: '>=22.12.0'}
 
-  '@microsoft/teams.common@2.2.2':
-    resolution: {integrity: sha512-aZWPhS8FByIrw65FjNJYV4OU2GNgSI3YxpsmEOsi5w8itaTUSLrl7h0WeVxh9Rf/5A1aF/9wL37b6v8Cio9wcA==}
+  '@microsoft/teams.graph-endpoints@2.3.0':
+    resolution: {integrity: sha512-ooh2Ec0dCaqg6U+9iCPksaVxPOFtnWS5K/pyxv0nlq1XJ68rCctuV/FiuO14AjzHTcIlnf3/qC4eLnn9SCV+3g==}
     engines: {node: '>=22.12.0'}
 
-  '@microsoft/teams.graph-endpoints@2.2.2':
-    resolution: {integrity: sha512-M3TPxIRs3TCQfPSdoP7bsNpKKJw+bEcMCiNvmKPI+BHgQGLma3UKv1Zmm/jDIc2LsaiHhTgcuetJwY+ndQ3X1g==}
-    engines: {node: '>=22.12.0'}
-
-  '@microsoft/teams.graph@2.2.2':
-    resolution: {integrity: sha512-eXTSP40ycTlmT3OEGkTrtFXR6g5L2jBszVXGYFpiV6F2eVVwTuL0iCiA81j7XdEM1FhpN7lmmgVs0cpYkkK2og==}
+  '@microsoft/teams.graph@2.3.0':
+    resolution: {integrity: sha512-BFB5Sr7ZqpkjJZtPvldoRDIKNw18yqcP1T2PP/qkHGcgO/C8EgrKHfYPhr7bZdc2umVm3sw5UnE0gQ4Xoh0DWg==}
     engines: {node: '>=22.12.0'}
 
   '@modelcontextprotocol/client@2.4.0':
@@ -1251,8 +1240,8 @@ packages:
     resolution: {integrity: sha512-z8QBKqdfXLPzkLQuG4xp8hrVEMm1PZ1IgxMN2sMbJiFiAKOWXnAzogXn2W4aqIBlP1ea6U5yiqVquvUNM1Cj6Q==}
     engines: {node: '>=20'}
 
-  '@modelcontextprotocol/ext-apps@2.0.4':
-    resolution: {integrity: sha512-B+PcbuGiaf0e5I3uy4iO5tS3Abo+5w8JvZFzHMzQdq9yVwP836zJkw2+KCGOQ0r4TM1fuQi4JdnbuWjkS4aBvg==}
+  '@modelcontextprotocol/ext-apps@2.2.0':
+    resolution: {integrity: sha512-7xYXgH9Zwk0pvHevUeeR6d7lOp4Ni3zE5HkyGLEA4dIQU9rVsscKlQQ3+qWSPx9rt2kH+xNJ64KllRUMf0epjQ==}
     engines: {node: '>=20'}
     peerDependencies:
       '@modelcontextprotocol/client': ^2.0.0
@@ -2046,33 +2035,33 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@oxlint-tsgolint/darwin-arm64@7.0.2009':
-    resolution: {integrity: sha512-yPUFODKwEHNvSI54M6samyEAkjwe+Tt+MgPy5k6f2tojZ1YIEufwubkY7B8Ry2EJ3uOBGwO+lrHTfd3d3/LNeg==}
+  '@oxlint-tsgolint/darwin-arm64@7.1.2000':
+    resolution: {integrity: sha512-9HsBJhnfuM/om/Dv6Slh1YQI0zNQ5JWEMqyD3/FhhefyCJRgY6UM1mYy1yRU27nE14ZGtkEN3dA8aRSRjYcikw==}
     cpu: [arm64]
     os: [darwin]
 
-  '@oxlint-tsgolint/darwin-x64@7.0.2009':
-    resolution: {integrity: sha512-D2LJsW2RaIcG3bi0qL3e1VMIx6xEM6xeYaoXBScOCdxsJNkaGTOMfGOgZcTlm8vk2HnsCU4DPS10MgV1PMhxAw==}
+  '@oxlint-tsgolint/darwin-x64@7.1.2000':
+    resolution: {integrity: sha512-58476Lr32QKcKsp1RfkpGaph+O0j71U6N4eyyzc+KaaZmIE5sXIoxbXvSPAACwzbGCiTop8BMWB0rLGUNruQZQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@oxlint-tsgolint/linux-arm64@7.0.2009':
-    resolution: {integrity: sha512-8rKl7j0naU4pIU7+N5hk3S6TLqQLP46LLnNcj5x5P2eDEjL8CpBsWMmuEB/NdYKV3R8CQ/RZuO8dr8TXXvvLmg==}
+  '@oxlint-tsgolint/linux-arm64@7.1.2000':
+    resolution: {integrity: sha512-JD1BQfmd3ENjR941i+C++xlpESnqh8XbIG1xODNrFapvuoH7ve4RR0xd07S5msWEiVZ9Y+mFtpGqxDhxWlky5A==}
     cpu: [arm64]
     os: [linux]
 
-  '@oxlint-tsgolint/linux-x64@7.0.2009':
-    resolution: {integrity: sha512-VHD84yifxfJuaDq51SHWxqBfZ7h2JJ1HCvk8nKTOBtWmkFeBBLgh29gHdHrZVitR39FO07mdSatne6VUyCATfQ==}
+  '@oxlint-tsgolint/linux-x64@7.1.2000':
+    resolution: {integrity: sha512-9UkgNpSSmm4QxRWagynzpqqpsECyG7o2JzyR6185rXmaOZgDIRr4/TIM9s2K1mcmWut4YWJso/fnQibK1XHQKw==}
     cpu: [x64]
     os: [linux]
 
-  '@oxlint-tsgolint/win32-arm64@7.0.2009':
-    resolution: {integrity: sha512-2P7oJtofm6NJZ62TaEB89sexWDom0kpExL6ILBKN+F1Vwwrog1vrobeNQqCBwMSZw0kN0Uvfb711xUVidLqv0Q==}
+  '@oxlint-tsgolint/win32-arm64@7.1.2000':
+    resolution: {integrity: sha512-H/lFX0I2LQCD1iZpiaInQb6PYwKa/Lk3S5BooIsKXPoSPXKMrFR1C5skVmkuuM9IHRTpQQoFuYFaUzhW2a/2RQ==}
     cpu: [arm64]
     os: [win32]
 
-  '@oxlint-tsgolint/win32-x64@7.0.2009':
-    resolution: {integrity: sha512-DoJefH72ocXA2URCd07or65X0bR0UV1nTaJd6zFL6g3rHW3t4Ob/hsvRFRAPT4N/ufrfGXkcXxOEWUTsh6U5yg==}
+  '@oxlint-tsgolint/win32-x64@7.1.2000':
+    resolution: {integrity: sha512-r2LT/VkIZfahOqWRxQUg1/Lfx0qtGDE4Ea05GaXSIcNuBOBgTVNeRd7c1agiUOLE5ej3sVMdL6jbbaIu503CLw==}
     cpu: [x64]
     os: [win32]
 
@@ -2236,11 +2225,11 @@ packages:
     resolution: {integrity: sha512-3fhvdnSFTcLGgaVIISc+269N4j2ugpUsiRErdT+M2vyOc0b3Vgs2mvSPdFyq2insCL4vFLiHOZxg7SddSFjMTQ==}
     engines: {node: '>=22.13'}
 
-  '@posthog/core@1.72.1':
-    resolution: {integrity: sha512-eV+sJHSLFx5d23e/BdQfhSpqK0HDLbAE85eYB9zsE9fXI2wcZFaU+mArOD4KAPWm47stEWT+HiJlHo0Z9whvJA==}
+  '@posthog/core@1.73.8':
+    resolution: {integrity: sha512-1SBNLY71Mu8wRltxMxCzt5Lx6FyR5OSmAVWDyo7zHQhXsxGK+ty7N2bZwls2nSdw7wTakxS907UdWEe2iAvD9Q==}
 
-  '@posthog/types@1.428.1':
-    resolution: {integrity: sha512-Aq35UVDX/fUIlsfIYtau18Rn10ZCcNy9fEwkED6GfsvCjYn+VGE1EtXj/qZN+3RmBkltBxRAzNw2XTXgxuXD7Q==}
+  '@posthog/types@1.430.2':
+    resolution: {integrity: sha512-lArG9BNKELOS0nf2POs5muxeouUjc8ZkLx/Dy5dVk0dLoL5v8UygaySyGfMdTlw9GsbLRspNVw+0Ctz86rYwCA==}
 
   '@remix-run/assert@https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/assert.tgz':
     resolution: {integrity: sha512-GfA6p8vvJrH9hbg+7rm4FCSaD8b1cudOoZH+4knZWifoEnjLgt5PPEAET9Mtm6lKaRBvG/koc2Y8mbYcVRsjnQ==, tarball: https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/assert.tgz}
@@ -2525,8 +2514,8 @@ packages:
       rollup:
         optional: true
 
-  '@rollup/pluginutils@5.6.0':
-    resolution: {integrity: sha512-sHGIxCuydUbd2Rr3eg5TQqXSIA5Gi7esaC0T+v1Wr4n2jbJMXb9r133pRajV+5HM3dgr0bJIQQPO6ZxXabFTYQ==}
+  '@rollup/pluginutils@5.6.1':
+    resolution: {integrity: sha512-UlITTvTz384lAedpWucinI8jncqZ8tTf4CqupMVwu5NAoLYkugx4qQuw6WhST2gYKjg5UKiklmg32imWF2bX8Q==}
     engines: {node: '>=14.0.0'}
     peerDependencies:
       rollup: ^1.20.0||^2.0.0||^3.0.0||^4.0.0||^5.0.0
@@ -2534,146 +2523,146 @@ packages:
       rollup:
         optional: true
 
-  '@rollup/rollup-android-arm-eabi@4.70.2':
-    resolution: {integrity: sha512-t2ZuK7AkeKqvSJFy2O48RnHVSCap7dx8B6F4WX31qNixIzjA5W/6y8biD/TYzQIUS1RGXULS9aN/QTladNYvBg==}
+  '@rollup/rollup-android-arm-eabi@4.71.1':
+    resolution: {integrity: sha512-fjrqCsxCK3mDnavo+hryrEbNpQFq2OzxPdYRPbJMnZ6462VKyv2Y+z8fWh/CZq+ET/vFmluDCRn8qkxt3ZpPUQ==}
     cpu: [arm]
     os: [android]
 
-  '@rollup/rollup-android-arm64@4.70.2':
-    resolution: {integrity: sha512-jP0PcyRFimL5Nk7IUIfskwJUUTA27laEKbt354EEfr9kekXYK+0UbNdwlBDiyGjiU/ZGZ15ojlfnWxGwdko6DQ==}
+  '@rollup/rollup-android-arm64@4.71.1':
+    resolution: {integrity: sha512-iKhyIycmVFTY0brmT7Ht/LzO4yUQQdKowWI7CXpjGXX4RmD7NpifO158LbEneDuOKVnjXCxbBahuNV/CG+oAdg==}
     cpu: [arm64]
     os: [android]
 
-  '@rollup/rollup-android-x64@4.70.2':
-    resolution: {integrity: sha512-oRZrsnMrE5a0kiXKpuPkHdRfyh+w/3hskWqBqkNeMHzfl8nclIro65G8qPaeOC/wAY6m7XyY05KqKB5jqVEM9g==}
+  '@rollup/rollup-android-x64@4.71.1':
+    resolution: {integrity: sha512-73+KsBIRg5Q7C8G88LV4kyj5ZNKBa7iUim2/GwcsH3rCUIlDQSORU9DfPvjx2NZhVB1fQBoTxrVOUigS3jcjiQ==}
     cpu: [x64]
     os: [android]
 
-  '@rollup/rollup-darwin-arm64@4.70.2':
-    resolution: {integrity: sha512-SSb71kxLAJB3Vn7Va5DMkviXTWlUbpHIyzC3LsEbogNpmfPTXQ1REyUWvBVDi39R5Qic0OuVvGnJolvFDkTEgw==}
+  '@rollup/rollup-darwin-arm64@4.71.1':
+    resolution: {integrity: sha512-FHyAoBKingANmbD/b0Wjq9MxK4oy3x2j/0ewMthgyG06A44gb7h+BZIVw34hmSvlJdmjxYUWgHfqYSSzw6fqRQ==}
     cpu: [arm64]
     os: [darwin]
 
-  '@rollup/rollup-darwin-x64@4.70.2':
-    resolution: {integrity: sha512-rMqxfwXSb40YaUaK4hdLjHqueQ2l318ZZiqkpLF34jsLVEsFtEvqxaQd9FLIEQOn5tXbJq4stCHlIzwIectQGA==}
+  '@rollup/rollup-darwin-x64@4.71.1':
+    resolution: {integrity: sha512-wliuy7lnWh/x108qibnsa/5uRLKSFUhglV9AKMl8yHCzTpINbj95QjfJXSzsWhrTQQj8mA82lBRukQazRxv3mA==}
     cpu: [x64]
     os: [darwin]
 
-  '@rollup/rollup-freebsd-arm64@4.70.2':
-    resolution: {integrity: sha512-k0cnYvbz44PjXrw14S1+4Q6qaEkYVo3XA6udL/OEh20g4lYA36E7KHeuOz4BNocfXgoj6Bj4tfTQ2xjBcN9d3w==}
+  '@rollup/rollup-freebsd-arm64@4.71.1':
+    resolution: {integrity: sha512-/xJZcBAzP+H60LJ4OjZDvsGUoPsDvGgLsabetXTxyiE7uyPSFEM58A0wCQVIWCBL3093xqQ3WQ+m0tVl4PvdrA==}
     cpu: [arm64]
     os: [freebsd]
 
-  '@rollup/rollup-freebsd-x64@4.70.2':
-    resolution: {integrity: sha512-F+yoIX6eYyAaNVq36UxCsl8U836xPPUKhtWzkMRVn6NJ3S0ayjoLk6/ulHt+tcLHnTTjjq6N41Cct/Xjt4OR3w==}
+  '@rollup/rollup-freebsd-x64@4.71.1':
+    resolution: {integrity: sha512-NteDe2ZJQTNr9zGYnHn/RleLshjjlMp0/aaz9T7PTAl3KnDRx42iSXWqRZrDwJds05y9W3XnaqDii8sox/GAVQ==}
     cpu: [x64]
     os: [freebsd]
 
-  '@rollup/rollup-linux-arm-gnueabihf@4.70.2':
-    resolution: {integrity: sha512-bNdH6+RTsUWe/VvRyllqLPaCR4yTe9IDRGRCghmOG+DU6AB8GoDmKzXk1ubX7mflMg+RrJac4lEfo2jtESvO6Q==}
+  '@rollup/rollup-linux-arm-gnueabihf@4.71.1':
+    resolution: {integrity: sha512-b3Ac6ceH7MONNLygO0hFACEfm+t4hfquu3Qo9i+Bq34l0Gg1zffBdcut639wx4UhISLnzr+wAN3BmmsWSJcYXw==}
     cpu: [arm]
     os: [linux]
     libc: [glibc]
 
-  '@rollup/rollup-linux-arm-musleabihf@4.70.2':
-    resolution: {integrity: sha512-8/i0QBmJPpo7ra6G+qrT1wonA6VOwlSLrco6omUAkO/t7h26KBt+QY8EJ+rkjl3abZXv+VepFFlDpIMPQpOz4w==}
+  '@rollup/rollup-linux-arm-musleabihf@4.71.1':
+    resolution: {integrity: sha512-ehe7bdOI3lF+t0A1MBfKmfJeB1MsA/+iu7NIGwijFRxfXHD018sfnpTSczhlejfeD5gor40jmgxveBdoaXxL4w==}
     cpu: [arm]
     os: [linux]
     libc: [musl]
 
-  '@rollup/rollup-linux-arm64-gnu@4.70.2':
-    resolution: {integrity: sha512-7N0oODcfehRXWASTezdL9XyuhWW5i1r8oLXF35NjzZQ6ZN5ibLl6LhXXdWBp7c+HjHk/NX8I2KBNYeNC6CbN1g==}
+  '@rollup/rollup-linux-arm64-gnu@4.71.1':
+    resolution: {integrity: sha512-6Iwen4xKerrzWHUwwyxIERx8YiPce3KXD0buLNrhyx+ErEFBXS7B/c3sMA5q6C2LBy+Qh3G7SgN7wbWgN5QiOQ==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@rollup/rollup-linux-arm64-musl@4.70.2':
-    resolution: {integrity: sha512-Et8LnMUk04f8yTmr/KRFb0oLdvXGWdgvX9Q5irj9DjSfTYskxNKL4pGGFyjixvEwliGfa9xV+MwLTnBLZWIYLA==}
+  '@rollup/rollup-linux-arm64-musl@4.71.1':
+    resolution: {integrity: sha512-NA+pAfbiFwYlME7qE/BHKWht7/y3wCxpkwSmiJ5OW2+Ofux2hY0smWbSye42Dby8CggXHIDzghUfcI3cvjtSbg==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@rollup/rollup-linux-loong64-gnu@4.70.2':
-    resolution: {integrity: sha512-lX8bDV1bXTnlcPfH8pNFsUQA1Tvv2I3tT4955LIfbeGOULC94YghMRX0QOggCLsMih/CrJ9iGX48GTHCdbGJTA==}
+  '@rollup/rollup-linux-loong64-gnu@4.71.1':
+    resolution: {integrity: sha512-uJxkfNn9TprNzxdvn1E/0oaYzpAkeu9EfIGK6wsAiZj13Xc0neV3/pyBfGkXfF/Ay+le7qBjfhSMVk/V15X9Xw==}
     cpu: [loong64]
     os: [linux]
     libc: [glibc]
 
-  '@rollup/rollup-linux-loong64-musl@4.70.2':
-    resolution: {integrity: sha512-c6LMfmO1YWzVUH7UYVuvDlwHwTa6viSp8oANofp/Dj/0/5r4qwGpoBMeIA8+aM3tKkigCHSj8VXud8LiLwfEdA==}
+  '@rollup/rollup-linux-loong64-musl@4.71.1':
+    resolution: {integrity: sha512-Tzs+MKtKCwKcHLw1Sd3iRJxK3Lb2dqjbkhA2BPvTjph/UvRBhUwqOjo3hzLxT7j2gh87f1G72JGP0kD6x4KH6w==}
     cpu: [loong64]
     os: [linux]
     libc: [musl]
 
-  '@rollup/rollup-linux-ppc64-gnu@4.70.2':
-    resolution: {integrity: sha512-hJplgP3RF5eHYL7KiXfbWifJLkKps6Pu520lW8BzAtXlbzjf0IieSwOeF6ox9vrvJNfmwLoWcoc3rOTgKvT+qA==}
+  '@rollup/rollup-linux-ppc64-gnu@4.71.1':
+    resolution: {integrity: sha512-b8RrQWKF917qd6tiViqEiIJcEEKHKEoHhaErAwgCdyifYRmAZLG/FWyYGyTas0h6Q1lrU1OuSXqQLL1AzY544g==}
     cpu: [ppc64]
     os: [linux]
     libc: [glibc]
 
-  '@rollup/rollup-linux-ppc64-musl@4.70.2':
-    resolution: {integrity: sha512-DRilJxV94TEQrSQffjjlW/KlgTjkQULqAp2cxhqgXgfm7Mhzy6KpKIsDMLBkKscbvFo/PQH5TUsSZqlPna478g==}
+  '@rollup/rollup-linux-ppc64-musl@4.71.1':
+    resolution: {integrity: sha512-VVndaQZhb1ZSOuh/GeHqyRVJJ+ThYkLfY+drKgOuN6cMo1HTBcbLp5o5QiOXcIA87OpcHqqSLJjhOwKXaDSPVw==}
     cpu: [ppc64]
     os: [linux]
     libc: [musl]
 
-  '@rollup/rollup-linux-riscv64-gnu@4.70.2':
-    resolution: {integrity: sha512-x/Ue14TIOJmUvggQ+feDEqqgl/8ZW6gxyu7O4SU8hepVTQxdOzDh2ZQ5UVPtnKW7V1I9ht2Wkj8byq9r6rOmZw==}
+  '@rollup/rollup-linux-riscv64-gnu@4.71.1':
+    resolution: {integrity: sha512-LehnrnI6x2L3afZPZltECU5TBDLR8SDqJ9HcgC2C9dsdDUZsaQUhcMiihSt0c13NLSmhStgA7ENT/jn1nMG8Kw==}
     cpu: [riscv64]
     os: [linux]
     libc: [glibc]
 
-  '@rollup/rollup-linux-riscv64-musl@4.70.2':
-    resolution: {integrity: sha512-3Taz86JM+x34Zf+BJuPHRwMYLJCjaGDlF3gJ9LbX0xnkccKnEyKXbdqkBED77ycb+PRzJ+S69dupqXafjA6ofg==}
+  '@rollup/rollup-linux-riscv64-musl@4.71.1':
+    resolution: {integrity: sha512-20fj2AMKQkY20lD4aS12UndiHHAoruJLRPzeGWAOjXWC7OAMNpXkC3Q1bX9vc2KaoHY7z9URHY0lahp5PEGBTg==}
     cpu: [riscv64]
     os: [linux]
     libc: [musl]
 
-  '@rollup/rollup-linux-s390x-gnu@4.70.2':
-    resolution: {integrity: sha512-da6V4yX6vkGnOc+WoXzUeM4iRegANMay6avayeqbJpollnFjtZP7B5yJ5t1uf8XOW92dy123qY2p+HSqIN9qYA==}
+  '@rollup/rollup-linux-s390x-gnu@4.71.1':
+    resolution: {integrity: sha512-HyuWTKxamkXkIsl3tubGd+lrxr3popiJ3v96hYBCHLPTbwGymjVD4d/TC5I6K61R9nxX74L92heFu0lub0s6uA==}
     cpu: [s390x]
     os: [linux]
     libc: [glibc]
 
-  '@rollup/rollup-linux-x64-gnu@4.70.2':
-    resolution: {integrity: sha512-CSinGpzV571qR8QVGzfWCcI2HTuy6iIA/xyJslHbaG10Cv4nD7aGklxLwJNozEmE6kxe2zPsKp1MC2HTW73meA==}
+  '@rollup/rollup-linux-x64-gnu@4.71.1':
+    resolution: {integrity: sha512-fY3Xg/5OXMbBVGsVkXfHE5qrVeKOFX02+VXhrU0mYXO2583c4cXYaXYpFLuhNFmuXt2xjff074Vwptb3SrojVg==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@rollup/rollup-linux-x64-musl@4.70.2':
-    resolution: {integrity: sha512-uhtiRvJqcPLps5d/TvZYrABzf4ZRmJf3iTxy5cvTK1PtoQpGQ6EWiYobTEDm1eeCV9JkUbw/aP4hnH1fgbQDMA==}
+  '@rollup/rollup-linux-x64-musl@4.71.1':
+    resolution: {integrity: sha512-XnU6zgMUGg/Wz17ByU7nvBv2ZZ+ckf4dbjlNHf6VoQGOq/B3/w27KOCE9tAHNdnmV79YnfNpxQc1f8bq34k3Ow==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@rollup/rollup-openbsd-x64@4.70.2':
-    resolution: {integrity: sha512-Bza72d37IuR+udHsNpFsWkKbN5p1/31F7+TGNs5hTaEs1WUMz/eqiOqE1biRbN3UI6aFwTlEhzimm1zBPbV/1Q==}
+  '@rollup/rollup-openbsd-x64@4.71.1':
+    resolution: {integrity: sha512-zXNu7ZFZpjvGblDH2urAm9Ued6wgY7lULgJ6iQQXljIuT96MkR7aouORtKhq873VWoNwzEMfIA3l2aD9fKSJPQ==}
     cpu: [x64]
     os: [openbsd]
 
-  '@rollup/rollup-openharmony-arm64@4.70.2':
-    resolution: {integrity: sha512-GvguwhdgW8jvTalttw70lDBA9Jtv3QFtx0jwuXVBVE9OlWYsF11ZruXzt0+3sGvYvoO6+cpHUyf3NuZrQOMw2w==}
+  '@rollup/rollup-openharmony-arm64@4.71.1':
+    resolution: {integrity: sha512-qOCv9tnXy1SMLkojF1h4hLTZB02CorS3mKzN+a7/q5g7iqZBdVTXzlDk/6yPzvJdaMmamRGLnc+O5kx9ulmcPQ==}
     cpu: [arm64]
     os: [openharmony]
 
-  '@rollup/rollup-win32-arm64-msvc@4.70.2':
-    resolution: {integrity: sha512-TtDhsLymrOifQgi/U36WI2R0wJp9/HghVfOu8C/OV8VB3Ovx3vhZ3DkZjk+oSzI7e43tO17TMyAFfHiQaBpWHg==}
+  '@rollup/rollup-win32-arm64-msvc@4.71.1':
+    resolution: {integrity: sha512-VDXSfAHbFtFCVAUSxktlj5fjQEjoEfyp4+waR1t/AGV71hJrm/EFT2q2GwExhS7MZ7nFljMPZnld/WBTKBXePQ==}
     cpu: [arm64]
     os: [win32]
 
-  '@rollup/rollup-win32-ia32-msvc@4.70.2':
-    resolution: {integrity: sha512-ZAAaW6BzCpQsd40K9e3cxkIpFlg/3wu55CY4RKyzeDz59ZyWO/oLfkS93H6Bsu93EBIc5a4cz6GE6stoAYf4gQ==}
+  '@rollup/rollup-win32-ia32-msvc@4.71.1':
+    resolution: {integrity: sha512-auU34+gvKT+xKM3Z82q3wpBgQwVsD+XGKt7A66tuLZ126vcmrEDHEKK8ml3OOTGai9bnuqcg8z2jngv9e9nSHw==}
     cpu: [ia32]
     os: [win32]
 
-  '@rollup/rollup-win32-x64-gnu@4.70.2':
-    resolution: {integrity: sha512-HkIOZn435tTnyQBjlXojU32zLcbX+AWOag/t0qezkcOgoSuh5MH3R0dZha1wp9TSFizyq4L2lPij/BlUvaDz9A==}
+  '@rollup/rollup-win32-x64-gnu@4.71.1':
+    resolution: {integrity: sha512-1/uH2o6WnCEvlNDy58H1bxR6MCFECfBxKPTenBgnVoG5EhC15xjsRYiDri+lnZXdxLMNJ2pSEDH85tML5S9WAA==}
     cpu: [x64]
     os: [win32]
 
-  '@rollup/rollup-win32-x64-msvc@4.70.2':
-    resolution: {integrity: sha512-X7FT0rNtt+BsMBV4A3pIK2TRbyfS1LwslTz0qw7cThJ4FUQntijz4DdMpFHE+Xf3bs+L+v1wofO59bSFCNDvHA==}
+  '@rollup/rollup-win32-x64-msvc@4.71.1':
+    resolution: {integrity: sha512-YYcodNoko0rmfbnCZIy5m9TXIHNy1c5AxtQBANLZqvUQCVY5EmV4rZNQes15IIk/xJg9ISV0FVie4IzdWTOe8Q==}
     cpu: [x64]
     os: [win32]
 
@@ -2726,66 +2715,6 @@ packages:
     resolution: {integrity: sha512-ItjyjEZml+LDH8CjcCLRLJHh7VZtevPKExrRN3l5KWyBliyDnGAeoO4Y+K+fFBmRpKLYVPgqWMX4THldv2HVtA==}
     engines: {node: '>= 18', npm: '>= 8.6.0'}
 
-  '@standard-community/standard-json@0.4.1':
-    resolution: {integrity: sha512-WU3elfzw8C8oTEAGcMhY9Fl86jI+0At/oLRjruQaUBPqX1JYRUwtrxzNGu5fIpUvFHXl7jze7HhuxxOf36h3Wg==}
-    peerDependencies:
-      '@standard-schema/spec': ^1.0.0
-      '@types/json-schema': ^7.0.15
-      '@valibot/to-json-schema': ^1.3.0
-      arktype: ^2.1.20
-      effect: ^3.20.0 || ^4.0.0
-      sury: ^10.0.0 || ^11.0.0
-      typebox: ^1.0.17
-      valibot: ^1.4.2
-      zod: ^3.25.0 || ^4.0.0
-      zod-to-json-schema: ^3.24.5
-    peerDependenciesMeta:
-      '@valibot/to-json-schema':
-        optional: true
-      arktype:
-        optional: true
-      effect:
-        optional: true
-      sury:
-        optional: true
-      typebox:
-        optional: true
-      valibot:
-        optional: true
-      zod:
-        optional: true
-      zod-to-json-schema:
-        optional: true
-
-  '@standard-community/standard-openapi@0.2.12':
-    resolution: {integrity: sha512-8yz8lRRSovh4RgRx3kUAB3Y3hyaEKposhaNeEyQPlLFAniP1QLVVvhSomBW1twdOjaXCH45f8BqAHKCWTdTYCQ==}
-    peerDependencies:
-      '@standard-community/standard-json': ^0.4.1
-      '@standard-schema/spec': ^1.0.0
-      arktype: ^2.1.20
-      effect: ^3.20.0
-      openapi-types: ^12.1.3
-      sury: ^10.0.0
-      typebox: ^1.0.0
-      valibot: ^1.4.2
-      zod: ^3.25.0 || ^4.0.0
-      zod-openapi: ^4
-    peerDependenciesMeta:
-      arktype:
-        optional: true
-      effect:
-        optional: true
-      sury:
-        optional: true
-      typebox:
-        optional: true
-      valibot:
-        optional: true
-      zod:
-        optional: true
-      zod-openapi:
-        optional: true
-
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
@@ -2813,8 +2742,8 @@ packages:
   '@types/istanbul-lib-coverage@2.0.6':
     resolution: {integrity: sha512-2QF/t/auWm0lsy8XtKVPG19v3sSOQlJe/YHZgfjb/KBBHOGSV+J2q/S671rcq9uTBrLAXmZpqJiaQbMT+zNU1w==}
 
-  '@types/jsesc@2.5.1':
-    resolution: {integrity: sha512-9VN+6yxLOPLOav+7PwjZbxiID2bVaeq0ED4qSQmdQTdjnXJSaCVKTR58t15oqH1H5t8Ng2ZX1SabJVoN9Q34bw==}
+  '@types/jsesc@3.0.3':
+    resolution: {integrity: sha512-YZZ9ZOAiiSVC6KApWd/fTCDTdTOOMiRU4Lq3/VSmXNPse8IvCVOn5kYRRLu900Ub1lTPurVZFI5unEqLDJR7wg==}
 
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
@@ -2867,122 +2796,128 @@ packages:
     resolution: {integrity: sha512-k4lsFVpRZICbltkIEEH4hZRkwXkqDF1GHBpClKQOHQY+RkoZAAuyc1ci3I6p+CB6v3U4jaHIUshc4RzzQXZWLg==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@typescript/typescript-aix-ppc64@7.0.2':
-    resolution: {integrity: sha512-MTKKkWB7p/0E9xi1d1tHtZ5PiLkGEMIq88pK2CubZjOsLtYTLqhgIgi6zepFa+9GHZ6h05NMCkQxGKiPXMxXtQ==}
+  '@typescript/typescript-aix-ppc64@7.1.2':
+    resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
     engines: {node: '>=16.20.0'}
     cpu: [ppc64]
     os: [aix]
 
-  '@typescript/typescript-darwin-arm64@7.0.2':
-    resolution: {integrity: sha512-gowzar9MwS/aRWp6f3a4KUqzRjAZjOsmGNCM6LcTgXum+dBfgsBVMN+AgvOCCbguXyick6LJhpBszxMebJ8syA==}
+  '@typescript/typescript-android-arm64@7.1.2':
+    resolution: {integrity: sha512-n2PyVOnlJtU4vqVxi2U3DknIcKjuGwGgXBiOjo3UOmF2isK3a14iZGTeNBjUZSGcmaU2t8OBuEXOtq3oPv5Iqw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [android]
+
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    resolution: {integrity: sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [darwin]
 
-  '@typescript/typescript-darwin-x64@7.0.2':
-    resolution: {integrity: sha512-SZ9xZInqApNlNGc9s0W1VSsktYSOe9cFqNOIqmN1Gs8SmkjKZYFt017G4VwPxASInODuAdbTW7sXiFUf893RgA==}
+  '@typescript/typescript-darwin-x64@7.1.2':
+    resolution: {integrity: sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [darwin]
 
-  '@typescript/typescript-freebsd-arm64@7.0.2':
-    resolution: {integrity: sha512-W5NH4y/J0plIIS5b2xvTEkU7JFxyqdMAOgf+Ilhl0vHQXKO5dZoxd+C/jEtq56c4F3wk71RB4BMRQ2XdI+bwYQ==}
+  '@typescript/typescript-freebsd-arm64@7.1.2':
+    resolution: {integrity: sha512-HwXqnoIqGZw5Tqkg6rErOfs2LSsvQDJ1+QwoPVVVlS5UI9mUIc0/h+yAO6guvSn4gg9RqfcvxP2kcIIV4CxGGw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [freebsd]
 
-  '@typescript/typescript-freebsd-x64@7.0.2':
-    resolution: {integrity: sha512-UMGDx5sTpzNw3WiPebH7l90IWfJggEd+egHt/q6p7/Cm3zqoV7VxkGXt+3DxPIw8CcmvAB0j3sVVfbhX+M4Tpw==}
+  '@typescript/typescript-freebsd-x64@7.1.2':
+    resolution: {integrity: sha512-rrb0b6dPAgqvLCu6/dz7+urwmnikpWlbo7f75GjZTL1yZzM0KTiDH3o+2uKorWW0U2+EoUHnzDxMKKWOFXB/0A==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [freebsd]
 
-  '@typescript/typescript-linux-arm64@7.0.2':
-    resolution: {integrity: sha512-Qh4eU4/y3yDjnfjjyPYihMj5/ODIlmt+Bzu17OI+fiSRDW57QmU5SiN63exPRNJPKUzcc1INa1NXdrJ+MqHjUQ==}
+  '@typescript/typescript-linux-arm64@7.1.2':
+    resolution: {integrity: sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [linux]
 
-  '@typescript/typescript-linux-arm@7.0.2':
-    resolution: {integrity: sha512-gffT3xPz9sR7j/YJExkyPntrI0P2EP9XbOyWzth2/Gs0RstK+90RBcO0ncXoXy/beYll1SXw846Nf2zdnEz0QQ==}
+  '@typescript/typescript-linux-arm@7.1.2':
+    resolution: {integrity: sha512-FyanH4+/SarhqHEKDgTEObfKxoIWAlyMCwU37gAoZY9S3Fz6IOttqXQzL4QWac2hGZglbLw8RWyNiDcU9gGO0Q==}
     engines: {node: '>=16.20.0'}
     cpu: [arm]
     os: [linux]
 
-  '@typescript/typescript-linux-loong64@7.0.2':
-    resolution: {integrity: sha512-uEHck9i8hoAzXPiYRib1O7miOnz23SxIeVl6F4LXox+qov1K35jHcEW6VHKvZI+pyvl7fZEP4MCU5LYvIq1GuQ==}
+  '@typescript/typescript-linux-loong64@7.1.2':
+    resolution: {integrity: sha512-0KSGwfqibTsLMvWZ7Y7jqZNeGYLpi8ckcbW9Ucm9/nuyIrbo305TcQcpDw0Cr+Mq5+LNnCLyYBjAsqtOb9q13w==}
     engines: {node: '>=16.20.0'}
     cpu: [loong64]
     os: [linux]
 
-  '@typescript/typescript-linux-mips64el@7.0.2':
-    resolution: {integrity: sha512-R4KvAMnE43W5Qeqb0Ly56O3mWMWIAgsMyz36DCaycd5nbg/9kzm0liw3JocfRqyJY0KPmzFjbswozXyW0DnIYA==}
+  '@typescript/typescript-linux-mips64el@7.1.2':
+    resolution: {integrity: sha512-XOOBsphHfdsTli6N7YE7NjkEVimdEABnlM1uebgI7nkmPJfJNjWcx9+y90UnKL/vY6w84XriVtClZySTb4VUTQ==}
     engines: {node: '>=16.20.0'}
     cpu: [mips64el]
     os: [linux]
 
-  '@typescript/typescript-linux-ppc64@7.0.2':
-    resolution: {integrity: sha512-DORx5b3sd/4S7eayxm4FQv+A7CrkUIGRaHiwI8oiHTAI1fAPWhF4J0vAlkC8biAlHSVVwxMQ3tjZ2/DVbnQiiA==}
+  '@typescript/typescript-linux-ppc64@7.1.2':
+    resolution: {integrity: sha512-39qp4v0NxL4XMmTpFks6IMSgsDmJnXKXCF7X/QQav3saRdETDIqd2CVN+z3zr/h9xywlwSt3/d+Wf7lmcn3Yow==}
     engines: {node: '>=16.20.0'}
     cpu: [ppc64]
     os: [linux]
 
-  '@typescript/typescript-linux-riscv64@7.0.2':
-    resolution: {integrity: sha512-wf0jqEDOjrPRnKwYRyyJDRo11KMbvMFrU+q4zqKyChODBzvlkbhNQfKvLxQCcwTpdDaXSHZTVuh0JoCrKCUMHQ==}
+  '@typescript/typescript-linux-riscv64@7.1.2':
+    resolution: {integrity: sha512-DLoZiLLG20x0PijSJ6dNzxrrzyTNRSzxg5tJQitP1kUp7noNuaZgVR2LGBnv0/wZQzvTNJZZ1JY5Accsu5GLXQ==}
     engines: {node: '>=16.20.0'}
     cpu: [riscv64]
     os: [linux]
 
-  '@typescript/typescript-linux-s390x@7.0.2':
-    resolution: {integrity: sha512-IkwJc3L7yhytWd/ewjyxNDfOmswCm9GWMJT/ue/dU4aZNbwZeYAetq42VyLmsmSjvoX7z74X6ZaYCtzAr0EuGw==}
+  '@typescript/typescript-linux-s390x@7.1.2':
+    resolution: {integrity: sha512-QM2qw0r6ipAknjGP+MAudLz8A6AWOy+Omy0MI7sFGRfP4XqcHOStZLS4IQa24wyfB6IilEo0jBnEcBpmIcRwyQ==}
     engines: {node: '>=16.20.0'}
     cpu: [s390x]
     os: [linux]
 
-  '@typescript/typescript-linux-x64@7.0.2':
-    resolution: {integrity: sha512-EYdf2cNg7rgCWJnxCdJ+F3V39O8ihb37eHAu1LK8oAFizgTQbPOK7zHHXbPt8rX24COqODXeI3sIf0fCXG7H/A==}
+  '@typescript/typescript-linux-x64@7.1.2':
+    resolution: {integrity: sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [linux]
 
-  '@typescript/typescript-netbsd-arm64@7.0.2':
-    resolution: {integrity: sha512-+polYF4MF04aPpO5FTkHran9yUQDSXqy5GiSDKpsll5jy3l3+g9QLhpf39T+ePtefhXLOGrLl0QIjkQP6VnelA==}
+  '@typescript/typescript-netbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-SIdelBM3Ez7gnKRKX7E+G3amRZxOfFOXNBG1+ctQ2o1WwXu1xv9vFUJZMNtEphmAA+X/kn1qMICra3Ere6xnBw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [netbsd]
 
-  '@typescript/typescript-netbsd-x64@7.0.2':
-    resolution: {integrity: sha512-8YIT0EHM/3dq10ZOVF/A7pc/YSMtbcecct4rWtexrnSCHOPcpC2KTLXfTCR6vDpnSiY12heNb1GiN/wu+T/FyA==}
+  '@typescript/typescript-netbsd-x64@7.1.2':
+    resolution: {integrity: sha512-2ARc0RcV2C4ZMk5IGY2F7CwxQG109haDqKhW/ipjcqwcpirBA6Hsco80Fd1BEmEsEZZxRCNRsOTYDmry4hmvjg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [netbsd]
 
-  '@typescript/typescript-openbsd-arm64@7.0.2':
-    resolution: {integrity: sha512-APT8+ClYnuYm1u9+kgGXoMj2VzWzcymwh2gNSQVySHfkRDGOTVkoWLjCmOQSaO+PoqQ57B0flRp9SA+7GnnkzQ==}
+  '@typescript/typescript-openbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-7jGJg4ONS55EDZ1XM9NjAh8KMzs12d8Z5D9fNmXZCENUV9w9DsbTi6+tuJkZz+duv/2qwG4DN/uAjl/Hjld/mw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [openbsd]
 
-  '@typescript/typescript-openbsd-x64@7.0.2':
-    resolution: {integrity: sha512-yX7s+Q0Dln0Dt9tEzZsAjXXR/+ytBM7AlglaqyeMPxQszJ1JhlJdZ6jLA+IzldHtflX81em7lDao1xXu+aRRkg==}
+  '@typescript/typescript-openbsd-x64@7.1.2':
+    resolution: {integrity: sha512-9eVxgWWbFYKitj1QdWooGuGtkRi9/G0voRkavzDSofnCeKk66fGTRnpl77JoeQvrQURQu2NdbE6W+1giO6Mpnw==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [openbsd]
 
-  '@typescript/typescript-sunos-x64@7.0.2':
-    resolution: {integrity: sha512-dLJDGaLZ1D4HPQn62u1n8mBDkJREwMsAkCdkwd4Ieqw+x3TUyTsqY0YiBCtE6H6OzzgGk3iuZ3vFWRS+E8/d1g==}
+  '@typescript/typescript-sunos-x64@7.1.2':
+    resolution: {integrity: sha512-o38jupUDH8Q+JE1i8CKZU4Qo54LTmpwXec0zajQ9L/hxSR/C/9NRYWa1oTM5KOBIAiPKThx5zCWNs0UNEfIeLg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [sunos]
 
-  '@typescript/typescript-win32-arm64@7.0.2':
-    resolution: {integrity: sha512-Gyl1Vy6OsWesLzmq+EP0Fb7b4Nid5232AvcA2SFcdYreldpNtYFFofPjnt62y9hQy7VTaZp65ICJjuAQRaVcIQ==}
+  '@typescript/typescript-win32-arm64@7.1.2':
+    resolution: {integrity: sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [win32]
 
-  '@typescript/typescript-win32-x64@7.0.2':
-    resolution: {integrity: sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g==}
+  '@typescript/typescript-win32-x64@7.1.2':
+    resolution: {integrity: sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
@@ -3005,14 +2940,18 @@ packages:
     resolution: {integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==}
     engines: {node: '>= 0.6'}
 
-  acorn@8.19.0:
-    resolution: {integrity: sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw==}
+  acorn@8.19.2:
+    resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
     engines: {node: '>=0.4.0'}
     hasBin: true
 
   agent-base@6.0.2:
     resolution: {integrity: sha512-RZNwNclF7+MS/8bDg70amg32dyeZGZxiDuQmZxKLAlQjr3jGyLx+4Kkk58UO7D2QdgFIQCovuSuZESne6RG6XQ==}
     engines: {node: '>= 6.0.0'}
+
+  agent-base@9.0.0:
+    resolution: {integrity: sha512-TQf59BsZnytt8GdJKLPfUZ54g/iaUL2OWDSFCCvMOhsHduDQxO8xC4PNeyIkVcA5KwL2phPSv0douC0fgWzmnA==}
+    engines: {node: '>= 20'}
 
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
@@ -3081,8 +3020,8 @@ packages:
       bare-abort-controller:
         optional: true
 
-  bare-fs@4.8.8:
-    resolution: {integrity: sha512-T98Fau5GoDAgsg4nansBou+tJrDEb5Ros1x4IxEcfnYQqTk+mLA6GAh+lxfCcNo3mtGxIQ8eWPD4K/Wr6dIqmg==}
+  bare-fs@4.10.0:
+    resolution: {integrity: sha512-ETg4YPgkd8qKr3cgtcMMTgz0+Fk2szCuRpCnyKSfHKx8KsRwJrwMBNXkq80OU6o80O4o9iFe7+TYsAhB3UlaVw==}
     engines: {bare: '>=1.28.0'}
     peerDependencies:
       bare-buffer: '*'
@@ -3113,8 +3052,8 @@ packages:
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
 
-  baseline-browser-mapping@2.11.43:
-    resolution: {integrity: sha512-eIcauK+vxL4+QPckplIkzxBlJtVec3UlcoOQJIDr43rq+SmUTdfw/qzGx7MqjBYoE5VbwyZU4QYP7qlm9wI+9w==}
+  baseline-browser-mapping@2.11.45:
+    resolution: {integrity: sha512-jGxu1T0sEMbUclTZUWjvzFS07g157xXDJsNtift5Tj/j1anqGYRDV9YriaNBWImKyzOMvKS4VLP7azfl4D4gWQ==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
@@ -3125,8 +3064,8 @@ packages:
   brace-expansion@1.1.22:
     resolution: {integrity: sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ==}
 
-  brace-expansion@5.1.4:
-    resolution: {integrity: sha512-67xbBmHsLUybwUsV3GakzDq/IcaE7bdwqj3BVasf47RkxthHS8jWUTDVydoODGiIUJbsgqDlII9SAIA83YlfHQ==}
+  brace-expansion@5.1.6:
+    resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
     engines: {node: 20 || >=22}
 
   brotli@2.2.0:
@@ -3170,8 +3109,8 @@ packages:
     resolution: {integrity: sha512-+ys997U96po4Kx/ABpBCqhA9EuxJaQWDQg7295H4hBphv3IZg0boBKuwYpt4YXp6MZ5AmZQnU/tyMTlRpaSejg==}
     engines: {node: '>= 0.4'}
 
-  caniuse-lite@1.0.30001832:
-    resolution: {integrity: sha512-0KbDOsXFf/+Ix/qEevRwpAiXFlsOzDcLU0dJsM9uc8G4q+6lzuJ60mz0qZoRPmdXD4lrd6Vl5iC1fn1zw8Qgvw==}
+  caniuse-lite@1.0.30001835:
+    resolution: {integrity: sha512-IG9v1v4TDMba/t3JZ1D1z1N+t2WIkFg3OnHbYwKR0tgbFbDK86BjYKUF1tPV4AzSESzvrSEDCPHvNs6oL5oyww==}
 
   canonicalize@1.0.8:
     resolution: {integrity: sha512-0CNTVCLZggSh7bc5VkX5WWPWO+cyZbNd07IHIsSXLia/eAq+r836hgk+8BKoEh7949Mda87VUOitx5OddVj64A==}
@@ -3193,14 +3132,17 @@ packages:
   chardet@2.2.0:
     resolution: {integrity: sha512-rddelWYNPRrXq6PtNEN2S3f6t9ILzvqaN5pVgi4kqt9jHQaXIial9PznB5iSPVlQSLNaaH22ItWz3EJtQ10+OA==}
 
-  chat@4.47.0:
-    resolution: {integrity: sha512-cjLPQh+T4Eck6T8lJxxpXM4ZiGYS1N2/DbNguNhb8SN++JI5EAHzZOuBDA21MeUJ3g9Q6Yw4+ulD4K/2Ewe+OA==}
+  chat@4.49.0:
+    resolution: {integrity: sha512-fclfeDwKFdfEtm/z8ODjrvfcUI4iKbdm3xLPf5b9bYAE8lrN2Zm0e1x9Yp5Tm5ygAa0M1qPRL/5hthrsYPg/bw==}
     engines: {node: '>=20'}
     peerDependencies:
+      '@opentelemetry/api': ^1.9.0
       ai: ^6.0.182 || ^7.0.0
       workflow: ^5.0.0-beta.35
       zod: ^3.0.0 || ^4.0.0
     peerDependenciesMeta:
+      '@opentelemetry/api':
+        optional: true
       ai:
         optional: true
       workflow:
@@ -3241,9 +3183,6 @@ packages:
 
   commondir@1.0.1:
     resolution: {integrity: sha512-W9pAhw0ja1Edb5GVdIF1mjZw/ASI0AlShXM83UUGe2DVr5TdAPEA1OA8m/g8zWp9x6On7gqufY+FatDbC3MDQg==}
-
-  compare-versions@6.1.1:
-    resolution: {integrity: sha512-4hm4VPpIecmlg59CHXnRDnqGplJFrbLG4aFEl5vl6cK1u76ws3LLvX7ikFnTDl5vo39sjWD6AaDPYodJp/NNHg==}
 
   compress-commons@7.0.1:
     resolution: {integrity: sha512-g0S8KAD8qf4+V//pr3BfB1aBnARLXNz2Gx+jmHU0LEriUuoQUOPOulVquHKTJ8+EAIIO7fhseNDr9wK5Q9FKBQ==}
@@ -3358,6 +3297,11 @@ packages:
     resolution: {integrity: sha512-3sUqbMEc77XqpdNO7FRyRog+eW3ph+GYCbj+rK+uYyRMuwsVy0rMiVtPn+QJlKFvWP/1PYpapqYn0Me2knFn+A==}
     engines: {node: '>=0.10.0'}
 
+  degit@3.10.1:
+    resolution: {integrity: sha512-uk/EzGpCqFG7EYggYyz2SbLovBSok+dxzuKJywJ7VV77/20k/+P4CxG2qTNLTZOQ6snLsY/0mcipP40OLL2pBg==}
+    engines: {node: '>=20.0.0'}
+    hasBin: true
+
   delayed-stream@1.0.0:
     resolution: {integrity: sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ==}
     engines: {node: '>=0.4.0'}
@@ -3384,8 +3328,8 @@ packages:
     resolution: {integrity: sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==}
     engines: {node: '>=0.3.1'}
 
-  discord-api-types@0.38.62:
-    resolution: {integrity: sha512-HaBNBR5/IexJZg4Cvehcvf4jJ1d/0eXkPz0B+qeDTDcgG8t3UAqzRq2Ve9FaJbSbGPHliAAYMEwakSOB0fM79Q==}
+  discord-api-types@0.38.64:
+    resolution: {integrity: sha512-86cY141WU4rnn8sa0wBrfth/p3k5fIxUSu4qAMD1R0gzDWlBfDGEhxT/mk7x4HXQ0SLSp8qpuYebbP6rUgydGg==}
 
   discord-interactions@4.4.0:
     resolution: {integrity: sha512-jjJx8iwAeJcj8oEauV43fue9lNqkf38fy60aSs2+G8D1nJmDxUIrk08o3h0F3wgwuBWWJUZO+X/VgfXsxpCiJA==}
@@ -3403,8 +3347,8 @@ packages:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
 
-  e2b@2.67.1:
-    resolution: {integrity: sha512-Ak3/rDA3hVpys+FB+YIzM+szK8ksx6u0ZaHn+IrlNHrVpbhddJ+5A42yKYVS3EIzKx39Uf4BwSgGDtg6lXUsnw==}
+  e2b@2.68.0:
+    resolution: {integrity: sha512-OQQCmsS2M+MdgUwnnxyZGz3DNg1kng4o2g0eA+bcZb1LANDMRXOX+nFW8dxxaiHHdhX7sTwuj1sb0v3mpTSwyg==}
     engines: {node: '>=22.19.0'}
 
   ecdsa-sig-formatter@1.0.11:
@@ -3417,8 +3361,8 @@ packages:
     resolution: {integrity: sha512-ZMAvlcu4AfmtJ4K/0hs0uofVUZPSeLG/w4yOyZawQLl9YEy8iDKIxIIPsUAlS907clC7bgD17e73vi5unwNE/g==}
     engines: {node: '>=12.0.0'}
 
-  electron-to-chromium@1.5.505:
-    resolution: {integrity: sha512-kxiBs+FZMQyYMRjM1JMxwC374KRfarCiFnNSlCkFPEUqFOn2oDc8l3Nq2fEEkCuZ/L67GLJiPlVJkcGQcmnCEQ==}
+  electron-to-chromium@1.5.513:
+    resolution: {integrity: sha512-JVZ/CPo464h3W7kSoNzxEa4ddkBcHN+7g7Fb0TggXL/pWBDrAVqs01AH3eYrvUIsRxARl05Y2C42QYVVqFgYvA==}
 
   empathic@2.1.0:
     resolution: {integrity: sha512-AnfC1ATldl49/cvZdLPDjBfrRNwbDO05aibiOtzQu3qtlbJtomNLhF30HEtn/7iBz50dlMECqATo3fG0LrdEgw==}
@@ -3522,14 +3466,14 @@ packages:
     resolution: {integrity: sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==}
     engines: {node: '>= 18'}
 
-  exsolve@1.2.0:
-    resolution: {integrity: sha512-h1pQPR9XoeSMdntRNCjyTznaume4UpfXrULBnlkZ2CUM/G5eSa+pBByGldO5uR8dxbPC+OuJXsPPNf+JZ81ADg==}
+  exsolve@1.3.1:
+    resolution: {integrity: sha512-txD0+e6e5uj8ZIKtTgH4wl1ZuNgENMTx/LYtdUDZHUj0juUDGBJHG4NGL3hwoNNj362VGP6gI5KjkVniSqkm5g==}
 
   extend@3.0.2:
     resolution: {integrity: sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g==}
 
-  fast-copy@4.3.4:
-    resolution: {integrity: sha512-o+7Dj5GG97OeQdPAVAo9EQE3O8YmRqUjCg0iqk9P2xH3IXI7rQPRyanWdoqK1QIzGje1oKF+kQudEStF93atyw==}
+  fast-copy@4.3.6:
+    resolution: {integrity: sha512-UDQSUJ1QUNrRawylqk5DRqWXl32Qb+ZtyWbbefQBTrIeX3MoqPkxEFEyfHu24+dCof2BOYJBdYCRywwHqx2/sg==}
 
   fast-deep-equal@3.1.3:
     resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
@@ -3552,8 +3496,8 @@ packages:
   fast-wrap-ansi@0.2.4:
     resolution: {integrity: sha512-JOeD2reFcbgF7Qz7OXH6wZ+BQUGGJYvMBjYl6wGJHhAe2sLahOawXXMYdoV37pGZnjp/RY5d5XFijOgO20CWMw==}
 
-  fastq@1.20.3:
-    resolution: {integrity: sha512-XKv5nnLs6nLF71NgiKJLIZFLkPyIEuOselLG7ujZnGrRfQK8HpvY+WqKhAJUAdLomwVHErVS4LfxFlPq0/FTAw==}
+  fastq@1.20.5:
+    resolution: {integrity: sha512-+dv5giXJKX0KDuv811PTv40wzmuwvan6gane0VJdtiThfHRFUzPIKp+Q9e1kT/oanUDCgj7ppIp8X2E2JWt8KQ==}
 
   fd-package-json@2.0.0:
     resolution: {integrity: sha512-jKmm9YtsNXN789RS/0mSzOC1NUq9mkVd65vbSSVsKdjGvYXBuE4oWe2QOEoFeRmJg+lPuZxpmrfFclNhoRMneQ==}
@@ -3650,11 +3594,11 @@ packages:
     resolution: {integrity: sha512-kVCxPF3vQM/N0B1PmoqVUqgHP+EeVjmZSQn+1oCRPxd2P21P2F19lIgbR3HBosbB1PUhOAoctJnfEn2GbN2eZA==}
     engines: {node: '>=18'}
 
-  get-tsconfig@4.14.3:
-    resolution: {integrity: sha512-++QEw4DIY7WGoukz+/+A/8dGYPT9l9yIadnmSgZ8Rjr3YVSVDipQSO9CdnJo9ePqFqUUqh+wk9uIaoiAwsiPkA==}
-
   get-tsconfig@4.14.7:
     resolution: {integrity: sha512-uT5DTS9DxGH3MRSl+tqgUAeHHOG9eiJQQS6U3fWoP3W2o3qeo8EZTGXVy97+/0RGZTykasxCr2coaVs/vGsujA==}
+
+  get-tsconfig@4.14.8:
+    resolution: {integrity: sha512-aqQA2jGYL4N1yJe7hVWK/XqClvOfnRf5xfUU/cvML3TSVv57LBHrpJmFjnH/6WjNYY8K94nwD51VdtpSmIAfLg==}
 
   glob@14.0.9:
     resolution: {integrity: sha512-b/6Wnp44YaDWEjgsUduPeOq2X/1/ZvhRpSOwKI5+QpCtLKGpCydMXuQDcmiqFOVosTOoI+g7vXwZrmpz9bU9Lw==}
@@ -3690,13 +3634,8 @@ packages:
   help-me@5.0.0:
     resolution: {integrity: sha512-7xgomUX6ADmcYzFik0HzAxh/73YlKR9bmFzf51CZwR+b6YtzU2m0u49hQCqV6SvlqIqsaxovfwdvbnsw3b/zpg==}
 
-  hono-openapi@1.6.0:
-    resolution: {integrity: sha512-KeJlG8IcpLk0jDFFbHUBrTs4v4fom1dCYpD5O3gPwJ1Sga63e6NOtT5Gmm0oVfNOLtwwHXcHBpk91MksLm0qZw==}
-    peerDependencies:
-      hono: ^4.11.2
-
-  hono@4.13.24:
-    resolution: {integrity: sha512-p981GJXImXdtToFBi2P9SiopUeDDqGiFYj/J29F0bNw9QiiTS/pyU5MwA2VhJCOdg0BD9rCamVrxVSv23PxPeg==}
+  hono@4.13.27:
+    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
     engines: {node: '>=16.9.0'}
 
   html-escaper@2.0.2:
@@ -3732,6 +3671,10 @@ packages:
     resolution: {integrity: sha512-dFcAjpTQFgoLMzC2VwU+C/CbS7uRL0lWmxDITmqm7C+7F0Odmj6s9l6alZc6AELXhrnggM2CeWSXHGOdX2YtwA==}
     engines: {node: '>= 6'}
 
+  https-proxy-agent@9.1.0:
+    resolution: {integrity: sha512-ag87y7cJJ9/3+GxFr8Oy4O5faDsGRGnBGsJj/YjOSsSx/5eadKLYTMPlzuR6obgoCDDm0abAAZitXXQkMOPSpA==}
+    engines: {node: '>= 20'}
+
   human-signals@8.0.1:
     resolution: {integrity: sha512-eKCa6bwnJhvxj14kZk5NCPc6Hb6BdsU9DZcOnmQKSnO1VKrfV0zCvtttPZUsBvjmNDn8rpcJfpwSYnHBjc95MQ==}
     engines: {node: '>=18.18.0'}
@@ -3747,8 +3690,8 @@ packages:
   ieee754@1.2.1:
     resolution: {integrity: sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==}
 
-  ignore@7.0.17:
-    resolution: {integrity: sha512-0c3zcBRlWmcKhcIQWckzkYncJRv5HHB8O32wO/FcWL8DDXWDJgiEF6SX9ThbTv5h/eZ+xJK+VvDjjQ+cQJhp3Q==}
+  ignore@7.0.18:
+    resolution: {integrity: sha512-bI/oTzsM5+A0ZoAToYlhqkGAsbmxf8P2umUxhZXW12h2OzBYmy5BqRITFzd7FIzbS7fK15X4t6JmyzXgzdel+g==}
     engines: {node: '>= 4'}
 
   import-meta-resolve@4.2.0:
@@ -3761,8 +3704,8 @@ packages:
     resolution: {integrity: sha512-0KI/607xoxSToH7GjN1FfSbLoU0+btTicjsQSWQlh/hZykN8KpmMf7uYwPW3R+akZ6R/w18ZlXSHBYXiYUPO3g==}
     engines: {node: '>= 0.10'}
 
-  is-core-module@2.18.0:
-    resolution: {integrity: sha512-qyax9fgaKOEC4qK8WZn7Q4IcoZC9RC1O1fFxRcRTq/oMMkWT/uXpqpXa12kzWR409zAt1drYN9N9BO26UmBCmw==}
+  is-core-module@2.19.0:
+    resolution: {integrity: sha512-9RFA8t3DI4yJRmG7MC+rbUmT7pRwW+YdIUdHqSmXgsjNdFNRqqWmlZm8iVxqL6SvuGXFK+MUhGZVPa68KUbZHw==}
     engines: {node: '>= 0.4'}
 
   is-electron@2.2.2:
@@ -3837,8 +3780,8 @@ packages:
   jpeg-js@0.4.4:
     resolution: {integrity: sha512-WZzeDOEtTOBK4Mdsar0IqEU5sMr3vSV2RqkAIzUEV2BHnUfKGyswWFPFwK5EeDo93K3FohSHbLAjj0s1Wzd+dg==}
 
-  js-tokens@10.0.2:
-    resolution: {integrity: sha512-DXL98F5NsFBwDz7kcb4UUlrg9ePDgBCPjK4inUYi5gahxsTrKNW8Oh6F3WAuh7hntbP41EL/DkUYccRsDfLQLQ==}
+  js-tokens@10.0.3:
+    resolution: {integrity: sha512-hnxC4JqFGFv1VxK/R5b7j+0IrrwQlaGkMk/QDe6Ft3J58/5EPrsIMuvjwoxGwtemG98IKH0XtgE1nBOxfImggA==}
 
   js-yaml@5.5.0:
     resolution: {integrity: sha512-paNr4LFIFPjeeSmwNYdrb8FafLLG/Cr2Af3GjbsHJ5CxIjH4r0c2emlmRdAtpPAieP1gRVzk6buBbVP5gBMGAg==}
@@ -4050,12 +3993,12 @@ packages:
   markdown-table@3.1.0:
     resolution: {integrity: sha512-xpeSCdM+B+6P3ncfgaB7FoDbtJ30xAe6Z18TGT7AgXJsHqCElCICZovQqdRMm7kHgpTyYv36EupqewoFFSB8vw==}
 
-  mastra@1.43.0:
-    resolution: {integrity: sha512-vZpKaHRid+i6NsAywQS4F+b9D9l6BX1+MWDKumCoKIjMptARLf3L2ZVcqvwjjYBNF5bo5P/VGP4vAT81HZpbwg==}
+  mastra@1.44.1:
+    resolution: {integrity: sha512-7tNygfReytETE+Sma+o/lXnxeZgc1iDcTRB3ZmXRr5A09So3muQvjsM8PGPxLxQqht6ucs+t+fkfkFaSwco5+g==}
     engines: {node: '>=22.13.0'}
     hasBin: true
     peerDependencies:
-      '@mastra/core': '>=1.86.0-0 <2.0.0-0'
+      '@mastra/core': '>=1.90.0-alpha.8 <2.0.0-0'
 
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
@@ -4221,8 +4164,8 @@ packages:
     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
     engines: {node: 18 || 20 || >=22}
 
-  minimatch@11.0.12:
-    resolution: {integrity: sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg==}
+  minimatch@11.0.18:
+    resolution: {integrity: sha512-sL8R+gWZvASkF/qbV/71se5RXpyx5SkNvOZbJUVQX5fHHVnuMKJ5nm3l+pAyr+nlaYuKdRJLikWQDD4w324DvA==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -4273,8 +4216,8 @@ packages:
       encoding:
         optional: true
 
-  node-releases@2.0.68:
-    resolution: {integrity: sha512-lZJDB8ekFEoJtlzAyNZnUXcMYT+bXeLvC4IwVJf4J1rCUfDlMPphEVPzj9b7ysEJqIglwP5qS92CXFqDCg5VxA==}
+  node-releases@2.0.70:
+    resolution: {integrity: sha512-y/7KPRPlbPTIQqq+nXYiP3FPcnKP/9jGrMDENgjy72T2S6XhtnSjry0wbQhi7h/CR5BuR5Q4gN7zURnq9BEWIA==}
     engines: {node: '>=18'}
 
   nodemailer@10.6.7:
@@ -4367,8 +4310,8 @@ packages:
       vite-plus:
         optional: true
 
-  oxlint-tsgolint@7.0.2009:
-    resolution: {integrity: sha512-KlIxq6cR8+O71Q9iUyFbkFat98FPfKwXMUIYXl91sdD2Cb4vBCDzviB9Yafk9OyUmYMGpqiDegn+aaGwHYCiog==}
+  oxlint-tsgolint@7.1.2000:
+    resolution: {integrity: sha512-68l34ESlIXFn0JtCinOxbQbGQLBUW26FNXMzyNFjNdpRdHcKGuWF9hbalDC5qaZyc9X1O4Uo3pIQj76GUJIHaA==}
     hasBin: true
 
   oxlint@1.98.0:
@@ -4530,13 +4473,13 @@ packages:
   platform@1.3.6:
     resolution: {integrity: sha512-fnWVljUchTro6RiCFvCXBbNhJc2NijN7oIQxbwsyL0buWJPG85v81ehlHI9fXrJsMNgTofEoWIQeClKpgxFLrg==}
 
-  playwright-core@1.66.0:
-    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.66.0:
-    resolution: {integrity: sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg==}
+  playwright@1.66.1:
+    resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -4600,6 +4543,15 @@ packages:
     resolution: {integrity: sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==}
     engines: {node: '>= 0.10'}
 
+  proxy-agent-negotiate@1.1.0:
+    resolution: {integrity: sha512-N8IBcM3UgCVzz2L2Lqv8DVntDnnC8/hiV4nEDUPkqq72TPUgYWjQc+bdZlBPZK9LzPAvOY//gAt0S0DApoOXWQ==}
+    engines: {node: '>= 20'}
+    peerDependencies:
+      kerberos: ^2.0.0
+    peerDependenciesMeta:
+      kerberos:
+        optional: true
+
   psl@1.15.0:
     resolution: {integrity: sha512-JZd3gMVBAVQkSs6HdNZo9Sdo0LNcQeMNP3CozBJb3JYC/QUYZTnKxP+f8oWRX4rHP5EurWxqAHTSwUCjlNKa1w==}
 
@@ -4635,8 +4587,8 @@ packages:
     resolution: {integrity: sha512-K5zQjDllxWkf7Z5xJdV0/B0WTNqx6vxG70zJE4N0kBs4LovmEYWJzQGxC9bS9RAKu3bgM40lrd5zoLJ12MQ5BA==}
     engines: {node: '>= 0.10'}
 
-  re2js@2.10.0:
-    resolution: {integrity: sha512-/P6FNnLbHjXJMRF1dPoZoVTyHvFcuVhbDpzml9DPMlbeErYlZ18GueAaG9GhYhAm/9AN7i7Y6crmDrLX0DeJ4Q==}
+  re2js@2.11.0:
+    resolution: {integrity: sha512-AUEYOZh80ndDTsO4lge/I158J/3DPdBMyl1Al7v01bRbLfbrmTAYY+QzJaNNhNosEyyl0JsPw6aXL/TOCrru0Q==}
     engines: {node: '>=20.0.0'}
 
   readable-stream@2.3.8:
@@ -4733,8 +4685,8 @@ packages:
       esbuild: '>=0.18.0'
       rollup: ^1.20.0 || ^2.0.0 || ^3.0.0 || ^4.0.0
 
-  rollup@4.70.2:
-    resolution: {integrity: sha512-6+idIKZmqEkR8ELcsr4nQJ9oGkfEaBGPaEsw3GsFup8xJU70JVPaC0g8gFjyOmF202cpa0EtcuYN8azhxNizVA==}
+  rollup@4.71.1:
+    resolution: {integrity: sha512-5Wu/klxqKQmw8Nm0fihfD8bLQjvHMxaqp1sfJlfWg1mMkKpHcvxeBte2r3Jl1H9Dedm+BheVRtF6Arfsy0+0AQ==}
     engines: {node: '>=18.0.0', npm: '>=8.0.0'}
     hasBin: true
 
@@ -4755,8 +4707,8 @@ packages:
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
 
-  sax@1.6.1:
-    resolution: {integrity: sha512-42tBVwLWnaQvW5zc4HbZrTuWccECCZfBi92FDuwtqxasH+JbPB3/FOKb1m222K42R4WxuxzzMsTswfzgtSu64Q==}
+  sax@1.8.1:
+    resolution: {integrity: sha512-eeTfYeNqx5qwVmnVcjreqzKR0tI7o/eTIKSEUjD3Wwje1jnjM0tJSvt4uCgn3HuXbBe7gC58sGhMklF6uCSOpQ==}
     engines: {node: '>=11.0.0'}
 
   secure-json-parse@4.1.1:
@@ -4909,6 +4861,10 @@ packages:
     resolution: {integrity: sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w==}
     engines: {node: '>=18'}
 
+  tar@8.1.9:
+    resolution: {integrity: sha512-Plyss5boVYRxjz6MJKWsEvXdCsIHqIheY/E/ZqbNIbsPhh0IBIvfumnSHzjeZT3tNV3k5+37+YR5sGoFi9ZIBg==}
+    engines: {node: '>=22'}
+
   teex@1.0.1:
     resolution: {integrity: sha512-eYE6iEI62Ni1H8oIa7KlDU6uQBtqr4Eajni3wX7rpfXD8ysFx8z0+dri+KWEPWpBsxXfxu58x/0jvTVT1ekOSg==}
 
@@ -4955,8 +4911,8 @@ packages:
     resolution: {integrity: sha512-faYHw0anBbc/kWF3zFTEnxSFOAGUX9GFbOBthvDdLsIlEoWOFOtS0zgCiQYwIskL9iGXZL3kAXD8OoZ4GmMATA==}
     engines: {node: '>= 18'}
 
-  typescript@7.0.2:
-    resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
+  typescript@7.1.2:
+    resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
     engines: {node: '>=16.20.0'}
     hasBin: true
 
@@ -5091,8 +5047,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.23.2:
-    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
+  ws@8.23.3:
+    resolution: {integrity: sha512-ezVYJPCegmCKBHT601xMRCmEkPIfkpOPwDjbAtrqG2JTYl5BlJgC5EUDoHRCq81oSMoqA0Tr0S4pns1xtL+PSg==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -5161,7 +5117,7 @@ snapshots:
       '@bufbuild/protobuf': 2.17.0
       express: 5.3.0(supports-color@7.2.0)
 
-  '@ai-sdk/provider-utils@4.0.66(zod@4.6.7)':
+  '@ai-sdk/provider-utils@4.0.69(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 3.0.19
       '@standard-schema/spec': 1.1.0
@@ -5169,9 +5125,9 @@ snapshots:
       undici: 6.29.2
       zod: 4.6.7
 
-  '@ai-sdk/provider-utils@5.0.81(zod@4.6.7)':
+  '@ai-sdk/provider-utils@5.0.92(zod@4.6.7)':
     dependencies:
-      '@ai-sdk/provider': 4.0.38
+      '@ai-sdk/provider': 4.0.40
       '@standard-schema/spec': 1.1.0
       '@workflow/serde': 4.1.0
       eventsource-parser: 3.1.1
@@ -5185,34 +5141,34 @@ snapshots:
     dependencies:
       json-schema: 0.4.0
 
-  '@ai-sdk/provider@4.0.38':
+  '@ai-sdk/provider@4.0.40':
     dependencies:
       json-schema: 0.4.0
 
-  '@azure/msal-common@16.18.0': {}
+  '@azure/msal-common@16.18.1': {}
 
-  '@azure/msal-node@7.2.4':
+  '@azure/msal-node@7.2.5':
     dependencies:
-      '@azure/msal-common': 16.18.0
+      '@azure/msal-common': 16.18.1
       jsonwebtoken: 9.0.3
 
-  '@babel/code-frame@8.1.5':
+  '@babel/code-frame@8.1.8':
     dependencies:
-      '@babel/helper-validator-identifier': 8.1.5
-      js-tokens: 10.0.2
+      '@babel/helper-validator-identifier': 8.1.8
+      js-tokens: 10.0.3
 
-  '@babel/compat-data@8.1.5': {}
+  '@babel/compat-data@8.1.7': {}
 
-  '@babel/core@8.1.5':
+  '@babel/core@8.1.8':
     dependencies:
-      '@babel/code-frame': 8.1.5
-      '@babel/generator': 8.1.5
+      '@babel/code-frame': 8.1.8
+      '@babel/generator': 8.1.8
       '@babel/helper-compilation-targets': 8.1.5
-      '@babel/helpers': 8.1.5
-      '@babel/parser': 8.1.6
+      '@babel/helpers': 8.1.8
+      '@babel/parser': 8.1.8
       '@babel/template': 8.1.5
-      '@babel/traverse': 8.1.6
-      '@babel/types': 8.1.6
+      '@babel/traverse': 8.1.8
+      '@babel/types': 8.1.8
       '@types/convert-source-map': 2.0.3
       '@types/gensync': 1.0.5
       convert-source-map: 2.0.0
@@ -5223,154 +5179,156 @@ snapshots:
       obug: 3.0.0
       verkit: 0.5.0
 
-  '@babel/generator@8.1.5':
+  '@babel/generator@8.1.8':
     dependencies:
-      '@babel/parser': 8.1.6
-      '@babel/types': 8.1.6
+      '@babel/parser': 8.1.8
+      '@babel/types': 8.1.8
       '@jridgewell/gen-mapping': 0.4.0-beta.0
       '@jridgewell/trace-mapping': 0.3.31
-      '@types/jsesc': 2.5.1
+      '@types/jsesc': 3.0.3
       jsesc: 3.1.0
 
   '@babel/helper-annotate-as-pure@8.1.5':
     dependencies:
-      '@babel/types': 8.1.6
+      '@babel/types': 8.1.8
 
   '@babel/helper-compilation-targets@8.1.5':
     dependencies:
-      '@babel/compat-data': 8.1.5
+      '@babel/compat-data': 8.1.7
       '@babel/helper-validator-option': 8.1.5
       browserslist: 4.29.6
       flru: 1.0.2
       verkit: 0.5.0
 
-  '@babel/helper-create-class-features-plugin@8.1.6(@babel/core@8.1.5)':
+  '@babel/helper-create-class-features-plugin@8.1.8(@babel/core@8.1.8)':
     dependencies:
-      '@babel/core': 8.1.5
+      '@babel/core': 8.1.8
       '@babel/helper-annotate-as-pure': 8.1.5
-      '@babel/helper-member-expression-to-functions': 8.1.6
+      '@babel/helper-member-expression-to-functions': 8.1.8
       '@babel/helper-optimise-call-expression': 8.1.5
-      '@babel/helper-replace-supers': 8.1.5(@babel/core@8.1.5)
-      '@babel/helper-skip-transparent-expression-wrappers': 8.1.5
-      '@babel/traverse': 8.1.6
+      '@babel/helper-replace-supers': 8.1.5(@babel/core@8.1.8)
+      '@babel/helper-skip-transparent-expression-wrappers': 8.1.8
+      '@babel/traverse': 8.1.8
       verkit: 0.5.0
 
-  '@babel/helper-globals@8.1.5': {}
+  '@babel/helper-globals@8.1.7': {}
 
-  '@babel/helper-member-expression-to-functions@8.1.6':
+  '@babel/helper-member-expression-to-functions@8.1.8':
     dependencies:
-      '@babel/helper-skip-transparent-expression-wrappers': 8.1.5
-      '@babel/traverse': 8.1.6
-      '@babel/types': 8.1.6
+      '@babel/helper-skip-transparent-expression-wrappers': 8.1.8
+      '@babel/traverse': 8.1.8
+      '@babel/types': 8.1.8
 
   '@babel/helper-module-imports@8.1.5':
     dependencies:
-      '@babel/traverse': 8.1.6
-      '@babel/types': 8.1.6
+      '@babel/traverse': 8.1.8
+      '@babel/types': 8.1.8
 
-  '@babel/helper-module-transforms@8.1.5(@babel/core@8.1.5)':
+  '@babel/helper-module-transforms@8.1.8(@babel/core@8.1.8)':
     dependencies:
-      '@babel/core': 8.1.5
+      '@babel/core': 8.1.8
       '@babel/helper-module-imports': 8.1.5
-      '@babel/helper-validator-identifier': 8.1.5
-      '@babel/traverse': 8.1.6
+      '@babel/helper-skip-transparent-expression-wrappers': 8.1.8
+      '@babel/helper-validator-identifier': 8.1.8
+      '@babel/traverse': 8.1.8
 
   '@babel/helper-optimise-call-expression@8.1.5':
     dependencies:
-      '@babel/types': 8.1.6
+      '@babel/types': 8.1.8
 
-  '@babel/helper-plugin-utils@8.1.5(@babel/core@8.1.5)':
+  '@babel/helper-plugin-utils@8.1.5(@babel/core@8.1.8)':
     dependencies:
-      '@babel/core': 8.1.5
+      '@babel/core': 8.1.8
 
-  '@babel/helper-replace-supers@8.1.5(@babel/core@8.1.5)':
+  '@babel/helper-replace-supers@8.1.5(@babel/core@8.1.8)':
     dependencies:
-      '@babel/core': 8.1.5
-      '@babel/helper-member-expression-to-functions': 8.1.6
+      '@babel/core': 8.1.8
+      '@babel/helper-member-expression-to-functions': 8.1.8
       '@babel/helper-optimise-call-expression': 8.1.5
-      '@babel/traverse': 8.1.6
+      '@babel/traverse': 8.1.8
 
-  '@babel/helper-skip-transparent-expression-wrappers@8.1.5':
+  '@babel/helper-skip-transparent-expression-wrappers@8.1.8':
     dependencies:
-      '@babel/traverse': 8.1.6
-      '@babel/types': 8.1.6
+      '@babel/traverse': 8.1.8
+      '@babel/types': 8.1.8
 
-  '@babel/helper-string-parser@8.1.5': {}
+  '@babel/helper-string-parser@8.1.8': {}
 
-  '@babel/helper-validator-identifier@8.1.5': {}
+  '@babel/helper-validator-identifier@8.1.8': {}
 
   '@babel/helper-validator-option@8.1.5': {}
 
-  '@babel/helpers@8.1.5':
+  '@babel/helpers@8.1.8':
     dependencies:
       '@babel/template': 8.1.5
-      '@babel/types': 8.1.6
+      '@babel/types': 8.1.8
 
-  '@babel/parser@8.1.6':
+  '@babel/parser@8.1.8':
     dependencies:
-      '@babel/types': 8.1.6
+      '@babel/types': 8.1.8
 
-  '@babel/plugin-syntax-typescript@8.1.5(@babel/core@8.1.5)':
+  '@babel/plugin-syntax-typescript@8.1.5(@babel/core@8.1.8)':
     dependencies:
-      '@babel/core': 8.1.5
-      '@babel/helper-plugin-utils': 8.1.5(@babel/core@8.1.5)
+      '@babel/core': 8.1.8
+      '@babel/helper-plugin-utils': 8.1.5(@babel/core@8.1.8)
 
-  '@babel/plugin-transform-modules-commonjs@8.1.5(@babel/core@8.1.5)':
+  '@babel/plugin-transform-modules-commonjs@8.1.5(@babel/core@8.1.8)':
     dependencies:
-      '@babel/core': 8.1.5
-      '@babel/helper-module-transforms': 8.1.5(@babel/core@8.1.5)
-      '@babel/helper-plugin-utils': 8.1.5(@babel/core@8.1.5)
+      '@babel/core': 8.1.8
+      '@babel/helper-module-transforms': 8.1.8(@babel/core@8.1.8)
+      '@babel/helper-plugin-utils': 8.1.5(@babel/core@8.1.8)
 
-  '@babel/plugin-transform-typescript@8.1.6(@babel/core@8.1.5)':
+  '@babel/plugin-transform-typescript@8.1.8(@babel/core@8.1.8)':
     dependencies:
-      '@babel/core': 8.1.5
+      '@babel/core': 8.1.8
       '@babel/helper-annotate-as-pure': 8.1.5
-      '@babel/helper-create-class-features-plugin': 8.1.6(@babel/core@8.1.5)
-      '@babel/helper-plugin-utils': 8.1.5(@babel/core@8.1.5)
-      '@babel/helper-skip-transparent-expression-wrappers': 8.1.5
-      '@babel/plugin-syntax-typescript': 8.1.5(@babel/core@8.1.5)
+      '@babel/helper-create-class-features-plugin': 8.1.8(@babel/core@8.1.8)
+      '@babel/helper-plugin-utils': 8.1.5(@babel/core@8.1.8)
+      '@babel/helper-skip-transparent-expression-wrappers': 8.1.8
+      '@babel/plugin-syntax-typescript': 8.1.5(@babel/core@8.1.8)
 
-  '@babel/preset-typescript@8.1.5(@babel/core@8.1.5)':
+  '@babel/preset-typescript@8.1.8(@babel/core@8.1.8)':
     dependencies:
-      '@babel/core': 8.1.5
-      '@babel/helper-plugin-utils': 8.1.5(@babel/core@8.1.5)
+      '@babel/core': 8.1.8
+      '@babel/helper-plugin-utils': 8.1.5(@babel/core@8.1.8)
       '@babel/helper-validator-option': 8.1.5
-      '@babel/plugin-transform-modules-commonjs': 8.1.5(@babel/core@8.1.5)
-      '@babel/plugin-transform-typescript': 8.1.6(@babel/core@8.1.5)
+      '@babel/plugin-transform-modules-commonjs': 8.1.5(@babel/core@8.1.8)
+      '@babel/plugin-transform-typescript': 8.1.8(@babel/core@8.1.8)
 
   '@babel/template@8.1.5':
     dependencies:
-      '@babel/code-frame': 8.1.5
-      '@babel/parser': 8.1.6
-      '@babel/types': 8.1.6
+      '@babel/code-frame': 8.1.8
+      '@babel/parser': 8.1.8
+      '@babel/types': 8.1.8
 
-  '@babel/traverse@8.1.6':
+  '@babel/traverse@8.1.8':
     dependencies:
-      '@babel/code-frame': 8.1.5
-      '@babel/generator': 8.1.5
-      '@babel/helper-globals': 8.1.5
-      '@babel/parser': 8.1.6
+      '@babel/code-frame': 8.1.8
+      '@babel/generator': 8.1.8
+      '@babel/helper-globals': 8.1.7
+      '@babel/parser': 8.1.8
       '@babel/template': 8.1.5
-      '@babel/types': 8.1.6
+      '@babel/types': 8.1.8
       obug: 3.0.0
 
-  '@babel/types@8.1.6':
+  '@babel/types@8.1.8':
     dependencies:
-      '@babel/helper-string-parser': 8.1.5
-      '@babel/helper-validator-identifier': 8.1.5
+      '@babel/helper-string-parser': 8.1.8
+      '@babel/helper-validator-identifier': 8.1.8
 
   '@bufbuild/protobuf@2.17.0': {}
 
-  '@chat-adapter/catalog@4.47.0': {}
+  '@chat-adapter/catalog@4.49.0': {}
 
-  '@chat-adapter/discord@4.47.0(supports-color@7.2.0)(zod@4.6.7)':
+  '@chat-adapter/discord@4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/shared': 4.47.0(supports-color@7.2.0)(zod@4.6.7)
-      chat: 4.47.0(supports-color@7.2.0)(zod@4.6.7)
-      discord-api-types: 0.38.62
+      '@chat-adapter/shared': 4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
+      chat: 4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
+      discord-api-types: 0.38.64
       discord-interactions: 4.4.0
       discord.js: 14.28.1
     transitivePeerDependencies:
+      - '@opentelemetry/api'
       - ai
       - bufferutil
       - supports-color
@@ -5378,22 +5336,24 @@ snapshots:
       - workflow
       - zod
 
-  '@chat-adapter/shared@4.47.0(supports-color@7.2.0)(zod@4.6.7)':
+  '@chat-adapter/shared@4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      chat: 4.47.0(supports-color@7.2.0)(zod@4.6.7)
+      chat: 4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
     transitivePeerDependencies:
+      - '@opentelemetry/api'
       - ai
       - supports-color
       - workflow
       - zod
 
-  '@chat-adapter/slack@4.47.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
+  '@chat-adapter/slack@4.49.0(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/shared': 4.47.0(supports-color@7.2.0)(zod@4.6.7)
+      '@chat-adapter/shared': 4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
       '@slack/socket-mode': 2.0.7(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       '@slack/web-api': 7.19.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
-      chat: 4.47.0(supports-color@7.2.0)(zod@4.6.7)
+      chat: 4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
     transitivePeerDependencies:
+      - '@opentelemetry/api'
       - ai
       - bufferutil
       - debug
@@ -5402,30 +5362,33 @@ snapshots:
       - workflow
       - zod
 
-  '@chat-adapter/teams@4.47.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
+  '@chat-adapter/teams@4.49.0(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/shared': 4.47.0(supports-color@7.2.0)(zod@4.6.7)
-      '@microsoft/teams.api': 2.2.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@microsoft/teams.apps': 2.2.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@microsoft/teams.cards': 2.2.2
-      '@microsoft/teams.graph': 2.2.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@microsoft/teams.graph-endpoints': 2.2.2
-      chat: 4.47.0(supports-color@7.2.0)(zod@4.6.7)
+      '@chat-adapter/shared': 4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
+      '@microsoft/teams.api': 2.3.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@microsoft/teams.apps': 2.3.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@microsoft/teams.cards': 2.3.0
+      '@microsoft/teams.graph': 2.3.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@microsoft/teams.graph-endpoints': 2.3.0
+      chat: 4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
     transitivePeerDependencies:
+      - '@opentelemetry/api'
       - ai
       - bufferutil
       - debug
       - encoding
+      - node-forge
       - supports-color
       - utf-8-validate
       - workflow
       - zod
 
-  '@chat-adapter/telegram@4.47.0(supports-color@7.2.0)(zod@4.6.7)':
+  '@chat-adapter/telegram@4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/shared': 4.47.0(supports-color@7.2.0)(zod@4.6.7)
-      chat: 4.47.0(supports-color@7.2.0)(zod@4.6.7)
+      '@chat-adapter/shared': 4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
+      chat: 4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
     transitivePeerDependencies:
+      - '@opentelemetry/api'
       - ai
       - supports-color
       - workflow
@@ -5444,12 +5407,12 @@ snapshots:
       fast-wrap-ansi: 0.2.4
       sisteransi: 2.0.1
 
-  '@connectrpc/connect-web@2.3.2(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.2(@bufbuild/protobuf@2.17.0))':
+  '@connectrpc/connect-web@2.4.1(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.1(@bufbuild/protobuf@2.17.0))':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
-      '@connectrpc/connect': 2.3.2(@bufbuild/protobuf@2.17.0)
+      '@connectrpc/connect': 2.4.1(@bufbuild/protobuf@2.17.0)
 
-  '@connectrpc/connect@2.3.2(@bufbuild/protobuf@2.17.0)':
+  '@connectrpc/connect@2.4.1(@bufbuild/protobuf@2.17.0)':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
 
@@ -5458,7 +5421,7 @@ snapshots:
       '@discordjs/formatters': 0.6.2
       '@discordjs/util': 1.2.0
       '@sapphire/shapeshift': 4.0.0
-      discord-api-types: 0.38.62
+      discord-api-types: 0.38.64
       fast-deep-equal: 3.1.3
       ts-mixer: 6.0.4
       tslib: 2.9.1
@@ -5469,7 +5432,7 @@ snapshots:
 
   '@discordjs/formatters@0.6.2':
     dependencies:
-      discord-api-types: 0.38.62
+      discord-api-types: 0.38.64
 
   '@discordjs/rest@2.6.3':
     dependencies:
@@ -5478,14 +5441,14 @@ snapshots:
       '@sapphire/async-queue': 1.5.5
       '@sapphire/snowflake': 3.5.5
       '@vladfrangu/async_event_emitter': 2.4.7
-      discord-api-types: 0.38.62
+      discord-api-types: 0.38.64
       magic-bytes.js: 1.13.1
       tslib: 2.9.1
       undici: 6.29.2
 
   '@discordjs/util@1.2.0':
     dependencies:
-      discord-api-types: 0.38.62
+      discord-api-types: 0.38.64
 
   '@discordjs/ws@1.2.3':
     dependencies:
@@ -5495,14 +5458,14 @@ snapshots:
       '@sapphire/async-queue': 1.5.5
       '@types/ws': 8.18.2
       '@vladfrangu/async_event_emitter': 2.4.7
-      discord-api-types: 0.38.62
+      discord-api-types: 0.38.64
       tslib: 2.9.1
-      ws: 8.23.2
+      ws: 8.23.3
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@e2b/dockerfile-utils@0.1.2': {}
+  '@e2b/dockerfile-utils@0.1.3': {}
 
   '@emnapi/core@2.0.0-beta.3':
     dependencies:
@@ -5689,7 +5652,7 @@ snapshots:
     dependencies:
       '@inquirer/core': 12.1.2(@types/node@26.6.12)
       '@inquirer/prompts': 8.8.2(@types/node@26.6.12)
-      brace-expansion: 5.1.4
+      brace-expansion: 5.1.6
       chalk: 6.0.1
       commander: 14.0.3
       cross-spawn: 7.1.2
@@ -5707,23 +5670,9 @@ snapshots:
     dependencies:
       astronomia: 4.3.1
 
-  '@hono/node-server@2.1.11(hono@4.13.24)':
+  '@hono/node-server@2.1.13(hono@4.13.27)':
     dependencies:
-      hono: 4.13.24
-
-  '@hono/node-ws@1.3.2(@hono/node-server@2.1.11(hono@4.13.24))(hono@4.13.24)':
-    dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.24)
-      hono: 4.13.24
-      ws: 8.23.2
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-
-  '@hono/standard-validator@0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.24)':
-    dependencies:
-      '@standard-schema/spec': 1.1.0
-      hono: 4.13.24
+      hono: 4.13.27
 
   '@html-validate/stylish@6.2.0': {}
 
@@ -5851,7 +5800,7 @@ snapshots:
     dependencies:
       minipass: 7.1.3
 
-  '@isaacs/nonrecursive-glob-match@1.1.0': {}
+  '@isaacs/nonrecursive-glob-match@1.1.9': {}
 
   '@isaacs/ttlcache@2.1.5': {}
 
@@ -5875,17 +5824,17 @@ snapshots:
     dependencies:
       '@lukeed/csprng': 1.1.0
 
-  '@mastra/agent-browser@0.8.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/agent-browser@0.8.1(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      playwright-core: 1.66.0
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      playwright-core: 1.66.1
       zod: 4.6.7
 
-  '@mastra/client-js@1.65.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
+  '@mastra/client-js@1.66.1(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
       '@lukeed/uuid': 2.0.1
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/schema-compat': 1.4.3(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/schema-compat': 1.4.4(zod@4.6.7)
       canonicalize: 1.0.8
       jose: 6.3.1
       json-schema: 0.4.0
@@ -5896,37 +5845,31 @@ snapshots:
       - '@json-render/chat'
       - '@opentelemetry/api'
       - '@react-email/render'
-      - '@valibot/to-json-schema'
       - ai
-      - arktype
       - bufferutil
-      - effect
       - express
       - rxjs
       - supports-color
-      - sury
-      - typebox
       - utf-8-validate
-      - valibot
       - workflow
-      - zod-openapi
-      - zod-to-json-schema
 
-  '@mastra/connect@1.6.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
+  '@mastra/connect@1.7.1(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/discord': 1.3.5(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/mcp': 2.13.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
-      '@mastra/slack': 1.12.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/teams': 0.1.7(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/telegram': 0.2.6(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/discord': 1.3.5(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/mcp': 2.13.2(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
+      '@mastra/slack': 1.13.0(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/teams': 0.1.7(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/telegram': 0.2.6(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
       zod: 4.6.7
     transitivePeerDependencies:
+      - '@opentelemetry/api'
       - ai
       - bufferutil
       - debug
       - encoding
       - json-schema-to-typescript-lite
+      - node-forge
       - react
       - react-dom
       - supports-color
@@ -5934,36 +5877,37 @@ snapshots:
       - utf-8-validate
       - workflow
 
-  '@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
+  '@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
       '@a2a-js/sdk-v0_3': '@a2a-js/sdk@0.3.14(@bufbuild/protobuf@2.17.0)(express@5.3.0(supports-color@7.2.0))'
       '@a2a-js/sdk-v1': '@a2a-js/sdk@1.0.1(@bufbuild/protobuf@2.17.0)(express@5.3.0(supports-color@7.2.0))'
-      '@ai-sdk/provider-utils-v6': '@ai-sdk/provider-utils@4.0.66(zod@4.6.7)'
-      '@ai-sdk/provider-utils-v7': '@ai-sdk/provider-utils@5.0.81(zod@4.6.7)'
+      '@ai-sdk/provider-utils-v6': '@ai-sdk/provider-utils@4.0.69(zod@4.6.7)'
+      '@ai-sdk/provider-utils-v7': '@ai-sdk/provider-utils@5.0.92(zod@4.6.7)'
       '@ai-sdk/provider-v5': '@ai-sdk/provider@2.0.5'
       '@ai-sdk/provider-v6': '@ai-sdk/provider@3.0.19'
-      '@ai-sdk/provider-v7': '@ai-sdk/provider@4.0.38'
+      '@ai-sdk/provider-v7': '@ai-sdk/provider@4.0.40'
       '@isaacs/ttlcache': 2.1.5
       '@lukeed/uuid': 2.0.1
-      '@mastra/schema-compat': 1.4.3(zod@4.6.7)
+      '@mastra/schema-compat': 1.4.4(zod@4.6.7)
       '@standard-schema/spec': 1.1.0
-      chat: 4.47.0(supports-color@7.2.0)(zod@4.6.7)
+      '@types/json-schema': 7.0.15
+      chat: 4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
       croner: 10.0.1
       dotenv: 17.4.2
       execa: 9.6.1
-      fastq: 1.20.3
-      hono: 4.13.24
-      hono-openapi: 1.6.0(hono@4.13.24)(zod@4.6.7)
-      ignore: 7.0.17
+      fastq: 1.20.5
+      hono: 4.13.27
+      ignore: 7.0.18
       jpeg-js: 0.4.4
       json-schema: 0.4.0
       lru-cache: 11.6.0
+      openapi-types: 12.1.3
       p-map: 7.1.2
       p-retry: 7.1.1
       picomatch: 4.0.7
       posthog-node: 5.74.0(@opentelemetry/api@1.10.0)
-      re2js: 2.10.0
-      ws: 8.23.2
+      re2js: 2.11.0
+      ws: 8.23.3
       xxhash-wasm: 1.1.0
       yaml: 2.9.1
       zod: 4.6.7
@@ -5972,67 +5916,57 @@ snapshots:
       - '@grpc/grpc-js'
       - '@opentelemetry/api'
       - '@react-email/render'
-      - '@valibot/to-json-schema'
       - ai
-      - arktype
       - bufferutil
-      - effect
       - express
       - rxjs
       - supports-color
-      - sury
-      - typebox
       - utf-8-validate
-      - valibot
       - workflow
-      - zod-openapi
-      - zod-to-json-schema
 
-  '@mastra/deployer@1.89.0(@hono/node-server@2.1.11(hono@4.13.24))(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/mcp@2.13.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
+  '@mastra/deployer@1.91.0(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/mcp@2.13.2(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@babel/core': 8.1.5
-      '@babel/preset-typescript': 8.1.5(@babel/core@8.1.5)
-      '@hono/node-ws': 1.3.2(@hono/node-server@2.1.11(hono@4.13.24))(hono@4.13.24)
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/schema-compat': 1.4.3(zod@4.6.7)
-      '@mastra/server': 1.89.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/mcp@2.13.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)
-      '@optimize-lodash/rollup-plugin': 6.0.0(rollup@4.70.2)
+      '@babel/core': 8.1.8
+      '@babel/preset-typescript': 8.1.8(@babel/core@8.1.8)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/schema-compat': 1.4.4(zod@4.6.7)
+      '@mastra/server': 1.91.0(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/mcp@2.13.2(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)
+      '@optimize-lodash/rollup-plugin': 6.0.0(rollup@4.71.1)
       '@pnpm/config.parse-overrides': 1100.1.9
-      '@rollup/plugin-alias': 6.0.0(rollup@4.70.2)
-      '@rollup/plugin-commonjs': 29.0.2(rollup@4.70.2)
-      '@rollup/plugin-esm-shim': 0.1.8(rollup@4.70.2)
-      '@rollup/plugin-json': 6.1.0(rollup@4.70.2)
-      '@rollup/plugin-node-resolve': 16.0.3(rollup@4.70.2)
-      '@rollup/plugin-virtual': 3.0.2(rollup@4.70.2)
+      '@rollup/plugin-alias': 6.0.0(rollup@4.71.1)
+      '@rollup/plugin-commonjs': 29.0.2(rollup@4.71.1)
+      '@rollup/plugin-esm-shim': 0.1.8(rollup@4.71.1)
+      '@rollup/plugin-json': 6.1.0(rollup@4.71.1)
+      '@rollup/plugin-node-resolve': 16.0.3(rollup@4.71.1)
+      '@rollup/plugin-virtual': 3.0.2(rollup@4.71.1)
       '@sindresorhus/slugify': 2.2.1
       dotenv: 17.4.2
       empathic: 2.1.0
       esbuild: 0.28.2
       fs-extra: 11.4.1
-      get-tsconfig: 4.14.7
-      hono: 4.13.24
+      get-tsconfig: 4.14.8
+      hono: 4.13.27
       local-pkg: 1.2.1
       resolve.exports: 2.0.4
-      rollup: 4.70.2
-      rollup-plugin-esbuild: 6.2.1(esbuild@0.28.2)(rollup@4.70.2)(supports-color@7.2.0)
+      rollup: 4.71.1
+      rollup-plugin-esbuild: 6.2.1(esbuild@0.28.2)(rollup@4.71.1)(supports-color@7.2.0)
       semver: 7.8.6
       tinyglobby: 0.2.17
-      ws: 8.23.2
+      ws: 8.23.3
       yaml: 2.9.1
     transitivePeerDependencies:
-      - '@hono/node-server'
       - '@mastra/mcp'
-      - '@mastra/mcp-apps-components'
       - bufferutil
       - supports-color
       - utf-8-validate
       - zod
 
-  '@mastra/discord@1.3.5(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
+  '@mastra/discord@1.3.5(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/discord': 4.47.0(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@chat-adapter/discord': 4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
     transitivePeerDependencies:
+      - '@opentelemetry/api'
       - ai
       - bufferutil
       - supports-color
@@ -6040,27 +5974,27 @@ snapshots:
       - workflow
       - zod
 
-  '@mastra/evals@1.10.14(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))':
+  '@mastra/evals@1.10.15(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))':
     dependencies:
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
       compromise: 14.21.0
       keyword-extractor: 0.0.28
       sentiment: 5.0.2
       string-similarity: 4.0.4
 
-  '@mastra/loggers@1.3.12(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))':
+  '@mastra/loggers@1.3.12(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))':
     dependencies:
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
       pino: 10.4.0
       pino-pretty: 13.2.0
 
-  '@mastra/mcp@2.13.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/mcp@2.13.2(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/schema-compat': 1.4.3(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/schema-compat': 1.4.4(zod@4.6.7)
       '@modelcontextprotocol/client': 2.4.0
       '@modelcontextprotocol/core': 2.4.0
-      '@modelcontextprotocol/ext-apps': 2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)
+      '@modelcontextprotocol/ext-apps': 2.2.0(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)
       '@modelcontextprotocol/node': 2.1.2(@modelcontextprotocol/server@2.4.0)
       '@modelcontextprotocol/server': 2.4.0
       fast-deep-equal: 3.1.3
@@ -6069,10 +6003,10 @@ snapshots:
       - react
       - react-dom
 
-  '@mastra/memory@1.44.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)':
+  '@mastra/memory@1.45.0(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)':
     dependencies:
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/schema-compat': 1.4.3(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/schema-compat': 1.4.4(zod@4.6.7)
       async-mutex: 0.5.0
       diff: 9.0.0
       json-schema: 0.4.0
@@ -6083,14 +6017,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@mastra/observability@1.25.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/observability@1.25.3(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
       zod: 4.6.7
 
-  '@mastra/pg@1.40.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))':
+  '@mastra/pg@1.41.1(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))':
     dependencies:
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
       async-mutex: 0.5.0
       pg: 8.23.1
       pg-connection-string: 2.14.1
@@ -6098,69 +6032,63 @@ snapshots:
     transitivePeerDependencies:
       - pg-native
 
-  '@mastra/platform-workspace@2.0.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))':
+  '@mastra/platform-workspace@2.2.0(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))':
     dependencies:
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      e2b: 2.67.1
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      e2b: 2.68.0
 
-  '@mastra/platform@0.4.1(@bufbuild/protobuf@2.17.0)(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/pg@1.40.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)))(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
+  '@mastra/platform@0.5.1(@bufbuild/protobuf@2.17.0)(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/pg@1.41.1(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)))(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@mastra/agent-browser': 0.8.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
-      '@mastra/client-js': 1.65.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/connect': 1.6.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/platform-workspace': 2.0.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))
+      '@mastra/agent-browser': 0.8.1(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
+      '@mastra/client-js': 1.66.1(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/connect': 1.7.1(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/platform-workspace': 2.2.0(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))
       zod: 4.6.7
     optionalDependencies:
-      '@mastra/pg': 1.40.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))
+      '@mastra/pg': 1.41.1(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))
     transitivePeerDependencies:
       - '@bufbuild/protobuf'
       - '@grpc/grpc-js'
       - '@json-render/chat'
       - '@opentelemetry/api'
       - '@react-email/render'
-      - '@valibot/to-json-schema'
       - ai
-      - arktype
       - bufferutil
       - debug
-      - effect
       - encoding
       - express
       - json-schema-to-typescript-lite
+      - node-forge
       - react
       - react-dom
       - rxjs
       - supports-color
-      - sury
       - tsx
-      - typebox
       - utf-8-validate
-      - valibot
       - workflow
-      - zod-openapi
-      - zod-to-json-schema
 
-  '@mastra/schema-compat@1.4.3(zod@4.6.7)':
+  '@mastra/schema-compat@1.4.4(zod@4.6.7)':
     dependencies:
       json-schema-to-zod: 2.8.1
       zod: 4.6.7
       zod-from-json-schema: 0.5.2
 
-  '@mastra/server@1.89.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/mcp@2.13.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/server@1.91.0(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/mcp@2.13.2(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/schema-compat': 1.4.3(zod@4.6.7)
-      hono: 4.13.24
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/schema-compat': 1.4.4(zod@4.6.7)
+      hono: 4.13.27
       zod: 4.6.7
     optionalDependencies:
-      '@mastra/mcp': 2.13.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
+      '@mastra/mcp': 2.13.2(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
 
-  '@mastra/slack@1.12.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
+  '@mastra/slack@1.13.0(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/slack': 4.47.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@chat-adapter/slack': 4.49.0(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
     transitivePeerDependencies:
+      - '@opentelemetry/api'
       - ai
       - bufferutil
       - debug
@@ -6169,31 +6097,34 @@ snapshots:
       - workflow
       - zod
 
-  '@mastra/teams@0.1.7(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
+  '@mastra/teams@0.1.7(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/teams': 4.47.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@chat-adapter/teams': 4.49.0(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
     transitivePeerDependencies:
+      - '@opentelemetry/api'
       - ai
       - bufferutil
       - debug
       - encoding
+      - node-forge
       - supports-color
       - utf-8-validate
       - workflow
       - zod
 
-  '@mastra/telegram@0.2.6(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
+  '@mastra/telegram@0.2.6(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@chat-adapter/telegram': 4.47.0(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@chat-adapter/telegram': 4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
     transitivePeerDependencies:
+      - '@opentelemetry/api'
       - ai
       - supports-color
       - workflow
       - zod
 
-  '@microsoft/signalr@10.0.11':
+  '@microsoft/signalr@11.0.0':
     dependencies:
       abort-controller: 3.0.0
       eventsource: 2.0.2
@@ -6205,10 +6136,10 @@ snapshots:
       - encoding
       - utf-8-validate
 
-  '@microsoft/teams.api@2.2.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
+  '@microsoft/teams.api@2.3.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
-      '@microsoft/teams.cards': 2.2.2
-      '@microsoft/teams.common': 2.2.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@microsoft/teams.cards': 2.3.0
+      '@microsoft/teams.common': 2.3.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       '@opentelemetry/api': 1.10.0
       jwt-decode: 4.0.0
       qs: 6.17.2
@@ -6216,13 +6147,13 @@ snapshots:
       - debug
       - supports-color
 
-  '@microsoft/teams.apps@2.2.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
+  '@microsoft/teams.apps@2.3.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
-      '@azure/msal-node': 7.2.4
-      '@microsoft/signalr': 10.0.11
-      '@microsoft/teams.api': 2.2.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@microsoft/teams.common': 2.2.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@microsoft/teams.graph': 2.2.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@azure/msal-node': 7.2.5
+      '@microsoft/signalr': 11.0.0
+      '@microsoft/teams.api': 2.3.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@microsoft/teams.common': 2.3.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@microsoft/teams.graph': 2.3.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       '@opentelemetry/api': 1.10.0
       axios: 1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       cors: 2.8.6
@@ -6237,20 +6168,20 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@microsoft/teams.cards@2.2.2': {}
+  '@microsoft/teams.cards@2.3.0': {}
 
-  '@microsoft/teams.common@2.2.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
+  '@microsoft/teams.common@2.3.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
       axios: 1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
     transitivePeerDependencies:
       - debug
       - supports-color
 
-  '@microsoft/teams.graph-endpoints@2.2.2': {}
+  '@microsoft/teams.graph-endpoints@2.3.0': {}
 
-  '@microsoft/teams.graph@2.2.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
+  '@microsoft/teams.graph@2.3.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
-      '@microsoft/teams.common': 2.2.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@microsoft/teams.common': 2.3.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       qs: 6.17.2
     transitivePeerDependencies:
       - debug
@@ -6270,7 +6201,7 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)':
+  '@modelcontextprotocol/ext-apps@2.2.0(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/client': 2.4.0
       '@modelcontextprotocol/core': 2.4.0
@@ -6281,9 +6212,9 @@ snapshots:
 
   '@modelcontextprotocol/node@2.1.2(@modelcontextprotocol/server@2.4.0)':
     dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.24)
+      '@hono/node-server': 2.1.13(hono@4.13.27)
       '@modelcontextprotocol/server': 2.4.0
-      hono: 4.13.24
+      hono: 4.13.27
 
   '@modelcontextprotocol/server@2.4.0':
     dependencies:
@@ -6303,11 +6234,11 @@ snapshots:
 
   '@opentelemetry/api@1.10.0': {}
 
-  '@optimize-lodash/rollup-plugin@6.0.0(rollup@4.70.2)':
+  '@optimize-lodash/rollup-plugin@6.0.0(rollup@4.71.1)':
     dependencies:
       '@optimize-lodash/transform': 4.0.0
-      '@rollup/pluginutils': 5.6.0(rollup@4.70.2)
-      rollup: 4.70.2
+      '@rollup/pluginutils': 5.6.1(rollup@4.71.1)
+      rollup: 4.71.1
 
   '@optimize-lodash/transform@4.0.0':
     dependencies:
@@ -6690,22 +6621,22 @@ snapshots:
   '@oxfmt/binding-win32-x64-msvc@0.83.0':
     optional: true
 
-  '@oxlint-tsgolint/darwin-arm64@7.0.2009':
+  '@oxlint-tsgolint/darwin-arm64@7.1.2000':
     optional: true
 
-  '@oxlint-tsgolint/darwin-x64@7.0.2009':
+  '@oxlint-tsgolint/darwin-x64@7.1.2000':
     optional: true
 
-  '@oxlint-tsgolint/linux-arm64@7.0.2009':
+  '@oxlint-tsgolint/linux-arm64@7.1.2000':
     optional: true
 
-  '@oxlint-tsgolint/linux-x64@7.0.2009':
+  '@oxlint-tsgolint/linux-x64@7.1.2000':
     optional: true
 
-  '@oxlint-tsgolint/win32-arm64@7.0.2009':
+  '@oxlint-tsgolint/win32-arm64@7.1.2000':
     optional: true
 
-  '@oxlint-tsgolint/win32-x64@7.0.2009':
+  '@oxlint-tsgolint/win32-x64@7.1.2000':
     optional: true
 
   '@oxlint/binding-android-arm-eabi@1.98.0':
@@ -6798,11 +6729,11 @@ snapshots:
     dependencies:
       validate-npm-package-name: 7.0.2
 
-  '@posthog/core@1.72.1':
+  '@posthog/core@1.73.8':
     dependencies:
-      '@posthog/types': 1.428.1
+      '@posthog/types': 1.430.2
 
-  '@posthog/types@1.428.1': {}
+  '@posthog/types@1.430.2': {}
 
   '@remix-run/assert@https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/assert.tgz': {}
 
@@ -6814,7 +6745,7 @@ snapshots:
       '@remix-run/mime': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/mime.tgz
       chokidar: 5.0.0
       es-module-lexer: 2.3.2
-      get-tsconfig: 4.14.3
+      get-tsconfig: 4.14.8
       lightningcss: 1.33.0
       magic-string: 0.30.21
       oxc-minify: 0.121.0(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
@@ -6853,7 +6784,7 @@ snapshots:
       - '@emnapi/core'
       - '@emnapi/runtime'
 
-  '@remix-run/cli@https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/cli.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.66.0)':
+  '@remix-run/cli@https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/cli.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.66.1)':
     dependencies:
       '@remix-run/assets': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/assets.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
       '@remix-run/data-table': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/data-table.tgz
@@ -6861,7 +6792,7 @@ snapshots:
       '@remix-run/data-table-postgres': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/data-table-postgres.tgz(pg@8.23.1)
       '@remix-run/data-table-sqlite': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/data-table-sqlite.tgz
       '@remix-run/terminal': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/terminal.tgz
-      '@remix-run/test': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/test.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(playwright@1.66.0)
+      '@remix-run/test': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/test.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(playwright@1.66.1)
       jsonc-parser: 3.3.1
       semver: 7.8.6
     transitivePeerDependencies:
@@ -7009,7 +6940,7 @@ snapshots:
 
   '@remix-run/node-tsx@https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/node-tsx.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)':
     dependencies:
-      get-tsconfig: 4.14.3
+      get-tsconfig: 4.14.8
       oxc-transform: 0.121.0(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
     transitivePeerDependencies:
       - '@emnapi/core'
@@ -7070,13 +7001,13 @@ snapshots:
 
   '@remix-run/terminal@https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/terminal.tgz': {}
 
-  '@remix-run/test@https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/test.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(playwright@1.66.0)':
+  '@remix-run/test@https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/test.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(playwright@1.66.1)':
     dependencies:
       '@remix-run/node-tsx': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/node-tsx.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
       '@remix-run/terminal': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/terminal.tgz
       es-module-lexer: 2.3.2
       esbuild: 0.27.7
-      get-tsconfig: 4.14.3
+      get-tsconfig: 4.14.8
       istanbul-lib-coverage: 3.2.2
       istanbul-lib-report: 3.0.1
       istanbul-reports: 3.2.0
@@ -7085,7 +7016,7 @@ snapshots:
       source-map-js: 1.2.2
       v8-to-istanbul: 9.3.0
     optionalDependencies:
-      playwright: 1.66.0
+      playwright: 1.66.1
     transitivePeerDependencies:
       - '@emnapi/core'
       - '@emnapi/runtime'
@@ -7096,13 +7027,13 @@ snapshots:
       '@remix-run/data-schema': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/data-schema.tgz
       tabbable: 6.5.2
 
-  '@rollup/plugin-alias@6.0.0(rollup@4.70.2)':
+  '@rollup/plugin-alias@6.0.0(rollup@4.71.1)':
     optionalDependencies:
-      rollup: 4.70.2
+      rollup: 4.71.1
 
-  '@rollup/plugin-commonjs@29.0.2(rollup@4.70.2)':
+  '@rollup/plugin-commonjs@29.0.2(rollup@4.71.1)':
     dependencies:
-      '@rollup/pluginutils': 5.6.0(rollup@4.70.2)
+      '@rollup/pluginutils': 5.6.1(rollup@4.71.1)
       commondir: 1.0.1
       estree-walker: 2.0.2
       fdir: 6.5.0(picomatch@4.0.7)
@@ -7110,119 +7041,119 @@ snapshots:
       magic-string: 0.30.21
       picomatch: 4.0.7
     optionalDependencies:
-      rollup: 4.70.2
+      rollup: 4.71.1
 
-  '@rollup/plugin-esm-shim@0.1.8(rollup@4.70.2)':
+  '@rollup/plugin-esm-shim@0.1.8(rollup@4.71.1)':
     dependencies:
       magic-string: 0.30.21
       mlly: 1.8.2
     optionalDependencies:
-      rollup: 4.70.2
+      rollup: 4.71.1
 
-  '@rollup/plugin-json@6.1.0(rollup@4.70.2)':
+  '@rollup/plugin-json@6.1.0(rollup@4.71.1)':
     dependencies:
-      '@rollup/pluginutils': 5.6.0(rollup@4.70.2)
+      '@rollup/pluginutils': 5.6.1(rollup@4.71.1)
     optionalDependencies:
-      rollup: 4.70.2
+      rollup: 4.71.1
 
-  '@rollup/plugin-node-resolve@16.0.3(rollup@4.70.2)':
+  '@rollup/plugin-node-resolve@16.0.3(rollup@4.71.1)':
     dependencies:
-      '@rollup/pluginutils': 5.6.0(rollup@4.70.2)
+      '@rollup/pluginutils': 5.6.1(rollup@4.71.1)
       '@types/resolve': 1.20.2
       deepmerge: 4.3.1
       is-module: 1.0.0
       resolve: 1.22.14
     optionalDependencies:
-      rollup: 4.70.2
+      rollup: 4.71.1
 
-  '@rollup/plugin-virtual@3.0.2(rollup@4.70.2)':
+  '@rollup/plugin-virtual@3.0.2(rollup@4.71.1)':
     optionalDependencies:
-      rollup: 4.70.2
+      rollup: 4.71.1
 
-  '@rollup/pluginutils@5.6.0(rollup@4.70.2)':
+  '@rollup/pluginutils@5.6.1(rollup@4.71.1)':
     dependencies:
       '@types/estree': 1.0.11
       estree-walker: 2.0.2
       picomatch: 4.0.7
     optionalDependencies:
-      rollup: 4.70.2
+      rollup: 4.71.1
 
-  '@rollup/rollup-android-arm-eabi@4.70.2':
+  '@rollup/rollup-android-arm-eabi@4.71.1':
     optional: true
 
-  '@rollup/rollup-android-arm64@4.70.2':
+  '@rollup/rollup-android-arm64@4.71.1':
     optional: true
 
-  '@rollup/rollup-android-x64@4.70.2':
+  '@rollup/rollup-android-x64@4.71.1':
     optional: true
 
-  '@rollup/rollup-darwin-arm64@4.70.2':
+  '@rollup/rollup-darwin-arm64@4.71.1':
     optional: true
 
-  '@rollup/rollup-darwin-x64@4.70.2':
+  '@rollup/rollup-darwin-x64@4.71.1':
     optional: true
 
-  '@rollup/rollup-freebsd-arm64@4.70.2':
+  '@rollup/rollup-freebsd-arm64@4.71.1':
     optional: true
 
-  '@rollup/rollup-freebsd-x64@4.70.2':
+  '@rollup/rollup-freebsd-x64@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-arm-gnueabihf@4.70.2':
+  '@rollup/rollup-linux-arm-gnueabihf@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-arm-musleabihf@4.70.2':
+  '@rollup/rollup-linux-arm-musleabihf@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-arm64-gnu@4.70.2':
+  '@rollup/rollup-linux-arm64-gnu@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-arm64-musl@4.70.2':
+  '@rollup/rollup-linux-arm64-musl@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-loong64-gnu@4.70.2':
+  '@rollup/rollup-linux-loong64-gnu@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-loong64-musl@4.70.2':
+  '@rollup/rollup-linux-loong64-musl@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-ppc64-gnu@4.70.2':
+  '@rollup/rollup-linux-ppc64-gnu@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-ppc64-musl@4.70.2':
+  '@rollup/rollup-linux-ppc64-musl@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-riscv64-gnu@4.70.2':
+  '@rollup/rollup-linux-riscv64-gnu@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-riscv64-musl@4.70.2':
+  '@rollup/rollup-linux-riscv64-musl@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-s390x-gnu@4.70.2':
+  '@rollup/rollup-linux-s390x-gnu@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-x64-gnu@4.70.2':
+  '@rollup/rollup-linux-x64-gnu@4.71.1':
     optional: true
 
-  '@rollup/rollup-linux-x64-musl@4.70.2':
+  '@rollup/rollup-linux-x64-musl@4.71.1':
     optional: true
 
-  '@rollup/rollup-openbsd-x64@4.70.2':
+  '@rollup/rollup-openbsd-x64@4.71.1':
     optional: true
 
-  '@rollup/rollup-openharmony-arm64@4.70.2':
+  '@rollup/rollup-openharmony-arm64@4.71.1':
     optional: true
 
-  '@rollup/rollup-win32-arm64-msvc@4.70.2':
+  '@rollup/rollup-win32-arm64-msvc@4.71.1':
     optional: true
 
-  '@rollup/rollup-win32-ia32-msvc@4.70.2':
+  '@rollup/rollup-win32-ia32-msvc@4.71.1':
     optional: true
 
-  '@rollup/rollup-win32-x64-gnu@4.70.2':
+  '@rollup/rollup-win32-x64-gnu@4.71.1':
     optional: true
 
-  '@rollup/rollup-win32-x64-msvc@4.70.2':
+  '@rollup/rollup-win32-x64-msvc@4.71.1':
     optional: true
 
   '@sapphire/async-queue@1.5.5': {}
@@ -7262,7 +7193,7 @@ snapshots:
       '@types/node': 26.6.12
       '@types/ws': 8.18.2
       eventemitter3: 5.0.4
-      ws: 8.23.2
+      ws: 8.23.3
     transitivePeerDependencies:
       - bufferutil
       - debug
@@ -7289,22 +7220,6 @@ snapshots:
       - debug
       - supports-color
 
-  '@standard-community/standard-json@0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(zod@4.6.7)':
-    dependencies:
-      '@standard-schema/spec': 1.1.0
-      '@types/json-schema': 7.0.15
-      quansync: 0.2.11
-    optionalDependencies:
-      zod: 4.6.7
-
-  '@standard-community/standard-openapi@0.2.12(@standard-community/standard-json@0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(zod@4.6.7))(@standard-schema/spec@1.1.0)(openapi-types@12.1.3)(zod@4.6.7)':
-    dependencies:
-      '@standard-community/standard-json': 0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(zod@4.6.7)
-      '@standard-schema/spec': 1.1.0
-      openapi-types: 12.1.3
-    optionalDependencies:
-      zod: 4.6.7
-
   '@standard-schema/spec@1.1.0': {}
 
   '@tybys/wasm-util@0.10.5':
@@ -7330,7 +7245,7 @@ snapshots:
 
   '@types/istanbul-lib-coverage@2.0.6': {}
 
-  '@types/jsesc@2.5.1': {}
+  '@types/jsesc@3.0.3': {}
 
   '@types/json-schema@7.0.15': {}
 
@@ -7390,64 +7305,67 @@ snapshots:
       '@typescript-eslint/types': 8.73.0
       eslint-visitor-keys: 5.0.1
 
-  '@typescript/typescript-aix-ppc64@7.0.2':
+  '@typescript/typescript-aix-ppc64@7.1.2':
     optional: true
 
-  '@typescript/typescript-darwin-arm64@7.0.2':
+  '@typescript/typescript-android-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-darwin-x64@7.0.2':
+  '@typescript/typescript-darwin-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-freebsd-arm64@7.0.2':
+  '@typescript/typescript-darwin-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-freebsd-x64@7.0.2':
+  '@typescript/typescript-freebsd-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-arm64@7.0.2':
+  '@typescript/typescript-freebsd-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-arm@7.0.2':
+  '@typescript/typescript-linux-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-loong64@7.0.2':
+  '@typescript/typescript-linux-arm@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-mips64el@7.0.2':
+  '@typescript/typescript-linux-loong64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-ppc64@7.0.2':
+  '@typescript/typescript-linux-mips64el@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-riscv64@7.0.2':
+  '@typescript/typescript-linux-ppc64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-s390x@7.0.2':
+  '@typescript/typescript-linux-riscv64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-x64@7.0.2':
+  '@typescript/typescript-linux-s390x@7.1.2':
     optional: true
 
-  '@typescript/typescript-netbsd-arm64@7.0.2':
+  '@typescript/typescript-linux-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-netbsd-x64@7.0.2':
+  '@typescript/typescript-netbsd-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-openbsd-arm64@7.0.2':
+  '@typescript/typescript-netbsd-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-openbsd-x64@7.0.2':
+  '@typescript/typescript-openbsd-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-sunos-x64@7.0.2':
+  '@typescript/typescript-openbsd-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-win32-arm64@7.0.2':
+  '@typescript/typescript-sunos-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-win32-x64@7.0.2':
+  '@typescript/typescript-win32-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
   '@vladfrangu/async_event_emitter@2.4.7': {}
@@ -7465,13 +7383,15 @@ snapshots:
       mime-types: 3.0.2
       negotiator: 1.1.0
 
-  acorn@8.19.0: {}
+  acorn@8.19.2: {}
 
   agent-base@6.0.2(supports-color@7.2.0):
     dependencies:
       debug: 4.4.3(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
+
+  agent-base@9.0.0: {}
 
   ajv@8.20.0:
     dependencies:
@@ -7535,7 +7455,7 @@ snapshots:
 
   bare-events@2.10.3: {}
 
-  bare-fs@4.8.8(bare-buffer@3.7.4):
+  bare-fs@4.10.0(bare-buffer@3.7.4):
     dependencies:
       bare-events: 2.10.3
       bare-path: 3.1.3
@@ -7567,7 +7487,7 @@ snapshots:
 
   base64-js@1.5.1: {}
 
-  baseline-browser-mapping@2.11.43: {}
+  baseline-browser-mapping@2.11.45: {}
 
   body-parser@2.4.0(supports-color@7.2.0):
     dependencies:
@@ -7588,7 +7508,7 @@ snapshots:
       balanced-match: 1.0.2
       concat-map: 0.0.1
 
-  brace-expansion@5.1.4:
+  brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
 
@@ -7596,10 +7516,10 @@ snapshots:
 
   browserslist@4.29.6:
     dependencies:
-      baseline-browser-mapping: 2.11.43
-      caniuse-lite: 1.0.30001832
-      electron-to-chromium: 1.5.505
-      node-releases: 2.0.68
+      baseline-browser-mapping: 2.11.45
+      caniuse-lite: 1.0.30001835
+      electron-to-chromium: 1.5.513
+      node-releases: 2.0.70
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
 
   buffer-crc32@1.0.0: {}
@@ -7634,7 +7554,7 @@ snapshots:
       call-bind-apply-helpers: 1.0.2
       get-intrinsic: 1.3.0
 
-  caniuse-lite@1.0.30001832: {}
+  caniuse-lite@1.0.30001835: {}
 
   canonicalize@1.0.8: {}
 
@@ -7648,9 +7568,9 @@ snapshots:
 
   chardet@2.2.0: {}
 
-  chat@4.47.0(supports-color@7.2.0)(zod@4.6.7):
+  chat@4.49.0(@opentelemetry/api@1.10.0)(supports-color@7.2.0)(zod@4.6.7):
     dependencies:
-      '@chat-adapter/catalog': 4.47.0
+      '@chat-adapter/catalog': 4.49.0
       '@workflow/serde': 4.1.0-beta.2
       mdast-util-to-string: 4.0.0
       remark-gfm: 4.0.1(supports-color@7.2.0)
@@ -7659,6 +7579,7 @@ snapshots:
       remend: 1.5.2
       unified: 11.0.5
     optionalDependencies:
+      '@opentelemetry/api': 1.10.0
       zod: 4.6.7
     transitivePeerDependencies:
       - supports-color
@@ -7686,8 +7607,6 @@ snapshots:
   commander@14.0.3: {}
 
   commondir@1.0.1: {}
-
-  compare-versions@6.1.1: {}
 
   compress-commons@7.0.1:
     dependencies:
@@ -7789,6 +7708,8 @@ snapshots:
 
   deepmerge@4.3.1: {}
 
+  degit@3.10.1: {}
+
   delayed-stream@1.0.0: {}
 
   depd@2.0.0: {}
@@ -7805,7 +7726,7 @@ snapshots:
 
   diff@9.0.0: {}
 
-  discord-api-types@0.38.62: {}
+  discord-api-types@0.38.64: {}
 
   discord-interactions@4.4.0: {}
 
@@ -7818,7 +7739,7 @@ snapshots:
       '@discordjs/util': 1.2.0
       '@discordjs/ws': 1.2.3
       '@sapphire/snowflake': 3.5.5
-      discord-api-types: 0.38.62
+      discord-api-types: 0.38.64
       fast-deep-equal: 3.1.3
       lodash.snakecase: 4.1.1
       magic-bytes.js: 1.13.1
@@ -7836,18 +7757,16 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  e2b@2.67.1:
+  e2b@2.68.0:
     dependencies:
       '@bufbuild/protobuf': 2.17.0
-      '@connectrpc/connect': 2.3.2(@bufbuild/protobuf@2.17.0)
-      '@connectrpc/connect-web': 2.3.2(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.2(@bufbuild/protobuf@2.17.0))
-      '@e2b/dockerfile-utils': 0.1.2
+      '@connectrpc/connect': 2.4.1(@bufbuild/protobuf@2.17.0)
+      '@connectrpc/connect-web': 2.4.1(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.1(@bufbuild/protobuf@2.17.0))
+      '@e2b/dockerfile-utils': 0.1.3
       chalk: 5.6.2
-      compare-versions: 6.1.1
       glob: 14.0.9
-      openapi-fetch: 0.17.0
       platform: 1.3.6
-      tar: 7.5.24
+      tar: 8.1.9
       undici: 8.14.1
 
   ecdsa-sig-formatter@1.0.11:
@@ -7858,7 +7777,7 @@ snapshots:
 
   efrt@2.9.0: {}
 
-  electron-to-chromium@1.5.505: {}
+  electron-to-chromium@1.5.513: {}
 
   empathic@2.1.0: {}
 
@@ -8027,11 +7946,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  exsolve@1.2.0: {}
+  exsolve@1.3.1: {}
 
   extend@3.0.2: {}
 
-  fast-copy@4.3.4: {}
+  fast-copy@4.3.6: {}
 
   fast-deep-equal@3.1.3: {}
 
@@ -8051,7 +7970,7 @@ snapshots:
     dependencies:
       fast-string-width: 3.0.2
 
-  fastq@1.20.3:
+  fastq@1.20.5:
     dependencies:
       reusify: 1.1.0
 
@@ -8162,17 +8081,17 @@ snapshots:
       '@sec-ant/readable-stream': 0.4.1
       is-stream: 4.0.1
 
-  get-tsconfig@4.14.3:
+  get-tsconfig@4.14.7:
     dependencies:
       resolve-pkg-maps: 1.0.0
 
-  get-tsconfig@4.14.7:
+  get-tsconfig@4.14.8:
     dependencies:
       resolve-pkg-maps: 1.0.0
 
   glob@14.0.9:
     dependencies:
-      minimatch: 11.0.12
+      minimatch: 11.0.18
       minipass: 7.1.3
       path-scurry: 3.0.3
 
@@ -8198,27 +8117,7 @@ snapshots:
 
   help-me@5.0.0: {}
 
-  hono-openapi@1.6.0(hono@4.13.24)(zod@4.6.7):
-    dependencies:
-      '@hono/standard-validator': 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.24)
-      '@standard-community/standard-json': 0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(zod@4.6.7)
-      '@standard-community/standard-openapi': 0.2.12(@standard-community/standard-json@0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(zod@4.6.7))(@standard-schema/spec@1.1.0)(openapi-types@12.1.3)(zod@4.6.7)
-      '@standard-schema/spec': 1.1.0
-      '@types/json-schema': 7.0.15
-      hono: 4.13.24
-      openapi-types: 12.1.3
-    transitivePeerDependencies:
-      - '@valibot/to-json-schema'
-      - arktype
-      - effect
-      - sury
-      - typebox
-      - valibot
-      - zod
-      - zod-openapi
-      - zod-to-json-schema
-
-  hono@4.13.24: {}
+  hono@4.13.27: {}
 
   html-escaper@2.0.2: {}
 
@@ -8245,6 +8144,15 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  https-proxy-agent@9.1.0(supports-color@7.2.0):
+    dependencies:
+      agent-base: 9.0.0
+      debug: 4.4.3(supports-color@7.2.0)
+      proxy-agent-negotiate: 1.1.0
+    transitivePeerDependencies:
+      - kerberos
+      - supports-color
+
   human-signals@8.0.1: {}
 
   iconv-lite@0.4.24:
@@ -8257,7 +8165,7 @@ snapshots:
 
   ieee754@1.2.1: {}
 
-  ignore@7.0.17: {}
+  ignore@7.0.18: {}
 
   import-meta-resolve@4.2.0: {}
 
@@ -8265,7 +8173,7 @@ snapshots:
 
   ipaddr.js@1.9.1: {}
 
-  is-core-module@2.18.0:
+  is-core-module@2.19.0:
     dependencies:
       hasown: 2.0.4
 
@@ -8318,7 +8226,7 @@ snapshots:
 
   jpeg-js@0.4.4: {}
 
-  js-tokens@10.0.2: {}
+  js-tokens@10.0.3: {}
 
   js-yaml@5.5.0:
     dependencies:
@@ -8512,23 +8420,25 @@ snapshots:
 
   markdown-table@3.1.0: {}
 
-  mastra@1.43.0(@bufbuild/protobuf@2.17.0)(@hono/node-server@2.1.11(hono@4.13.24))(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/mcp@2.13.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7))(@mastra/pg@1.40.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)))(@opentelemetry/api@1.10.0)(bare-buffer@3.7.4)(debug@4.4.3(supports-color@7.2.0))(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7):
+  mastra@1.44.1(@bufbuild/protobuf@2.17.0)(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/mcp@2.13.2(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7))(@mastra/pg@1.41.1(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)))(@opentelemetry/api@1.10.0)(bare-buffer@3.7.4)(debug@4.4.3(supports-color@7.2.0))(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7):
     dependencies:
-      '@babel/parser': 8.1.6
-      '@babel/types': 8.1.6
+      '@babel/parser': 8.1.8
+      '@babel/types': 8.1.8
       '@clack/prompts': 1.9.0
       '@expo/devcert': 1.2.2(supports-color@7.2.0)
-      '@mastra/core': 1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/deployer': 1.89.0(@hono/node-server@2.1.11(hono@4.13.24))(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/mcp@2.13.0(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
-      '@mastra/loggers': 1.3.12(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))
-      '@mastra/platform': 0.4.1(@bufbuild/protobuf@2.17.0)(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/pg@1.40.1(@mastra/core@1.89.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)))(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/core': 1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/deployer': 1.91.0(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/mcp@2.13.2(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
+      '@mastra/loggers': 1.3.12(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))
+      '@mastra/platform': 0.5.1(@bufbuild/protobuf@2.17.0)(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(@mastra/pg@1.41.1(@mastra/core@1.91.0(@bufbuild/protobuf@2.17.0)(@opentelemetry/api@1.10.0)(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)))(@opentelemetry/api@1.10.0)(debug@4.4.3(supports-color@7.2.0))(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
       archiver: 8.0.0(bare-buffer@3.7.4)
       commander: 14.0.3
+      degit: 3.10.1
       dotenv: 17.4.2
       execa: 9.6.1
       fast-string-width: 3.0.2
       fs-extra: 11.4.1
       get-port: 7.2.0
+      https-proxy-agent: 9.1.0(supports-color@7.2.0)
       local-pkg: 1.2.1
       openapi-fetch: 0.17.0
       picocolors: 1.1.1
@@ -8541,40 +8451,32 @@ snapshots:
     transitivePeerDependencies:
       - '@bufbuild/protobuf'
       - '@grpc/grpc-js'
-      - '@hono/node-server'
       - '@json-render/chat'
       - '@mastra/libsql'
       - '@mastra/mcp'
-      - '@mastra/mcp-apps-components'
       - '@mastra/pg'
       - '@mastra/redis'
       - '@opentelemetry/api'
       - '@react-email/render'
-      - '@valibot/to-json-schema'
       - ai
-      - arktype
       - bare-abort-controller
       - bare-buffer
       - bufferutil
       - debug
-      - effect
       - encoding
       - express
       - json-schema-to-typescript-lite
+      - kerberos
+      - node-forge
       - react
       - react-dom
       - react-native-b4a
       - rxjs
       - supports-color
-      - sury
       - tsx
-      - typebox
       - utf-8-validate
-      - valibot
       - workflow
       - zod
-      - zod-openapi
-      - zod-to-json-schema
 
   math-intrinsics@1.1.0: {}
 
@@ -8907,12 +8809,12 @@ snapshots:
 
   minimatch@10.2.6:
     dependencies:
-      brace-expansion: 5.1.4
+      brace-expansion: 5.1.6
 
-  minimatch@11.0.12:
+  minimatch@11.0.18:
     dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.0
-      brace-expansion: 5.1.4
+      '@isaacs/nonrecursive-glob-match': 1.1.9
+      brace-expansion: 5.1.6
 
   minimatch@3.1.5:
     dependencies:
@@ -8928,7 +8830,7 @@ snapshots:
 
   mlly@1.8.2:
     dependencies:
-      acorn: 8.19.0
+      acorn: 8.19.2
       pathe: 2.0.3
       pkg-types: 1.3.1
       ufo: 1.6.4
@@ -8947,7 +8849,7 @@ snapshots:
     dependencies:
       debug: 3.2.7(supports-color@7.2.0)
       iconv-lite: 0.4.24
-      sax: 1.6.1
+      sax: 1.8.1
     transitivePeerDependencies:
       - supports-color
 
@@ -8959,7 +8861,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-releases@2.0.68: {}
+  node-releases@2.0.70: {}
 
   nodemailer@10.6.7: {}
 
@@ -9161,16 +9063,16 @@ snapshots:
       '@oxfmt/binding-win32-ia32-msvc': 0.83.0
       '@oxfmt/binding-win32-x64-msvc': 0.83.0
 
-  oxlint-tsgolint@7.0.2009:
+  oxlint-tsgolint@7.1.2000:
     optionalDependencies:
-      '@oxlint-tsgolint/darwin-arm64': 7.0.2009
-      '@oxlint-tsgolint/darwin-x64': 7.0.2009
-      '@oxlint-tsgolint/linux-arm64': 7.0.2009
-      '@oxlint-tsgolint/linux-x64': 7.0.2009
-      '@oxlint-tsgolint/win32-arm64': 7.0.2009
-      '@oxlint-tsgolint/win32-x64': 7.0.2009
+      '@oxlint-tsgolint/darwin-arm64': 7.1.2000
+      '@oxlint-tsgolint/darwin-x64': 7.1.2000
+      '@oxlint-tsgolint/linux-arm64': 7.1.2000
+      '@oxlint-tsgolint/linux-x64': 7.1.2000
+      '@oxlint-tsgolint/win32-arm64': 7.1.2000
+      '@oxlint-tsgolint/win32-x64': 7.1.2000
 
-  oxlint@1.98.0(oxlint-tsgolint@7.0.2009):
+  oxlint@1.98.0(oxlint-tsgolint@7.1.2000):
     optionalDependencies:
       '@oxlint/binding-android-arm-eabi': 1.98.0
       '@oxlint/binding-android-arm64': 1.98.0
@@ -9191,7 +9093,7 @@ snapshots:
       '@oxlint/binding-win32-arm64-msvc': 1.98.0
       '@oxlint/binding-win32-ia32-msvc': 1.98.0
       '@oxlint/binding-win32-x64-msvc': 1.98.0
-      oxlint-tsgolint: 7.0.2009
+      oxlint-tsgolint: 7.1.2000
 
   p-finally@1.0.0: {}
 
@@ -9310,7 +9212,7 @@ snapshots:
     dependencies:
       colorette: 2.0.20
       dateformat: 4.6.3
-      fast-copy: 4.3.4
+      fast-copy: 4.3.6
       fast-safe-stringify: 2.1.1
       help-me: 5.0.0
       joycon: 3.1.1
@@ -9349,16 +9251,16 @@ snapshots:
   pkg-types@2.4.0:
     dependencies:
       confbox: 0.3.2
-      exsolve: 1.2.0
+      exsolve: 1.3.1
       pathe: 2.0.3
 
   platform@1.3.6: {}
 
-  playwright-core@1.66.0: {}
+  playwright-core@1.66.1: {}
 
-  playwright@1.66.0:
+  playwright@1.66.1:
     dependencies:
-      playwright-core: 1.66.0
+      playwright-core: 1.66.1
 
   png-js@3.0.0:
     dependencies:
@@ -9376,7 +9278,7 @@ snapshots:
 
   posthog-node@5.74.0(@opentelemetry/api@1.10.0):
     dependencies:
-      '@posthog/core': 1.72.1
+      '@posthog/core': 1.73.8
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
 
@@ -9406,6 +9308,8 @@ snapshots:
     dependencies:
       forwarded: 0.2.0
       ipaddr.js: 1.9.1
+
+  proxy-agent-negotiate@1.1.0: {}
 
   psl@1.15.0:
     dependencies:
@@ -9440,7 +9344,7 @@ snapshots:
       iconv-lite: 0.7.3
       unpipe: 1.0.0
 
-  re2js@2.10.0: {}
+  re2js@2.11.0: {}
 
   readable-stream@2.3.8:
     dependencies:
@@ -9498,7 +9402,7 @@ snapshots:
 
   remend@1.5.2: {}
 
-  remix@https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/remix.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.66.0):
+  remix@https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/remix.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.66.1):
     dependencies:
       '@remix-run/assert': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/assert.tgz
       '@remix-run/assets': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/assets.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
@@ -9506,7 +9410,7 @@ snapshots:
       '@remix-run/auth': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/auth.tgz
       '@remix-run/auth-middleware': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/auth-middleware.tgz
       '@remix-run/bun-hmr': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/bun-hmr.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
-      '@remix-run/cli': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/cli.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.66.0)
+      '@remix-run/cli': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/cli.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(pg@8.23.1)(playwright@1.66.1)
       '@remix-run/component': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/component.tgz
       '@remix-run/component-hmr': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/component-hmr.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
       '@remix-run/compression-middleware': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/compression-middleware.tgz
@@ -9549,10 +9453,10 @@ snapshots:
       '@remix-run/static-middleware': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/static-middleware.tgz
       '@remix-run/tar-parser': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/tar-parser.tgz
       '@remix-run/terminal': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/terminal.tgz
-      '@remix-run/test': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/test.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(playwright@1.66.0)
+      '@remix-run/test': https://github.com/remix-run/previews/releases/download/v0.0.20261218-main-39339fae/test.tgz(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(playwright@1.66.1)
     optionalDependencies:
       pg: 8.23.1
-      playwright: 1.66.0
+      playwright: 1.66.1
     transitivePeerDependencies:
       - '@emnapi/core'
       - '@emnapi/runtime'
@@ -9568,7 +9472,7 @@ snapshots:
   resolve@1.22.14:
     dependencies:
       es-errors: 1.3.0
-      is-core-module: 2.18.0
+      is-core-module: 2.19.0
       path-parse: 1.0.7
       supports-preserve-symlinks-flag: 1.0.0
 
@@ -9583,47 +9487,47 @@ snapshots:
 
   reusify@1.1.0: {}
 
-  rollup-plugin-esbuild@6.2.1(esbuild@0.28.2)(rollup@4.70.2)(supports-color@7.2.0):
+  rollup-plugin-esbuild@6.2.1(esbuild@0.28.2)(rollup@4.71.1)(supports-color@7.2.0):
     dependencies:
       debug: 4.4.3(supports-color@7.2.0)
       es-module-lexer: 1.7.0
       esbuild: 0.28.2
-      get-tsconfig: 4.14.7
-      rollup: 4.70.2
+      get-tsconfig: 4.14.8
+      rollup: 4.71.1
       unplugin-utils: 0.2.5
     transitivePeerDependencies:
       - supports-color
 
-  rollup@4.70.2:
+  rollup@4.71.1:
     dependencies:
       '@types/estree': 1.0.11
     optionalDependencies:
-      '@rollup/rollup-android-arm-eabi': 4.70.2
-      '@rollup/rollup-android-arm64': 4.70.2
-      '@rollup/rollup-android-x64': 4.70.2
-      '@rollup/rollup-darwin-arm64': 4.70.2
-      '@rollup/rollup-darwin-x64': 4.70.2
-      '@rollup/rollup-freebsd-arm64': 4.70.2
-      '@rollup/rollup-freebsd-x64': 4.70.2
-      '@rollup/rollup-linux-arm-gnueabihf': 4.70.2
-      '@rollup/rollup-linux-arm-musleabihf': 4.70.2
-      '@rollup/rollup-linux-arm64-gnu': 4.70.2
-      '@rollup/rollup-linux-arm64-musl': 4.70.2
-      '@rollup/rollup-linux-loong64-gnu': 4.70.2
-      '@rollup/rollup-linux-loong64-musl': 4.70.2
-      '@rollup/rollup-linux-ppc64-gnu': 4.70.2
-      '@rollup/rollup-linux-ppc64-musl': 4.70.2
-      '@rollup/rollup-linux-riscv64-gnu': 4.70.2
-      '@rollup/rollup-linux-riscv64-musl': 4.70.2
-      '@rollup/rollup-linux-s390x-gnu': 4.70.2
-      '@rollup/rollup-linux-x64-gnu': 4.70.2
-      '@rollup/rollup-linux-x64-musl': 4.70.2
-      '@rollup/rollup-openbsd-x64': 4.70.2
-      '@rollup/rollup-openharmony-arm64': 4.70.2
-      '@rollup/rollup-win32-arm64-msvc': 4.70.2
-      '@rollup/rollup-win32-ia32-msvc': 4.70.2
-      '@rollup/rollup-win32-x64-gnu': 4.70.2
-      '@rollup/rollup-win32-x64-msvc': 4.70.2
+      '@rollup/rollup-android-arm-eabi': 4.71.1
+      '@rollup/rollup-android-arm64': 4.71.1
+      '@rollup/rollup-android-x64': 4.71.1
+      '@rollup/rollup-darwin-arm64': 4.71.1
+      '@rollup/rollup-darwin-x64': 4.71.1
+      '@rollup/rollup-freebsd-arm64': 4.71.1
+      '@rollup/rollup-freebsd-x64': 4.71.1
+      '@rollup/rollup-linux-arm-gnueabihf': 4.71.1
+      '@rollup/rollup-linux-arm-musleabihf': 4.71.1
+      '@rollup/rollup-linux-arm64-gnu': 4.71.1
+      '@rollup/rollup-linux-arm64-musl': 4.71.1
+      '@rollup/rollup-linux-loong64-gnu': 4.71.1
+      '@rollup/rollup-linux-loong64-musl': 4.71.1
+      '@rollup/rollup-linux-ppc64-gnu': 4.71.1
+      '@rollup/rollup-linux-ppc64-musl': 4.71.1
+      '@rollup/rollup-linux-riscv64-gnu': 4.71.1
+      '@rollup/rollup-linux-riscv64-musl': 4.71.1
+      '@rollup/rollup-linux-s390x-gnu': 4.71.1
+      '@rollup/rollup-linux-x64-gnu': 4.71.1
+      '@rollup/rollup-linux-x64-musl': 4.71.1
+      '@rollup/rollup-openbsd-x64': 4.71.1
+      '@rollup/rollup-openharmony-arm64': 4.71.1
+      '@rollup/rollup-win32-arm64-msvc': 4.71.1
+      '@rollup/rollup-win32-ia32-msvc': 4.71.1
+      '@rollup/rollup-win32-x64-gnu': 4.71.1
+      '@rollup/rollup-win32-x64-msvc': 4.71.1
       fsevents: 2.3.3
 
   router@2.3.0(supports-color@7.2.0):
@@ -9644,7 +9548,7 @@ snapshots:
 
   safer-buffer@2.1.2: {}
 
-  sax@1.6.1: {}
+  sax@1.8.1: {}
 
   secure-json-parse@4.1.1: {}
 
@@ -9802,7 +9706,7 @@ snapshots:
   tar-stream@3.3.0(bare-buffer@3.7.4):
     dependencies:
       b4a: 1.9.1
-      bare-fs: 4.8.8(bare-buffer@3.7.4)
+      bare-fs: 4.10.0(bare-buffer@3.7.4)
       fast-fifo: 1.3.2
       streamx: 2.28.1
     transitivePeerDependencies:
@@ -9817,6 +9721,8 @@ snapshots:
       minipass: 7.1.3
       minizlib: 3.1.0
       yallist: 5.0.0
+
+  tar@8.1.9: {}
 
   teex@1.0.1:
     dependencies:
@@ -9867,28 +9773,29 @@ snapshots:
       media-typer: 1.1.1
       mime-types: 3.0.2
 
-  typescript@7.0.2:
+  typescript@7.1.2:
     optionalDependencies:
-      '@typescript/typescript-aix-ppc64': 7.0.2
-      '@typescript/typescript-darwin-arm64': 7.0.2
-      '@typescript/typescript-darwin-x64': 7.0.2
-      '@typescript/typescript-freebsd-arm64': 7.0.2
-      '@typescript/typescript-freebsd-x64': 7.0.2
-      '@typescript/typescript-linux-arm': 7.0.2
-      '@typescript/typescript-linux-arm64': 7.0.2
-      '@typescript/typescript-linux-loong64': 7.0.2
-      '@typescript/typescript-linux-mips64el': 7.0.2
-      '@typescript/typescript-linux-ppc64': 7.0.2
-      '@typescript/typescript-linux-riscv64': 7.0.2
-      '@typescript/typescript-linux-s390x': 7.0.2
-      '@typescript/typescript-linux-x64': 7.0.2
-      '@typescript/typescript-netbsd-arm64': 7.0.2
-      '@typescript/typescript-netbsd-x64': 7.0.2
-      '@typescript/typescript-openbsd-arm64': 7.0.2
-      '@typescript/typescript-openbsd-x64': 7.0.2
-      '@typescript/typescript-sunos-x64': 7.0.2
-      '@typescript/typescript-win32-arm64': 7.0.2
-      '@typescript/typescript-win32-x64': 7.0.2
+      '@typescript/typescript-aix-ppc64': 7.1.2
+      '@typescript/typescript-android-arm64': 7.1.2
+      '@typescript/typescript-darwin-arm64': 7.1.2
+      '@typescript/typescript-darwin-x64': 7.1.2
+      '@typescript/typescript-freebsd-arm64': 7.1.2
+      '@typescript/typescript-freebsd-x64': 7.1.2
+      '@typescript/typescript-linux-arm': 7.1.2
+      '@typescript/typescript-linux-arm64': 7.1.2
+      '@typescript/typescript-linux-loong64': 7.1.2
+      '@typescript/typescript-linux-mips64el': 7.1.2
+      '@typescript/typescript-linux-ppc64': 7.1.2
+      '@typescript/typescript-linux-riscv64': 7.1.2
+      '@typescript/typescript-linux-s390x': 7.1.2
+      '@typescript/typescript-linux-x64': 7.1.2
+      '@typescript/typescript-netbsd-arm64': 7.1.2
+      '@typescript/typescript-netbsd-x64': 7.1.2
+      '@typescript/typescript-openbsd-arm64': 7.1.2
+      '@typescript/typescript-openbsd-x64': 7.1.2
+      '@typescript/typescript-sunos-x64': 7.1.2
+      '@typescript/typescript-win32-arm64': 7.1.2
+      '@typescript/typescript-win32-x64': 7.1.2
 
   ufo@1.6.4: {}
 
@@ -10006,11 +9913,11 @@ snapshots:
 
   ws@7.5.15: {}
 
-  ws@8.23.2: {}
+  ws@8.23.3: {}
 
   xmldoc@2.0.3:
     dependencies:
-      sax: 1.6.1
+      sax: 1.8.1
 
   xtend@4.0.2: {}
 
