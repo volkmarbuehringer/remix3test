@@ -104,6 +104,8 @@ export function requireAuth(options?: { redirectTo?: string }) {
 
   return requireAuthenticatedUser<User>({
     onFailure(context) {
+      // A named <Frame> request carries both X-Remix-Frame and X-Remix-Target;
+      // top-level navigations send X-Remix-Frame without a target and redirect.
       let isSubFrameRequest =
         context.request.headers.get('X-Remix-Frame') === 'true' &&
         context.request.headers.get('X-Remix-Target') != null
@@ -122,8 +124,15 @@ export function requireAuth(options?: { redirectTo?: string }) {
         )
       }
 
-      let returnTo =
-        getSafeReturnTo(context.url.searchParams.get('returnTo')) ?? context.url.pathname
+      // Only a GET can be resumed after login. A mutation URL has no safe GET
+      // fallback (many action paths are POST-only), so redirecting back to it
+      // after login would land on a 404/405 instead of the protected page.
+      let returnTo: string | undefined
+      if (context.request.method.toUpperCase() === 'GET') {
+        returnTo =
+          getSafeReturnTo(context.url.searchParams.get('returnTo')) ??
+          context.url.pathname + context.url.search
+      }
       let location = returnTo
         ? `${redirectTo}?returnTo=${encodeURIComponent(returnTo)}`
         : redirectTo

@@ -11,7 +11,7 @@ import { configuredPublicOrigin } from '../utils/public-origin.ts'
  *
  * Keep this aligned with `isExternalPath()` in `skip-csrf.ts`.
  */
-export const COP_BYPASS_PATTERNS = [
+const COP_BYPASS_PATTERNS = [
   '/webhook',
   '/app-webhook',
   '/callback',

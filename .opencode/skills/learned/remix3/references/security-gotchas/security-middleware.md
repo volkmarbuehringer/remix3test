@@ -153,7 +153,7 @@ SSR field (API keys, nonces), not just CSRF.
 
 ### COP is installed early (2026-12-19)
 
-`app/middleware/root.ts` runs `crossOriginProtection()` (`app/middleware/cross-origin.ts`) before `queryAbortScope()`/`frameRedirects()`/`session()` and body parsing. It delegates to vendor `cop()` so unsafe browser requests with `Sec-Fetch-Site: cross-site`/`same-site` or a mismatched `Origin` get an early **403**, while absent provenance headers still pass to the later `skipCsrf()`/`csrf()` token+origin layer.
+`app/middleware/root.ts` runs `crossOriginProtectionMiddleware()` (`app/middleware/cross-origin.ts`) before `queryAbortScope()`/`frameRedirects()`/`session()` and body parsing. It delegates to vendor `cop()` so unsafe browser requests with `Sec-Fetch-Site: cross-site`/`same-site` or a mismatched `Origin` get an early **403**, while absent provenance headers still pass to the later `skipCsrf()`/`csrf()` token+origin layer.
 
 - `COP_BYPASS_PATTERNS` mirrors `isExternalPath()` in `skip-csrf.ts`: `/webhook`, `/app-webhook`, `/callback`, `/csp-reports`, and `/api/`. Keep both lists aligned when adding a non-browser unsafe endpoint.
 - When `Sec-Fetch-Site` is missing, the wrapper honors the dynamic `PUBLIC_ORIGIN`/origin-file value in addition to vendor `cop()`'s Host comparison, preserving Cloudflare-tunnel requests that carry the public `Origin` while the internal request URL still has the local Host.

@@ -92,7 +92,7 @@ async function handleFatalError(error: unknown) {
 
   // Report the original error before the runtime is torn down; the fatal card only
   // shows the message, so without this the stack is lost (guide 07 §"Handle failures
-  // and cancellation" / ch. 12 §"Handle browser runtime errors at the app root").
+  // and cancellation" / ch. 14 §"Handle browser runtime errors at the app root").
   console.error(error)
   abortFrameRequests(error)
   app.dispose()

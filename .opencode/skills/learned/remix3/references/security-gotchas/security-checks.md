@@ -4,7 +4,7 @@
 
 **Extracted:** 2026-07-09 … 2026-09-17
 **Revalidated:** 2026-11-11 against preview release `v0.20261113.33720-main-5af14d52` / source `5af14d52` — CSP now comes from the vendor `csp()` middleware, not a local implementation.
-**Chapter 12 re-audit (2026-12-19):** preview `v0.0.20261218-main-b6da231c` / source `b6da231c` authored the browser-trust section; CSP nonce middleware, `allowFiles` boundary, and the app's no-module-allowlist `loadModule` remain aligned, no source change.
+**Chapter 12 re-audit (2026-12-19):** preview `v0.0.20261218-main-b6da231c` / source `b6da231c` authored the browser-trust section; re-validated CSP nonce middleware, `allowFiles` boundary, and the same-day `/assets/` `loadModule` allowlist (`app/assets/module-policy.ts`). Second same-day pass fixed `requireAuth()` so `returnTo` is emitted only for GET (`pathname + search`); the stricter named-frame discriminator (`X-Remix-Frame: true` + `X-Remix-Target`) is unchanged.
 **Re-validated (uploads, 2026-12-15):** against `v0.0.20261215-main-8c0f8106` / source `8c0f8106` — the upload parser's storage handler must be selected only for `POST`; see the request-scoped claim section below.
 **Context:** Four request-boundary checks that are easy to get subtly wrong. For CSRF/authz see `security-middleware.md`; IDOR ownership is §"Ownership-Claim Write Bypass During IDOR Fixes" below.
 
@@ -49,7 +49,7 @@ The Trusted Types policy is report-only: enforcement is blocked by the pinned ve
 
 ## CSP policy shape
 
-`connect-src` stays first-party (`'self'` plus `ws://localhost:44100` only when `REMIX_NODE_HMR=1`). AI traffic is server-side (`app/utils/ai-provider.ts`, `app/actions/mastra/*`), so a provider origin must not be re-added to the browser policy. `object-src`/`frame-src`/`worker-src`/`media-src`/`manifest-src` and `base-uri` are `'none'` (no iframe/plugin/worker/media/manifest/`<base>` in `app/`); `img-src` is `'self'` because the favicon moved to `public/favicon.svg` — keep `data:` out unless a data-URI image returns.
+`connect-src` stays first-party (`'self'`; HMR uses the same-origin `/__remix_hmr` proxy in both Node and Bun, so no loopback-port exception). AI traffic is server-side (`app/utils/ai-provider.ts`, `app/actions/mastra/*`), so a provider origin must not be re-added to the browser policy. `object-src`/`frame-src`/`worker-src`/`media-src`/`manifest-src` and `base-uri` are `'none'` (no iframe/plugin/worker/media/manifest/`<base>` in `app/`); `img-src` is `'self'` because the favicon moved to `public/favicon.svg` — keep `data:` out unless a data-URI image returns.
 
 Hardening headers (`securityHeaders()`, kept separate from `csp()`) cover COOP/CORP `same-origin`, `Origin-Agent-Cluster: ?1`, `X-Permitted-Cross-Domain-Policies: none`, and `X-Dns-Prefetch-Control: off` (oxlint wants that exact casing); `Permissions-Policy` explicitly denies every unused powerful feature (`clipboard-read/write`, `fullscreen`, `picture-in-picture`, `screen-wake-lock`, `serial`, `hid`, `bluetooth`, `local-fonts`, `encrypted-media`, `publickey-credentials-get`, `browsing-topics`).
 
@@ -83,6 +83,10 @@ return url.pathname + url.search + url.hash
 `app/utils/redirect.ts` (`getSafeReturnTo`) does this, with a regression test in `app/utils/redirect.test.ts` (`//remix.local//evil.com` → `undefined`). The `startsWith('/')` gate rejects absolute URLs; URL parsing normalizes backslashes (`/\evil.com` resolves off-origin and fails the origin check).
 
 Upstream fixed the same class in `@remix-run/auth`'s `sanitizeReturnTo` (PR #11857) by adding `|| url.pathname.startsWith('//')`.
+
+`app/middleware/auth.ts` (`requireAuth()`) adds `returnTo` only for GET requests as `pathname + search`. A mutation URL must not become the post-login GET target: many action paths (for example `/notifications/:id/read`) are POST-only and would answer 405. Regressions in `app/middleware/auth.test.ts` cover GET query preservation and POST returnTo omission through unit and real-router probes.
+
+**Guide-audit caveat:** the guide's `requireAuth()` snippet checks only `X-Remix-Target`, while this app deliberately requires both `X-Remix-Frame: true` and `X-Remix-Target` before returning the 401 fragment. Do not relax that pairing to mirror the sample: `app/actions/appointment/controller.test.ts` pins a target-only request to a 302 redirect, and the full server suite catches the regression. When auditing auth redirects, probe both a GET with query state and an unauthenticated POST-only action path through the real router.
 
 ## Filesystem path traversal: use `path.relative`, not `startsWith`
 

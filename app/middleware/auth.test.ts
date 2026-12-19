@@ -31,6 +31,7 @@ function createMockContext(
   auth: AuthState<User> | undefined,
   url = 'https://remix.run/protected',
   headers?: Record<string, string>,
+  init?: RequestInit,
 ): RequestContext {
   return {
     get: (key: symbol) => {
@@ -42,7 +43,10 @@ function createMockContext(
     },
     has: () => true,
     url: new URL(url),
-    request: new Request(url, { ...(headers !== undefined ? { headers } : {}) }),
+    request: new Request(url, {
+      ...init,
+      ...(headers !== undefined ? { headers } : {}),
+    }),
   } as unknown as RequestContext
 }
 
@@ -105,6 +109,43 @@ describe('requireAuth middleware', () => {
       response!.headers.get('Location'),
       `${routes.auth.login.index.href()}?returnTo=%2Fsomething`,
       'should preserve returnTo parameter',
+    )
+  })
+
+  it('preserves the full GET path and query string in returnTo', async () => {
+    let middleware = requireAuth()
+    let context = createMockContext(
+      createMockAuth({ ok: false }),
+      'https://remix.run/lists?offset=20&filter=alpha',
+    )
+
+    let response = await middleware(context, async () => new Response('ok'))
+
+    assert.equal(response!.status, 302)
+    let location = new URL(response!.headers.get('Location')!, 'https://remix.run')
+    assert.equal(
+      location.searchParams.get('returnTo'),
+      '/lists?offset=20&filter=alpha',
+      'should preserve query state so the user returns to the same view',
+    )
+  })
+
+  it('omits returnTo for non-GET requests so login never redirects to a mutation URL', async () => {
+    let middleware = requireAuth()
+    let context = createMockContext(
+      createMockAuth({ ok: false }),
+      'https://remix.run/notifications/1/read',
+      undefined,
+      { method: 'POST' },
+    )
+
+    let response = await middleware(context, async () => new Response('ok'))
+
+    assert.equal(response!.status, 302)
+    assert.equal(
+      response!.headers.get('Location'),
+      routes.auth.login.index.href(),
+      'a POST-only action path must not become the post-login GET target',
     )
   })
 
@@ -249,6 +290,35 @@ describe('Auth + CSRF integration', () => {
 
     // Assert: token was valid, login succeeds
     assert.equal(response.status, 303, 'POST with valid CSRF token should succeed')
+  })
+
+  it('redirects an unauthenticated GET to login with the full path and query', async () => {
+    let response = await router.fetch(`${BASE}/lists?offset=20&filter=alpha`, {
+      redirect: 'manual',
+    })
+
+    assert.equal(response.status, 302)
+    let location = new URL(response.headers.get('Location')!, BASE)
+    assert.equal(location.pathname, routes.auth.login.index.href())
+    assert.equal(location.searchParams.get('returnTo'), '/lists?offset=20&filter=alpha')
+  })
+
+  it('redirects an unauthenticated POST mutation to login without returnTo', async () => {
+    let { cookie, csrfToken } = await createCsrfSession(`${BASE}${routes.auth.login.index.href()}`)
+
+    let response = await router.fetch(`${BASE}${routes.notifications.markRead.href({ id: 1 })}`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: new URLSearchParams({ _csrf: csrfToken }),
+      redirect: 'manual',
+    })
+
+    assert.equal(response.status, 302)
+    assert.equal(
+      response.headers.get('Location'),
+      routes.auth.login.index.href(),
+      'a POST-only action path must not be offered as a post-login GET target',
+    )
   })
 
   it('rejects a foreign Origin in csrf() even when cop() sees same-origin Fetch Metadata', async () => {
