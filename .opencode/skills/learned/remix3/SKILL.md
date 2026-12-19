@@ -268,6 +268,7 @@ Rendering, `css()`/`@remix-run/ui`, theme tokens, motion, frames, and client ent
 | Filling the available height in an admin sidebar shell; `height: 100vh` overflows the stacked chrome | `references/remix3-css-and-layout/layout-and-responsive.md` |
 | A plain-`Layout` (no sidebar) grid shows a page scrollbar; header/filters pinned and only rows scroll | `references/remix3-css-and-layout/layout-and-responsive.md` |
 | A nested scroll container keeps/clamps its offset after a frame navigation; a grid jumps when paging | `references/remix3-css-and-layout/layout-and-responsive.md` |
+| A footer differs between full-document shells, the home landing page overflows 1440×900, or a footer utility needs command-palette/back-to-top behavior | `references/remix3-css-and-layout/layout-and-responsive.md` |
 | `hidden` / `toggleAttribute('hidden', …)` has no visual effect; an author `display` overrides the UA `[hidden]` rule | `references/remix3-css-and-layout/css-overrides-and-resets.md` |
 | An admin grid overflows on mobile/hides row actions, the two-column edit panel clips columns, or stacked-card cells keep table padding/borders/ellipsis | `references/remix3-css-and-layout/layout-and-responsive.md` |
 | An admin grid's actions column overflows, a kebab-revealed cluster should reclaim width, or a `css()` breakpoint override does nothing | `references/remix3-css-and-layout/layout-and-responsive.md` |

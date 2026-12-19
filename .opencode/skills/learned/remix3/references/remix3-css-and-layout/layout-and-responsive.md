@@ -291,9 +291,82 @@ window.navigation.addEventListener('navigatesuccess', () => {
 
 Temporary `t.serve` e2e: seed variable-content rows, `page.goto`, `page.evaluate(() => { el.scrollTop = el.scrollHeight })`, click "Weiter", then assert `[data-page-scroller].scrollTop === 0`. Before the fix the value was the clamped remainder (e.g. 18); after, 0. See `app/actions/admin/admin-grid-scroll.test.e2e.ts`.
 
+## Shared Full-Document Footer and Single-Viewport Landing
+
+**Extracted:** 2026-12-19
+**Context:** `HomePage`, `Layout`, and the legal pages each owned separate footer
+markup. The home footer was ~72px tall while `Layout`'s was ~21px, product pages
+had no Impressum/Datenschutz links, and the landing page overflowed a 1440×900
+viewport.
+
+### Solution
+
+1. **One shared footer across every full-document shell.** Use
+   `AppFooter` (`app/ui/app-footer.tsx` + `app/ui/footer-styles.ts`) in
+   `HomePage`, `Layout`, and `LegalShell`. Public surfaces use the default
+   `surface="public"`; `Layout` passes `surface="app"` to add “Nach oben”.
+   Never add a bespoke footer back to a page shell.
+2. **Keep server-only footer triggers server-rendered.** The footer’s “Suche”
+   button carries `data-command-palette-open`; `CommandPaletteHost`
+   (`app/ui/command-palette.browser.tsx`) delegates document clicks for that
+   selector and passes the clicked element as the fallback return-focus target.
+   This avoids mounting a second client entry solely to open the palette:
+
+   ```ts
+   document.addEventListener('click', (event) => {
+     let target = event.target
+     if (!(target instanceof Element)) return
+     let trigger = target.closest<HTMLElement>('[data-command-palette-open]')
+     if (!trigger) return
+     event.preventDefault()
+     requestOpen(trigger)
+   }, { signal })
+   ```
+
+3. **“Nach oben” must target the real app scroller.** Product pages scroll inside
+   `[data-page-scroller]`, not the document. `FooterBackToTop`
+   (`app/ui/footer-back-to-top.browser.tsx`) calls
+   `scroller.scrollTo({ top: 0, behavior })`, falls back to `window` for
+   document-flow shells, honours `prefersReducedMotion()`, and focuses the first
+   `h1` with `preventScroll` so keyboard users land at the content start.
+4. **Keep the desktop row compact without losing target size.** Use a
+   `1fr auto 1fr` grid (copyright / legal links / utilities), `lineHeight.none`
+   and an absolute `::before` for the 24px hit area. Anchor the pseudo-element
+   upward inside the footer: an `inset` that extends below a bottom-of-page
+   footer raises `documentElement.scrollHeight` by a few pixels and breaks the
+   no-scroll assertion.
+5. **Buttons need a real 24px box on mobile.** `assertMobilePage`
+   (`test/responsive.ts`) measures `button.getBoundingClientRect()`, which does
+   not include `::before`. Give footer `<button>`s `minHeight: '1.5rem'` at
+   `media.lower.md` (and disable the pseudo extension); anchors can keep the
+   pseudo-only target.
+6. **Landing budget is a regression contract.** The home page is document-flow,
+   not a bounded `Layout` scroller. It must satisfy
+   `documentElement.scrollHeight <= clientHeight + 1` at 1440×900. The current
+   fit depends on the one-line desktop hero (`1.75fr/1fr` grid, `displaySm` at
+   `<=xl`), horizontal icon/copy AI cards, no repeated AI CTA, compact
+   `space-evenly` main layout, and the ~21px footer. Adding content or footer
+   height requires re-running `app/actions/home/home-layout.test.e2e.ts`.
+
+### Verification
+
+- `app/actions/home/home-layout.test.e2e.ts` — all header/main sections and
+  footer fit 1440×900, no document overflow, home footer height matches `Layout`
+  footer within 1px.
+- `app/ui/app-footer.test.e2e.ts` — legal/contact links on public, legal, and app
+  surfaces; footer command-palette open + focus restore; back-to-top scroll and
+  `h1` focus.
+- `app/actions/mobile-route-matrix.test.e2e.ts` — catches missing real button
+  target size and mobile wrapping regressions.
+
 ## When to Use
 
 - Adding a full-height page (chat, editor, dashboard) under `/admin` via `createSidebarLayout`
+- Adding or changing a full-document footer, or wiring a footer utility such as
+  the command-palette trigger or “Nach oben”
+- The landing page no longer fits a 1440×900 viewport after content/footer changes
+- A mobile target-size assertion fails because only a `::before` expanded a
+  `<button>`’s hit area
 - A Remix 3 admin page shows a load-time vertical scrollbar because content is viewport-height inside a shorter scroll container
 - "Input pinned to bottom" chat layout — also give the inner `Frame` container `flex: 1; min-height: 0` so an auto-growing input bar doesn't jump the layout
 - A `/verwaltung` (or any plain-`Layout`) data grid shows a page scrollbar and you want chrome pinned while only rows scroll.
