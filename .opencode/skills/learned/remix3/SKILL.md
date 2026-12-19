@@ -260,7 +260,7 @@ Rendering, `css()`/`@remix-run/ui`, theme tokens, motion, frames, and client ent
 | Rendering raw HTML through a prop (`innerHTML`, iframe `srcDoc`/`srcdoc`) and `Framework invariant: Invalid … prop` after a bump; returning an HTML string outside the component runtime (standalone error pages, frame fragments, email/RSS), with XSS-safe interpolation | `references/remix3-rendering-ui/rendering-ui.md` |
 | A hover/focus reveal stays pinned open, two toolbars show after a reorder (`:focus-within` trap), or a row-action overlay appears on row hover | `references/remix3-css-and-layout/layout-and-responsive.md` |
 | A `css()` override silently loses to vendor rules (double borders, wrong divider colour, `& > *` ignored) while siblings apply | `references/remix3-css-and-layout/css-overrides-and-resets.md` |
-| A `css()` descriptor mixes a shorthand + longhand (e.g. `padding` + `paddingRight`), the shorthand silently drops, and spacing/row bounds collapse | `references/remix3-css-and-layout/css-overrides-and-resets.md` |
+| A `css()` descriptor mixes a `var()`-valued shorthand + later overlapping longhand (e.g. `padding` + `paddingRight`), and spacing/borders collapse after hydration | `references/remix3-css-and-layout/css-overrides-and-resets.md` |
 | An inline icon/glyph sits on its own line; a link/span containing an SVG wraps vertically | `references/remix3-css-and-layout/css-overrides-and-resets.md` |
 | A native `<select>` overflows its flex row because of long option text | `references/remix3-css-and-layout/css-overrides-and-resets.md` |
 | A content-sized flex-column panel/card collapses to its header; a bounded full-height shell under-sizes | `references/remix3-css-and-layout/layout-and-responsive.md` |

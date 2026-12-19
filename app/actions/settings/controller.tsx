@@ -790,7 +790,9 @@ const panelAnchorCss = css({
 })
 
 const dangerZoneCss = css({
-  border: `1px solid ${theme.colors.action.danger.border}`,
+  borderTop: `1px solid ${theme.colors.action.danger.border}`,
+  borderRight: `1px solid ${theme.colors.action.danger.border}`,
+  borderBottom: `1px solid ${theme.colors.action.danger.border}`,
   borderLeft: `4px solid ${theme.colors.action.danger.border}`,
 })
 

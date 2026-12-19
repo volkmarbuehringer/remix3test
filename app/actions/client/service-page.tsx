@@ -244,7 +244,7 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
             <GridTable
               caption="Kundenliste aus dem Client-Service"
               columns={[
-                { mix: css({ width: '60px' }) },
+                { mix: css({ width: '80px' }) },
                 {},
                 {},
                 { mix: css({ width: '90px' }) },

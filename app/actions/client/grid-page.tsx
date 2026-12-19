@@ -257,7 +257,7 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
             <GridTable
               caption="Kundenliste"
               columns={[
-                { mix: css({ width: '60px' }) },
+                { mix: css({ width: '80px' }) },
                 {},
                 {},
                 { mix: css({ width: '90px' }) },

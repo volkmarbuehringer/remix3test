@@ -17,16 +17,14 @@ export const footerCss = css({
   background: theme.surface.lvl0,
 })
 
-export const footerInnerCss = css({
+const footerInnerBase = {
   display: 'grid',
   gridTemplateColumns: '1fr auto 1fr',
   alignItems: 'center',
   columnGap: theme.space.lg,
   width: '100%',
-  maxWidth: '1100px',
   margin: '0 auto',
-  padding: `2px ${theme.space.xxl}`,
-  boxSizing: 'border-box',
+  boxSizing: 'border-box' as const,
   [media.lower.md]: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -35,6 +33,20 @@ export const footerInnerCss = css({
     rowGap: theme.space.xs,
     padding: `${theme.space.xs} ${theme.space.lg}`,
   },
+}
+
+/** Marketing/legal footer aligned to the 1100px public content grid. */
+export const footerInnerCss = css({
+  ...footerInnerBase,
+  maxWidth: '1100px',
+  padding: `2px ${theme.space.xxl}`,
+})
+
+/** Product footer aligned to Layout's 1200px grid and 16px page gutter. */
+export const footerInnerAppCss = css({
+  ...footerInnerBase,
+  maxWidth: '1200px',
+  padding: `2px ${theme.space.lg}`,
 })
 
 export const footerCopyrightCss = css({

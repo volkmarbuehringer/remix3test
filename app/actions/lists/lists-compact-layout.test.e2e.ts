@@ -36,6 +36,12 @@ type LayoutMetrics = {
   statusBarHeight: number
   selectWidths: number[]
   bellVisible: boolean
+  cardBodyPaddingLeft: number
+  cardBodyPaddingRight: number
+  editActionBorderTop: number
+  editActionBorderRight: number
+  editActionBorderBottom: number
+  editActionBorderLeft: number
 }
 
 async function readLayout(page: { evaluate: Function }): Promise<LayoutMetrics> {
@@ -50,6 +56,12 @@ async function readLayout(page: { evaluate: Function }): Promise<LayoutMetrics> 
       (el) => el.placeholder === 'Neues Element eingeben…',
     )
     let card = document.querySelector<HTMLElement>('[data-lists-active-id]')
+    let cardBody = card?.children[1] as HTMLElement | undefined
+    let cardBodyStyle = cardBody ? getComputedStyle(cardBody) : null
+    let editAction = document.querySelector<HTMLElement>(
+      '[data-item-actions] button[data-row-action="edit"]',
+    )
+    let editActionStyle = editAction ? getComputedStyle(editAction) : null
     let kebab = document.querySelector<HTMLElement>('[data-item-menu-button]')
     let kebabRow = kebab?.closest<HTMLElement>('[data-item-id]')
     let kebabRect = kebab?.getBoundingClientRect()
@@ -80,6 +92,12 @@ async function readLayout(page: { evaluate: Function }): Promise<LayoutMetrics> 
       statusBarHeight: bar ? bar.getBoundingClientRect().height : 0,
       selectWidths: selects.map((el) => el.getBoundingClientRect().width),
       bellVisible: bell ? bell.getBoundingClientRect().width > 0 : false,
+      cardBodyPaddingLeft: cardBodyStyle ? parseFloat(cardBodyStyle.paddingLeft) : 0,
+      cardBodyPaddingRight: cardBodyStyle ? parseFloat(cardBodyStyle.paddingRight) : 0,
+      editActionBorderTop: editActionStyle ? parseFloat(editActionStyle.borderTopWidth) : 0,
+      editActionBorderRight: editActionStyle ? parseFloat(editActionStyle.borderRightWidth) : 0,
+      editActionBorderBottom: editActionStyle ? parseFloat(editActionStyle.borderBottomWidth) : 0,
+      editActionBorderLeft: editActionStyle ? parseFloat(editActionStyle.borderLeftWidth) : 0,
     }
   })) as LayoutMetrics
 }
@@ -163,6 +181,24 @@ describe('lists compact layout', () => {
         narrow.bellVisible,
         true,
         'the unread notification bell must stay in the header at 390px',
+      )
+      // Hydration regression guards: Chromium drops a var()-valued shorthand's
+      // untouched sides when a later longhand in the same descriptor is
+      // serialized through CSSOM. These values disappeared in the audit pass.
+      assert.ok(
+        narrow.cardBodyPaddingLeft > 0 && narrow.cardBodyPaddingRight > 0,
+        'the list card body must keep its horizontal gutters after hydration',
+      )
+      assert.ok(
+        narrow.editActionBorderTop > 0 &&
+          narrow.editActionBorderBottom > 0 &&
+          narrow.editActionBorderLeft > 0,
+        'joined row actions must keep their top, bottom and left borders after hydration',
+      )
+      assert.equal(
+        narrow.editActionBorderRight,
+        0,
+        'the first joined row action should rely on the next segment for its divider',
       )
 
       // Tablet-ish width with the sidebar still visible: the card header and

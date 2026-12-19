@@ -1,4 +1,4 @@
-import { css } from 'remix/component'
+import { css, type Handle } from 'remix/component'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 import { theme } from '../ui/theme/theme.ts'
 import { getContext } from 'remix/middleware/async-context'
@@ -16,8 +16,18 @@ import { ThemeToggle } from './theme-toggle.browser.tsx'
 import { media } from './theme/breakpoints.ts'
 import { motion } from './theme/motion.ts'
 
-export function MainNav() {
+interface MainNavProps {
+  /**
+   * Product pages use the 1200px Layout grid; the landing/legal pages use the
+   * 1100px marketing grid. Align the nav inner container with whichever
+   * surface owns the page so the logo and actions share its content edges.
+   */
+  surface?: 'public' | 'app'
+}
+
+export function MainNav(handle: Handle<MainNavProps>) {
   return () => {
+    let surface = handle.props.surface ?? 'public'
     let user = getCurrentUserSafely()
 
     let currentPath = ''
@@ -93,7 +103,7 @@ export function MainNav() {
     return (
       <>
         <header mix={navWrapCss}>
-          <div mix={navInnerCss}>
+          <div mix={surface === 'app' ? navInnerAppCss : navInnerCss}>
             <a href={routes.home.href()} mix={logoGroupCss}>
               <svg width="24" height="24" viewBox="0 0 28 28" fill="none" mix={logoSvgCss}>
                 <defs>
@@ -289,6 +299,16 @@ const navInnerCss = css({
   maxWidth: '1100px',
   margin: '0 auto',
   padding: '0.5rem 2rem',
+})
+
+const navInnerAppCss = css({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  maxWidth: '1200px',
+  margin: '0 auto',
+  // Matches Layout's 16px page gutter in the 1200px product grid.
+  padding: '0.5rem 1rem',
 })
 
 const logoGroupCss = css({

@@ -65,6 +65,70 @@ describe('shared app footer', () => {
     }
   })
 
+  it('aligns shared chrome to the public and product content grids', async (t) => {
+    let server = await createTestServer((request) => router.fetch(request))
+    let page = await t.serve(server)
+    await page.setViewportSize(DESKTOP_VIEWPORT)
+
+    let box = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((element) => {
+          let rect = element.getBoundingClientRect()
+          return { left: rect.left, width: rect.width, right: rect.right }
+        })
+    let close = (a: number, b: number) => Math.abs(a - b) <= 1
+
+    // Marketing/public pages keep the 1100px home grid.
+    await page.goto(routes.home.href())
+    await page.locator('footer').waitFor({ state: 'visible', timeout: 15_000 })
+    let publicGrid = {
+      header: await box('header > div'),
+      main: await box('main'),
+      footer: await box('footer > div'),
+    }
+    for (let key of ['header', 'footer'] as const) {
+      assert.ok(
+        close(publicGrid[key].left, publicGrid.main.left) &&
+          close(publicGrid[key].width, publicGrid.main.width),
+        `home ${key} must align with the 1100px main grid`,
+      )
+    }
+
+    // Product/auth pages use Layout's 1200px grid, and the page scroller must
+    // keep its baked 16px gutters after client-side style adoption.
+    await page.goto(routes.auth.login.index.href())
+    await page.locator('footer').waitFor({ state: 'visible', timeout: 15_000 })
+    let productGrid = {
+      header: await box('header > div'),
+      scroller: await box('[data-page-scroller]'),
+      footer: await box('footer > div'),
+    }
+    let scrollerPadding = await page.locator('[data-page-scroller]').evaluate((element) => {
+      let style = getComputedStyle(element)
+      return {
+        top: parseFloat(style.paddingTop),
+        right: parseFloat(style.paddingRight),
+        bottom: parseFloat(style.paddingBottom),
+        left: parseFloat(style.paddingLeft),
+      }
+    })
+    assert.ok(scrollerPadding.top > 0, 'the app page scroller must keep its top inset')
+    assert.ok(scrollerPadding.left > 0, 'the app page scroller must keep its left gutter')
+    assert.ok(
+      close(scrollerPadding.left, scrollerPadding.right),
+      'the app page scroller gutters must stay symmetric after hydration',
+    )
+    for (let key of ['header', 'footer'] as const) {
+      assert.ok(
+        close(productGrid[key].left, productGrid.scroller.left) &&
+          close(productGrid[key].width, productGrid.scroller.width),
+        `product ${key} must align with the 1200px Layout grid`,
+      )
+    }
+  })
+
   it('opens the command palette from the footer and restores focus on close', async (t) => {
     let server = await createTestServer((request) => router.fetch(request))
     let page = await t.serve(server)

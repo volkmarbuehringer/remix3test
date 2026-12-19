@@ -245,8 +245,8 @@ export function ChatLogPage(handle: Handle<ChatLogPageProps>) {
                   <col />
                   <col mix={css({ width: '110px' })} />
                   <col mix={css({ width: '110px' })} />
-                  <col mix={css({ width: '145px' })} />
-                  <col mix={css({ width: '145px' })} />
+                  <col mix={css({ width: '160px' })} />
+                  <col mix={css({ width: '160px' })} />
                   <col mix={[colActionsWidth, table.floatingActionsCol]} />
                 </colgroup>
                 <thead>

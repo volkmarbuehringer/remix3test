@@ -6,6 +6,7 @@ import {
   footerActionCss,
   footerCopyrightCss,
   footerCss,
+  footerInnerAppCss,
   footerInnerCss,
   footerLegalNavCss,
   footerLinkCss,
@@ -37,7 +38,7 @@ export function AppFooter(handle: Handle<AppFooterProps>) {
     let surface = handle.props.surface ?? 'public'
     return (
       <footer data-app-footer={surface} mix={footerCss}>
-        <div mix={footerInnerCss}>
+        <div mix={surface === 'app' ? footerInnerAppCss : footerInnerCss}>
           <p mix={footerCopyrightCss}>
             &copy; {new Date().getFullYear()} newapp<span aria-hidden="true">.</span>
           </p>

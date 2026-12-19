@@ -434,8 +434,10 @@ export const cardBodyStyle = css({
   // Tighter top padding so the first body row (the description or the
   // add-element field) sits close under the header instead of leaving a
   // band of empty card between the title and "Beschreibung".
-  padding: theme.space.md,
   paddingTop: theme.space.sm,
+  paddingRight: theme.space.md,
+  paddingBottom: theme.space.md,
+  paddingLeft: theme.space.md,
 })
 
 // ── ELEMENTE panel toolbar ───────────────────────────────────────────────
@@ -1255,8 +1257,10 @@ export const iconActionStyle = css({
   width: '30px',
   height: '30px',
   padding: 0,
-  border: `1px solid ${theme.colors.border.control}`,
+  borderTop: `1px solid ${theme.colors.border.control}`,
   borderRight: 'none',
+  borderBottom: `1px solid ${theme.colors.border.control}`,
+  borderLeft: `1px solid ${theme.colors.border.control}`,
   background: theme.surface.lvl2,
   color: theme.colors.text.secondary,
   cursor: 'pointer',

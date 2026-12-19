@@ -271,6 +271,8 @@ const summaryStyle = css({
 // Fixed widths are deliberately compact: the admin content column is 896px
 // wide, so the seven-column table (880px floor) must leave enough room for
 // Titel and Vorschau without pushing Aktionen behind a horizontal scrollbar.
+/** Wide enough for a six/seven-digit list ID in the dense mono table. */
+const colIdWidth = css({ width: '80px' })
 const colOwnerWidth = css({ width: '160px' })
 const colItemsWidth = css({ width: '84px' })
 const colUpdatedWidth = css({ width: '120px' })
@@ -804,7 +806,7 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
               mix={hasFormPanel ? listsTableCompactStyle : listsTableFullStyle}
               hasPanel={hasFormPanel}
               columns={[
-                { hiddenWhenPanel: true, mix: css({ width: '48px' }) },
+                { hiddenWhenPanel: true, mix: colIdWidth },
                 {},
                 { mix: colOwnerWidth },
                 { mix: colItemsWidth },

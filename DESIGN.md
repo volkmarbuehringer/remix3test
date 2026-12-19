@@ -409,6 +409,13 @@ pointer/coarse input use a 44px target where the interaction requires it.
   files. The allowlist is explicit: print/PDF code, the marketing palette, demo
   fixtures, standalone 429/500 error HTML and tests/demos. Do not copy an
   allowlisted pattern into product UI.
+- Do not combine a `var()`-valued shorthand (`padding`, `margin`, `border`,
+  `borderRadius`, `background`, `gap`, …) with a later overlapping longhand in
+  the same `css()` descriptor. SSR rules are re-serialized through CSSOM when
+  the client adopts them, and Chromium drops the shorthand's untouched sides
+  (for example `padding: 0 var(--x); padding-top: var(--y)` hydrates with zero
+  left/right padding). Spell out the physical longhands instead; literal
+  shorthands such as `border: 0` are safe.
 - The 429/500 fallback pages use `light-dark()` and mirror the palette's
   text/surface values so they follow the OS scheme without loading the app
   shell.

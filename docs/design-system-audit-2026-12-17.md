@@ -603,3 +603,50 @@ affordance.
 - Added a `sun` glyph to the glyph contract/preset. The toggle now exposes `aria-label="Dunkelmodus"` + `aria-pressed`, switches its `sun`/`moon` glyph with the effective theme, uses the tooltip “Dunkelmodus umschalten”, follows OS preference changes when no explicit choice is stored, and treats OS-dark as dark before the first click. Browser tests cover pressed state/glyph switching; the header-tooltip e2e and docs were updated.
 
 **Verification (2026-12-18).** `npm run typecheck`, `npm run lint` (including the extended conformance check), `npm run format` and `npm run knip` all clean. Full suites: server 241 files / 416 suites / 2,654 tests (2,652 pass, 1 skipped, 1 todo, 0 fail, ~229 s); browser 92 files / 147 suites / 1,416 tests (1,416 pass, 0 fail, ~104 s); e2e 69 files / 73 suites / 182 tests per project (Chromium + Firefox: 364 pass, 0 fail, ~560 s per project parallel).
+
+## Follow-up — 2026-12-19 (hydration-aware visual audit)
+
+A fresh rendered pass at 1440×900, 768×1024, and touch 390×844 in light and
+dark mode found defects that only appeared **after hydration**. Chromium's
+CSSOM serialization drops declarations when a `var()`-valued shorthand and a
+later overlapping longhand share one `css()` descriptor, so the server HTML
+looked correct while the adopted client stylesheet lost sides.
+
+- **Hydrated rule loss (P1, resolved).** Spell out physical longhands instead
+  of a var-valued shorthand plus an override. Fixed the shared page scroller
+  gutters ([app/ui/layout.tsx](../app/ui/layout.tsx)), the lists card body and
+  joined row-action borders
+  ([app/actions/lists/public/lists-styles.ts](../app/actions/lists/public/lists-styles.ts)),
+  the admin edit button
+  ([app/ui/mixins/admin-table.ts](../app/ui/mixins/admin-table.ts)), the
+  settings danger zone ([app/actions/settings/controller.tsx](../app/actions/settings/controller.tsx)),
+  the agent-events confirmation gate
+  ([app/ui/agent-events-page.tsx](../app/ui/agent-events-page.tsx)), and the
+  customer chat bubble corners
+  ([app/ui/agent-chat/shell.tsx](../app/ui/agent-chat/shell.tsx)).
+- **Product gutters and chrome alignment (P1/P2, resolved).** The 16px page
+  gutters now survive hydration on every viewport. The shared `MainNav` and
+  `AppFooter` gained surface-aware inner containers so product pages align to
+  Layout's 1200px grid and 16px gutter, while marketing/legal pages keep the
+  1100px/32px grid
+  ([app/ui/main-nav.tsx](../app/ui/main-nav.tsx),
+  [app/ui/footer-styles.ts](../app/ui/footer-styles.ts),
+  [app/ui/layout.tsx](../app/ui/layout.tsx)).
+- **Dense-grid legibility (P2, resolved).** Six-digit IDs were truncated to
+  `10…` in the admin lists/clients grids and German timestamps were clipped in
+  the chat log. Widened the ID columns from 48/60px to 80px
+  ([app/ui/admin-lists-page.tsx](../app/ui/admin-lists-page.tsx),
+  [app/actions/client/grid-page.tsx](../app/actions/client/grid-page.tsx),
+  [app/actions/client/service-page.tsx](../app/actions/client/service-page.tsx))
+  and the two timestamp columns from 145px to 160px
+  ([app/ui/admin-chatlog-page.tsx](../app/ui/admin-chatlog-page.tsx)).
+- **Regression guards.** [app/ui/app-footer.test.e2e.ts](../app/ui/app-footer.test.e2e.ts)
+  now asserts public/product grid alignment and post-hydration page gutters;
+  [app/actions/lists/lists-compact-layout.test.e2e.ts](../app/actions/lists/lists-compact-layout.test.e2e.ts)
+  asserts the card-body gutters and joined action-button borders.
+
+**Verification (2026-12-19).** `npm run typecheck`, `npm run lint` and
+`npm run format` clean. Full server suite: 245 files / 421 suites / 2,677 tests
+(2,675 pass, 1 skipped, 1 todo, 0 fail); full browser suite: 93 files / 149
+suites / 1,428 tests (1,428 pass, 0 fail); full parallel e2e suite: 71 files /
+75 suites / 189 tests per project (Chromium + Firefox: 378 pass, 0 fail).
