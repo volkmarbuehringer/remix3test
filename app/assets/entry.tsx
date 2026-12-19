@@ -7,6 +7,7 @@ import {
 } from 'remix/multiple-import-maps-polyfill'
 
 import { agentPrefillMap } from '../ui/agent-prefill-store.browser.ts'
+import { CLIENT_MODULE_PATH_PREFIX, isAllowedClientModuleUrl } from './module-policy.ts'
 import { fadeOutBody } from './fade-out-body.ts'
 import {
   claimPrefetchedFrame,
@@ -23,6 +24,12 @@ import { registerServerUpdateReload } from './server-update.ts'
 let app: ReturnType<typeof run>
 app = run({
   async loadModule(moduleUrl, exportName) {
+    if (!isAllowedClientModuleUrl(moduleUrl, window.location.href)) {
+      throw new Error(
+        `Refusing to load client module outside ${CLIENT_MODULE_PATH_PREFIX}: ${moduleUrl}`,
+      )
+    }
+
     let mod = await importModule(moduleUrl)
     let exp = (mod as Record<string, unknown>)[exportName]
     if (typeof exp !== 'function') {

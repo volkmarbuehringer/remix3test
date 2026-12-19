@@ -138,6 +138,10 @@ export { MAX_MESSAGE_LENGTH }
 
 The new util is only servable once `app/utils/message-limits.ts` is added to `allowFiles`; the asset boundary fitness test fails until it is, so the decision is explicit instead of silently widening the boundary.
 
+#### Restrict `loadModule` to same-origin `/assets/`
+
+`allowFiles`/`denyFiles` govern which files exist under the asset mount; they do not decide which module specifiers the client runtime may import. Since 2026-12-19 `app/assets/entry.tsx` checks every serialized client-entry specifier with `isAllowedClientModuleUrl()` from `app/assets/module-policy.ts` before `importModule()`: the resolved URL must be same-origin (or root-relative), have no credentials, and stay under `CLIENT_MODULE_PATH_PREFIX = '/assets/'`. `app/assets/module-policy.test.ts` pins traversal/`//host`/external/credential/non-asset rejections and asserts the prefix matches `remix.json → assets.basePath`, so changing the mount requires updating the policy explicitly. Real hydration is exercised by browser/e2e runs; a guard failure surfaces as the root fatal error card.
+
 Confirm the edge with the inspector: a `ui/` file is `reachable`, a non-public actions file is `not-allowed`:
 
 ```sh

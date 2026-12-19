@@ -251,12 +251,18 @@ describe('Auth + CSRF integration', () => {
     assert.equal(response.status, 303, 'POST with valid CSRF token should succeed')
   })
 
-  it('rejects a foreign Origin even when the CSRF token is valid', async () => {
+  it('rejects a foreign Origin in csrf() even when cop() sees same-origin Fetch Metadata', async () => {
     let { cookie, csrfToken } = await createCsrfSession(`${BASE}${routes.auth.login.index.href()}`)
 
     let response = await router.fetch(`${BASE}${routes.auth.login.index.href()}`, {
       method: 'POST',
-      headers: { Cookie: cookie, Origin: 'https://evil.example' },
+      headers: {
+        Cookie: cookie,
+        Origin: 'https://evil.example',
+        // The early cop() layer trusts Fetch Metadata over Origin; this proves
+        // the later csrf() origin resolver still rejects a mismatched Origin.
+        'Sec-Fetch-Site': 'same-origin',
+      },
       body: new URLSearchParams({
         email: 'admin@newapp.com',
         password: process.env.SEED_ADMIN_PASSWORD!,

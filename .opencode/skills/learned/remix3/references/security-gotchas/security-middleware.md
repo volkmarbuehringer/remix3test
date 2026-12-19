@@ -4,7 +4,7 @@
 
 **Source:** `remix-security-middleware`
 
-**Chapter 12 re-audit (2026-12-19, preview `v0.0.20261218-main-b6da231c` / source `b6da231c`):** #12597 authored the Auth, Sessions, and Security guide; re-checked the app's CSRF origin resolver, `allowMissingOrigin: true`, `skipCsrf()` exemptions, missing COP/CORS, and token-API lane — no drift and no source change.
+**Chapter 12 re-audit (2026-12-19, preview `v0.0.20261218-main-b6da231c` / source `b6da231c`):** #12597 authored the Auth, Sessions, and Security guide; re-checked the app's CSRF origin resolver, `allowMissingOrigin: true`, `skipCsrf()` exemptions, missing COP/CORS, and token-API lane — no drift and no source change at pin time. A same-day follow-up installs early `cop()` and leaves CORS absent.
 
 **Revalidated:** 2026-11-15 against preview release `v0.20261114.200722-main-3fac48ab` / source `3fac48ab` (chapter 10 re-audit). Token sources, origin-resolver semantics, and the `allowMissingOrigin` default below were re-read from the installed `@remix-run/csrf-middleware` source. Updated 2026-11-28 with the SSR-rendered-token caveat (the `webhook-composer` grid edit form previously emitted an empty `_csrf` because its meta fallback ran during SSR).
 
@@ -151,9 +151,14 @@ SSR field (API keys, nonces), not just CSRF.
 - The app keeps the default, so a token-bearing non-browser POST with no provenance header passes. If a deployment wants to require provenance headers, set `allowMissingOrigin: false` — but then every non-browser form client must send `Origin`.
 - `context.url.origin` is the routing origin, not the browser origin: behind a Cloudflare quick tunnel the browser `Origin` is the tunnel hostname while the app sees localhost. The app's resolver therefore trusts `PUBLIC_ORIGIN` (or the origin file) and accepts `*.trycloudflare.com` only when `Sec-Fetch-Site` is `same-origin`/`none` (a header a page cannot forge). Keep the token check after this origin layer.
 
-### COP is not installed (deliberate)
+### COP is installed early (2026-12-19)
 
-`app/middleware/root.ts` installs `skipCsrf()` (which delegates to `csrf()`), not `cop()`. The app already has the provenance layer the guide describes, inside `csrf()`: exact same-origin, the configured public origin, and the narrow tunnel exception. It is not an **early** layer — session creation and body parsing happen first for non-upload unsafe requests — but it covers the same trusted-origin exceptions, and `uploadFormData()` runs `isAllowedCsrfOrigin()` before the body is read for the two upload actions. Adding a global `cop()` would require `insecureBypassPatterns` for the same external paths `isExternalPath()` already exempts (`/webhook`, `/app-webhook`, `/callback`, `/csp-reports`, `/api/`) and would reject external callers that send an `Origin` header; do not add it without those bypasses and a webhook regression test.
+`app/middleware/root.ts` runs `crossOriginProtection()` (`app/middleware/cross-origin.ts`) before `queryAbortScope()`/`frameRedirects()`/`session()` and body parsing. It delegates to vendor `cop()` so unsafe browser requests with `Sec-Fetch-Site: cross-site`/`same-site` or a mismatched `Origin` get an early **403**, while absent provenance headers still pass to the later `skipCsrf()`/`csrf()` token+origin layer.
+
+- `COP_BYPASS_PATTERNS` mirrors `isExternalPath()` in `skip-csrf.ts`: `/webhook`, `/app-webhook`, `/callback`, `/csp-reports`, and `/api/`. Keep both lists aligned when adding a non-browser unsafe endpoint.
+- When `Sec-Fetch-Site` is missing, the wrapper honors the dynamic `PUBLIC_ORIGIN`/origin-file value in addition to vendor `cop()`'s Host comparison, preserving Cloudflare-tunnel requests that carry the public `Origin` while the internal request URL still has the local Host.
+- `allowMissingOrigin: true` inside `skipCsrf()` is unchanged: a token-bearing non-browser submit with no `Origin` still passes `csrf()`. `cop()` also allows requests with neither provenance header by design.
+- Regression: `app/middleware/cross-origin.test.ts` (rejection, safe methods, no-provenance pass-through, all bypass patterns, dynamic public origin, pre-session rejection) and the defense-in-depth CSRF assertion in `app/middleware/auth.test.ts`.
 
 ### CORS is not installed (deliberate)
 
@@ -249,6 +254,7 @@ Replace inline `db` calls with lib imports. Validation and HTTP concerns stay in
 - `node_modules/remix/src/cop-middleware/README.md` — tokenless cross-origin protection
 - `node_modules/remix/src/session-middleware/README.md` — required by csrf()
 - `app/middleware/skip-csrf.ts` — the repo's `skipCsrf()` wrapper (external + SSE bypass, header guard)
+- `app/middleware/cross-origin.ts` — early vendor `cop()` layer, external bypass patterns, and dynamic public-origin fallback
 - `app/actions/api-lists/controller.tsx` + `app/utils/api-token.ts` — the Bearer-token JSON API lane and its token helper
 
 ---
