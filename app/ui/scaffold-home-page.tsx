@@ -31,9 +31,7 @@ function HeroSection() {
           Neu — Verwaltung, die begeistert
         </div>
         <h1 mix={heroTitleCss}>
-          Verwaltung,
-          <br />
-          <span mix={heroTitleAccentCss}>die begeistert</span>
+          Verwaltung, <span mix={heroTitleAccentCss}>die begeistert</span>
         </h1>
         <div mix={heroDividerCss} />
         <p mix={heroDescCss}>
@@ -160,16 +158,12 @@ function AiSection() {
               <div mix={[aiIconCss, css({ background: f.tint, color: f.text })]}>
                 <Glyph name={f.glyph} width={20} height={20} />
               </div>
-              <h3 mix={aiCardTitleCss}>{f.title}</h3>
-              <p mix={aiCardDescCss}>{f.desc}</p>
+              <div mix={aiCardBodyCss}>
+                <h3 mix={aiCardTitleCss}>{f.title}</h3>
+                <p mix={aiCardDescCss}>{f.desc}</p>
+              </div>
             </article>
           ))}
-        </div>
-        <div mix={aiCtaRowCss}>
-          <a href={routes.auth.register.index.href()} mix={heroBtnCss}>
-            <span>Kostenlos starten</span>
-            <Glyph name="arrowRight" width={16} height={16} />
-          </a>
         </div>
       </section>
     )
@@ -253,14 +247,15 @@ const mainCss = css({
   flex: 1,
   display: 'flex',
   flexDirection: 'column',
-  // Top-aligned rather than vertically centred: centring left a ~180px void
-  // under the nav on a 1000px viewport while the page is taller than that.
-  justifyContent: 'flex-start',
-  gap: '2.5rem',
+  // The landing content is designed to fit a 1440x900 viewport. Evenly
+  // distributing leftover height keeps the sections balanced on taller
+  // screens without adding top/bottom slack on the target viewport.
+  justifyContent: 'space-evenly',
+  gap: theme.space.xl,
   width: '100%',
   maxWidth: '1100px',
   margin: '0 auto',
-  padding: '3rem 2rem',
+  padding: `${theme.space.xl} ${theme.space.xxl}`,
   boxSizing: 'border-box',
 })
 
@@ -268,19 +263,21 @@ const mainCss = css({
 
 const heroSectionCss = css({
   display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
-  gap: '3rem',
+  // A slightly wider copy column keeps the headline on one line at desktop
+  // widths, which removes a full line of hero height.
+  gridTemplateColumns: 'minmax(0, 1.75fr) minmax(0, 1fr)',
+  gap: theme.space.xxl,
   alignItems: 'center',
   [media.lower.lg]: {
     gridTemplateColumns: '1fr',
-    gap: '2rem',
+    gap: theme.space.xl,
   },
 })
 
 const heroContentCss = css({
   display: 'flex',
   flexDirection: 'column',
-  gap: '1.25rem',
+  gap: theme.space.md,
 })
 
 const heroLabelCss = css({
@@ -314,7 +311,7 @@ const heroTitleCss = css({
   lineHeight: theme.lineHeight.tight,
   letterSpacing: theme.letterSpacing.tight,
   color: theme.colors.text.primary,
-  [media.lower.sm]: {
+  [media.lower.xl]: {
     fontSize: theme.fontSize.displaySm,
   },
 })
@@ -339,14 +336,13 @@ const heroDescCss = css({
   fontSize: theme.fontSize.lg,
   lineHeight: theme.lineHeight.relaxed,
   color: theme.colors.text.secondary,
-  maxWidth: '420px',
+  maxWidth: '560px',
 })
 
 const heroBtnGroupCss = css({
   display: 'flex',
   flexWrap: 'wrap',
-  gap: '0.75rem',
-  marginTop: '0.5rem',
+  gap: theme.space.md,
 })
 
 const heroBtnCss = css({
@@ -391,9 +387,9 @@ const heroGhostBtnCss = css({
 const trustListCss = css({
   display: 'flex',
   flexWrap: 'wrap',
-  gap: '0.5rem 1.25rem',
-  margin: '1.5rem 0 0',
-  padding: '1.5rem 0 0',
+  gap: `${theme.space.sm} ${theme.space.lg}`,
+  margin: `${theme.space.md} 0 0`,
+  padding: `${theme.space.md} 0 0`,
   borderTop: `1px solid ${theme.colors.border.subtle}`,
   listStyle: 'none',
 })
@@ -419,10 +415,9 @@ const heroVisualCss = css({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  minHeight: '300px',
+  minHeight: '260px',
   [media.lower.lg]: {
     minHeight: '240px',
-    marginTop: '0.5rem',
   },
 })
 
@@ -592,16 +587,15 @@ const heroBadge2GlyphCss = css({
 const aiSectionCss = css({
   display: 'flex',
   flexDirection: 'column',
-  gap: '1.5rem',
-  paddingTop: '2.5rem',
+  gap: theme.space.lg,
+  paddingTop: theme.space.lg,
   borderTop: `1px solid ${theme.colors.border.subtle}`,
 })
 
 const aiHeaderCss = css({
   display: 'flex',
   flexDirection: 'column',
-  gap: '0.5rem',
-  maxWidth: '640px',
+  gap: theme.space.sm,
 })
 
 const aiEyebrowCss = css({
@@ -632,12 +626,13 @@ const aiLeadCss = css({
   fontSize: theme.fontSize.md,
   lineHeight: theme.lineHeight.relaxed,
   color: theme.colors.text.secondary,
+  maxWidth: '760px',
 })
 
 const aiGridCss = css({
   display: 'grid',
   gridTemplateColumns: 'repeat(3, 1fr)',
-  gap: '1rem',
+  gap: theme.space.md,
   [media.lower.lg]: {
     gridTemplateColumns: '1fr',
   },
@@ -645,12 +640,19 @@ const aiGridCss = css({
 
 const aiCardCss = css({
   display: 'flex',
-  flexDirection: 'column',
-  gap: '0.625rem',
-  padding: '1.25rem',
+  alignItems: 'flex-start',
+  gap: theme.space.md,
+  padding: theme.space.lg,
   borderRadius: theme.radius.xl,
   border: `1px solid ${theme.colors.border.subtle}`,
   background: theme.surface.lvl1,
+})
+
+const aiCardBodyCss = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.space.xs,
+  minWidth: 0,
 })
 
 const aiIconCss = css({
@@ -677,19 +679,13 @@ const aiCardDescCss = css({
   color: theme.colors.text.secondary,
 })
 
-const aiCtaRowCss = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '0.75rem',
-})
-
 // ── Value strip ──
 
 const valueStripCss = css({
   display: 'grid',
   gridTemplateColumns: 'repeat(3, 1fr)',
-  gap: '1rem',
-  paddingTop: '1.5rem',
+  gap: theme.space.md,
+  paddingTop: theme.space.md,
   borderTop: `1px solid ${theme.colors.border.subtle}`,
   [media.lower.sm]: {
     gridTemplateColumns: '1fr',
@@ -736,11 +732,14 @@ const valueStripDescCss = css({
 const miniFooterCss = css({
   flexShrink: 0,
   display: 'flex',
-  flexDirection: 'column',
+  flexWrap: 'wrap',
   alignItems: 'center',
-  gap: '0.375rem',
+  justifyContent: 'center',
+  gap: `0 ${theme.space.lg}`,
   borderTop: `1px solid ${theme.colors.border.subtle}`,
-  padding: '0.75rem 0',
+  // Match the shared layout footer's vertical footprint so the landing does
+  // not read as having a second, taller footer bar.
+  padding: '2px 0',
   textAlign: 'center',
 })
 
@@ -748,17 +747,28 @@ const miniFooterNavCss = css({
   display: 'flex',
   flexWrap: 'wrap',
   justifyContent: 'center',
-  gap: '1rem',
+  gap: theme.space.lg,
 })
 
 const miniFooterLinkCss = css({
+  position: 'relative',
   display: 'inline-flex',
   alignItems: 'center',
-  // Keeps the 12px label but gives the link a >=24px pointer target.
-  padding: '0.25rem 0',
+  // Keep the footer on the same single-line height as Layout (the copyright
+  // line is the tallest item) while a pseudo-element gives each 12px label a
+  // >=24px pointer target without growing the footer.
+  lineHeight: theme.lineHeight.none,
   fontSize: theme.fontSize.xs,
   color: theme.colors.text.secondary,
   textDecoration: 'none',
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    left: '-0.25rem',
+    right: '-0.25rem',
+    bottom: '-0.25rem',
+    height: '1.5rem',
+  },
   '&:hover': {
     color: theme.colors.text.primary,
     textDecoration: 'underline',
