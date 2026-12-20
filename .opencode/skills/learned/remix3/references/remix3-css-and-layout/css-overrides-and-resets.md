@@ -147,6 +147,89 @@ Add a geometry regression assertion (for `/lists`, `app/actions/lists/lists-comp
 
 ---
 
+## Dynamic `css()` class deduplication can lose to a later static class
+
+**Extracted:** 2026-12-20
+**Re-tested:** pin `b6da231c` (`@remix-run/component` 1.5.0), Chromium.
+**Context:** `/appointment` week grid. The header and body each composed a static
+base style plus the same dynamic `css({ gridTemplateColumns })` mix. With four
+visible days the header computed `44px repeat(4, 1fr)`, while the body kept
+`44px repeat(7, 1fr)`, so day columns did not align under their headers.
+
+### Problem
+
+The style runtime de-duplicates identical `css()` declarations and inserts each
+class rule once, in first-registration order. When two elements compose the same
+dynamic class but different static classes that set the same property, the shared
+dynamic rule can be inserted after the first static rule and before the second:
+
+```ts
+const headerRowStyle = css({
+  display: 'grid',
+  gridTemplateColumns: `${LABEL_WIDTH}px repeat(7, 1fr)`,
+})
+const gridBodyStyle = css({
+  display: 'grid',
+  gridTemplateColumns: `${LABEL_WIDTH}px repeat(7, 1fr)`,
+})
+
+// One class, shared by both elements.
+let columns = css({ gridTemplateColumns: `${LABEL_WIDTH}px repeat(${visibleDays}, 1fr)` })
+
+<div mix={[headerRowStyle, columns]} />
+<div mix={[gridBodyStyle, columns]} />
+```
+
+Observed order inside the adopted `@layer rmx` block (all selectors 0,1,0):
+
+1. `.headerRowStyle`
+2. `.dynamicColumns` — emitted once
+3. `.gridBodyStyle`
+
+The dynamic class wins for the header but loses to the later body base rule.
+SSR HTML and `getComputedStyle(header)` alone look correct; only comparing both
+elements after client boot exposes the mismatch.
+
+### Solution
+
+Do not declare a static default for a property that is always supplied by a
+shared dynamic `css()` mixin. Give the dynamic declaration sole ownership:
+
+```ts
+const headerRowStyle = css({ display: 'grid' }) // no gridTemplateColumns
+const gridBodyStyle = css({ display: 'grid' }) // no gridTemplateColumns
+
+let columns = `${LABEL_WIDTH}px repeat(${visibleDays}, 1fr)`
+<div mix={[headerRowStyle, css({ gridTemplateColumns: columns })]} />
+<div mix={[gridBodyStyle, css({ gridTemplateColumns: columns })]} />
+```
+
+If a static fallback must remain, do not rely on insertion order. Use a single
+deterministic declaration path (for example a parent-scoped custom property
+consumed by one rule) or the documented contested-property `!important` escape.
+
+### When to Use
+
+- Two or more elements compose the same dynamic `css({...})` mix plus different
+  static base styles that also set the dynamic property.
+- One element reflects the dynamic value after hydration while a sibling using
+  the same value keeps its default (mismatched grid tracks, spacing, colours, or
+  borders).
+- A sibling `getComputedStyle()` comparison disagrees even though the dynamic
+  value appears in the SSR stylesheet.
+
+Guard with a computed-style assertion after client boot, not an SSR substring
+check:
+
+```ts
+assert.equal(
+  getComputedStyle(body).gridTemplateColumns,
+  getComputedStyle(header).gridTemplateColumns,
+)
+```
+
+---
+
 ## Element Resets (`hidden`, SVG, native select)
 
 Consolidated from: `hidden-attribute-display-override.md`, `svg-reset-inline-wrap.md`, `native-select-flex-contain.md`. Each section keeps the original app seams and traps; vendor API detail stays in the installed guides and package READMEs.
