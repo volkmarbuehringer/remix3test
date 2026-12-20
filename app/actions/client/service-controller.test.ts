@@ -36,6 +36,7 @@ let clients: StubClient[] = []
 let nextId = 5000
 let requests: CapturedRequest[] = []
 let holdNextListRequest = false
+let failNextCreate = false
 let onListRequestStarted: (() => void) | undefined
 let onListRequestAborted: (() => void) | undefined
 
@@ -54,6 +55,7 @@ function resetClients() {
   nextId = 5000
   requests = []
   holdNextListRequest = false
+  failNextCreate = false
   onListRequestStarted = undefined
   onListRequestAborted = undefined
 }
@@ -153,6 +155,11 @@ function routeServiceRequest(request: IncomingMessage, response: ServerResponse)
 
     if (request.method === 'POST' && url.pathname === '/clients') {
       captured.body = await readJsonBody(request)
+      if (failNextCreate) {
+        failNextCreate = false
+        sendJson(response, 502, { error: 'creation failed' })
+        return
+      }
       let input = captured.body as Omit<StubClient, 'id'>
       let created = { id: nextId++, ...input }
       clients.push(created)
@@ -594,6 +601,68 @@ describe('Service-backed client lab controller', () => {
       new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1_000)),
     ])
     assert.equal(upstreamAborted, true, 'the upstream HTTP request must be aborted')
+  })
+
+  it('renders a frame service failure at 200 so the inline error renders instead of the reload card', async () => {
+    resetClients()
+    delete process.env.CLIENT_SERVICE_URL
+    process.env.CLIENT_SERVICE_URL = 'http://127.0.0.1:1'
+
+    try {
+      let response = await router.fetch(`${BASE}${CLIENTS_SERVICE_PATH}`, {
+        headers: {
+          ...authHeaders(),
+          'X-Remix-Frame': 'true',
+          'X-Remix-Target': 'admin-content',
+        },
+      })
+      assert.equal(
+        response.status,
+        200,
+        '5xx frame responses are replaced by the generic reload card in the browser',
+      )
+      let html = await response.text()
+      assert.doesNotMatch(html, /<html[\s>]/i, 'the frame failure stays a content fragment')
+      assert.ok(html.includes('Client-Test (Service)'), 'keeps the service-backed page')
+      assert.ok(html.includes('Der Client-Service ist derzeit nicht erreichbar.'))
+      assert.ok(!html.includes('Reload required'), 'must not render the generic frame crash card')
+    } finally {
+      let address = serviceServer.address() as AddressInfo
+      process.env.CLIENT_SERVICE_URL = `http://127.0.0.1:${address.port}`
+    }
+  })
+
+  it('keeps a service write failure inline in a frame create form', async () => {
+    resetClients()
+    failNextCreate = true
+
+    let body = new URLSearchParams({
+      name: 'Service Created',
+      email: 'service-created@example.com',
+      role: 'Editor',
+      status: 'Active',
+      registered: '2026-05-01',
+      _csrf: csrfToken!,
+    })
+    let response = await router.fetch(`${BASE}${CLIENTS_SERVICE_PATH}`, {
+      method: 'POST',
+      body,
+      headers: {
+        ...authHeaders(),
+        'X-Remix-Frame': 'true',
+        'X-Remix-Target': 'admin-content',
+      },
+    })
+
+    assert.equal(
+      response.status,
+      200,
+      'a rendered form error inside a frame must not be classified as a 5xx crash',
+    )
+    let html = await response.text()
+    assert.doesNotMatch(html, /<html[\s>]/i)
+    assert.ok(html.includes('Neuer Kunde'), 'keeps the create panel')
+    assert.ok(html.includes('Der Client-Service ist derzeit nicht erreichbar.'))
   })
 
   it('renders a service failure without falling back to the database', async () => {

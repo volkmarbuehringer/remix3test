@@ -396,16 +396,19 @@ Apply the same rule to row action links/forms and to the create panel. The grid 
 
 #### 5. Render service failures as an admin page, not a DB page
 
-When the service is unavailable, render the same admin shell with an error banner and a 502 status:
+When the service is unavailable, render the same admin shell with an error banner. A full-document response keeps status 502, but a frame-subrequest (`X-Remix-Target: admin-content`) must return a non-5xx status (200) for the deliberately rendered error page:
 
 ```ts
+let status = isFrameTargeted(context.request, frames.adminContent) ? 200 : 502
 return renderAdminPage(
   context.render,
   'clientsService',
   <ServiceClientPage rows={[]} page={page} loadError="Client service unavailable." />,
-  { status: 502 },
+  { status },
 )
 ```
+
+The browser frame resolver (`app/assets/frame-response.browser.tsx`) classifies every 5xx as a generic reload card before reading the body, so a 502 fragment throws away the inline error banner and forces a reload. Apply the same downgrade to intentional 5xx form re-renders (create/update rejection) when the request targets the frame; 4xx validation re-renders already stay in-frame. Fixed 2026-12-20 after `/admin/clients-service` showed "Reload required" on first navigation but the real error after reload; regression tests: `app/actions/client/service-controller.test.ts` (frame GET + frame create failure) and `app/actions/client/service-unavailable.test.e2e.ts` (sidebar frame navigation shows the banner with no document reload).
 
 For a 404 on an individual client read, flash "not found" and return to the list. For create/update rejection, re-render the form with preserved values and a form-level error.
 

@@ -13,10 +13,11 @@ import {
 } from '../../data/clients-service.ts'
 import { requireAdmin } from '../../middleware/admin.ts'
 import { requireAuth } from '../../middleware/auth.ts'
-import { routes } from '../../routes.ts'
+import { frames, routes } from '../../routes.ts'
 import type { AppContext } from '../../types/context.ts'
 import { renderAdminPage } from '../../ui/admin-layout.tsx'
 import { flashError, flashSuccess } from '../../utils/flash.ts'
+import { isFrameTargeted } from '../../utils/frame-target.ts'
 import { parseId } from '../../utils/ids.ts'
 import { issuesToFieldErrors } from '../../utils/schema-utils.ts'
 import {
@@ -33,6 +34,7 @@ import {
 import { ServiceClientPage } from './service-page.tsx'
 
 const PAGE_SIZE = 15
+const ADMIN_FRAME_TARGETS = [frames.adminContent, frames.listsContent]
 
 type ClientsServiceRenderContext = Pick<AppContext, 'render' | 'session' | 'url' | 'request'>
 
@@ -56,6 +58,15 @@ interface RenderOverrides {
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
   status?: number | undefined
+}
+
+/**
+ * A frame response must stay below 500 so the client runtime renders the
+ * page's inline error state instead of replacing the slot with the generic
+ * reload card. Full-document responses keep their real error status.
+ */
+function renderedServiceStatus(context: Pick<AppContext, 'request'>, status: number): number {
+  return status >= 500 && isFrameTargeted(context.request, ...ADMIN_FRAME_TARGETS) ? 200 : status
 }
 
 function serviceFailureMessage(error: unknown): string {
@@ -88,7 +99,7 @@ function renderServiceUnavailable(
       status={state.status}
       loadError={serviceFailureMessage(error)}
     />,
-    { status: 502 },
+    { status: renderedServiceStatus(context, 502) },
   )
 }
 
@@ -160,7 +171,9 @@ async function renderClientsServicePage(
       />,
       {
         fullHeight: !(editRow || creating),
-        ...(overrides.status !== undefined ? { status: overrides.status } : {}),
+        ...(overrides.status !== undefined
+          ? { status: renderedServiceStatus(context, overrides.status) }
+          : {}),
       },
     )
   } catch (error) {
