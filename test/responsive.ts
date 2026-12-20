@@ -169,11 +169,17 @@ export async function assertMobilePage(
 export async function assertMobileCards(page: Page, tableSelector: string): Promise<void> {
   let styles = await page.locator(tableSelector).evaluate((table) => {
     let root = getComputedStyle(document.documentElement)
+    let wrapperStyles = getComputedStyle(table)
     let firstCell = table.querySelector('tbody td') as HTMLElement
     let cellStyles = getComputedStyle(firstCell)
     let rows = [...table.querySelectorAll('tbody tr')] as HTMLElement[]
     return {
-      display: getComputedStyle(table).display,
+      display: wrapperStyles.display,
+      wrapper: {
+        borderTopWidth: wrapperStyles.borderTopWidth,
+        borderRadius: wrapperStyles.borderTopLeftRadius,
+        backgroundColor: wrapperStyles.backgroundColor,
+      },
       headDisplay: getComputedStyle(table.querySelector('thead') as HTMLElement).display,
       expectedCellPadding: `${root.getPropertyValue('--rmx-space-xs').trim()} 0px`,
       cell: {
@@ -199,6 +205,21 @@ export async function assertMobileCards(page: Page, tableSelector: string): Prom
     }
   })
   assert.equal(styles.display, 'block', `${tableSelector} must switch to the stacked card layout`)
+  assert.equal(
+    styles.wrapper.borderTopWidth,
+    '0px',
+    `${tableSelector} must drop the outer table frame when rows become cards`,
+  )
+  assert.equal(
+    styles.wrapper.borderRadius,
+    '0px',
+    `${tableSelector} must not round a frame around its card rows`,
+  )
+  assert.equal(
+    styles.wrapper.backgroundColor,
+    'rgba(0, 0, 0, 0)',
+    `${tableSelector} must not paint a frame background behind its cards`,
+  )
   assert.equal(styles.headDisplay, 'none', `${tableSelector} must hide its column headers`)
   assert.equal(
     styles.cell.display,

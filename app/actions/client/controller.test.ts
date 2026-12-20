@@ -1120,6 +1120,19 @@ describe('Client lab controller', () => {
     let html = await response.text()
     assert.ok(html.includes('Neuer Kunde'), 'should show New Record heading')
     assert.ok(html.includes('Anlegen'), 'should show Create Record button')
+    assert.ok(!html.includes('data-label="ID"'), 'focused grid drops the repeated ID column')
+    assert.ok(
+      !html.includes('data-label="Registriert"'),
+      'focused grid drops the repeated registration column',
+    )
+    assert.ok(
+      /<option value="Active"[^>]*>Aktiv<\/option>/.test(html),
+      'status options must show the German active label',
+    )
+    assert.ok(
+      /<option value="Inactive"[^>]*>Inaktiv<\/option>/.test(html),
+      'status options must show the German inactive label',
+    )
   })
 
   // -----------------------------------------------------------------------

@@ -206,7 +206,13 @@ Layout conventions:
 - Admin pages use the sidebar shell; the sidebar and breadcrumbs come from
   `app/ui/navigation.ts` and `app/ui/breadcrumbs.tsx`.
 - Admin tables become labelled cards at 768px and below. The shared table rules
-  live in [app/ui/mixins/admin-table.ts](app/ui/mixins/admin-table.ts).
+  live in [app/ui/mixins/admin-table.ts](app/ui/mixins/admin-table.ts). Stacked
+  cards drop the outer table frame so each row is a single bordered surface.
+- Inline edit/create panels that share a row with a grid drop repeated
+  identity/timestamp columns, use a compact table floor instead of horizontal
+  scroll, and stack above the grid below 1200px so the opened panel is visible.
+- The week calendar derives its header and body column tracks from the same
+  visible-day count; do not add a fixed seven-column default to the base styles.
 - The primary nav collapses into the drawer below 900px.
 
 All app-authored media queries now consume

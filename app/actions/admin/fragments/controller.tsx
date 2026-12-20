@@ -42,32 +42,37 @@ export default createController(routes.admin.fragments, {
         {
           id: 1,
           userId: 101,
-          action: 'Created a new chat conversation',
+          action: 'Neue Chat-Konversation erstellt',
           time: new Date(now.getTime() - 30000),
         },
         {
           id: 2,
           userId: 102,
-          action: 'Deleted a workflow',
+          action: 'Workflow gelöscht',
           time: new Date(now.getTime() - 120000),
         },
         {
           id: 3,
           userId: 103,
-          action: 'Updated AI agent configuration',
+          action: 'KI-Agent-Konfiguration aktualisiert',
           time: new Date(now.getTime() - 300000),
         },
-        { id: 4, userId: 101, action: 'Exported chat log', time: new Date(now.getTime() - 600000) },
+        {
+          id: 4,
+          userId: 101,
+          action: 'Chat-Protokoll exportiert',
+          time: new Date(now.getTime() - 600000),
+        },
         {
           id: 5,
           userId: 104,
-          action: 'Modified admin settings',
+          action: 'Admin-Einstellungen geändert',
           time: new Date(now.getTime() - 900000),
         },
         {
           id: 6,
           userId: 102,
-          action: 'Ran a new agent process',
+          action: 'Neuen Agent-Prozess ausgeführt',
           time: new Date(now.getTime() - 1800000),
         },
       ]
@@ -98,8 +103,8 @@ export default createController(routes.admin.fragments, {
       return context.render(
         <UserDetailFragment
           userId={userId}
-          name={userNames[userId] ?? `User #${userId}`}
-          role={userRoles[userId] ?? 'Unknown'}
+          name={userNames[userId] ?? `Benutzer #${userId}`}
+          role={userRoles[userId] ?? 'Unbekannt'}
         />,
         fragmentResponseInit(),
       )

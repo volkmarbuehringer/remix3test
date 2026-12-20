@@ -1,7 +1,7 @@
 import { css } from 'remix/component'
 import { spring } from '@remix-run/ui/animation'
 import { theme } from '../ui/theme/theme.ts'
-import { LABEL_WIDTH, HOURS, SLOT_HEIGHT, SUB_SLOT_HEIGHT } from './appointment-grid-types.ts'
+import { HOURS, SLOT_HEIGHT, SUB_SLOT_HEIGHT } from './appointment-grid-types.ts'
 import { motion } from './theme/motion.ts'
 
 export const gridWrapperStyle = css({
@@ -21,7 +21,10 @@ export const gridWrapperStyle = css({
 
 export const headerRowStyle = css({
   display: 'grid',
-  gridTemplateColumns: `${LABEL_WIDTH}px repeat(7, 1fr)`,
+  // The rendered grid sets `grid-template-columns` from the visible-day count.
+  // Do not repeat a fixed 7-day default here: the dynamic class and this
+  // static class share the `rmx` layer, so insertion order could let the fixed
+  // default win on one of the two rows and misalign headers from day columns.
   borderBottom: `1px solid ${theme.colors.border.strong}`,
   backgroundColor: theme.surface.lvl0,
   position: 'sticky',
@@ -71,7 +74,7 @@ export const todayDayDateStyle = css({
 
 export const gridBodyStyle = css({
   display: 'grid',
-  gridTemplateColumns: `${LABEL_WIDTH}px repeat(7, 1fr)`,
+  // Column count comes from the dynamic grid template in appointment-grid.
   borderBottom: `1px solid ${theme.colors.border.subtle}`,
   position: 'relative',
 })

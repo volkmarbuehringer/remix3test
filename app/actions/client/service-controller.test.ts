@@ -313,6 +313,42 @@ describe('Service-backed client lab controller', () => {
     assert.equal(listRequest.search.get('order'), 'desc')
   })
 
+  it('focuses the grid and localizes status options while the create panel is open', async () => {
+    resetClients()
+
+    let listResponse = await router.fetch(`${BASE}${CLIENTS_SERVICE_PATH}`, {
+      headers: authHeaders(),
+    })
+    let listHtml = await listResponse.text()
+    assert.equal(listResponse.status, 200)
+    assert.ok(listHtml.includes('data-label="ID"'), 'list mode keeps the ID column')
+    assert.ok(
+      listHtml.includes('data-label="Registriert"'),
+      'list mode keeps the registration column',
+    )
+
+    let createResponse = await router.fetch(`${BASE}${CLIENTS_SERVICE_PATH}?creating=true`, {
+      headers: authHeaders(),
+    })
+    let createHtml = await createResponse.text()
+    assert.equal(createResponse.status, 200)
+    assert.ok(createHtml.includes('Neuer Kunde'), 'the create panel renders')
+    assert.ok(!createHtml.includes('data-label="ID"'), 'focused mode drops the ID column')
+    assert.ok(
+      !createHtml.includes('data-label="Registriert"'),
+      'focused mode drops the registration column',
+    )
+    assert.ok(createHtml.includes('data-label="Name"'), 'focused mode keeps the name column')
+    assert.ok(
+      /<option value="Active"[^>]*>Aktiv<\/option>/.test(createHtml),
+      'status options use the German active label',
+    )
+    assert.ok(
+      /<option value="Inactive"[^>]*>Inaktiv<\/option>/.test(createHtml),
+      'status options use the German inactive label',
+    )
+  })
+
   it('passes filter, status and sort to the service and renders only its result', async () => {
     resetClients()
 

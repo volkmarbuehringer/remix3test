@@ -123,6 +123,10 @@ const headerBarStyle = css({
 })
 
 const colActionsWidth = css({ width: '96px' })
+/** Short German date, leaving room for the full updated timestamp. */
+const colDateWidth = css({ width: '120px' })
+/** Full `20.12.2026, 11:53` timestamps need ~160px plus cell padding. */
+const colUpdatedWidth = css({ width: '180px' })
 
 const dateCellStyle = css({
   display: 'inline-flex',
@@ -374,9 +378,9 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
                 {},
                 {},
                 {},
+                { mix: colDateWidth },
                 {},
-                {},
-                {},
+                { mix: colUpdatedWidth },
                 { mix: [colActionsWidth, table.floatingActionsCol] },
               ]}
               head={

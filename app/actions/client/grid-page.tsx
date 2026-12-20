@@ -74,6 +74,11 @@ const smallBtnStyle = css({
   fontSize: theme.fontSize.xs,
 })
 
+/** Focused grid shown beside the edit/create panel in the narrow sidebar shell. */
+const focusedTableStyle = css({
+  minWidth: '480px !important',
+})
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -103,6 +108,7 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
     let totalPages = total != null && pageSize > 0 ? Math.ceil(total / pageSize) : 0
     let statusFilter = status ?? ''
     let isStatusFilter = statusFilter === 'active' || statusFilter === 'inactive'
+    let hasPanel = Boolean(editingId || creating)
     let preservePanel = (href: string) => withPanelState(href, editingId, creating)
     let statusTabHref = (nextStatus?: 'active' | 'inactive') =>
       preservePanel(
@@ -257,13 +263,15 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
           >
             <GridTable
               caption="Kundenliste"
+              hasPanel={hasPanel}
+              mix={hasPanel ? focusedTableStyle : undefined}
               columns={[
-                { mix: css({ width: '80px' }) },
+                { hiddenWhenPanel: true, mix: css({ width: '80px' }) },
                 {},
                 {},
                 { mix: css({ width: '90px' }) },
                 { mix: css({ width: '100px' }) },
-                { mix: css({ width: '110px' }) },
+                { hiddenWhenPanel: true, mix: css({ width: '110px' }) },
                 { mix: [css({ width: '120px' }), table.floatingActionsCol] },
               ]}
               head={
@@ -277,28 +285,30 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                       ['status', 'Status'],
                       ['registered', 'Registriert'],
                     ] as const
-                  ).map(([field, label]) => (
-                    <SortHeader
-                      key={field}
-                      field={field}
-                      label={label}
-                      href={preservePanel(
-                        buildSortUrl(
-                          ADMIN_BASE,
-                          field,
-                          sortCol,
-                          sortOrder,
-                          offset,
-                          filter,
-                          undefined,
-                          statusFilter,
-                        ),
-                      )}
-                      activeField={sortCol}
-                      direction={sortOrder}
-                      frameTarget={getSelfFrameTarget()}
-                    />
-                  ))}
+                  )
+                    .filter(([field]) => !hasPanel || (field !== 'id' && field !== 'registered'))
+                    .map(([field, label]) => (
+                      <SortHeader
+                        key={field}
+                        field={field}
+                        label={label}
+                        href={preservePanel(
+                          buildSortUrl(
+                            ADMIN_BASE,
+                            field,
+                            sortCol,
+                            sortOrder,
+                            offset,
+                            filter,
+                            undefined,
+                            statusFilter,
+                          ),
+                        )}
+                        activeField={sortCol}
+                        direction={sortOrder}
+                        frameTarget={getSelfFrameTarget()}
+                      />
+                    ))}
                   <th
                     scope="col"
                     mix={[table.th, table.floatingActionsHeader]}
@@ -321,16 +331,18 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                     editingId === row.id ? table.editingRow : undefined,
                   ]}
                 >
-                  <td
-                    mix={[
-                      table.td,
-                      editingId === row.id ? undefined : clientEditItemTransition(row.id),
-                    ]}
-                    title={String(row.id)}
-                    data-label="ID"
-                  >
-                    {row.id}
-                  </td>
+                  {!hasPanel ? (
+                    <td
+                      mix={[
+                        table.td,
+                        editingId === row.id ? undefined : clientEditItemTransition(row.id),
+                      ]}
+                      title={String(row.id)}
+                      data-label="ID"
+                    >
+                      {row.id}
+                    </td>
+                  ) : null}
                   <td mix={table.td} title={row.name} data-label="Name">
                     {row.name}
                   </td>
@@ -340,7 +352,11 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                   <td mix={table.td} data-label="Rolle">
                     {row.role}
                   </td>
-                  <td mix={table.td} data-label="Status">
+                  <td
+                    mix={table.td}
+                    data-label="Status"
+                    {...(hasPanel ? { 'data-floating-trailing': '' } : {})}
+                  >
                     <span
                       mix={[
                         table.statusBadge,
@@ -352,14 +368,16 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                       {clientStatusLabel(row.status)}
                     </span>
                   </td>
-                  <td
-                    mix={table.td}
-                    title={formatUtcDateDE(row.registered as number)}
-                    data-label="Registriert"
-                    data-floating-trailing
-                  >
-                    {formatUtcDateDE(row.registered as number)}
-                  </td>
+                  {!hasPanel ? (
+                    <td
+                      mix={table.td}
+                      title={formatUtcDateDE(row.registered as number)}
+                      data-label="Registriert"
+                      data-floating-trailing
+                    >
+                      {formatUtcDateDE(row.registered as number)}
+                    </td>
+                  ) : null}
                   <td mix={[table.actionCell, table.floatingActionCell]} data-label="Aktionen">
                     <button
                       type="button"

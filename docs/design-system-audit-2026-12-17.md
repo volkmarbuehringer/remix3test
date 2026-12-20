@@ -731,3 +731,59 @@ the new status-normalisation test). Client context-menu browser test: 6 pass
 (Chromium). E2E (Chromium): the new appointments table-fit test passes, and
 `admin-grids-responsive` plus the mobile route matrix pass (35 tests). Captures
 and helper scripts are refreshed under `tmp/design-audit/` (gitignored).
+
+## Follow-up — 2026-12-20 (focused-panel and appointment-grid audit)
+
+A fresh rendered read of the 1440×900 and 390×844 captures — including real
+create/edit URLs for `/admin/clients` and `/admin/clients-service` — found
+several issues the earlier capture list missed. `?create=1` and `/edit/1` were
+not valid state URLs for these pages, so the previous "create/edit" images were
+actually duplicates of the list view.
+
+### Resolved in this pass
+
+- **Client focused panels clipped the grid (P1).** With the edit/create panel
+  open, both client grids kept all seven columns at the 840px floor inside a
+  ~553px column. `Status`, `Registriert` and the row actions were pushed behind
+  a horizontal scrollbar. Both [grid-page.tsx](../app/actions/client/grid-page.tsx)
+  and [service-page.tsx](../app/actions/client/service-page.tsx) now pass
+  `hasPanel` to `GridTable`, drop the repeated ID and registration columns while
+  the panel is open, move the trailing fade to `Status`, and apply the same
+  480px focused-table floor used by `/admin/users`. At 1440px the wrap measures
+  `scrollWidth === clientWidth` and the action header stays inside the grid.
+- **Stacked panels appeared below a full grid (P1).** Only users, lists and
+  offering-configs ordered the panel first. The shared `table.stickyPanel` now
+  applies `order: -1` at `<=1200px`, so the opened editor is the first thing in
+  view on tablets and phones for clients, Verwaltung appointments/resources/
+  offerings, webhooks and appointments-new.
+- **Appointment grid headers and body disagreed (P1).** When fewer than seven
+  days had offerings, the header rendered `repeat(visibleDays, 1fr)` while
+  `gridBodyStyle`'s static `repeat(7, 1fr)` won during CSS adoption. The body
+  columns were narrower than their headers and the remaining tracks were blank.
+  Removed the fixed column count from the base styles so the dynamic week track
+  list owns both rows; a new e2e assertion compares the two computed track lists.
+- **Mobile card wrappers drew a second border (P2).** `table.wrap`'s frame
+  remained around the stacked card rows. The shared `mobileCards` rules and the
+  lists card copy now drop the wrapper border/background/radius at their card
+  breakpoints, and `assertMobileCards` guards the frameless wrapper.
+- **Mixed English copy (P2).** The client status selects showed `Active`/
+  `Inactive` while badges showed `Aktiv`/`Inaktiv`; the appointment week range
+  used English month abbreviations (`Dec 14 – Dec 20, 2026`) and the empty
+  state read "No bookable slots this week."; the dashboard activity seed and
+  unknown-user fallbacks were English as well. All are now German, and the
+  primary nav/breadcrumbs use `Startseite` (plus labels for `/notifications`
+  and `/chat`) instead of `Home`/unlabelled fallbacks.
+- **Updated-at timestamps clipped (P2).** `/verwaltung/appointments` lost the
+  last characters of `20.12.2026, 11:53` in an evenly divided column. The date
+  column is now 120px and the updated-at column 180px so both the default email
+  address and the full timestamp fit at 1440px.
+
+### Verification (2026-12-20 follow-up)
+
+`npm run typecheck`, `npm run lint` (including theme conformance) and
+`npm run format` are clean. Targeted server tests: 7 files / 132 tests pass.
+Browser tests: 3 files / 124 tests pass (Chromium + Firefox). Chromium e2e:
+appointment sidebar + client panel layout 5 pass; `admin-grids-responsive` 11
+pass; `mobile-route-matrix` 24 pass; grid/floating-action/scroll/prefetch
+suites 18 pass. Captures in `tmp/design-audit/` were refreshed with valid
+service edit/create URLs.

@@ -76,7 +76,7 @@ describe('Admin Fragments Controller', () => {
 
     // Activity fragment should list recent actions
     assert.ok(html.includes('Letzte Aktivitäten'), 'should have activity heading')
-    assert.ok(html.includes('Created'), 'should show an activity item')
+    assert.ok(html.includes('erstellt'), 'should show an activity item')
   })
 
   it('GET /admin/fragments/recent-activity defers its user-detail frames', async () => {
@@ -134,6 +134,7 @@ describe('Admin Fragments Controller', () => {
     assert.equal(response.status, 200)
     let html = await response.text()
 
-    assert.ok(html.includes('User #999'), 'should show fallback name for unknown user')
+    assert.ok(html.includes('Benutzer #999'), 'should show fallback name for unknown user')
+    assert.ok(html.includes('Unbekannt'), 'should show fallback role for unknown user')
   })
 })

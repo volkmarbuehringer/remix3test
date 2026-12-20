@@ -19,32 +19,29 @@ export function readAppointmentData(): Record<string, unknown> {
   }
 }
 
-const MONTHS_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-] as const
-
 /**
- * Format a date range spanning Monday to Sunday of a given ISO week.
+ * Format a Monday-to-Sunday range of a given ISO week in the app's German
+ * numeric date style.
  *
  * @param mondayMs - Epoch ms for Monday 00:00 UTC
- * @returns Formatted range like "Mar 24 – Mar 30, 2025"
+ * @returns Formatted range like "14.12. – 20.12.2026"
  */
 export function formatDateRange(mondayMs: number): string {
   if (!mondayMs) return ''
   let monday = new Date(mondayMs)
   let sunday = new Date(mondayMs + 6 * 86_400_000)
-  let monStr = `${MONTHS_SHORT[monday.getUTCMonth()]} ${monday.getUTCDate()}`
-  let sunStr = `${MONTHS_SHORT[sunday.getUTCMonth()]} ${sunday.getUTCDate()}, ${sunday.getUTCFullYear()}`
-  return `${monStr} – ${sunStr}`
+  let sameYear = monday.getUTCFullYear() === sunday.getUTCFullYear()
+  let formatMonday = new Intl.DateTimeFormat('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    ...(sameYear ? {} : { year: 'numeric' as const }),
+    timeZone: 'UTC',
+  })
+  let formatSunday = new Intl.DateTimeFormat('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+  return `${formatMonday.format(monday)} – ${formatSunday.format(sunday)}`
 }

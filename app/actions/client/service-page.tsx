@@ -57,6 +57,11 @@ const smallBtnStyle = css({
   fontSize: theme.fontSize.xs,
 })
 
+/** Focused grid shown beside the edit/create panel in the narrow sidebar shell. */
+const focusedTableStyle = css({
+  minWidth: '480px !important',
+})
+
 const ADMIN_BASE = routes.admin.clientsService.index.href()
 
 function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
@@ -78,7 +83,7 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
       formError,
       loadError,
     } = handle.props
-    let hasSidebar = editRow || creating
+    let hasPanel = Boolean(editRow || creating)
     let hasPrev = page > 1
     let hasNext = page < totalPages
     let pageStart = rows.length > 0 ? (page - 1) * pageSize + 1 : 0
@@ -202,13 +207,15 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
           >
             <GridTable
               caption="Kundenliste aus dem Client-Service"
+              hasPanel={hasPanel}
+              mix={hasPanel ? focusedTableStyle : undefined}
               columns={[
-                { mix: css({ width: '80px' }) },
+                { hiddenWhenPanel: true, mix: css({ width: '80px' }) },
                 {},
                 {},
                 { mix: css({ width: '90px' }) },
                 { mix: css({ width: '100px' }) },
-                { mix: css({ width: '110px' }) },
+                { hiddenWhenPanel: true, mix: css({ width: '110px' }) },
                 { mix: [css({ width: '120px' }), table.floatingActionsCol] },
               ]}
               head={
@@ -222,17 +229,19 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
                       ['status', 'Status'],
                       ['registered', 'Registriert'],
                     ] as const
-                  ).map(([field, label]) => (
-                    <SortHeader
-                      key={field}
-                      field={field}
-                      label={label}
-                      href={sortHref(field)}
-                      activeField={sort}
-                      direction={order}
-                      frameTarget={getSelfFrameTarget()}
-                    />
-                  ))}
+                  )
+                    .filter(([field]) => !hasPanel || (field !== 'id' && field !== 'registered'))
+                    .map(([field, label]) => (
+                      <SortHeader
+                        key={field}
+                        field={field}
+                        label={label}
+                        href={sortHref(field)}
+                        activeField={sort}
+                        direction={order}
+                        frameTarget={getSelfFrameTarget()}
+                      />
+                    ))}
                   <th
                     scope="col"
                     mix={[table.th, table.floatingActionsHeader]}
@@ -255,9 +264,11 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
                     editRow?.id === row.id ? table.editingRow : undefined,
                   ]}
                 >
-                  <td mix={table.td} title={String(row.id)} data-label="ID">
-                    {row.id}
-                  </td>
+                  {!hasPanel ? (
+                    <td mix={table.td} title={String(row.id)} data-label="ID">
+                      {row.id}
+                    </td>
+                  ) : null}
                   <td mix={table.td} title={row.name} data-label="Name">
                     {row.name}
                   </td>
@@ -267,7 +278,11 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
                   <td mix={table.td} data-label="Rolle">
                     {row.role}
                   </td>
-                  <td mix={table.td} data-label="Status">
+                  <td
+                    mix={table.td}
+                    data-label="Status"
+                    {...(hasPanel ? { 'data-floating-trailing': '' } : {})}
+                  >
                     <span
                       mix={[
                         table.statusBadge,
@@ -279,14 +294,16 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
                       {clientStatusLabel(row.status)}
                     </span>
                   </td>
-                  <td
-                    mix={table.td}
-                    title={formatUtcDateDE(row.registered)}
-                    data-label="Registriert"
-                    data-floating-trailing
-                  >
-                    {formatUtcDateDE(row.registered)}
-                  </td>
+                  {!hasPanel ? (
+                    <td
+                      mix={table.td}
+                      title={formatUtcDateDE(row.registered)}
+                      data-label="Registriert"
+                      data-floating-trailing
+                    >
+                      {formatUtcDateDE(row.registered)}
+                    </td>
+                  ) : null}
                   <td mix={[table.actionCell, table.floatingActionCell]} data-label="Aktionen">
                     <button
                       type="button"
@@ -413,7 +430,7 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
       </div>
     )
 
-    if (hasSidebar) {
+    if (hasPanel) {
       return (
         <div mix={[table.pageWide, dataGridFill]}>
           <h1 mix={table.title}>Client-Test (Service)</h1>

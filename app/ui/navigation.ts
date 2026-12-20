@@ -81,6 +81,8 @@ export const ROUTE_LABELS: Record<string, string> = {
 
   // Settings
   [routes.settings.index.href()]: 'Einstellungen',
+  [routes.notifications.index.href()]: 'Benachrichtigungen',
+  [routes.chat.index.href()]: 'Beratung',
 
   // Admin pages without a sidebar entry
   [routes.admin.fragments.stats.href()]: 'Statistiken',

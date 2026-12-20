@@ -55,6 +55,79 @@ describe('admin clients: shared edit form hydration', () => {
     assert.deepEqual(pageErrors, [])
   })
 
+  it('keeps the focused client grid inside its column and stacks the panel first on phones', async (t) => {
+    let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
+    assert.ok(auth?.cookie, 'admin session must be created')
+
+    let server = await createTestServer((request) => router.fetch(request))
+    let page = await t.serve(server)
+    await page
+      .context()
+      .addCookies([{ name: 'session', value: auth!.cookie.slice(8), url: server.baseUrl }])
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    await page.goto(routes.admin.clients.index.href())
+    let firstRow = page.locator('[data-clients-table] tbody tr').first()
+    await firstRow.waitFor({ timeout: 15_000 })
+    let rowId = await firstRow.getAttribute('data-row-id')
+    assert.ok(rowId, 'the seeded client row must have an id')
+
+    await page.goto(`${routes.admin.clients.index.href()}?editing=${rowId}`)
+    await page
+      .locator('[data-client-edit-form-ready]')
+      .waitFor({ state: 'attached', timeout: 15_000 })
+
+    let desktop = await page.evaluate(() => {
+      let wrap = document.querySelector<HTMLElement>('[data-clients-table]')!
+      let table = wrap.querySelector('table') as HTMLElement
+      let labels = [...table.querySelectorAll('tbody tr:first-child td')].map((cell) =>
+        cell.getAttribute('data-label'),
+      )
+      let headers = [...table.querySelectorAll('thead th')]
+      let actionsHeader = headers[headers.length - 1]!.getBoundingClientRect()
+      let wrapRect = wrap.getBoundingClientRect()
+      return {
+        overflow: wrap.scrollWidth - wrap.clientWidth,
+        labels,
+        minWidth: getComputedStyle(table).minWidth,
+        actionsInside:
+          actionsHeader.width > 0 &&
+          actionsHeader.left >= wrapRect.left - 1 &&
+          actionsHeader.right <= wrapRect.right + 1,
+      }
+    })
+
+    assert.ok(
+      desktop.overflow <= 1,
+      `the focused grid must not scroll horizontally, got ${desktop.overflow}px`,
+    )
+    assert.deepEqual(desktop.labels, ['Name', 'E-Mail', 'Rolle', 'Status', 'Aktionen'])
+    assert.equal(desktop.minWidth, '480px', 'the focused table uses the compact floor')
+    assert.ok(desktop.actionsInside, 'the row-action header must stay inside the focused grid')
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`${routes.admin.clients.index.href()}?creating=true`)
+    await page.getByText('Neuer Kunde', { exact: true }).waitFor({ timeout: 15_000 })
+
+    let stacked = await page.evaluate(() => {
+      let grid = document.querySelector<HTMLElement>('[data-clients-table]')!
+      let heading = [...document.querySelectorAll<HTMLElement>('span, div')].find(
+        (element) => element.children.length === 0 && element.textContent?.trim() === 'Neuer Kunde',
+      )
+      let panel = heading?.closest('form')
+      return {
+        panelTop: panel?.getBoundingClientRect().top ?? null,
+        gridTop: grid.getBoundingClientRect().top,
+      }
+    })
+
+    assert.ok(stacked.panelTop != null, 'the create panel must render')
+    assert.ok(
+      stacked.panelTop < stacked.gridTop,
+      `the opened panel must come before the stacked grid, got ${stacked.panelTop}px vs ${stacked.gridTop}px`,
+    )
+  })
+
   it('adds the per-row View Transition type when opening and closing the panel', async (t) => {
     let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
     assert.ok(auth?.cookie, 'admin session must be created')

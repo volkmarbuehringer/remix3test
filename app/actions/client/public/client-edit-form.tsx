@@ -253,8 +253,8 @@ export const ClientEditForm = clientEntry(
                           form.control(fields.status),
                         ]}
                       >
-                        <option value="Active">Active</option>
-                        <option value="Inactive">Inactive</option>
+                        <option value="Active">Aktiv</option>
+                        <option value="Inactive">Inaktiv</option>
                       </select>
                       <div id="ef-status-hint" mix={fieldHintStyle}>
                         Aktivierungsstatus

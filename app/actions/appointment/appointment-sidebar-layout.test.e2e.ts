@@ -53,4 +53,42 @@ describe('appointment sidebar year/week picker', () => {
       `the year select should stay narrower than week, got ${widths.year}px vs ${widths.week}px`,
     )
   })
+
+  it('renders a German week range and aligns body columns with the visible day headers', async (t) => {
+    let auth = await createAuthCookieWithCsrfForUser('user@newapp.com')
+    assert.ok(auth?.cookie, 'user session must be created')
+
+    let server = await createTestServer((request) => router.fetch(request))
+    let page = await t.serve(server)
+    await page
+      .context()
+      .addCookies([{ name: 'session', value: auth!.cookie.slice(8), url: server.baseUrl }])
+
+    await page.goto(routes.appointment.index.href())
+    await page.locator('[data-appointment-grid]').waitFor({ timeout: 15_000 })
+
+    let layout = await page.evaluate(() => {
+      let grid = document.querySelector<HTMLElement>('[data-appointment-grid]')!
+      let header = grid.children[0] as HTMLElement
+      let body = grid.children[1] as HTMLElement
+      let sidebarText = document.querySelector('[data-appointment-sidebar]')?.textContent ?? ''
+      return {
+        headerColumns: getComputedStyle(header).gridTemplateColumns,
+        bodyColumns: getComputedStyle(body).gridTemplateColumns,
+        dayHeaders: header.querySelectorAll('[data-day-date]').length,
+        weekRange: /\d{2}\.\d{2}\. – \d{2}\.\d{2}\.\d{4}/.exec(sidebarText)?.[0] ?? '',
+      }
+    })
+
+    assert.ok(layout.dayHeaders > 0, 'at least one bookable day header must render')
+    assert.equal(
+      layout.bodyColumns,
+      layout.headerColumns,
+      'body day columns must use the same track list as the visible headers',
+    )
+    assert.ok(
+      /^\d{2}\.\d{2}\. – \d{2}\.\d{2}\.\d{4}$/.test(layout.weekRange),
+      `the week range must use German numeric dates, got "${layout.weekRange}"`,
+    )
+  })
 })

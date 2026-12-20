@@ -268,8 +268,8 @@ describe('AppointmentGrid rendering', () => {
 
     let text = result.container.textContent || ''
     assert.ok(
-      text.includes('No bookable slots') || text.includes('No'),
-      'empty state should show message',
+      text.includes('Keine buchbaren Termine'),
+      'empty state should show the German message',
     )
   })
 

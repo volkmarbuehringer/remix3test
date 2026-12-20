@@ -1475,7 +1475,7 @@ export const AppointmentGrid = clientEntry(
       if (hasNoOfferings) {
         return (
           <div data-appointment-grid mix={emptyStateWrapperStyle}>
-            <p mix={emptyStateTextStyle}>No bookable slots this week.</p>
+            <p mix={emptyStateTextStyle}>Keine buchbaren Termine in dieser Woche.</p>
           </div>
         )
       }

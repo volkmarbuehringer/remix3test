@@ -216,6 +216,40 @@ describe('ClientGridPage', () => {
     ])
   })
 
+  it('drops repeated ID and registration columns while the edit/create panel is open', () => {
+    for (let panelProps of [{ editingId: 1 }, { creating: true }]) {
+      let renderFn = ClientGridPage(
+        makeHandle({
+          rows: sampleRows,
+          offset: 0,
+          hasPrev: false,
+          hasNext: false,
+          ...panelProps,
+        }),
+      )
+      let tree = renderFn()
+
+      let labels = findElementsWithProp(tree, 'data-label').map((el) =>
+        String(el.props['data-label']),
+      )
+      assert.deepEqual(
+        labels.slice(0, 5),
+        ['Name', 'E-Mail', 'Rolle', 'Status', 'Aktionen'],
+        'the focused grid keeps only the columns needed to choose a row',
+      )
+      assert.equal(
+        labels.length,
+        sampleRows.length * 5,
+        'every row renders the same focused column set',
+      )
+      assert.equal(
+        findElementsWithProp(tree, 'hasPanel', true).length,
+        1,
+        'GridTable must know the panel is open so it drops matching <col> entries',
+      )
+    }
+  })
+
   it('renders sortable column headers', () => {
     let renderFn = ClientGridPage(
       makeHandle({ rows: sampleRows, offset: 0, hasPrev: false, hasNext: true }),
@@ -474,7 +508,7 @@ describe('ClientGridPage', () => {
       'status tabs should keep the open edit panel',
     )
     assert.ok(
-      hrefs.some((href) => href.includes('sort=id') && href.includes('editing=3')),
+      hrefs.some((href) => href.includes('sort=email') && href.includes('editing=3')),
       'sort links should keep the open edit panel',
     )
     assert.ok(
@@ -515,7 +549,7 @@ describe('ClientGridPage', () => {
       'status tabs should keep the open create panel',
     )
     assert.ok(
-      hrefs.some((href) => href.includes('sort=id') && href.includes('creating=true')),
+      hrefs.some((href) => href.includes('sort=email') && href.includes('creating=true')),
       'sort links should keep the open create panel',
     )
     assert.ok(

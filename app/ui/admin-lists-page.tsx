@@ -366,6 +366,11 @@ const listsGridWrapStyle = css({
  */
 const listsCardsStyle = css({
   [media.hoverNoneOrLower.xxl]: {
+    // The row cards carry their own border/background; drop the outer table
+    // frame so the card stack is not double-bordered.
+    border: 'none',
+    background: 'transparent',
+    borderRadius: theme.radius.none,
     '& table': { display: 'block', tableLayout: 'auto', minWidth: '0 !important' },
     '& thead': { display: 'none' },
     '& tbody': { display: 'block' },

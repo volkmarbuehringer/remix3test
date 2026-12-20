@@ -133,7 +133,7 @@ describe('Admin page — blocking shell, streamed regions', () => {
     assert.equal(countTemplates(html), 0, 'lazy frames are resolved by run(), not the server')
     assert.ok(!html.includes('Betriebszeit'), 'the stats payload must not be inlined')
     assert.ok(
-      !html.includes('Created a new chat conversation'),
+      !html.includes('Neue Chat-Konversation erstellt'),
       'the recent-activity payload must not be inlined',
     )
   })
@@ -191,7 +191,7 @@ describe('Fragment endpoints — standalone rendering', () => {
 
     assert.ok(!html.includes('<html'), 'Activity fragment should not contain <html>')
     assert.ok(html.includes('Letzte Aktivitäten'), 'Activity fragment should have heading')
-    assert.ok(html.includes('Created'), 'Activity fragment should show activity items')
+    assert.ok(html.includes('erstellt'), 'Activity fragment should show activity items')
   })
 
   it('fragment endpoints reject unauthenticated requests', async () => {

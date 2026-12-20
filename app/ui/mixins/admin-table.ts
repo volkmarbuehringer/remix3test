@@ -604,6 +604,11 @@ export const table = {
    */
   mobileCards: css({
     [media.lower.md]: {
+      // Each row becomes its own bordered card below this breakpoint, so the
+      // outer table frame would draw a second border around the card stack.
+      border: 'none',
+      background: 'transparent',
+      borderRadius: theme.radius.none,
       '& table': { display: 'block', tableLayout: 'auto', minWidth: '0 !important' },
       '& thead': { display: 'none' },
       '& tbody': { display: 'block' },
@@ -785,6 +790,10 @@ export const table = {
   stickyPanel: css({
     position: 'sticky',
     top: '1.5rem',
+    // When the two-column panel layout stacks (<=1200px), show the panel the
+    // user just opened first. A frame navigation resets the page scroller to
+    // the top, so leaving the editor below a full grid puts it out of view.
+    [media.lower.xxl]: { order: -1 },
     [media.lower.md]: { position: 'static' },
   }),
   /** Prevents grid section from blowing out the two-column layout */

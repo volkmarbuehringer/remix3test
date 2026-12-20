@@ -26,7 +26,7 @@ type MobileNavItem = {
 export const NAV_SECTIONS: NavSection[] = [
   {
     items: [
-      { label: 'Home', href: routes.home.href() },
+      { label: 'Startseite', href: routes.home.href() },
       { label: 'Termine', href: routes.appointmentsNew.index.href() },
       { label: 'TermineUI', href: routes.appointment.index.href() },
       { label: 'Listen', href: routes.lists.index.href() },

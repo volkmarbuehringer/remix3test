@@ -98,7 +98,7 @@ export function Breadcrumbs(handle: Handle<BreadcrumbsProps>): () => RemixNode {
   return () => {
     let { items, ariaLabel } = handle.props
     return (
-      <nav aria-label={ariaLabel ?? 'Breadcrumb'} mix={rootCss}>
+      <nav aria-label={ariaLabel ?? 'Pfadnavigation'} mix={rootCss}>
         <ol mix={listCss}>
           {items.flatMap((item, index) => {
             let isCurrent = index === items.length - 1
@@ -162,7 +162,7 @@ export function getBreadcrumbs(pathname: string): BreadcrumbItem[] {
   }
 
   // Fallback
-  return [{ label: 'Home' }]
+  return [{ label: 'Startseite' }]
 }
 
 function buildTrail(path: string, leafLabel: string): BreadcrumbItem[] {

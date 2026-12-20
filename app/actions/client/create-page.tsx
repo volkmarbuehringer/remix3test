@@ -222,10 +222,10 @@ function ClientCreatePage(handle: Handle<ClientCreatePageProps>) {
                   }
                 >
                   <option value="Active" selected={selectedStatus === 'Active'}>
-                    Active
+                    Aktiv
                   </option>
                   <option value="Inactive" selected={selectedStatus === 'Inactive'}>
-                    Inactive
+                    Inaktiv
                   </option>
                 </select>
                 <div id="cf-status-hint" mix={fieldHintStyle}>
