@@ -1,5 +1,38 @@
 # Code Deletion Log
 
+## [2026-12-20] Re-verification pass — zero deletions (`ad67e17` window)
+
+Check after the design-system/UI pass (`ad67e17`). Detection: `knip` 6.56.2
+(normal plus `--include-entry-exports`), `npm run typecheck:unused`, `oxlint -D
+no-unused-vars`, a whole-repo self-only-export scan of entry files, and a
+public-module/public-asset importer check. **Nothing to delete.**
+
+- `npm run knip` — clean (no unused files, exports, types or dependencies).
+- `knip --include-entry-exports` — 20 hits, all known runner/demo entries: seven
+  demo exports (six defaults plus `counter.demo.tsx` `Counter`), the Playwright
+  config default, four `scripts/bun-hmr-jsx/jsx-runtime.ts` exports, five
+  oxlint-plugin defaults, `test/dom.ts#nextDomMutation`, and `test/setup.ts`
+  `globalSetup`/`globalTeardown`. `app/ui/theme/foundations.demo.tsx` is new
+  since the 2026-12-17 pass and is auto-discovered by the `/ui` gallery.
+- `knip --production` flags four dependencies (`@mastra/evals`, `@mastra/memory`,
+  `@remix-run/ui`, `nodemailer`) — false positives: each is imported by
+  production modules (`app/actions/mastra/**`, public client entries,
+  `app/middleware/mailer.ts`). Not removed.
+- Unreferenced public modules/assets: none (all files under `app/**/public/` and
+  `public/` are imported or served through `fonts.css`).
+- Self-only export scan: no newly redundant `export` keywords; only the known
+  demo-component names and Bun JSX runtime functions, which are entry points.
+- Duplicate families recorded in the 2026-12-17 entry remain below the
+  behavior-safe merge bar; no new clone family was reviewed in this pass.
+
+### Impact
+
+- Files deleted: 0; exports removed: 0; dependencies removed: 0; runtime code
+  changed: none (this log entry only).
+- Verification: `npm run typecheck`, `npm run lint` (including theme
+  conformance), `npm run format`, `npm run typecheck:unused`, and `npm run knip`
+  are clean.
+
 ## [2026-12-17] Mixable-controller export hygiene & resource panel consolidation
 
 Post-drift audit since the 2026-12-12 pass (`5747957`), starting from a clean
