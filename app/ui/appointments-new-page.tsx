@@ -350,7 +350,7 @@ export function AppointmentsNewPage(handle: Handle<AppointmentsNewPageProps>) {
           ) : (
             <GridTable
               caption="Terminliste"
-              columns={[{}, {}, {}, {}, { mix: css({ width: '45px' }) }]}
+              columns={[{}, {}, {}, {}, { mix: css({ width: '80px' }) }]}
               head={
                 <>
                   <SortHeader

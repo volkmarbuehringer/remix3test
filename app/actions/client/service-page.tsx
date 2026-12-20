@@ -25,6 +25,7 @@ import { formatUtcDateDE } from '../../utils/date-utils.ts'
 import { theme } from '../../ui/theme/theme.ts'
 import { ClientCreatePage } from './create-page.tsx'
 import { ClientEditPage } from './edit-page.tsx'
+import { clientStatusIsActive, clientStatusLabel } from './client-status.ts'
 import { FrameRefreshButton } from './public/grid-refresh-button.tsx'
 import {
   serviceClientActionHref,
@@ -49,39 +50,6 @@ interface ServiceClientPageProps {
   formError?: string | undefined
   loadError?: string | undefined
 }
-
-const serviceNoticeStyle = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  gap: theme.space.sm,
-  marginBottom: theme.space.md,
-  padding: `${theme.space.sm} ${theme.space.md}`,
-  border: `1px solid ${theme.colors.border.default}`,
-  borderRadius: theme.radius.md,
-  background: theme.surface.lvl1,
-  color: theme.colors.text.secondary,
-  fontSize: theme.fontSize.xs,
-})
-
-const serviceBadgeStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  padding: `2px ${theme.space.sm}`,
-  borderRadius: theme.radius.full,
-  background: theme.colors.action.primary.background,
-  color: theme.colors.action.primary.foreground,
-  fontSize: theme.fontSize.xxs,
-  fontWeight: theme.fontWeight.semibold,
-  letterSpacing: theme.letterSpacing.meta,
-  textTransform: 'uppercase',
-})
-
-const serviceSubtitleStyle = css({
-  margin: `0 0 ${theme.space.md}`,
-  color: theme.colors.text.muted,
-  fontSize: theme.fontSize.sm,
-})
 
 const smallBtnStyle = css({
   minHeight: '1.75rem',
@@ -141,16 +109,6 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
 
     let gridSection = (
       <div mix={[table.minWidth0, dataGridFill]} id="client-grid-content">
-        <div mix={serviceNoticeStyle}>
-          <span mix={serviceBadgeStyle}>Go-Webservice</span>
-          <span>
-            Liste, Sortierung, Filter, Pagination und Schreibvorgänge laufen über HTTP; die App
-            benutzt für diese Route nicht die lokale Client-Tabelle.
-          </span>
-          <span mix={table.spacer} />
-          <FrameRefreshButton />
-        </div>
-
         <form
           method="GET"
           action={ADMIN_BASE}
@@ -192,7 +150,7 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
           {status ? <input type="hidden" name="status" value={status} /> : null}
           <FilterAutocomplete
             defaultValue={filter ?? ''}
-            placeholder="Suche nach Name, E-Mail oder ID..."
+            placeholder="Name, E-Mail oder ID..."
             ariaLabel="Nach Name, E-Mail oder ID suchen"
             suggestions={filterSuggestions}
           />
@@ -205,6 +163,7 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
             </a>
           ) : null}
           <span mix={table.spacer} />
+          <FrameRefreshButton />
           <a
             href={createHref}
             data-rmx-target={getSelfFrameTarget()}
@@ -312,12 +271,12 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
                     <span
                       mix={[
                         table.statusBadge,
-                        row.status === 'Active'
+                        clientStatusIsActive(row.status)
                           ? table.statusBadgeActive
                           : table.statusBadgeDisabled,
                       ]}
                     >
-                      {row.status}
+                      {clientStatusLabel(row.status)}
                     </span>
                   </td>
                   <td
@@ -370,16 +329,18 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
                         <input
                           type="hidden"
                           name="desired_status"
-                          value={row.status === 'Active' ? 'Inactive' : 'Active'}
+                          value={clientStatusIsActive(row.status) ? 'Inactive' : 'Active'}
                         />
                         <button
                           type="submit"
-                          aria-label={row.status === 'Active' ? 'Deaktivieren' : 'Aktivieren'}
-                          title={row.status === 'Active' ? 'Deaktivieren' : 'Aktivieren'}
+                          aria-label={
+                            clientStatusIsActive(row.status) ? 'Deaktivieren' : 'Aktivieren'
+                          }
+                          title={clientStatusIsActive(row.status) ? 'Deaktivieren' : 'Aktivieren'}
                           mix={table.actionSeg}
                         >
                           <Glyph
-                            name={row.status === 'Active' ? 'shield' : 'check'}
+                            name={clientStatusIsActive(row.status) ? 'shield' : 'check'}
                             width={13}
                             height={13}
                           />
@@ -456,9 +417,6 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
       return (
         <div mix={[table.pageWide, dataGridFill]}>
           <h1 mix={table.title}>Client-Test (Service)</h1>
-          <p mix={serviceSubtitleStyle}>
-            Daten, Sortierung, Filter und Pagination kommen vom Go-Webservice.
-          </p>
           {formError ? (
             <div role="alert" mix={table.errorBanner}>
               {formError}
@@ -505,9 +463,6 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
     return (
       <div mix={[table.page, dataGridFill]}>
         <h1 mix={table.title}>Client-Test (Service)</h1>
-        <p mix={serviceSubtitleStyle}>
-          Daten, Sortierung, Filter und Pagination kommen vom Go-Webservice.
-        </p>
         {formError ? (
           <div role="alert" mix={table.errorBanner}>
             {formError}

@@ -41,6 +41,7 @@ import {
   parseDate,
   parseDesiredClientStatus,
 } from './form.ts'
+import { clientStatusIsActive } from './client-status.ts'
 import { renderGridFormError, type AdminGridErrorState } from '../../ui/admin-grid-error.tsx'
 import { flashError, flashSuccess } from '../../utils/flash.ts'
 
@@ -465,7 +466,7 @@ export default createController(routes.admin.clients, {
       let client = existing as Client
       // The row form submits the state its button promises, so a retried POST
       // after a lost response is a no-op instead of flipping the row back.
-      let newStatus = desiredStatus ?? (client.status === 'Active' ? 'Inactive' : 'Active')
+      let newStatus = desiredStatus ?? (clientStatusIsActive(client.status) ? 'Inactive' : 'Active')
       if (client.status !== newStatus) {
         let authIdentity = getAdminIdentity(context.auth)
         await db.transaction(async (tx) => {

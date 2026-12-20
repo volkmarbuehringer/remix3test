@@ -160,7 +160,7 @@ describe('ClientGridPage', () => {
     assert.ok(treeContainsText(tree, 'User 3'), 'should show last user')
     assert.ok(treeContainsText(tree, 'user1@example.com'), 'should show email')
     assert.ok(treeContainsText(tree, 'Admin'), 'should show role')
-    assert.ok(treeContainsText(tree, 'Inactive'), 'should show status')
+    assert.ok(treeContainsText(tree, 'Inaktiv'), 'should show status')
   })
 
   it('renders the UTC registration day for a timestamp near local midnight', () => {

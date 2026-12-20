@@ -30,7 +30,8 @@ export const ClientsContextMenu = clientEntry(
     tableSelector: '[data-clients-table]',
     reactive: true,
     items: (target) => {
-      let isActive = target?.row.getAttribute('data-status') === 'Active'
+      let status = target?.row.getAttribute('data-status')?.trim().toLowerCase()
+      let isActive = status === 'active'
       return (
         <>
           <MenuItem name="edit">

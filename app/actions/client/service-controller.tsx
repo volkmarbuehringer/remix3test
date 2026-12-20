@@ -26,6 +26,7 @@ import {
   parseDesiredClientStatus,
   readClientFormValues,
 } from './form.ts'
+import { clientStatusIsActive } from './client-status.ts'
 import {
   parseServiceClientListState,
   serviceClientsHref,
@@ -326,7 +327,8 @@ export default createController(routes.admin.clientsService, {
         return redirect(serviceClientsHref(state), 303)
       }
 
-      let newStatus = desiredStatus ?? (current.status === 'Active' ? 'Inactive' : 'Active')
+      let newStatus =
+        desiredStatus ?? (clientStatusIsActive(current.status) ? 'Inactive' : 'Active')
       if (current.status !== newStatus) {
         try {
           await updateClient(

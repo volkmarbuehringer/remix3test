@@ -138,6 +138,7 @@ export const table = {
     borderRadius: theme.radius.full,
     fontSize: theme.fontSize.xs,
     fontWeight: theme.fontWeight.semibold,
+    textTransform: 'capitalize',
   }),
   statusBadgeActive: css({
     background: theme.colors.action.primary.background,
@@ -633,6 +634,7 @@ export const table = {
         overflow: 'visible',
         textOverflow: 'clip',
         whiteSpace: 'normal',
+        overflowWrap: 'anywhere',
         '&::before': {
           content: 'attr(data-label)',
           flexShrink: 0,

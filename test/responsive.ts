@@ -186,6 +186,16 @@ export async function assertMobileCards(page: Page, tableSelector: string): Prom
         whiteSpace: cellStyles.whiteSpace,
       },
       rowBackgrounds: rows.slice(0, 2).map((row) => getComputedStyle(row).backgroundColor),
+      overflowingCells: rows.flatMap((row, rowIndex) =>
+        [...row.querySelectorAll('td')].flatMap((cell) => {
+          let overflow = cell.scrollWidth - cell.clientWidth
+          return overflow > 1
+            ? [
+                `row ${rowIndex + 1} ${cell.getAttribute('data-label') ?? 'cell'} overflows by ${overflow}px`,
+              ]
+            : []
+        }),
+      ),
     }
   })
   assert.equal(styles.display, 'block', `${tableSelector} must switch to the stacked card layout`)
@@ -230,5 +240,10 @@ export async function assertMobileCards(page: Page, tableSelector: string): Prom
     styles.rowBackgrounds[0],
     styles.rowBackgrounds[1],
     `${tableSelector} cards must not keep the table's zebra background`,
+  )
+  assert.deepEqual(
+    styles.overflowingCells,
+    [],
+    `${tableSelector} card cell content must wrap inside the card: ${styles.overflowingCells.join(', ')}`,
   )
 }

@@ -20,8 +20,9 @@ not a screen-reader or full WCAG conformance audit.
 > was completed in the [brand/action follow-up](#brandaction-fix-pass--2026-12-17-follow-up),
 > and the control-border contrast decision was completed in the
 > [control-border follow-up](#control-border-fix-pass--2026-12-17-follow-up);
-> the P2/P3 items remain open. See the [fix pass](#fix-pass--2026-12-17) below
-> and [DESIGN.md](../DESIGN.md) for the contributor guide.
+> the P2/P3 items were then resolved in the subsequent dated follow-ups; see the
+> [fix pass](#fix-pass--2026-12-17) below and [DESIGN.md](../DESIGN.md) for the
+> contributor guide.
 
 ## Verdict
 
@@ -650,3 +651,83 @@ looked correct while the adopted client stylesheet lost sides.
 (2,675 pass, 1 skipped, 1 todo, 0 fail); full browser suite: 93 files / 149
 suites / 1,428 tests (1,428 pass, 0 fail); full parallel e2e suite: 71 files /
 75 suites / 189 tests per project (Chromium + Firefox: 378 pass, 0 fail).
+
+## Follow-up — 2026-12-20 (fresh capture and dense-grid pass)
+
+The capture scripts in `tmp/design-audit/` were re-run against the running app at
+1440×900 and 390×844 in light and dark mode, with new captures for
+`/admin/clients-service` (list, dark, mobile, edit/create) and its local
+`/admin/clients` counterpart. `npm run lint` (including the theme-conformance
+guard) and `npm run format` report clean; the earlier token, contrast,
+typography, breakpoint/motion, locale and theme-toggle work still holds in the
+captures.
+
+### Resolved in this pass
+
+- **Service-page space waste.** `/admin/clients-service` still rendered a
+  117px-tall technical notice ("Liste, Sortierung, Filter, Pagination und
+  Schreibvorgänge laufen über HTTP; die App benutzt für diese Route nicht die
+  lokale Client-Tabelle.") between the page title and the grid. That duplicated
+  the page's own "Client-Test (Service)" identity and consumed prime vertical
+  space. The notice and its badge are removed; the refresh control now sits in
+  the filter bar before "Neu anlegen", matching the local Client-Test page
+  ([app/actions/client/service-page.tsx](../app/actions/client/service-page.tsx)).
+  The earlier subtitle was removed in the same spirit. The filter placeholder
+  is shortened to the users-grid wording ("Name, E-Mail oder ID...") so it no
+  longer truncates beside the extra toolbar action.
+- **Appointments delete header clipped at desktop.** The `/appointments/new`
+  table gave the delete column 45px, enough for the row icon but not for the
+  `table.th` nowrap "LÖSCHEN" header (uppercase + 8px side padding). At
+  1440×900 the header text spilled 21px past the table and made the scroll
+  wrapper horizontally scrollable. The column is now 80px and the wrapper
+  measures `scrollWidth === clientWidth` (998px). Guarded by
+  [app/actions/appointments-new/appointments-new-table-fit.test.e2e.ts](../app/actions/appointments-new/appointments-new-table-fit.test.e2e.ts).
+- **Mobile card values overflowed their cards.** On the 390px client-service
+  capture a long unbroken email cell measured 330px inside a 308px card. The
+  shared stacked-card rule now sets `overflowWrap: 'anywhere'` on `tbody td`
+  ([app/ui/mixins/admin-table.ts](../app/ui/mixins/admin-table.ts)), so long
+  emails, IDs and names wrap instead of crossing the card edge.
+  `assertMobileCards` in [test/responsive.ts](../test/responsive.ts) now guards
+  every grid's cards against cell overflow.
+- **Status casing and locale.** The seeded lowercase `active` row was styled
+  and toggled as inactive in both client grids because the comparisons were
+  case-sensitive; it also showed English status text in a German admin UI.
+  Legacy/imported rows are now normalised once in
+  [app/actions/client/client-status.ts](../app/actions/client/client-status.ts)
+  and both client grids, their toggle controllers and the row context menu use
+  it. Badges read "Aktiv"/"Inaktiv" (unknown service values pass through), and
+  the lowercase row now renders and toggles as active. Guarded by
+  [app/actions/client/client-status.test.ts](../app/actions/client/client-status.test.ts)
+  and the updated grid-page test.
+
+### Current scorecard
+
+Visual read from the 2026-12-20 captures; this is not a new screen-reader or
+full WCAG conformance audit.
+
+| Dimension             | Score | Evidence                                                                                                      |
+| --------------------- | ----- | ------------------------------------------------------------------------------------------------------------- |
+| Color consistency     | 9/10  | Single indigo brand/action source, conformance guard passes; status pills still have two visual families.     |
+| Typography hierarchy  | 9/10  | Tokenized scale with explicit display/body/mono roles; all captured pages follow it.                          |
+| Spacing rhythm        | 8/10  | Theme spacing used throughout; a few local decorative exceptions remain.                                      |
+| Component consistency | 9/10  | Shared Button/Input/Table; service page now matches the Client-Test toolbar; one status-pill pattern remains. |
+| Responsive behavior   | 9/10  | Mobile cards wrap values; appointments header fits at 1440; responsive matrix passes.                         |
+| Dark mode             | 9/10  | Complete light/dark token pairs, no-flash bootstrap, verified toggle state.                                   |
+| Animation             | 8/10  | Motion tokens and reduced-motion guard; long decorative keyframes stay local by design.                       |
+| Accessibility         | 8/10  | Contrast/focus token tests pass and labels are present; no new assistive-technology pass here.                |
+| Information density   | 9/10  | Service-page notice removed (grid gains 117px); dense tables keep clear hierarchy.                            |
+| Polish                | 8/10  | Empty/loading/error states present; status-pill families and mixed developer labels remain P3.                |
+
+**Open residuals (P3).** Client/appointment status pills use solid
+indigo/red fills while the users grid uses an outlined green/neutral pill; a
+shared semantic status component would converge them. Navigation still exposes
+showcase labels (`TermineUI`, `Client-Test (Service)`) per ADR-007. No new
+AI-slop patterns were added; the landing's expressive composition remains the
+documented second surface in [DESIGN.md](../DESIGN.md).
+
+**Verification (2026-12-20).** `npm run typecheck`, `npm run lint` and
+`npm run format` clean. Client server tests: 4 files / 88 tests pass (including
+the new status-normalisation test). Client context-menu browser test: 6 pass
+(Chromium). E2E (Chromium): the new appointments table-fit test passes, and
+`admin-grids-responsive` plus the mobile route matrix pass (35 tests). Captures
+and helper scripts are refreshed under `tmp/design-audit/` (gitignored).

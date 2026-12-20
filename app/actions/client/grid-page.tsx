@@ -26,6 +26,7 @@ import { dataGridFill, dataGridWrap } from '../../ui/mixins/data-grid.ts'
 import { PAGE_SIZE_KEYS, type PageSizeKey } from '../../utils/get-page-size.ts'
 import { formatUtcDateDE } from '../../utils/date-utils.ts'
 import { ClientsContextMenu } from './public/clients-context-menu.tsx'
+import { clientStatusIsActive, clientStatusLabel } from './client-status.ts'
 import { AdminRowActionsOverlay } from '../../ui/admin-row-actions-overlay.browser.tsx'
 import { FilterAutocomplete } from '../../ui/filter-autocomplete.browser.tsx'
 import { clientEditItemTransition } from './public/client-edit-transition.ts'
@@ -203,7 +204,7 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
           {isStatusFilter ? <input type="hidden" name="status" value={statusFilter} /> : null}
           <FilterAutocomplete
             defaultValue={filter ?? ''}
-            placeholder="Suche nach Name, E-Mail oder ID..."
+            placeholder="Name, E-Mail oder ID..."
             ariaLabel="Nach Name, E-Mail oder ID suchen"
             suggestions={filterSuggestions}
           />
@@ -343,12 +344,12 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                     <span
                       mix={[
                         table.statusBadge,
-                        row.status === 'Active'
+                        clientStatusIsActive(row.status)
                           ? table.statusBadgeActive
                           : table.statusBadgeDisabled,
                       ]}
                     >
-                      {row.status}
+                      {clientStatusLabel(row.status)}
                     </span>
                   </td>
                   <td
@@ -409,16 +410,18 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                         <input
                           type="hidden"
                           name="desired_status"
-                          value={row.status === 'Active' ? 'Inactive' : 'Active'}
+                          value={clientStatusIsActive(row.status) ? 'Inactive' : 'Active'}
                         />
                         <button
                           type="submit"
-                          aria-label={row.status === 'Active' ? 'Deaktivieren' : 'Aktivieren'}
-                          title={row.status === 'Active' ? 'Deaktivieren' : 'Aktivieren'}
+                          aria-label={
+                            clientStatusIsActive(row.status) ? 'Deaktivieren' : 'Aktivieren'
+                          }
+                          title={clientStatusIsActive(row.status) ? 'Deaktivieren' : 'Aktivieren'}
                           mix={table.actionSeg}
                         >
                           <Glyph
-                            name={row.status === 'Active' ? 'shield' : 'check'}
+                            name={clientStatusIsActive(row.status) ? 'shield' : 'check'}
                             width={13}
                             height={13}
                           />
