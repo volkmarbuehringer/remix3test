@@ -3,10 +3,9 @@ import * as assert from 'remix/assert'
 import { createTestServer } from 'remix/node-fetch-server/test'
 
 import { router } from '../test-router.ts'
-import { db, initializeAppDatabase } from '../db.ts'
+import { initializeAppDatabase } from '../db.ts'
 import { routes } from '../routes.ts'
 import { pool } from '../../test/pool.ts'
-import { listResources } from '../data/resources.ts'
 import { createAuthCookieWithCsrfForUser } from '../../test/utils.ts'
 import { TOAST_EVENT } from './toast.ts'
 
@@ -34,43 +33,36 @@ function currentMondayUtc(): number {
 }
 
 describe('toast frame survival', () => {
-  let resourceId: number
-  let insertedDays: number[] = []
+  let resourceId = 0
 
   before(async () => {
     await initializeAppDatabase()
-    let resources = await listResources(db)
-    assert.ok(resources.length > 0, 'a seeded resource is required')
-    resourceId = resources[0]!.id
+    let now = Date.now()
+    let created = await pool.query(
+      'INSERT INTO resources (name, description, capabilities, created_at, updated_at) VALUES ($1, $2, $3, $4, $4) RETURNING id',
+      [`Week nav fixture ${now}`, 'isolated e2e resource', '', now],
+    )
+    resourceId = Number(created.rows[0]!.id as number)
   })
 
   after(async () => {
-    if (insertedDays.length === 0) return
-    await pool.query(
-      'DELETE FROM appointoffering WHERE resource_id = $1 AND day = ANY($2::bigint[])',
-      [resourceId, insertedDays],
-    )
-    insertedDays = []
+    if (!resourceId) return
+    await pool.query('DELETE FROM appointoffering WHERE resource_id = $1', [resourceId])
+    await pool.query('DELETE FROM resources WHERE id = $1', [resourceId])
+    resourceId = 0
   })
 
-  /** Ensure the current and next two ISO weeks have bookable days. */
+  /** Seed the current and next two ISO weeks on this test's own resource. */
   async function seedThreeWeeks(): Promise<void> {
+    if (!resourceId) throw new Error('fixture resource must exist')
     let start = currentMondayUtc()
-    let end = start + 21 * DAY_MS
-    let existing = await pool.query(
-      'SELECT day FROM appointoffering WHERE resource_id = $1 AND day >= $2 AND day < $3',
-      [resourceId, start, end],
-    )
-    let have = new Set(existing.rows.map((row) => Number(row.day)))
     let now = Date.now()
     for (let i = 0; i < 21; i++) {
       let day = start + i * DAY_MS
-      if (have.has(day)) continue
       await pool.query(
         "INSERT INTO appointoffering (day, resource_id, during, created_at, updated_at) VALUES ($1::bigint, $2, int4range(0, 1440, '[)'), $3, $3)",
         [day, resourceId, now],
       )
-      insertedDays.push(day)
     }
   }
 

@@ -71,6 +71,34 @@ describe('Appointment controller', () => {
         'the next link advances the week',
       )
     })
+
+    it('handles ISO week 53 across the year boundary', async () => {
+      let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
+      if (!session) throw new Error('Could not create auth session')
+
+      let week53 = await router.fetch(APPOINTMENT_URL + '?year=2026&week=53', {
+        headers: { Cookie: session.cookie },
+      })
+      let week53Html = await week53.text()
+      assert.ok(
+        week53Html.includes('href="/appointment?year=2026&amp;week=52'),
+        'week 53 must link back to week 52',
+      )
+      assert.ok(
+        week53Html.includes('href="/appointment?year=2027&amp;week=1'),
+        'week 53 must advance to week 1 of the next year',
+      )
+      assert.ok(week53Html.includes('KW 53'), 'the week picker must offer week 53')
+
+      let week1 = await router.fetch(APPOINTMENT_URL + '?year=2027&week=1', {
+        headers: { Cookie: session.cookie },
+      })
+      let week1Html = await week1.text()
+      assert.ok(
+        week1Html.includes('href="/appointment?year=2026&amp;week=53'),
+        'week 1 must step back to week 53 of the previous year',
+      )
+    })
   })
 
   describe('GET /appointment (frame fragment)', () => {

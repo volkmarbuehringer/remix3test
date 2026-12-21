@@ -4,20 +4,23 @@ import { theme } from '../ui/theme/theme.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 
 import { formatDateRange } from '../utils/appointment.ts'
+import { isoWeeksInYear } from '../utils/date-utils.ts'
 import { frames, routes } from '../routes.ts'
 import { CsrfTokenInput } from './csrf-token-input.tsx'
 import { media } from './theme/breakpoints.ts'
 
 const YEARS = [2026, 2027, 2028, 2029, 2030] as const
-const WEEKS = Array.from({ length: 52 }, (_, i) => i + 1)
+const WEEKS_52 = Array.from({ length: 52 }, (_, i) => i + 1)
+const WEEKS_53 = [...WEEKS_52, 53]
 
 function prevWeek(year: number, week: number): { year: number; week: number } {
   if (week > 1) return { year, week: week - 1 }
-  return { year: year - 1, week: 52 }
+  let previousYear = year - 1
+  return { year: previousYear, week: isoWeeksInYear(previousYear) }
 }
 
 function nextWeek(year: number, week: number): { year: number; week: number } {
-  if (week < 52) return { year, week: week + 1 }
+  if (week < isoWeeksInYear(year)) return { year, week: week + 1 }
   return { year: year + 1, week: 1 }
 }
 
@@ -48,6 +51,7 @@ export function AppointmentSidebar(handle: Handle<AppointmentSidebarProps>) {
     let weekDateRange = weekStart ? formatDateRange(weekStart) : ''
     let previous = prevWeek(year, week)
     let next = nextWeek(year, week)
+    let weeks = isoWeeksInYear(year) === 53 ? WEEKS_53 : WEEKS_52
     let weekHref = (y: number, w: number) =>
       `${routes.appointment.index.href()}?year=${y}&week=${w}&resource_id=${selectedResourceId}`
 
@@ -85,7 +89,7 @@ export function AppointmentSidebar(handle: Handle<AppointmentSidebarProps>) {
               </select>
 
               <select name="week" aria-label="Woche auswählen" mix={selectStyle}>
-                {WEEKS.map((w) => (
+                {weeks.map((w) => (
                   <option key={w} value={w} selected={w === week}>
                     KW {w}
                   </option>
