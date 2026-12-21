@@ -5,7 +5,7 @@
 **Source:** `remix3-css-override-cascade-layer`
 
 **Extracted:** 2026-09-10
-**Revalidated:** 2026-12-21 against source `0b14d054` (`@remix-run/component` 1.5.0). Every `css()` class shares **one** `@layer rmx` block: client `src/style/stylesheet.ts:37` defines `REMIX_UI_STYLE_LAYER = 'rmx'`, `:143-151` inserts a single `@layer rmx {}` grouping rule into the adopted sheet (`insertRule` at `:149`), `:164-199` inserts each class's rules inside it, and SSR `src/server/stream.ts:2072-2090` wraps each collected rule in `@layer rmx { … }`. Pins up to `f2e79b36` instead emitted one `@layer rmx.<class>` sublayer per style; that sublayer contest is why the app carries `!important` boosts, and the boosts remain valid under the shared layer. **Guide 04 matches this mechanism at source `0b14d054` (#12535, hover comment refreshed by #12598; `node_modules/remix/guides/04-rendering-ui.md:409-641` and `:642-678`): §"Styling with css and dynamic style values" and §"Cascade layers and app-owned design tokens" describe one shared `rmx` layer, normal specificity/source-order resolution for nested selectors, and the layered-`!important` reversal. The previous pin `7b157437` still carried the stale per-style sublayer text.** The 2026-12-14 §04 re-audit also corrected two stale app comments that still described sibling sub-layers (`app/ui/layout/nav-actions-styles.ts`, `app/ui/mixins/admin-table.ts`); no runtime rules changed.
+**Revalidated:** 2026-12-21 against source `de73497a` (`@remix-run/component` 1.5.0). Every `css()` class shares **one** `@layer rmx` block: client `src/style/stylesheet.ts:37` defines `REMIX_UI_STYLE_LAYER = 'rmx'`, `:143-151` inserts a single `@layer rmx {}` grouping rule into the adopted sheet (`insertRule` at `:149`), `:164-199` inserts each class's rules inside it, and SSR `src/server/stream.ts:2072-2090` wraps each collected rule in `@layer rmx { … }`. Pins up to `f2e79b36` instead emitted one `@layer rmx.<class>` sublayer per style; that sublayer contest is why the app carries `!important` boosts, and the boosts remain valid under the shared layer. **Guide 04 matches this mechanism at source `de73497a` (#12535, hover comment refreshed by #12598; `node_modules/remix/guides/04-rendering-ui.md:409-641` and `:642-678`): §"Styling with css and dynamic style values" and §"Cascade layers and app-owned design tokens" describe one shared `rmx` layer, normal specificity/source-order resolution for nested selectors, and the layered-`!important` reversal. The previous pin `7b157437` still carried the stale per-style sublayer text.** The 2026-12-14 §04 re-audit also corrected two stale app comments that still described sibling sub-layers (`app/ui/layout/nav-actions-styles.ts`, `app/ui/mixins/admin-table.ts`); no runtime rules changed.
 **Context:** Joined segmented button groups (period/status switchers on `/verwaltung/appointments`, `/verwaltung/offerings`, `/appointments/new`) rendered with a doubled divider and the vendor button's border colour instead of the theme token. Every segment was wrapped in `css({ '& button': { borderRight: … } })`; the radii and padding from that same block applied, the `border-*` declarations did not (on the old sublayer pin).
 
 ## Mechanism
@@ -98,7 +98,7 @@ Then confirm with `getComputedStyle` — a declaration that lost the cascade con
 ## Fixed in #12598: `var()`-valued shorthand + longhand loss during style adoption
 
 **Extracted:** 2026-12-18
-**Fixed:** 2026-12-21 at pin `0b14d054` (fix first landed in source `1e4551f6`, #12598).
+**Fixed:** 2026-12-21 at pin `de73497a` (fix first landed in source `1e4551f6`, #12598).
 **Context:** On pins `9681e820` through `b6da231c`, a `css()` descriptor that set a `var()`-valued shorthand followed by an overlapping longhand rendered correctly in SSR HTML but lost the shorthand's untouched sides after client style adoption. `/lists` item rows had `padding` + `paddingRight` and hydrated with only `padding-right`; the same loss affected the shared page scroller gutters, card-body padding, joined icon-button borders, the settings danger-zone border, the agent-events confirmation gate, and customer chat bubble radii.
 
 ### What was broken
@@ -141,7 +141,7 @@ Detect it by comparing the SSR `<style>` rule with the constructed rule in `docu
 ## Dynamic `css()` class deduplication can lose to a later static class
 
 **Extracted:** 2026-12-20
-**Re-tested:** 2026-12-20 at source `b6da231c`; the dedup/insertion-order path is unchanged in the `0b14d054` range (still active).
+**Re-tested:** 2026-12-20 at source `b6da231c`; the dedup/insertion-order path is unchanged in the `de73497a` range (still active).
 **Context:** `/appointment` week grid. The header and body each composed a static
 base style plus the same dynamic `css({ gridTemplateColumns })` mix. With four
 visible days the header computed `44px repeat(4, 1fr)`, while the body kept
