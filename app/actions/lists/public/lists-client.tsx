@@ -74,11 +74,10 @@ export const ListsClient = clientEntry(
     let reverseView = false
     let shuffleOrder: string[] | null = null
     let sortSelectRef: HTMLSelectElement | null = null
-    // Description visibility. 'auto' shows the field only when the list has a
-    // description, 'open' forces it visible, 'closed' hides it even when filled.
-    // Resets to 'auto' on every list load so switching lists always reflects the
-    // new list's own content.
-    let descriptionMode: 'auto' | 'open' | 'closed' = 'auto'
+    // Description visibility. Starts collapsed on every list load so the
+    // editor spends its vertical space on the element rows instead; the user
+    // can expand it on demand for the current list.
+    let descriptionMode: 'open' | 'closed' = 'closed'
     let loadedListId: number | null = null
     let loadedUpdatedAt: number | null = null
     let saving = false
@@ -337,10 +336,10 @@ export const ListsClient = clientEntry(
       }
     }
 
-    // The description field is collapsed for lists without one so the editor
-    // spends its vertical space on the element rows instead.
-    let showDescription = (): boolean =>
-      descriptionMode === 'open' || (descriptionMode === 'auto' && description.trim() !== '')
+    // The description field is collapsed by default for every list, including
+    // lists that already have one, so the editor spends its vertical space on
+    // the element rows instead.
+    let showDescription = (): boolean => descriptionMode === 'open'
 
     // ── Unsaved new-list draft ───────────────────────────────────────────────
     // A brand-new list (loadedListId === null) has no id, so the unload beacon
@@ -421,7 +420,7 @@ export const ListsClient = clientEntry(
       items = []
       title = ''
       description = ''
-      descriptionMode = 'auto'
+      descriptionMode = 'closed'
       loadedListId = null
       loadedUpdatedAt = null
       itemMenu.openItemMenuId = null
@@ -1206,7 +1205,7 @@ export const ListsClient = clientEntry(
       items = parseItemsFingerprint(cleanItemsJSON)
       title = cleanTitle
       description = cleanDescription
-      descriptionMode = 'auto'
+      descriptionMode = 'closed'
       saveStatus = 'saved'
       conflictState = { show: false, serverState: null }
       clearDraft()
@@ -1220,7 +1219,7 @@ export const ListsClient = clientEntry(
       enteringItemIds.clear()
       title = state.title ?? ''
       description = state.description
-      descriptionMode = 'auto'
+      descriptionMode = 'closed'
       loadedListId = state.id
       loadedUpdatedAt = state.updated_at
       itemMenu.openItemMenuId = null
@@ -1272,7 +1271,7 @@ export const ListsClient = clientEntry(
         items = draft.items.map((item) => ({ ...item }))
         title = draft.title ?? ''
         description = draft.description ?? ''
-        descriptionMode = 'auto'
+        descriptionMode = 'closed'
         loadedListId = null
         loadedUpdatedAt = null
         itemMenu.openItemMenuId = null
@@ -1291,7 +1290,7 @@ export const ListsClient = clientEntry(
       items = []
       title = ''
       description = ''
-      descriptionMode = 'auto'
+      descriptionMode = 'closed'
       loadedListId = null
       loadedUpdatedAt = null
       itemMenu.openItemMenuId = null

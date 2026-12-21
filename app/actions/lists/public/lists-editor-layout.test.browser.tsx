@@ -103,6 +103,43 @@ describe('lists editor layout', () => {
     assert.ok(label.offsetHeight > 10, `label should be visible, got ${label.offsetHeight}px`)
   })
 
+  it('keeps the description editor collapsed by default and opens it on demand', async () => {
+    let result = renderEditorResult()
+    let container = result.container
+
+    assert.equal(
+      container.querySelector('#lists-description'),
+      null,
+      'a list with a description must start with the description editor collapsed',
+    )
+    let toggle = container.querySelector<HTMLButtonElement>('[data-lists-description-toggle]')
+    assert.ok(toggle, 'the collapsed description editor must offer an expand control')
+    assert.ok(
+      toggle!.textContent?.includes('Beschreibung'),
+      'the expand control must label the description editor',
+    )
+
+    await result.act(() => toggle!.click())
+    let textarea = container.querySelector<HTMLTextAreaElement>('#lists-description')
+    assert.ok(textarea, 'clicking the expand control must show the description editor')
+    assert.equal(
+      textarea!.value,
+      'seeded for the browser layout suite',
+      'the opened editor must keep the existing description',
+    )
+
+    let collapse = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Beschreibung ausblenden"]',
+    )
+    assert.ok(collapse, 'the open description editor must offer a collapse control')
+    await result.act(() => collapse!.click())
+    assert.equal(
+      container.querySelector('#lists-description'),
+      null,
+      'the collapse control must minimize the description editor again',
+    )
+  })
+
   it('styles the new-item placeholder with the muted token and labels the field', () => {
     let container = renderEditor()
     let field = container.querySelector<HTMLTextAreaElement>(

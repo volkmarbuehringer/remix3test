@@ -112,6 +112,10 @@ describe('lists frame navigation', () => {
         { timeout: 15_000 },
       )
 
+      // The description editor starts collapsed; open it before typing so the
+      // uncontrolled textarea is mounted.
+      await page.locator('[data-lists-description-toggle]').click()
+
       // Dirty both fields so their DOM values become user-owned (the stale case).
       await typeInto(page, '#lists-title', 'Zwischenstand')
       await typeInto(page, '#lists-description', 'Zwischenstand Beschreibung')
@@ -126,6 +130,10 @@ describe('lists frame navigation', () => {
       )
 
       assert.equal(await page.inputValue('#lists-title'), 'Nav B sync')
+      // The new list's description starts collapsed again. Opening it must show
+      // B's own description, not the value typed into list A.
+      assert.equal(await page.locator('#lists-description').count(), 0)
+      await page.locator('[data-lists-description-toggle]').click()
       assert.equal(await page.inputValue('#lists-description'), 'Beschreibung B sync')
     } finally {
       await cleanup(a, b)

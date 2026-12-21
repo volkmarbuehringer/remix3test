@@ -298,7 +298,7 @@ export type ListsEditorView = {
 
   setTitle: (value: string) => void
   setDescription: (value: string) => void
-  setDescriptionMode: (mode: 'auto' | 'open' | 'closed') => void
+  setDescriptionMode: (mode: 'open' | 'closed') => void
   setNewItemLabel: (value: string) => void
   setListFilter: (value: string) => void
   clearListFilter: () => void
@@ -1139,7 +1139,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
           </p>
         )}
 
-        {/* Description — collapsed unless the list has one (or the user opens it) */}
+        {/* Description — collapsed by default; expands on demand */}
         <div mix={css({ marginBottom: theme.space.md })}>
           {showDescription() ? (
             <>
@@ -1183,6 +1183,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
           ) : (
             <button
               type="button"
+              data-lists-description-toggle=""
               mix={[
                 showDescriptionBtnStyle,
                 on('click', () => {
@@ -1190,7 +1191,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                 }),
               ]}
             >
-              + Beschreibung hinzufügen
+              {description.trim() ? 'Beschreibung bearbeiten' : '+ Beschreibung hinzufügen'}
             </button>
           )}
         </div>
