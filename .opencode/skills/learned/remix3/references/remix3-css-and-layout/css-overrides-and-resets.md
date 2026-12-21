@@ -98,7 +98,7 @@ Then confirm with `getComputedStyle` — a declaration that lost the cascade con
 ## Fixed in #12598: `var()`-valued shorthand + longhand loss during style adoption
 
 **Extracted:** 2026-12-18
-**Fixed:** 2026-12-21 at pin `de73497a` (fix first landed in source `1e4551f6`, #12598).
+**Fixed:** 2026-12-21 at pin `0b14d054` (fix first landed in source `1e4551f6`, #12598).
 **Context:** On pins `9681e820` through `b6da231c`, a `css()` descriptor that set a `var()`-valued shorthand followed by an overlapping longhand rendered correctly in SSR HTML but lost the shorthand's untouched sides after client style adoption. `/lists` item rows had `padding` + `paddingRight` and hydrated with only `padding-right`; the same loss affected the shared page scroller gutters, card-body padding, joined icon-button borders, the settings danger-zone border, the agent-events confirmation gate, and customer chat bubble radii.
 
 ### What was broken
@@ -141,7 +141,7 @@ Detect it by comparing the SSR `<style>` rule with the constructed rule in `docu
 ## Dynamic `css()` class deduplication can lose to a later static class
 
 **Extracted:** 2026-12-20
-**Re-tested:** 2026-12-20 at source `b6da231c`; the dedup/insertion-order path is unchanged in the `de73497a` range (still active).
+**Re-tested:** 2026-12-20 at source `b6da231c` (still active on `8d7c2682`).
 **Context:** `/appointment` week grid. The header and body each composed a static
 base style plus the same dynamic `css({ gridTemplateColumns })` mix. With four
 visible days the header computed `44px repeat(4, 1fr)`, while the body kept

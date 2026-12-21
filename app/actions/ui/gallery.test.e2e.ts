@@ -3,7 +3,6 @@ import * as assert from 'remix/assert'
 import { createTestServer } from 'remix/node-fetch-server/test'
 
 import { router } from '../../test-router.ts'
-import { isFirefox } from '../../../test/utils.ts'
 
 // ---------------------------------------------------------------------------
 // Gallery hydration: the demo page wraps the default export in a client entry
@@ -11,10 +10,8 @@ import { isFirefox } from '../../../test/utils.ts'
 // that the gallery's asset URL + import map actually hydrate a demo, not just
 // server-render it.
 //
-// Firefox still renders the demo, but the pinned remix-ui runtime does not fire
-// the delegated click handler (the same known incompatibility documented in
-// app/actions/scroll-restoration/scroll-restoration.test.e2e.ts). Keep Firefox
-// as a render smoke check and run the interaction on Chromium only.
+// Runs on both Playwright projects; the nested counter must hydrate and update
+// after a click in each engine.
 // ---------------------------------------------------------------------------
 
 describe('UI gallery hydration', () => {
@@ -51,11 +48,6 @@ describe('UI gallery hydration', () => {
 
     let button = page.getByRole('button', { name: 'Geklickt: 0' })
     await button.waitFor()
-
-    if (isFirefox(page)) {
-      assert.ok(await button.isVisible(), 'Firefox should render the hydrated demo')
-      return
-    }
 
     await button.click()
 

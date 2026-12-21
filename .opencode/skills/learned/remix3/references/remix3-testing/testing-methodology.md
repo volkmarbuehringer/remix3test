@@ -166,7 +166,6 @@ Classify every e2e test before changing it:
 | only client state, rendering, keyboard/focus, stubbed fetch | no — browser test |
 | only CSS geometry/layout that a real browser can measure | browser test, unless the geometry depends on the real frame/shell |
 | hover/pointer modality that `.click()`/`.focus()` cannot reproduce | e2e or a real-pointer browser test; see `browser-test-authoring.md` |
-| a native `<select>` change in Firefox that Playwright synthetic events miss | keep an e2e smoke, scope mutation assertions to Chromium |
 
 ### Migration procedure
 
@@ -197,9 +196,10 @@ Classify every e2e test before changing it:
 - **Keep pointer-modality cases honest.** `.click()` never sets `:hover`; a
   browser test can pass where a real mouse fails. Keep the real pointer path in
   e2e when hover/focus reveal is the behavior under test.
-- **Firefox native selects are special.** `page.selectOption()` may not reach a
-  remix change handler in Firefox; keep a Firefox smoke and scope mutation
-  assertions to Chromium when needed.
+- **Hydrate before native selections.** `page.selectOption()` reaches the remix
+  change handler in both Chromium and Firefox once the client entry has attached
+  it; a synthetic `change` dispatch does not. Wait for the readiness marker
+  instead of retrying in the hydration gap.
 - **WebKit is opt-in engine coverage.** In this app, `npm run test:webkit`
   (`PLAYWRIGHT_WEBKIT=1`) runs browser + e2e under Playwright WebKit. It is
   engine coverage, not the Safari app; the support floor stays Safari/iOS 18.2+.
@@ -572,7 +572,7 @@ Drive it with `http.request` rather than `fetch` (the abort case needs a socket 
 - The app form uses an arrow adapter, not the guide's direct reference: `let page = await t.serve(await createTestServer((request) => router.fetch(request)))`. Every existing `*.test.e2e.ts` (e.g. `app/actions/lists/lists-client-ops.test.e2e.ts`, `app/actions/agent-events/agent-events-frame-redirect.test.e2e.ts`) uses this shape.
 - Create the server inside the test, not in a suite-level `before`: `t.serve(...)` closes the server and page when each test ends, so a shared server is dead for the second test.
 - `t.serve(...)` closes the server and page after the test; database or file fixtures created outside it still need their own cleanup.
-- Both configured projects (chromium + firefox) run every e2e file; WebKit is opt-in via `PLAYWRIGHT_WEBKIT=1` / `npm run test:webkit`. Scope an assertion that Firefox cannot satisfy with `isFirefox(page)` from `test/utils.ts` rather than skipping the project, so the page-load smoke coverage survives.
+- Both configured projects (chromium + firefox) run every e2e file; WebKit is opt-in via `PLAYWRIGHT_WEBKIT=1` / `npm run test:webkit`. Only gate an assertion on a genuine engine capability difference that a configured engine actually lacks; do not add engine smoke branches for behavior all default engines support.
 
 ### When to Use
 

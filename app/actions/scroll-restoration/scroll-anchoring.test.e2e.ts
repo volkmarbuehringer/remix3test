@@ -4,7 +4,6 @@ import { describe, it } from 'remix/test'
 
 import { router } from '../../test-router.ts'
 import { routes } from '../../routes.ts'
-import { isFirefox } from '../../../test/utils.ts'
 
 // ---------------------------------------------------------------------------
 // Frame traversal scroll-anchoring E2E
@@ -14,8 +13,7 @@ import { isFirefox } from '../../../test/utils.ts'
 // select that inserted content as a scroll anchor, fighting the runtime's
 // restoration. The reproduction lives at /scroll-restoration/anchoring.
 //
-// Firefox is scoped to a page-load smoke check for the same remix-ui click
-// limitation documented in scroll-restoration.test.e2e.ts.
+// Runs on both Playwright projects.
 // ---------------------------------------------------------------------------
 
 describe('scroll anchoring', () => {
@@ -29,17 +27,6 @@ describe('scroll anchoring', () => {
       exact: true,
     })
     await hydrationCheck.waitFor()
-
-    if (isFirefox(page)) {
-      // Same remix-ui Firefox click-handler limitation as the scroll-restoration
-      // suite: keep a page-load smoke check rather than skipping the project.
-      await page.getByText('Anchoring row 48', { exact: true }).waitFor()
-      assert.ok(
-        (await page.locator('#scroll-anchoring-list').count()) >= 1,
-        'the anchoring collection should render in Firefox',
-      )
-      return
-    }
 
     await hydrationCheck.click()
     await reproduction.getByRole('button', { name: 'Hydration check: 1', exact: true }).waitFor()

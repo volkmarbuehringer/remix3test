@@ -10,9 +10,9 @@ import { IntervalBounds } from './interval-bounds.browser.tsx'
 // The entry (a hidden marker div) wires two selects by id and keeps every end
 // option disabled while its value <= the selected start; when the current end
 // becomes invalid it jumps to the first valid option. Change events are
-// delivered with a plain dispatchEvent on the native select — the listener is
-// a real addEventListener, so the remix `on('change')` Firefox caveat does
-// not apply here.
+// delivered with a plain dispatchEvent on the native select — the component
+// listens with a real addEventListener, so a synthetic change reaches it in
+// both engines.
 // ---------------------------------------------------------------------------
 
 const MIRROR_HTML = `

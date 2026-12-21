@@ -159,7 +159,7 @@ Lifecycle events still cannot bracket the DOM commit, but since **#12249** there
 - **Scoping:** `app/ui/admin-lists-page.tsx` marks both root branches with `data-frame-transition-region="admin-lists"` (constant contract in `app/utils/frame-transition.ts`; it is server HTML, so it exists in both snapshots). The callback sets `view-transition-name: admin-lists-content` on the one region immediately before `startViewTransition()` and re-applies it inside the update callback after `commitFrame()` (the new root is a re-created node). It removes the name when the transition settles, guarded by an `activeTransition` token so a superseded transition cannot clear a newer one's name.
 - **Scoped root:** `app/ui/document.tsx` hides `::view-transition-old(root)`/`new(root)` only under `html[data-frame-transition]`, which the callback sets immediately before starting and removes when settled. Without it the whole viewport cross-fades; with it the unchanged header/sidebar keep painting. The attribute is set only after the `prefersReducedMotion()` and API checks, so reduced-motion users never see a partially applied gate.
 - **No stall:** the update callback starts `commitFrame()` first, then awaits it before the new snapshot; the callback's trailing `await viewTransition.finished` is post-commit work the runtime does not wait for (`commitFrameResponse` races `started`). `signal` abort calls `skipTransition()`; `ready` is observed to avoid an unhandled rejection. A missing or ambiguous region (not exactly one) and a refused `startViewTransition` both fall back to a plain commit exactly once.
-- **Feature gate is the API, not the engine.** Playwright Firefox 142 reports `document.startViewTransition` and `CSS.supports('view-transition-name: root')`, so same-document frame transitions run there too; cross-document `@view-transition` remains Chromium/WebKit-only. Do not engine-gate the commit hook.
+- **Feature gate is the API, not the engine.** Playwright Firefox 162 reports `document.startViewTransition` and `CSS.supports('view-transition-name: root')`, and supports cross-document `@view-transition` too. Do not engine-gate the commit hook.
 
 Tests: `app/assets/frame-transition.test.browser.ts` (decision matrix, every fallback, name cleanup, no-stall with a never-resolving `finished`) and `app/actions/admin/lists/lists-frame-transition.test.e2e.ts` (real runtime: one transition per grid ⇄ editor swap, no document load, cleanup after settle).
 
@@ -806,7 +806,7 @@ let setDirty = () => {
 
 Read this when a Remix 3 page resolves frames for content the user cannot see yet — rows inside collapsed `<details>`, sections below the fold, a pane hidden until a selection exists — or when asked to make frames load lazily. The default remains the runtime's built-in `Frame loading="lazy"` (since #12229). On 2026-12-08 a scoped app-owned `LazyFrame` client entry was reintroduced from `~/remix/demos/lazy-frames` for the recent-activity fan-out (many frames nested inside collapsed disclosures); it is not a general replacement for the built-in.
 
-### Which Frames Are Deferred (verified, pin `de73497a`)
+### Which Frames Are Deferred (verified, pin `8d7c2682`)
 
 Built-in lazy frames server-render only their fallback and frame metadata; `run()` resolves them when the fallback nears the viewport. The loaded content stays mounted, so scrolling back or reopening a disclosure never refetches.
 
@@ -829,14 +829,14 @@ Must stay eager:
 
 ### Proving a Named Frame Before Deferring It
 
-`createFrame` registers `name` with the runtime's named-frame registry before `hydrateInitial()` can defer the load (`frame.ts:382` createFrame, `:462` `init.registry.register` in the installed `@remix-run/component`, source `de73497a`), so `handle.frames.get(name)` resolves while the frame is still pending. Two guards keep that honest:
+`createFrame` registers `name` with the runtime's named-frame registry before `hydrateInitial()` can defer the load (`frame.ts:382` createFrame, `:462` `init.registry.register` in the installed `@remix-run/component`, source `8d7c2682`), so `handle.frames.get(name)` resolves while the frame is still pending. Two guards keep that honest:
 
 - `app/ui/frame-fallback.test.browser.tsx` covers both fallback states. A hidden lazy frame makes zero requests and offers no retry (a deferred slot is not a stalled one); a visible lazy frame starts loading, shows the retry once it stays pending, and the click reloads the *named* frame (`/deferred`, not the containing `/`) before the response replaces the fallback.
 - The chatlog e2e reloads the document with a remembered selection. `restoreSelection()` runs from the entry's `queueTask` before the lazy frame has loaded and still resolves the handle to reopen the transcript — the app-level check of the same ordering.
 
 `FrameFallback`'s retry wait starts when the slot first intersects the viewport, not when it mounts. That is deliberately a one-shot visibility gate for the retry copy only; it is not a second lazy loader, and it must be removed if the frame runtime ever exposes "load started" to the fallback.
 
-### Built-in `loading="lazy"` behavior (pin `de73497a`)
+### Built-in `loading="lazy"` behavior (pin `8d7c2682`)
 
 - Eager is the default. `loading="lazy"` requires a fallback that renders at least one DOM element; a text-only or empty fallback logs a warning and loads immediately (the runtime does not insert a placeholder).
 - Lazy loading requires `run()` in the browser: without it the fallback stays and the frame never resolves. With `run()` but no `IntersectionObserver`, it loads immediately. Deferred frames do not delay `app.ready()` or ancestor navigation completion.

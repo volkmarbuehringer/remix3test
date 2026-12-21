@@ -6,7 +6,7 @@ import type { Page } from 'playwright'
 import { router } from '../../test-router.ts'
 import { initializeAppDatabase } from '../../db.ts'
 import { pool } from '../../../test/pool.ts'
-import { createAuthCookieWithCsrfForUser, isFirefox } from '../../../test/utils.ts'
+import { createAuthCookieWithCsrfForUser } from '../../../test/utils.ts'
 
 // ---------------------------------------------------------------------------
 // /lists editor behavior (client entry e2e).
@@ -17,8 +17,8 @@ import { createAuthCookieWithCsrfForUser, isFirefox } from '../../../test/utils.
 //  - one representative autosave round trip (hydrated client -> debounced PATCH
 //    -> real server -> database row),
 //  - the one-shot sort control, whose native <select> change event does not
-//    reach the remix handler from a synthetic dispatch, so it needs
-//    Playwright's trusted selectOption in a real page.
+//    reach the remix handler from a synthetic dispatch, so it needs a trusted
+//    Playwright selectOption after hydration in a real page.
 //
 // The remaining DOM behavior lives in the browser suite:
 // public/lists-autosave.test.browser.tsx (title/item autosave payloads,
@@ -451,17 +451,9 @@ describe('lists sort control', () => {
       // Seed order is insertion order.
       assert.deepEqual(await readItemIds(page), ['sort-b', 'sort-a', 'sort-c'])
 
-      // Drive the native <select> with Playwright's selectOption. This reaches
-      // the remix `on('change')` handler in Chromium, but in Firefox a synthetic
-      // change on a native select does not reach the handler (the same family of
-      // Playwright synthetic-event unreliability the sibling e2e files document),
-      // so this behavior is scoped to Chromium only.
-      if (isFirefox(page)) {
-        // Firefox smoke check: the sort control still renders; the view-only
-        // behavior is covered by the chromium project and the browser suite.
-        assert.ok((await page.locator('select[aria-label="Sortieren"]').count()) === 1)
-        return
-      }
+      // Drive the native <select> with Playwright's trusted selectOption after
+      // the client entry attaches its change handler. A synthetic `change`
+      // dispatch does not reach the remix handler, so use a real selection.
       await page
         .locator('[data-lists-ready="true"]')
         .waitFor({ state: 'attached', timeout: 15_000 })

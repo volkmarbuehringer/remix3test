@@ -83,7 +83,7 @@ component function.
 `resolveDefaultClientEntry` splits on the last `#` into `{ exportName, href }`,
 and the browser imports `href` and looks up `exportName`
 (`src/server/stream.ts:1777-1803`, called from `resolveClientEntries` at `:1813-1883`,
-at source `de73497a`). Function identity is never compared.
+at source `8d7c2682`). Function identity is never compared.
 
 Build the shared **component factory**, but keep `clientEntry(...)` at each call site:
 

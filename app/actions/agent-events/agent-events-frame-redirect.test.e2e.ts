@@ -4,7 +4,7 @@ import { createTestServer } from 'remix/node-fetch-server/test'
 
 import { router } from '../../test-router.ts'
 import { routes } from '../../routes.ts'
-import { createAuthCookieWithCsrfForUser, createTestUser, isFirefox } from '../../../test/utils.ts'
+import { createAuthCookieWithCsrfForUser, createTestUser } from '../../../test/utils.ts'
 import { __setAgent } from './handlers/classify.ts'
 import { __setRunFactory } from './controller.tsx'
 
@@ -23,12 +23,8 @@ import { __setRunFactory } from './controller.tsx'
 // via __setAgent / __setRunFactory so the test is deterministic and does NOT
 // need an LLM. Runs as CI-only (gated on `type: ["e2e"]`).
 //
-// Firefox: the nested frame never renders the users-grid toggle form (a
-// remix-ui Firefox frame-navigation bug — the panel navigates but the frame
-// content does not appear, no console error). The full toggle flow is therefore
-// scoped to Chromium; Firefox still runs a smoke check that the host page, the
-// input, and the SSE pipeline come up. Tracked as a known remix-ui Firefox
-// incompatibility; revisit when the vendor fixes frame rendering in Firefox.
+// Runs on both Playwright projects; the nested panel frame must receive the
+// redirected users grid and keep the host page mounted in each engine.
 // ---------------------------------------------------------------------------
 
 // The toggle targets a user this suite creates for itself. The e2e suite
@@ -116,21 +112,6 @@ describe('admin agent-events panel: in-frame user toggle', () => {
 
     let input = page.locator('#agent-events-input')
     await input.waitFor({ timeout: 10_000 })
-
-    if (isFirefox(page)) {
-      // Firefox-scoped smoke check: the host page, input, and SSE pipeline come
-      // up, but the nested frame never renders the users-grid toggle form due
-      // to a remix-ui Firefox frame-navigation bug (see header). Keep this so
-      // Firefox still exercises the page without asserting the broken frame.
-      await input.fill(`cancel ${TOGGLE_TARGET_EMAIL}`)
-      await page.locator('#agent-events-submit').click()
-      await page.locator('#agent-events-frame-container').waitFor({ timeout: 10_000 })
-      assert.ok(
-        (await page.locator('#agent-events-frame-container').count()) >= 1,
-        'host agent-events frame container should be present in Firefox',
-      )
-      return
-    }
 
     // Send a command that resolves to this suite's throwaway user so the panel
     // navigates to the users grid (the trigger for the bug).

@@ -476,12 +476,12 @@ If a dormant `.tsx` browser test starts hanging after the glob widens, run that 
 
 ### Native `<select>` change events
 
-- `page.selectOption()` fires the remix `on('change')` handler in **Chromium**, but **not Firefox**.
+- `page.selectOption()` fires the remix `on('change')` handler in **Chromium and Firefox** once the client entry has attached its listener.
 - A synthetic `sel.dispatchEvent(new Event('change', { bubbles: true }))` after `sel.value = 'az'` reaches a raw `addEventListener('change')` but **not** the remix mixin handler in Chromium. The mixin attaches via `addEventListener` with no `isTrusted` gate, so do not assume equivalence on selects.
 - The identical synthetic dispatch **does** reach handlers on `<input type="checkbox">`; host element type matters.
 - Keyboard ArrowDown/typeahead on a closed dropdown works in Chromium only.
 
-Drive native selects with `page.selectOption` (Chromium), **retry until the DOM reflects the change** (the listener is attached by the client entry's render pass, so a click in the hydration gap is a silent no-op), and scope mutation assertions to Chromium with `isFirefox(page)` plus a render smoke check. Same pattern as `selectItems` in the lists e2e files. This is the same hydration-gap family as the hover-reveal pointer-event issue.
+Drive native selects with `page.selectOption` on both engines. **Wait for the client entry's readiness marker first** (the listener is attached during hydration, so a selection in the gap is a silent no-op), then assert that the DOM reflects the change. Same pattern as `selectItems` in the lists e2e files. This is the same hydration-gap family as the hover-reveal pointer-event issue.
 
 ### Wait for content, not existence
 
@@ -629,7 +629,7 @@ In the source case Chromium silently tolerated the malformed diff (only a 404 co
 ### `mockImplementationOnce` indexes are absolute, not "next pending"
 
 The #12097 `.mock` controls on `t.mock.fn`/`t.mock.method` (preview release
-`v0.0.20261221-main-de73497a`) number one-shot overrides by absolute call index. Consecutive
+`v0.0.20261221-main-8d7c2682`) number one-shot overrides by absolute call index. Consecutive
 `mockImplementationOnce(impl)` calls made before any invocation both register at
 the current call index (`calls.length`, still `0`), so the second silently
 replaces the first and the next call falls through to the default. Pass the

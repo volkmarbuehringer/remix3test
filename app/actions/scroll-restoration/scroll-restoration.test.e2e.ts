@@ -4,7 +4,6 @@ import { describe, it } from 'remix/test'
 
 import { router } from '../../test-router.ts'
 import { routes } from '../../routes.ts'
-import { isFirefox } from '../../../test/utils.ts'
 
 // ---------------------------------------------------------------------------
 // Frame traversal scroll-restoration E2E
@@ -15,13 +14,8 @@ import { isFirefox } from '../../../test/utils.ts'
 // short detail. Using the browser Back button must restore the prior scroll
 // position even though the client-entry reconciliation shrinks the document.
 //
-// Firefox: the top-level client entry's button click does not update state (a
-// remix-ui runtime bug — the button renders but `on('click')` never increments
-// the counter, no console error). Re-checked 2026-11-20 at preview release
-// `v0.0.20261120-main-01e5b5d4`: the click still never reaches
-// `Hydration check: 1`, so the two click-driven tests below stay Chromium-only
-// with a Firefox smoke check. The third test exercises traversal restoration
-// without that button, so Firefox keeps a real guard for #12295.
+// Runs on both Playwright projects; the click-driven restoration tests and the
+// traversal-only guard all execute in Chromium and Firefox.
 // ---------------------------------------------------------------------------
 
 describe('scroll restoration', () => {
@@ -35,20 +29,6 @@ describe('scroll restoration', () => {
       exact: true,
     })
     await hydrationCheck.waitFor()
-
-    if (isFirefox(page)) {
-      // Firefox-scoped smoke check: the top-level client entry SSR-renders and
-      // the collection frame loads, but the click handler is broken by a
-      // remix-ui Firefox bug (see header; re-checked 2026-11-20 at pin
-      // `01e5b5d4`). Keep this so Firefox still exercises the page without
-      // asserting the broken interaction.
-      await page.getByText('List row 48', { exact: true }).waitFor()
-      assert.ok(
-        (await page.locator('#scroll-restoration-list').count()) >= 1,
-        'collection frame should render in Firefox',
-      )
-      return
-    }
 
     await hydrationCheck.click()
     await reproduction.getByRole('button', { name: 'Hydration check: 1', exact: true }).waitFor()
@@ -99,14 +79,6 @@ describe('scroll restoration', () => {
       exact: true,
     })
     await hydrationCheck.waitFor()
-
-    if (isFirefox(page)) {
-      // Same remix-ui Firefox click-handler limitation as the first test
-      // (re-checked 2026-11-20 at pin `01e5b5d4`); keep a page-load smoke check
-      // so the project is still exercised.
-      await page.getByText('List row 48', { exact: true }).waitFor()
-      return
-    }
 
     await hydrationCheck.click()
     await reproduction.getByRole('button', { name: 'Hydration check: 1', exact: true }).waitFor()

@@ -5,7 +5,7 @@ import type { Page } from 'playwright'
 
 import { router } from '../../../test-router.ts'
 import { routes } from '../../../routes.ts'
-import { createAuthCookieWithCsrfForUser, isFirefox } from '../../../../test/utils.ts'
+import { createAuthCookieWithCsrfForUser } from '../../../../test/utils.ts'
 import { initializeAppDatabase } from '../../../db.ts'
 import { pool } from '../../../../test/pool.ts'
 
@@ -16,6 +16,9 @@ import { pool } from '../../../../test/pool.ts'
 //   the frame response renders. A second navigation that interrupts it must
 //   replace that unrendered entry, so Back returns to the page the visitor
 //   actually saw instead of a URL that never rendered.
+// - #12611: a replace navigation that commits before its frame renders is also
+//   unrendered. A later push must replace that same entry instead of stacking
+//   a duplicate.
 // - `data-rmx-history="replace"` GET filter forms must replace the current
 //   entry instead of stacking one per search.
 //
@@ -24,9 +27,8 @@ import { pool } from '../../../../test/pool.ts'
 // cover. The first test holds the first editor response open with `page.route`
 // and supersedes it with the second row's click.
 //
-// Firefox: the strict assertions use `window.navigation.entries()` and the
-// precommit replace path, which are Chromium-only on this build; Firefox keeps
-// a smoke check that a row editor still opens.
+// Runs on both Playwright projects: Firefox 162 exposes the Navigation API and
+// NavigationPrecommitController, so the strict history assertions run there too.
 // ---------------------------------------------------------------------------
 
 describe('admin lists: frame navigation history', () => {
@@ -78,19 +80,6 @@ describe('admin lists: frame navigation history', () => {
     let first = await seedList(token + '-first')
     let second = await seedList(token + '-second')
     let page = await openListsPage(t, token)
-
-    if (isFirefox(page)) {
-      // Chromium-only Navigation API history assertions (see header).
-      await page.locator(`[data-row-id="${first.id}"] [data-row-actions-trigger]`).hover()
-      await editorLink(page, first.id).click()
-      await page.waitForFunction(
-        (id) => new URL(location.href).searchParams.get('editing') === id,
-        String(first.id),
-        { timeout: 15_000 },
-      )
-      await page.locator('#al-title').waitFor({ timeout: 15_000 })
-      return
-    }
 
     let loads = 0
     page.on('load', () => {
@@ -174,21 +163,98 @@ describe('admin lists: frame navigation history', () => {
     }
   })
 
-  it('replaces the history entry for a marked GET filter form', async (t) => {
-    let page = await openListsPage(t)
+  it('replaces the entry of a replace navigation interrupted by a push', async (t) => {
+    let token = 'test-nav-history-' + Date.now()
+    let first = await seedList(token + '-first')
+    let marker = token + '-first'
+    let page = await openListsPage(t, token)
 
-    if (isFirefox(page)) {
-      let marker = 'replace-history-' + Date.now()
-      let input = page.locator('form[data-lists-filter] input[name="filter"]')
-      await input.fill(marker)
-      await input.press('Enter')
+    let releaseFilter!: () => void
+    let filterGate = new Promise<void>((resolve) => {
+      releaseFilter = resolve
+    })
+    await page.route(
+      (url) => url.pathname === '/admin/lists' && url.searchParams.get('filter') === marker,
+      async (route) => {
+        await filterGate
+        // The push navigation that follows interrupts this replace request.
+        await route.continue().catch(() => {})
+      },
+    )
+
+    try {
+      let stateBefore = await page.evaluate(() => ({
+        count: window.navigation.entries().length,
+        key: window.navigation.currentEntry?.key ?? null,
+      }))
+
+      let filterRequest = page.waitForRequest(
+        (request) => {
+          let url = new URL(request.url())
+          return url.pathname === '/admin/lists' && url.searchParams.get('filter') === marker
+        },
+        { timeout: 15_000 },
+      )
+
+      // Submit the marked replace form and hold its frame response open while
+      // the grid is still on screen.
+      await page.evaluate((value) => {
+        let form = document.querySelector<HTMLFormElement>('form[data-lists-filter]')
+        let input = form?.querySelector<HTMLInputElement>('input[name="filter"]')
+        if (!form || !input) throw new Error('the lists filter form must render')
+        input.value = value
+        form.requestSubmit()
+      }, marker)
+      await filterRequest
       await page.waitForFunction(
         (expected) => new URL(location.href).searchParams.get('filter') === expected,
         marker,
         { timeout: 15_000 },
       )
-      return
+
+      // A push while the replace entry is still unrendered must replace that
+      // same history entry instead of stacking a second one.
+      await page.locator(`[data-row-id="${first.id}"] [data-row-actions-trigger]`).hover()
+      await editorLink(page, first.id).click({ noWaitAfter: true })
+      await page.waitForFunction(
+        (id) => new URL(location.href).searchParams.get('editing') === id,
+        String(first.id),
+        { timeout: 15_000 },
+      )
+      await page.locator('#al-title').waitFor({ timeout: 15_000 })
+      assert.equal(
+        await page.locator('#al-title').inputValue(),
+        first.title,
+        'the editor must render after the interrupted replace navigation',
+      )
+
+      let stateAfter = await page.evaluate(() => ({
+        count: window.navigation.entries().length,
+        key: window.navigation.currentEntry?.key ?? null,
+        urls: window.navigation.entries().map((entry) => entry.url ?? ''),
+      }))
+      assert.equal(
+        stateAfter.count,
+        stateBefore.count,
+        `the interrupted replace entry must not stack; entries: ${stateAfter.urls.join(', ')}`,
+      )
+      assert.equal(
+        stateAfter.key,
+        stateBefore.key,
+        'the editor push must replace the unrendered replace entry in place',
+      )
+      assert.equal(
+        stateAfter.urls.some((url) => new URL(url).searchParams.get('filter') === marker),
+        false,
+        `the unrendered replace URL must not remain in history; entries: ${stateAfter.urls.join(', ')}`,
+      )
+    } finally {
+      releaseFilter()
     }
+  })
+
+  it('replaces the history entry for a marked GET filter form', async (t) => {
+    let page = await openListsPage(t)
 
     let entryCountBefore = await page.evaluate(() => window.history.length)
     let marker = 'replace-history-' + Date.now()
