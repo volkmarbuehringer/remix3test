@@ -200,12 +200,8 @@ export const listItemRowStyle = css({
   gap: theme.space.md,
   alignItems: 'center',
   // Dense rows: the comfortable `md` padding cost 49px per row, so more of the
-  // card's height goes to rows instead of whitespace. Keep padding as
-  // longhands: a `padding` shorthand alongside `paddingRight` in the same
-  // descriptor loses its top/bottom sides.
-  paddingTop: theme.space.sm,
-  paddingBottom: theme.space.sm,
-  paddingLeft: theme.space.md,
+  // card's height goes to rows instead of whitespace.
+  padding: `${theme.space.sm} ${theme.space.md}`,
   // Keep a right gutter for the overlay action cluster (edit, move, delete, up,
   // down); the cluster itself is absolute and takes no layout space.
   paddingRight: '12.5rem',
@@ -509,10 +505,8 @@ export const cardBodyStyle = css({
   // Tighter top padding so the first body row (the description or the
   // add-element field) sits close under the header instead of leaving a
   // band of empty card between the title and "Beschreibung".
+  padding: theme.space.md,
   paddingTop: theme.space.sm,
-  paddingRight: theme.space.md,
-  paddingBottom: theme.space.md,
-  paddingLeft: theme.space.md,
 })
 
 // ── ELEMENTE panel toolbar ───────────────────────────────────────────────
@@ -1332,10 +1326,8 @@ export const iconActionStyle = css({
   width: '30px',
   height: '30px',
   padding: 0,
-  borderTop: `1px solid ${theme.colors.border.control}`,
+  border: `1px solid ${theme.colors.border.control}`,
   borderRight: 'none',
-  borderBottom: `1px solid ${theme.colors.border.control}`,
-  borderLeft: `1px solid ${theme.colors.border.control}`,
   background: theme.surface.lvl2,
   color: theme.colors.text.secondary,
   cursor: 'pointer',

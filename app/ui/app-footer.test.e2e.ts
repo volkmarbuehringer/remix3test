@@ -97,7 +97,7 @@ describe('shared app footer', () => {
     }
 
     // Product/auth pages use Layout's 1200px grid, and the page scroller must
-    // keep its baked 16px gutters after client-side style adoption.
+    // keep its baked 16px gutters after client-side style adoption (#12598 guard).
     await page.goto(routes.auth.login.index.href())
     await page.locator('footer').waitFor({ state: 'visible', timeout: 15_000 })
     let productGrid = {

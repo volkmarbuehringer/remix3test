@@ -298,10 +298,10 @@ const heroTitleCss = css({
   },
 })
 
-// Keep the headline a solid colour. A gradient-clipped span is lost after
-// client-style adoption when the gradient is built from CSS variables (the
-// adopted rule drops the `background` shorthand), which left this line
-// transparent while the rest of the heading remained visible.
+// Keep the headline a solid colour by design. A gradient-clipped variant
+// previously disappeared after client-style adoption; #12598 fixed the
+// underlying `var()` background shorthand bug, but the solid accent remains
+// the chosen landing-hero treatment.
 const heroTitleAccentCss = css({
   color: theme.colors.brand.accent,
 })

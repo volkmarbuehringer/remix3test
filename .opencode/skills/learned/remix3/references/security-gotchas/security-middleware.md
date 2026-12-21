@@ -4,7 +4,7 @@
 
 **Source:** `remix-security-middleware`
 
-**Chapter 12 re-audit (2026-12-19, preview `v0.0.20261218-main-b6da231c` / source `b6da231c`):** #12597 authored the Auth, Sessions, and Security guide; re-checked the app's CSRF origin resolver, `allowMissingOrigin: true`, `skipCsrf()` exemptions, missing COP/CORS, and token-API lane — no drift and no source change at pin time. A same-day follow-up installs early `cop()` and leaves CORS absent.
+**Chapter 12 re-audit (2026-12-19, preview `v0.0.20261221-main-0b14d054` / source `0b14d054`):** #12597 authored the Auth, Sessions, and Security guide; re-checked the app's CSRF origin resolver, `allowMissingOrigin: true`, `skipCsrf()` exemptions, missing COP/CORS, and token-API lane — no drift and no source change at pin time. A same-day follow-up installs early `cop()` and leaves CORS absent.
 
 **Revalidated:** 2026-11-15 against preview release `v0.20261114.200722-main-3fac48ab` / source `3fac48ab` (chapter 10 re-audit). Token sources, origin-resolver semantics, and the `allowMissingOrigin` default below were re-read from the installed `@remix-run/csrf-middleware` source. Updated 2026-11-28 with the SSR-rendered-token caveat (the `webhook-composer` grid edit form previously emitted an empty `_csrf` because its meta fallback ran during SSR).
 

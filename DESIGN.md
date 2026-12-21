@@ -236,12 +236,12 @@ one-off width instead of extending the breakpoint tokens.
 - View Transitions are used for document-level auth/logout and links marked
   `data-rmx-document`; the admin lists grid ⇄ editor is the one scoped
   same-document transition. Do not add unnamed document transitions.
-- **Implementation gotcha:** do not build critical text with a
-  `background: linear-gradient(..., var(...))` + `background-clip: text`
-  treatment. The post-hydration constructed stylesheet can drop the
-  `background` declaration, leaving the text transparent. Use a solid token (as
-  the landing hero now does), `light-dark()` literals, or a longhand
-  `backgroundImage` and verify after hydration.
+- **Implementation gotcha (fixed in #12598):** pins before `1e4551f6` could
+  drop a `var()` gradient `background` declaration during stylesheet adoption,
+  leaving `background-clip: text` transparent after hydration. The runtime now
+  preserves the raw declarations; the landing hero still uses a solid token by
+  design. If gradient-clipped text is introduced, verify its computed
+  `backgroundImage` after client boot.
 
 ## Components and patterns
 

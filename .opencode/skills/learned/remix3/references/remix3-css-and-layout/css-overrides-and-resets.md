@@ -5,7 +5,7 @@
 **Source:** `remix3-css-override-cascade-layer`
 
 **Extracted:** 2026-09-10
-**Revalidated:** 2026-12-14 against source `8493fd30` (`@remix-run/component` 1.4.0). Every `css()` class shares **one** `@layer rmx` block: client `src/style/stylesheet.ts:35` defines `REMIX_UI_STYLE_LAYER = 'rmx'`, `:75-85` inserts a single `@layer rmx {}` grouping rule into the adopted sheet (`insertRule` at `:81`), `:172-181` inserts each class's rules inside it, and SSR `src/server/stream.ts:2072-2090` wraps each collected rule in `@layer rmx { … }`. Pins up to `f2e79b36` instead emitted one `@layer rmx.<class>` sublayer per style; that sublayer contest is why the app carries `!important` boosts, and the boosts remain valid under the shared layer. **Guide 04 now matches this mechanism at source `8493fd30` (#12535; `node_modules/remix/guides/04-rendering-ui.md:467-476,651-681`): §"Styling with css and dynamic style values" and §"Cascade layers and app-owned design tokens" describe one shared `rmx` layer, normal specificity/source-order resolution for nested selectors, and the layered-`!important` reversal. The previous pin `7b157437` still carried the stale per-style sublayer text.** The 2026-12-14 §04 re-audit also corrected two stale app comments that still described sibling sub-layers (`app/ui/layout/nav-actions-styles.ts`, `app/ui/mixins/admin-table.ts`); no runtime rules changed.
+**Revalidated:** 2026-12-21 against source `0b14d054` (`@remix-run/component` 1.5.0). Every `css()` class shares **one** `@layer rmx` block: client `src/style/stylesheet.ts:37` defines `REMIX_UI_STYLE_LAYER = 'rmx'`, `:143-151` inserts a single `@layer rmx {}` grouping rule into the adopted sheet (`insertRule` at `:149`), `:164-199` inserts each class's rules inside it, and SSR `src/server/stream.ts:2072-2090` wraps each collected rule in `@layer rmx { … }`. Pins up to `f2e79b36` instead emitted one `@layer rmx.<class>` sublayer per style; that sublayer contest is why the app carries `!important` boosts, and the boosts remain valid under the shared layer. **Guide 04 matches this mechanism at source `0b14d054` (#12535, hover comment refreshed by #12598; `node_modules/remix/guides/04-rendering-ui.md:409-641` and `:642-678`): §"Styling with css and dynamic style values" and §"Cascade layers and app-owned design tokens" describe one shared `rmx` layer, normal specificity/source-order resolution for nested selectors, and the layered-`!important` reversal. The previous pin `7b157437` still carried the stale per-style sublayer text.** The 2026-12-14 §04 re-audit also corrected two stale app comments that still described sibling sub-layers (`app/ui/layout/nav-actions-styles.ts`, `app/ui/mixins/admin-table.ts`); no runtime rules changed.
 **Context:** Joined segmented button groups (period/status switchers on `/verwaltung/appointments`, `/verwaltung/offerings`, `/appointments/new`) rendered with a doubled divider and the vendor button's border colour instead of the theme token. Every segment was wrapped in `css({ '& button': { borderRight: … } })`; the radii and padding from that same block applied, the `border-*` declarations did not (on the old sublayer pin).
 
 ## Mechanism
@@ -95,15 +95,15 @@ Then confirm with `getComputedStyle` — a declaration that lost the cascade con
 
 ---
 
-## CSS Serialization Gotcha: var()-valued shorthand + longhand in one `css()` descriptor
+## Fixed in #12598: `var()`-valued shorthand + longhand loss during style adoption
 
 **Extracted:** 2026-12-18
-**Re-tested:** 2026-12-19 at pin `b6da231c` in Chromium — the accepted trigger is a `var()`-valued shorthand followed by an overlapping longhand.
-**Context:** `/lists` item rows in `app/actions/lists/public/lists-view.tsx` combined `padding` with `paddingRight` in one `css()` descriptor. The adopted rule kept only `padding-right`; top/bottom/left computed `0`, rows collapsed to 29px, and the 36px row-menu box overlapped the rows above and below. The 2026-12-19 visual audit confirmed the same loss in the shared page scroller gutters, lists card-body padding, joined icon-button borders, the settings danger-zone border, the agent-events confirmation gate, and customer chat bubble radii.
+**Fixed:** 2026-12-21 at pin `0b14d054` (fix first landed in source `1e4551f6`, #12598).
+**Context:** On pins `9681e820` through `b6da231c`, a `css()` descriptor that set a `var()`-valued shorthand followed by an overlapping longhand rendered correctly in SSR HTML but lost the shorthand's untouched sides after client style adoption. `/lists` item rows had `padding` + `paddingRight` and hydrated with only `padding-right`; the same loss affected the shared page scroller gutters, card-body padding, joined icon-button borders, the settings danger-zone border, the agent-events confirmation gate, and customer chat bubble radii.
 
-### Problem
+### What was broken
 
-When one `css()` descriptor sets a `var()`-valued shorthand and a later overlapping longhand, SSR emits a valid rule but Chromium's CSSOM serializer drops the shorthand's untouched sides while the client style manager adopts `style[data-rmx-style]` into `document.adoptedStyleSheets`. Observed:
+The style manager adopted server `<style data-rmx-style>` blocks by unwrapping `@layer rmx` and reading `CSSRule.cssText`. Chromium's CSSOM serializes a partially overridden `var()` shorthand by emptying the untouched longhands, so:
 
 ```ts
 css({
@@ -113,20 +113,17 @@ css({
 })
 ```
 
-The adopted class rule retains only `padding-top` and `padding-bottom`; `padding-left`/`padding-right` compute `0`. The same loss was confirmed for `border` + `borderLeft`/`borderRight` and `borderRadius` + corner longhands.
+kept only `padding-top` and `padding-bottom`; left/right computed as `0`. The same happened for `border` + `borderLeft`/`borderRight` and `borderRadius` + corner longhands. Literal shorthands such as `border: 0` expanded safely; the trigger required a `var()` (or equivalent unresolved custom-property function) in the shorthand.
 
-```ts
-css({
-  padding: `${theme.space.sm} ${theme.space.md}`,
-  paddingRight: '12.5rem',
-})
-```
+### Current fix and app state
 
-produced only `padding-right: 12.5rem` in the adopted `@layer rmx` class rule; `getComputedStyle(row).padding` was `0px 200px 0px 0px`. TypeScript and `css()` accept the descriptor, and the SSR HTML is correct — only the adopted stylesheet and computed style reveal the loss. Literal shorthands such as `border: 0`, `margin: 0`, and `font: inherit` expand safely; the Chromium bug requires a `var()` (or equivalent unresolved custom-property function) in the shorthand.
+#12598 unwraps server `<style>` blocks and splits multi-rule CSS directly from raw CSS text instead of round-tripping through `CSSRule.cssText`, preserving the shorthand and its untouched longhand sides. It also identifies `@layer rmx` by `CSSLayerBlockRule` (so `@keyframes rmx` is not unwrapped as a layer) and leaves the server style tag in place if adoption loses parsed rules.
 
-### Solution
+The app reverted the corresponding longhand workarounds in `app/ui/layout.tsx`, `app/actions/lists/public/lists-styles.ts`, `app/ui/mixins/admin-table.ts`, `app/actions/settings/controller.tsx`, `app/ui/agent-events-page.tsx`, and `app/ui/agent-chat/shell.tsx`. Keep the post-hydration computed-style guards in `app/actions/lists/lists-compact-layout.test.e2e.ts` and `app/ui/app-footer.test.e2e.ts` as regression coverage for future bumps.
 
-Write each side as an explicit longhand in the descriptor:
+### If you are on an older pin
+
+On pins before `1e4551f6`, spell out the physical longhands as a workaround:
 
 ```ts
 css({
@@ -137,20 +134,14 @@ css({
 })
 ```
 
-Add a geometry regression assertion (for `/lists`, `app/actions/lists/lists-compact-layout.test.e2e.ts` checks the kebab rect stays inside its row at 390 / 820 / 1440px). Verify the adopted class rule in `document.adoptedStyleSheets` and the computed value with `getComputedStyle()` after client boot; `document.styleSheets` does not show the generated rules (see § Verifying). Existing post-hydration guards live in `app/ui/app-footer.test.e2e.ts` (page gutters/grid alignment) and `app/actions/lists/lists-compact-layout.test.e2e.ts` (card padding and joined action borders).
-
-### When to Use
-
-- A `css()` descriptor mixes a `var()`-valued shorthand and a later overlapping longhand (observed with `padding`, `border`, and `borderRadius`; treat `margin` + `marginTop`, `background` + `backgroundColor`, `gap` + `rowGap`, and similar pairs as suspect and verify the adopted rule).
-- A computed side is unexpectedly `0`/missing after hydration even though the source sets the shorthand, or the shorthand side of a rule renders as if unpadded.
-- A row/control box is taller than its row and overlaps adjacent rows, or spacing/borders apply only on the longhand side.
+Detect it by comparing the SSR `<style>` rule with the constructed rule in `document.adoptedStyleSheets` and reading `getComputedStyle()` after client boot; `document.styleSheets` does not show the generated rules (see § Verifying).
 
 ---
 
 ## Dynamic `css()` class deduplication can lose to a later static class
 
 **Extracted:** 2026-12-20
-**Re-tested:** pin `b6da231c` (`@remix-run/component` 1.5.0), Chromium.
+**Re-tested:** 2026-12-20 at source `b6da231c`; the dedup/insertion-order path is unchanged in the `0b14d054` range (still active).
 **Context:** `/appointment` week grid. The header and body each composed a static
 base style plus the same dynamic `css({ gridTemplateColumns })` mix. With four
 visible days the header computed `44px repeat(4, 1fr)`, while the body kept
@@ -236,8 +227,8 @@ Consolidated from: `hidden-attribute-display-override.md`, `svg-reset-inline-wra
 
 ### Author `display` in `css()` Beats `[hidden]`
 
-**Source:** `remix3-hidden-attribute-display-override`  
-**Extracted:** 2026-09-15  
+**Source:** `remix3-hidden-attribute-display-override`
+**Extracted:** 2026-09-15
 **Context:** Remix 3 (`remix/component` `css()` mixins) components that show/hide an element by toggling the native `hidden` attribute from a `clientEntry` or an event handler.
 
 #### Problem
@@ -292,8 +283,8 @@ If the `display` comes from a *different* composed mixin/layer rather than this 
 
 ### Remix 3: inline SVG wraps because of the `rmx-reset` display rule
 
-**Source:** `remix3-svg-reset-inline-wrap`  
-**Extracted:** 2026-09-15  
+**Source:** `remix3-svg-reset-inline-wrap`
+**Extracted:** 2026-09-15
 **Context:** A Remix 3 (`remix/component`) page renders an icon/glyph next to text (pagination "Weiter ›", a chip, a plain text link with a chevron). The icon appears on the line above the label instead of beside it.
 
 #### Problem
@@ -363,8 +354,8 @@ The fast tell: `getComputedStyle(svg).display === 'block'` on an SVG you wrote i
 
 ### Containing Native `<select>` in Flex Layouts
 
-**Source:** `native-select-flex-contain`  
-**Extracted:** 2026-06-07  
+**Source:** `native-select-flex-contain`
+**Extracted:** 2026-06-07
 **Context:** A sidebar with `<select>` elements for resource, year, and week selection where long option text caused the select to overflow its parent container.
 
 #### Problem

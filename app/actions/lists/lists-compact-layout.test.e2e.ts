@@ -182,9 +182,9 @@ describe('lists compact layout', () => {
         true,
         'the unread notification bell must stay in the header at 390px',
       )
-      // Hydration regression guards: Chromium drops a var()-valued shorthand's
-      // untouched sides when a later longhand in the same descriptor is
-      // serialized through CSSOM. These values disappeared in the audit pass.
+      // Hydration regression guards: these caught the CSSOM adoption bug that
+      // dropped var()-valued shorthand sides; #12598 fixed the runtime, and the
+      // computed values must stay intact after client hydration.
       assert.ok(
         narrow.cardBodyPaddingLeft > 0 && narrow.cardBodyPaddingRight > 0,
         'the list card body must keep its horizontal gutters after hydration',

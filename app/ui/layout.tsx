@@ -81,12 +81,7 @@ const pageStyle = css({
   maxWidth: '1200px',
   width: '100%',
   margin: '0 auto',
-  // Use physical longhands here: mixing a `var()`-valued `padding` shorthand
-  // with later padding-top/bottom overrides loses the left/right values when
-  // the browser reserializes the rule during style adoption (Chromium CSSOM).
-  paddingTop: theme.space.lg,
-  paddingRight: theme.space.lg,
+  padding: theme.space.lg,
   paddingBottom: 0,
-  paddingLeft: theme.space.lg,
   boxSizing: 'border-box',
 })

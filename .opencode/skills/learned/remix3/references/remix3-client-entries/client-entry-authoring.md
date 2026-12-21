@@ -83,7 +83,7 @@ component function.
 `resolveDefaultClientEntry` splits on the last `#` into `{ exportName, href }`,
 and the browser imports `href` and looks up `exportName`
 (`src/server/stream.ts:1777-1803`, called from `resolveClientEntries` at `:1813-1883`,
-at source `b6da231c`). Function identity is never compared.
+at source `0b14d054`). Function identity is never compared.
 
 Build the shared **component factory**, but keep `clientEntry(...)` at each call site:
 
@@ -204,7 +204,7 @@ signal on frame swap. Commit `b7b878f`. Mechanism re-checked 2026-11-23 at the t
 ### The `on()` host-binding gotcha
 
 `on(type, handler, capture?)` binds **only to the mixin's host node**
-(`on-mixin.ts` `insert` handler: `currentNode.addEventListener(...)`). A
+(`on-mixin.ts` `insert` handler: `binding.attach(node)`). A
 container that is a *sibling* of the watched input (e.g. a checklist div next to
 `input[name=password]` inside the same `<label>`) never sees the input's bubbled
 events — 8/12 tests failed before this was understood. When the enhanced element
