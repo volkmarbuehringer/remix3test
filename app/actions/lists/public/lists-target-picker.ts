@@ -50,6 +50,11 @@ export class ListsTargetPickerController implements Mixable<HTMLInputElement> {
 
   constructor(ctx: ListsTargetPickerContext) {
     this.#ctx = ctx
+    // The debounce owns a timer and may start a fetch; tie both to the entry
+    // lifetime so an unmount cannot fire stale search work (guide 14 §"Cancel
+    // browser work with component signals"). The SSR signal's addEventListener
+    // is a no-op, so this stays safe during server rendering.
+    ctx.signal.addEventListener('abort', () => this.clear(), { once: true })
   }
 
   get picker(): ListsTargetPickerState | null {

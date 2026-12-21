@@ -6,7 +6,7 @@ import { Logger } from 'remix/middleware/logger'
 import { RequestId } from './request-id.ts'
 import { requestLogger } from './root.ts'
 
-function context(url: string): RequestContext {
+function context(url: string, request: Request = new Request(url)): RequestContext {
   let log = console.log
   let values = new Map<object, unknown>([[RequestId, 'test-request-id']])
   return {
@@ -19,7 +19,7 @@ function context(url: string): RequestContext {
     },
     has: () => true,
     url: new URL(url),
-    request: new Request(url),
+    request,
   } as unknown as RequestContext
 }
 
@@ -97,5 +97,45 @@ describe('requestLogger', () => {
     assert.equal(logs.length, 1)
     assert.ok(logs[0]!.includes('/assets/missing.js'))
     assert.ok(logs[0]!.includes('404'))
+  })
+
+  it('records a client abort as cancellation, not a 500 error', async () => {
+    let lines: string[] = []
+    let origLog = console.log
+    console.log = (msg: unknown) => {
+      lines.push(String(msg))
+    }
+
+    try {
+      let controller = new AbortController()
+      let request = new Request('https://test/slow', { signal: controller.signal })
+      let mw = requestLogger()
+      let pending = Promise.resolve(
+        mw(
+          context('https://test/slow', request),
+          () =>
+            new Promise<Response>((_resolve, reject) => {
+              request.signal.addEventListener('abort', () => reject(request.signal.reason), {
+                once: true,
+              })
+            }),
+        ),
+      )
+      let outcome = pending.then(
+        () => 'resolved',
+        () => 'rejected',
+      )
+      controller.abort(new DOMException('client disconnected', 'AbortError'))
+      assert.equal(await outcome, 'rejected')
+    } finally {
+      console.log = origLog
+    }
+
+    assert.equal(lines.length, 1, 'the access line is still emitted once')
+    let entry = JSON.parse(lines[0]!) as Record<string, unknown>
+    assert.equal(entry.status, 499, 'client cancellation is not a 500')
+    assert.equal(entry.level, 'info')
+    assert.equal(entry.aborted, true)
+    assert.equal(entry.error, undefined, 'the abort reason is not reported as an error')
   })
 })

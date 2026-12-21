@@ -203,6 +203,24 @@ describe('ListsClient autosave', () => {
     assert.equal(calls[0]!.init.body, JSON.stringify({ title: 'Neu' }))
   })
 
+  it('clears a pending autosave when the editor unmounts', async (t) => {
+    let timers = t.useFakeTimers({ now: new Date('2026-11-11T12:00:00Z') })
+    let result = renderEditor({
+      id: 7,
+      title: 'Alt',
+      description: 'D',
+      items: [{ id: 'i1', label: 'A' }],
+      updated_at: 111,
+    })
+
+    typeTitle(titleInputOf(result.container), 'Neu')
+    result.cleanup()
+    cleanup = null
+
+    timers.advance(1800)
+    assert.equal(calls.length, 0, 'a disposed editor must clear its autosave timer')
+  })
+
   it('coalesces rapid edits into a single PATCH', async (t) => {
     let timers = t.useFakeTimers({ now: new Date('2026-11-11T12:00:00Z') })
     let result = renderEditor({

@@ -22,6 +22,7 @@ import { crossOriginProtectionMiddleware } from './cross-origin.ts'
 import { simulateLatency } from './simulate-latency.ts'
 
 import { json } from './json-render.ts'
+import { reportRenderError } from '../utils/render-errors.ts'
 import { jsonBody } from './json-body.ts'
 import { render } from 'remix/middleware/render'
 import { csp } from 'remix/middleware/csp'
@@ -98,34 +99,43 @@ export function requestLogger(): Middleware<{
     recordRequestStart()
     let status = 500
     let thrown: unknown
+    let aborted = false
     try {
       let response = await next()
       status = response.status
       return response
     } catch (error) {
       thrown = error
+      // A client disconnect rejects the cooperative router once in-flight work
+      // settles. That is cancellation, not a 500 application failure; keeping
+      // the access line at 499/info follows guide 14 §"Cancel server work with
+      // request.signal" while still counting the completed request.
+      aborted = context.request.signal.aborted
       throw error
     } finally {
       let durationMs = Math.round(performance.now() - started)
-      recordHttpRequest(method, status, durationMs)
+      let effectiveStatus = aborted ? 499 : status
+      recordHttpRequest(method, effectiveStatus, durationMs)
 
-      if (!isAsset || status >= 400) {
+      if (!isAsset || effectiveStatus >= 400) {
         let auth = getAuthState(context)
         writeLog({
-          level: status >= 500 ? 'error' : 'info',
+          level: aborted ? 'info' : effectiveStatus >= 500 ? 'error' : 'info',
           event: 'http.request',
           request_id: currentRequestId,
           method,
           path,
-          status,
+          status: effectiveStatus,
           duration_ms: durationMs,
           // Trusted socket address when the server boundary stamped it; the
           // logging-only fallback covers test/embedded runners.
           ip: connectionIp(context.request) || sourceIp(context.request) || undefined,
           user_id: auth?.ok ? auth.identity.id : undefined,
-          ...(thrown == null
-            ? {}
-            : { error: thrown instanceof Error ? thrown.message : String(thrown) }),
+          ...(aborted
+            ? { aborted: true }
+            : thrown == null
+              ? {}
+              : { error: thrown instanceof Error ? thrown.message : String(thrown) }),
         })
       }
     }
@@ -241,9 +251,7 @@ export function createNewappMiddleware(cookie: Cookie, storage: SessionStorage) 
     // enclosing render reports the error exactly once.
     render({
       assets: assetServer,
-      onError(error) {
-        console.error(error)
-      },
+      onError: reportRenderError,
     }),
     // One authorization choke point for /admin and /verwaltung. Runs after
     // render() so the 403 page has a renderer and CSP nonce; per-controller

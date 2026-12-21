@@ -11,7 +11,11 @@ import { mastra } from './app/actions/mastra/index.ts'
 import { isTest } from './app/config.ts'
 import { toBunCompatibleResponse } from './app/utils/bun-response.ts'
 import { rewriteTrustedProxyOrigin } from './app/utils/hmr-proxy-origin.ts'
-import { createServerHandler, renderServerError } from './app/utils/server-handler.ts'
+import {
+  createServerHandler,
+  renderServerError,
+  reportServerError,
+} from './app/utils/server-handler.ts'
 import { configuredPublicOrigin } from './app/utils/public-origin.ts'
 import { multiInstanceWarning } from './app/utils/multi-instance.ts'
 import { setPendingRequestsSource } from './app/utils/metrics.ts'
@@ -91,7 +95,7 @@ const server = Bun.serve({
     let trustedRequest = rewriteTrustedProxyOrigin(request, isHmr)
     return handleRequest(trustedRequest, clientIp).then(toBunCompatibleResponse, (error) => {
       if (!(request.signal.aborted && error === request.signal.reason)) {
-        console.error(error)
+        reportServerError(error)
       }
       return toBunCompatibleResponse(renderServerError())
     })

@@ -188,6 +188,13 @@ async function fetchFrameResponse(
   }
 
   let outcome = classifyFrameResponse(response, { target: options?.target })
+  if (outcome.kind !== 'render') {
+    // The response body will not be reconciled into a frame. Release it before
+    // replacing the response with a recovery card, login bail, or document
+    // navigation (guide 14 §"Handle frame-resolution failures" cancels a 401
+    // body before returning replacement content).
+    await cancelUnusedFrameBody(response)
+  }
 
   let result: FrameFetchResult
   switch (outcome.kind) {
@@ -214,6 +221,19 @@ async function fetchFrameResponse(
       break
   }
   return result
+}
+
+/**
+ * Releases a response body the resolver is about to discard. Cancellation is
+ * best-effort: an already locked/cancelled stream must not turn a frame policy
+ * decision into a fatal error.
+ */
+async function cancelUnusedFrameBody(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel()
+  } catch {
+    // The stream was already consumed, cancelled, or errored.
+  }
 }
 
 /**

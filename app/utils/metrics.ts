@@ -37,8 +37,9 @@ export function recordRequestStart(): void {
 }
 
 /**
- * Record one completed request. `status` is the response status, or 500 when
- * the handler threw before producing one.
+ * Record one completed request. `status` is the response status, 499 when the
+ * client closed the connection before a response, or 500 when the handler threw
+ * before producing one.
  */
 export function recordHttpRequest(method: string, status: number, durationMs: number): void {
   inFlight = Math.max(0, inFlight - 1)

@@ -6,6 +6,7 @@ import {
   serverErrorContentSecurityPolicy,
 } from '../middleware/security-headers.ts'
 import { isMalformedRequestError, renderBadRequest } from './request-errors.ts'
+import { consumeReportedRenderError } from './render-errors.ts'
 
 /** The subset of a Remix router the runtime entrypoints depend on. */
 interface RequestRouter {
@@ -89,8 +90,17 @@ export function renderServerError(): Response {
 export function handleServerError(error: unknown): Response {
   if (isMalformedRequestError(error)) return renderBadRequest()
 
-  console.error(error)
+  reportServerError(error)
   return renderServerError()
+}
+
+/**
+ * Logs a server failure unless `render({ onError })` already reported the same
+ * pre-shell render error. Both hooks run for a shell failure; the boundary
+ * still returns the 500 card, but must not double-alert.
+ */
+export function reportServerError(error: unknown): void {
+  if (!consumeReportedRenderError(error)) console.error(error)
 }
 
 /**

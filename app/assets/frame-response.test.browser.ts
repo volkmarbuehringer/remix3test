@@ -68,6 +68,7 @@ function frameResponse(
     redirected?: boolean
     url?: string
     text?: string
+    body?: { cancel(): Promise<void> } | null
   } = {},
 ): Response {
   let status = init.status ?? 200
@@ -83,6 +84,7 @@ function frameResponse(
     statusText: '',
     headers,
     text: async () => init.text ?? '<div>Grid content</div>',
+    ...(init.body === undefined ? {} : { body: init.body }),
   } as Response
 }
 
@@ -227,6 +229,53 @@ describe('resolveFrameResponse redirect handling', () => {
       /\[frame\] 500 \/admin\/client failed/,
       'the report names the frame status and path',
     )
+  })
+
+  it('cancels a discarded mutation response body before showing the recovery card', async (t) => {
+    t.mock.method(console, 'error')
+    let cancelled = false
+    let response = frameResponse({
+      status: 500,
+      body: {
+        async cancel() {
+          cancelled = true
+        },
+      },
+    })
+    stubFetch(response)
+
+    let result = await resolveFrameResponse(new URL('/admin/client', window.location.origin), {
+      method: 'POST',
+      formData: new FormData(),
+      target: 'admin-content',
+    })
+
+    assert.ok(result !== response, 'should not return the crash body for a 5xx')
+    assert.equal(cancelled, true, 'the discarded mutation body must be cancelled')
+  })
+
+  it('cancels a discarded non-HTML mutation response body', async (t) => {
+    t.mock.method(console, 'error')
+    let cancelled = false
+    let response = frameResponse({
+      status: 404,
+      contentType: 'application/json',
+      body: {
+        async cancel() {
+          cancelled = true
+        },
+      },
+    })
+    stubFetch(response)
+
+    let result = await resolveFrameResponse(new URL('/admin/client', window.location.origin), {
+      method: 'POST',
+      formData: new FormData(),
+      target: 'admin-content',
+    })
+
+    assert.ok(result !== response, 'should not return a non-HTML 4xx body for rendering')
+    assert.equal(cancelled, true, 'the discarded non-HTML body must be cancelled')
   })
 
   it('only resolves same-origin frame sources', () => {

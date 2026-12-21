@@ -320,7 +320,7 @@ const server = await serve({ fetch: handler, trustProxy: true })
 
 #### Correct server.ts / server handler
 
-See `server.ts:66-73` + `app/utils/server-handler.ts:92-100` — `serve()`'s
+See `server.ts:75-82` + `app/utils/server-handler.ts:118-126` — `serve()`'s
 `fetch` callback receives the TCP-socket address as `client.address` and hands
 it to `createServerHandler`, which stamps `X-Client-Ip` from that value
 (`request.headers.set('X-Client-Ip', clientIp)`, always `set()` so a

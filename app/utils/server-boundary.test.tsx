@@ -8,6 +8,7 @@ import { Renderer, render } from 'remix/middleware/render'
 import { createRequestListener, type ClientAddress } from 'remix/node-fetch-server'
 import type { Handle } from 'remix/component'
 
+import { reportRenderError } from './render-errors.ts'
 import { createServerHandler, handleServerError } from './server-handler.ts'
 
 // ---------------------------------------------------------------------------
@@ -111,6 +112,37 @@ describe('server error boundary', () => {
       assert.equal(response.status, 500)
       assert.ok(response.body.includes('Serverfehler'))
       assert.equal(logged.mock.callCount(), 1, 'the server boundary reports its own 500 once')
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('reports a pre-shell render failure once across render and server hooks', async (t) => {
+    let logged = t.mock.method(console, 'error')
+    let router = createRouter({ middleware: [render({ onError: reportRenderError })] })
+
+    function Boom(_handle: Handle) {
+      return () => {
+        throw new Error('render hook overlap probe')
+      }
+    }
+
+    router.get('/', (context) => {
+      let renderNode = context.get(Renderer)
+      return renderNode(<Boom />)
+    })
+
+    let app = await serve(router)
+    try {
+      let response = await rawGet(app.port, '/')
+
+      assert.equal(response.status, 500)
+      assert.ok(response.body.includes('Serverfehler'))
+      assert.equal(
+        logged.mock.callCount(),
+        1,
+        'the render hook and server boundary must not double-alert the same shell error',
+      )
     } finally {
       await app.close()
     }

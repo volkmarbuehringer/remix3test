@@ -1023,6 +1023,24 @@ export const ListsClient = clientEntry(
       signal: handle.signal,
     })
 
+    // Autosave and copy notices own timers that must not outlive the entry
+    // (guide 14 §"Cancel browser work with component signals"). Clear both on
+    // disposal; the race guards inside saveNow still cover an in-flight save.
+    handle.signal.addEventListener(
+      'abort',
+      () => {
+        if (autosaveTimer !== null) {
+          clearTimeout(autosaveTimer)
+          autosaveTimer = null
+        }
+        if (copyNoticeTimer !== null) {
+          clearTimeout(copyNoticeTimer)
+          copyNoticeTimer = null
+        }
+      },
+      { once: true },
+    )
+
     let setDoneSelected = (done: boolean) => {
       if (selectedItemIds.size === 0) return
       // Nested list snapshots are display-only and never become tasks.
