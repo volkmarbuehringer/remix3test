@@ -72,7 +72,7 @@
     "@types/pdfmake": "^0.3.6",
     "@types/pg": "^8.23.1",
     "html-validate": "^11.29.0",
-    "knip": "^6.56.2",
+    "knip": "^6.57.0",
     "mastra": "^1.44.1",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
