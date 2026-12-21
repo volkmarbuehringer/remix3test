@@ -1,7 +1,13 @@
 import { rawSql, type Database } from 'remix/data-table'
 import { z } from 'zod/v4'
 
-import { listItemsArray, toListItems, type ItemPriority, type ListItem } from './list-json.ts'
+import {
+  listItemsArray,
+  MAX_LIST_NESTING_DEPTH,
+  toListItems,
+  type ItemPriority,
+  type ListItem,
+} from './list-json.ts'
 import { int8, likePattern, queryRows } from './rows.ts'
 import { lists } from './schema.ts'
 
@@ -114,6 +120,8 @@ function parseRow(row: Record<string, unknown>): ListRow {
 export interface ListItemInput {
   id?: string | undefined
   label: string
+  kind?: 'list' | undefined
+  items?: ListItemInput[] | undefined
   done?: boolean | undefined
   priority?: ItemPriority | undefined
   due?: string | undefined
@@ -121,21 +129,68 @@ export interface ListItemInput {
   updatedAt?: number | undefined
 }
 
-function assignStableIds(items: ListItemInput[]): ListItem[] {
-  return items.map((item) => ({
-    id:
-      item.id && typeof item.id === 'string' && item.id.length > 0 ? item.id : crypto.randomUUID(),
+function assignStableIds(items: ListItemInput[], depth = 0): ListItem[] {
+  return items.map((item) => {
+    let id =
+      item.id && typeof item.id === 'string' && item.id.length > 0 ? item.id : crypto.randomUUID()
+    if (item.kind === 'list') {
+      return {
+        id,
+        label: item.label,
+        kind: 'list',
+        items:
+          depth < MAX_LIST_NESTING_DEPTH
+            ? assignStableIds(Array.isArray(item.items) ? item.items : [], depth + 1)
+            : [],
+        ...(typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt)
+          ? { updatedAt: item.updatedAt }
+          : {}),
+      }
+    }
+    return {
+      id,
+      label: item.label,
+      ...(typeof item.done === 'boolean' ? { done: item.done } : {}),
+      // Preserve per-item metadata, dropping empty/unset values so the stored
+      // JSONB stays clean and deterministic (no empty strings or arrays).
+      ...(item.priority != null ? { priority: item.priority } : {}),
+      ...(typeof item.due === 'string' && item.due.length > 0 ? { due: item.due } : {}),
+      ...(Array.isArray(item.tags) && item.tags.length > 0 ? { tags: item.tags } : {}),
+      ...(typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt)
+        ? { updatedAt: item.updatedAt }
+        : {}),
+    }
+  })
+}
+
+/**
+ * Deep-copy a snapshot item with fresh ids at every nesting level. Used by
+ * copy/merge/insert paths so a copied snapshot never shares ids with the
+ * source list inside the destination row.
+ */
+function cloneItemWithFreshId(item: ListItem): ListItem {
+  if (item.kind === 'list') {
+    return {
+      id: crypto.randomUUID(),
+      label: item.label,
+      kind: 'list',
+      items: (item.items ?? []).map(cloneItemWithFreshId),
+      ...(typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt)
+        ? { updatedAt: item.updatedAt }
+        : {}),
+    }
+  }
+  return {
+    id: crypto.randomUUID(),
     label: item.label,
     ...(typeof item.done === 'boolean' ? { done: item.done } : {}),
-    // Preserve per-item metadata, dropping empty/unset values so the stored
-    // JSONB stays clean and deterministic (no empty strings or arrays).
     ...(item.priority != null ? { priority: item.priority } : {}),
     ...(typeof item.due === 'string' && item.due.length > 0 ? { due: item.due } : {}),
-    ...(Array.isArray(item.tags) && item.tags.length > 0 ? { tags: item.tags } : {}),
+    ...(Array.isArray(item.tags) && item.tags.length > 0 ? { tags: [...item.tags] } : {}),
     ...(typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt)
       ? { updatedAt: item.updatedAt }
       : {}),
-  }))
+  }
 }
 
 // Guarded reads: see `list-json.ts`. Element drift is narrowed by parseRow.
@@ -478,7 +533,7 @@ export async function copyList(db: Database, id: number, userId?: number): Promi
     let next = await tx.create(
       lists,
       {
-        list: parsed.list.map((item) => ({ ...item, id: crypto.randomUUID() })),
+        list: parsed.list.map(cloneItemWithFreshId),
         title: `${baseTitle} (Kopie)`,
         description: parsed.description,
         created_at: now,
@@ -564,7 +619,7 @@ export async function mergeListIntoList(
       if (parsedSource.list.length === 0) throwMergeError('empty_source')
 
       let now = Date.now()
-      let copied = parsedSource.list.map((item) => ({ ...item, id: crypto.randomUUID() }))
+      let copied = parsedSource.list.map(cloneItemWithFreshId)
       let nextTarget = [...parsedTarget.list, ...copied]
 
       let targetWrite = await tx.updateMany(
@@ -685,7 +740,7 @@ export async function copyItemsToList(
       }
 
       let now = Date.now()
-      let copied = selected.map((item) => ({ ...item, id: crypto.randomUUID() }))
+      let copied = selected.map(cloneItemWithFreshId)
       let nextTarget = [...parsedTarget.list, ...copied]
 
       let targetWrite = await tx.updateMany(
@@ -718,6 +773,129 @@ export async function copyItemsToList(
           return { ok: false, reason: 'same_list' }
         case 'item_not_found':
           return { ok: false, reason: 'item_not_found' }
+      }
+    }
+    throw error
+  }
+}
+
+type InsertListResult =
+  | { ok: true; target: ListRow }
+  | { ok: false; reason: 'not_found' }
+  | { ok: false; reason: 'conflict'; current: ListRow }
+  | { ok: false; reason: 'same_list' }
+  | { ok: false; reason: 'empty_source' }
+
+type InsertListFailure = 'not_found' | 'conflict' | 'same_list' | 'empty_source'
+
+function throwInsertListError(reason: InsertListFailure, current?: ListRow): never {
+  let error = new Error(reason) as Error & {
+    insertListReason: InsertListFailure
+    insertListCurrent?: ListRow | undefined
+  }
+  error.insertListReason = reason
+  error.insertListCurrent = current
+  throw error
+}
+
+/**
+ * Copy a source list's JSONB item array into the target list as one nested
+ * list item snapshot (appended at the end). The source row is left untouched;
+ * every copied item, including nested items, gets a fresh id. `If-Match`
+ * mirrors `copyItemsToList`: the target's last-known `updated_at` must still
+ * match so a concurrent edit cannot be overwritten.
+ */
+export async function insertListIntoList(
+  db: Database,
+  targetId: number,
+  sourceId: number,
+  userId?: number,
+  options?: { expectedUpdatedAt?: number },
+): Promise<InsertListResult> {
+  if (targetId === sourceId) return { ok: false, reason: 'same_list' }
+
+  try {
+    return await db.transaction(async (tx) => {
+      // Lock both rows up front (in id order to avoid deadlocks) so a concurrent
+      // delete or write cannot corrupt either side. FOR UPDATE requires a transaction.
+      for (let lockId of [targetId, sourceId].toSorted((a, b) => a - b)) {
+        let args: unknown[] = [lockId]
+        let ownerClause = ''
+        if (userId != null) {
+          args.push(userId)
+          ownerClause = ' AND user_id = $2'
+        }
+        let locked = await tx.exec(
+          `SELECT id FROM lists WHERE id = $1${ownerClause} FOR UPDATE`,
+          args,
+        )
+        if ((locked.rows ?? []).length === 0) {
+          throwInsertListError('not_found')
+        }
+      }
+
+      let targetWhere = userId != null ? { id: targetId, user_id: userId } : { id: targetId }
+      let sourceWhere = userId != null ? { id: sourceId, user_id: userId } : { id: sourceId }
+
+      let targetRow = await tx.findOne(lists, { where: targetWhere })
+      let sourceRow = await tx.findOne(lists, { where: sourceWhere })
+      if (!targetRow || !sourceRow) throwInsertListError('not_found')
+
+      let parsedTarget = parseRow(targetRow)
+      let parsedSource = parseRow(sourceRow)
+
+      let expectedUpdatedAt = options?.expectedUpdatedAt
+      if (expectedUpdatedAt != null && parsedTarget.updated_at !== expectedUpdatedAt) {
+        throwInsertListError('conflict', parsedTarget)
+      }
+
+      if (parsedSource.list.length === 0) throwInsertListError('empty_source')
+
+      let now = Date.now()
+      let label = (
+        parsedSource.title.trim() ||
+        parsedSource.description.trim() ||
+        `Unbenannte Liste (#${sourceId})`
+      ).slice(0, LIST_ITEM_LABEL_MAX_CHARS)
+      let snapshot: ListItem = {
+        id: crypto.randomUUID(),
+        label,
+        kind: 'list',
+        items: parsedSource.list.map(cloneItemWithFreshId),
+        updatedAt: now,
+      }
+      let nextTarget = [...parsedTarget.list, snapshot]
+
+      let targetWrite = await tx.updateMany(
+        lists,
+        { list: nextTarget, updated_at: now },
+        { where: targetWhere },
+      )
+      if ((targetWrite.affectedRows ?? 0) === 0) throwInsertListError('not_found')
+
+      let updatedTarget = (await tx.findOne(lists, {
+        where: targetWhere,
+      })) as Record<string, unknown> | null
+      if (!updatedTarget) throwInsertListError('not_found')
+      return { ok: true, target: parseRow(updatedTarget) }
+    })
+  } catch (error) {
+    if (error instanceof Error && 'insertListReason' in error) {
+      let typed = error as Error & {
+        insertListReason: InsertListFailure
+        insertListCurrent?: ListRow
+      }
+      switch (typed.insertListReason) {
+        case 'not_found':
+          return { ok: false, reason: 'not_found' }
+        case 'conflict':
+          return typed.insertListCurrent
+            ? { ok: false, reason: 'conflict', current: typed.insertListCurrent }
+            : { ok: false, reason: 'not_found' }
+        case 'same_list':
+          return { ok: false, reason: 'same_list' }
+        case 'empty_source':
+          return { ok: false, reason: 'empty_source' }
       }
     }
     throw error

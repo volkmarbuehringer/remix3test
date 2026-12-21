@@ -114,6 +114,38 @@ export async function copyItemsRequest(
   }
 }
 
+type InsertListOutcome =
+  | { status: 'ok'; state: ServerListState }
+  | { status: 'conflict'; state: ServerListState }
+  | { status: 'not_found' }
+  | { status: 'bad_request' }
+  | { status: 'error'; network: boolean }
+
+/** Append a snapshot copy of `sourceId`'s item array to the target list. */
+export async function insertListRequest(
+  headers: Record<string, string>,
+  targetId: number,
+  sourceId: number,
+  signal?: AbortSignal,
+): Promise<InsertListOutcome> {
+  try {
+    let response = await fetch(routes.lists.insertList.href({ id: targetId }), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ sourceId }),
+      ...(signal !== undefined ? { signal } : {}),
+    })
+    if (response.ok) return { status: 'ok', state: toState(await response.json()) }
+    if (response.status === 409)
+      return { status: 'conflict', state: toState(await response.json()) }
+    if (response.status === 404) return { status: 'not_found' }
+    if (response.status === 400) return { status: 'bad_request' }
+    return { status: 'error', network: false }
+  } catch {
+    return { status: 'error', network: true }
+  }
+}
+
 type MoveOutcome =
   | { status: 'ok'; source: ServerListState; target: ServerListState }
   | { status: 'conflict'; state: ServerListState }

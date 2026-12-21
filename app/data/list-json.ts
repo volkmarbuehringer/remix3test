@@ -17,9 +17,21 @@
 
 export type ItemPriority = 'low' | 'medium' | 'high'
 
+/**
+ * Maximum nested-list levels a list item may contain. The reader tolerates
+ * deeper legacy or hand-written JSONB by stopping at this depth, and the write
+ * normalizer applies the same cap so a snapshot can never grow an unbounded
+ * recursive array.
+ */
+export const MAX_LIST_NESTING_DEPTH = 5
+
 export interface ListItem {
   id: string
   label: string
+  /** Present only for a copied list snapshot; absent means a normal text item. */
+  kind?: 'list'
+  /** Copied source-list item array (present when `kind === 'list'`). */
+  items?: ListItem[]
   done?: boolean
   priority?: ItemPriority
   due?: string
@@ -44,6 +56,10 @@ function isItemPriority(value: unknown): value is ItemPriority {
  *   omitted, matching the write path.
  */
 export function toListItems(value: unknown): ListItem[] {
+  return toListItemsAtDepth(value, 0)
+}
+
+function toListItemsAtDepth(value: unknown, depth: number): ListItem[] {
   let candidate = value
   while (typeof candidate === 'string') {
     try {
@@ -58,19 +74,33 @@ export function toListItems(value: unknown): ListItem[] {
   for (let raw of candidate) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue
     let item = raw as Record<string, unknown>
+    let id = typeof item.id === 'string' ? item.id : ''
+    let label = typeof item.label === 'string' ? item.label : ''
+    let updatedAt =
+      typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt)
+        ? item.updatedAt
+        : undefined
+    if (item.kind === 'list') {
+      items.push({
+        id,
+        label,
+        kind: 'list',
+        items: depth < MAX_LIST_NESTING_DEPTH ? toListItemsAtDepth(item.items, depth + 1) : [],
+        ...(updatedAt !== undefined ? { updatedAt } : {}),
+      })
+      continue
+    }
     let tags = Array.isArray(item.tags)
       ? item.tags.filter((tag): tag is string => typeof tag === 'string')
       : []
     items.push({
-      id: typeof item.id === 'string' ? item.id : '',
-      label: typeof item.label === 'string' ? item.label : '',
+      id,
+      label,
       ...(typeof item.done === 'boolean' ? { done: item.done } : {}),
       ...(isItemPriority(item.priority) ? { priority: item.priority } : {}),
       ...(typeof item.due === 'string' && item.due.length > 0 ? { due: item.due } : {}),
       ...(tags.length > 0 ? { tags } : {}),
-      ...(typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt)
-        ? { updatedAt: item.updatedAt }
-        : {}),
+      ...(updatedAt !== undefined ? { updatedAt } : {}),
     })
   }
   return items

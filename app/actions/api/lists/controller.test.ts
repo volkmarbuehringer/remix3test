@@ -312,6 +312,77 @@ describe('API Lists controller', () => {
     })
   })
 
+  it('PUT /api/lists/:id preserves nested list snapshots when a client round-trips GET', async () => {
+    let createResponse = await router.fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({
+        title: 'Nested API list',
+        description: 'Nested snapshot round-trip',
+        items: [
+          {
+            id: 'nested',
+            label: 'Nested',
+            kind: 'list',
+            items: [
+              {
+                id: 'child',
+                label: 'Child',
+                done: true,
+                priority: 'medium',
+                tags: ['round-trip'],
+              },
+            ],
+          },
+        ],
+      }),
+    })
+    assert.equal(createResponse.status, 201)
+    let created = await createResponse.json()
+
+    let getBefore = await router.fetch(`${API_URL}/${created.id}`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+    assert.equal(getBefore.status, 200)
+    let beforeBody = await getBefore.json()
+    assert.equal(beforeBody.items.length, 1)
+    assert.equal(beforeBody.items[0].kind, 'list')
+    assert.equal(beforeBody.items[0].label, 'Nested')
+    assert.equal(beforeBody.items[0].items[0].label, 'Child')
+    assert.equal(beforeBody.items[0].items[0].done, true)
+    assert.equal(beforeBody.items[0].items[0].priority, 'medium')
+    assert.deepEqual(beforeBody.items[0].items[0].tags, ['round-trip'])
+
+    let putResponse = await router.fetch(`${API_URL}/${created.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+      body: JSON.stringify({
+        description: 'Nested snapshot round-trip updated',
+        items: beforeBody.items,
+      }),
+    })
+    assert.equal(putResponse.status, 200)
+
+    let getAfter = await router.fetch(`${API_URL}/${created.id}`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+    assert.equal(getAfter.status, 200)
+    let afterBody = await getAfter.json()
+    assert.equal(afterBody.description, 'Nested snapshot round-trip updated')
+    assert.deepEqual(afterBody.items, beforeBody.items)
+
+    await router.fetch(`${API_URL}/${created.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+  })
+
   it('PUT /api/lists/9999999 returns 404', async () => {
     let response = await router.fetch(`${API_URL}/9999999`, {
       method: 'PUT',

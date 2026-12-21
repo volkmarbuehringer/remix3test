@@ -2,7 +2,7 @@ import { ref, toMixin, type MixInput, type Mixable } from 'remix/component'
 
 import { searchListTargetsRequest, type ListTarget } from './lists-api.ts'
 
-type ListsTargetPickerPurpose = 'copy' | 'move'
+type ListsTargetPickerPurpose = 'copy' | 'move' | 'insert'
 
 type ListsTargetPickerState = {
   purpose: ListsTargetPickerPurpose
@@ -21,6 +21,7 @@ type ListsTargetPickerContext = {
   copyItems: (target: ListTarget, itemIds: string[]) => void | Promise<void>
   moveItem: (itemId: string, target: ListTarget) => void | Promise<void>
   moveItems: (target: ListTarget, itemIds: string[]) => void | Promise<void>
+  insertList: (target: ListTarget) => void | Promise<void>
   queueTask: (task: (signal?: AbortSignal) => void) => void
   update: () => void
   signal: AbortSignal
@@ -207,11 +208,31 @@ export class ListsTargetPickerController implements Mixable<HTMLInputElement> {
     void this.#search('')
   }
 
+  /** Open the picker to copy an entire list in as a read-only nested element. */
+  openInsert(trigger: HTMLElement | null): void {
+    if (this.#ctx.getLoadedListId() === null) {
+      this.#ctx.setError('Bitte zuerst eine Liste öffnen')
+      this.#ctx.update()
+      return
+    }
+    this.#picker = { purpose: 'insert', itemIds: [], trigger, singleItemId: null }
+    this.#clearSearchState()
+    this.#loading = true
+    this.#ctx.queueTask((signal) => {
+      if (this.#ctx.signal.aborted || signal?.aborted) return
+      this.#searchInput?.focus()
+    })
+    this.#ctx.update()
+    void this.#search('')
+  }
+
   select(target: ListTarget): void {
     let current = this.#picker
     if (!current) return
     this.close(true)
-    if (current.purpose === 'copy') {
+    if (current.purpose === 'insert') {
+      void this.#ctx.insertList(target)
+    } else if (current.purpose === 'copy') {
       void this.#ctx.copyItems(target, current.itemIds)
     } else if (current.singleItemId) {
       void this.#ctx.moveItem(current.singleItemId, target)

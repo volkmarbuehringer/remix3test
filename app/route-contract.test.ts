@@ -168,6 +168,10 @@ const EXEMPT_UNSAFE_ROUTES: Record<string, Exemption> = {
     transport: 'client-fetch',
     reason: 'Bulk copy target operation run by the lists clientEntry.',
   },
+  'lists.insertList': {
+    transport: 'client-fetch',
+    reason: 'List snapshot insert run by the lists target picker, not a form submit.',
+  },
   'appointment.update': {
     transport: 'client-fetch',
     reason: 'The appointment grid PATCHes via fetch; see app/ui/appointment-grid.browser.tsx.',

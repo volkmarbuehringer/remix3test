@@ -15,7 +15,9 @@ import {
   moveItemBetweenLists,
   moveItemsBetweenLists,
   copyList,
+  insertListIntoList,
 } from './lists.ts'
+import { MAX_LIST_NESTING_DEPTH, toListItems } from './list-json.ts'
 
 describe('lists-api lib', () => {
   before(async () => {
@@ -1083,6 +1085,271 @@ describe('lists-api lib', () => {
     assert.ok(copy)
     if (copy) {
       assert.equal(copy.user_id, 1)
+      await db.delete(lists, { id: copy.id })
+    }
+    await db.delete(lists, { id: source.id })
+  })
+
+  // -----------------------------------------------------------------------
+  // Nested list snapshots
+  // -----------------------------------------------------------------------
+
+  it('toListItems preserves nested list snapshots and tolerates malformed ones', () => {
+    let items = toListItems([
+      {
+        id: 'n',
+        kind: 'list',
+        label: 'Nested',
+        done: true,
+        priority: 'high',
+        tags: ['ignored'],
+        items: 'broken',
+      },
+      { id: 't', label: 'Text', items: [{ id: 'ignored', label: 'Ignored' }] },
+      {
+        id: 'm',
+        kind: 'list',
+        label: 'Mixed',
+        items: [null, 'scalar', { label: 'OK' }, { label: 'Inner', kind: 'list', items: 'bad' }],
+      },
+    ])
+    assert.equal(items.length, 3)
+    assert.deepEqual(items[0], { id: 'n', label: 'Nested', kind: 'list', items: [] })
+    assert.deepEqual(items[1], { id: 't', label: 'Text' })
+    assert.deepEqual(items[2], {
+      id: 'm',
+      label: 'Mixed',
+      kind: 'list',
+      items: [
+        { id: '', label: 'OK' },
+        { id: '', label: 'Inner', kind: 'list', items: [] },
+      ],
+    })
+  })
+
+  it('toListItems caps nested list depth', () => {
+    let payload: unknown = [{ id: 'leaf', label: 'Leaf' }]
+    for (let i = 0; i < MAX_LIST_NESTING_DEPTH + 4; i++) {
+      payload = [{ id: `n${i}`, kind: 'list', label: `L${i}`, items: payload }]
+    }
+    let items = toListItems(payload)
+    let depth = 0
+    let current = items
+    while (current[0]?.kind === 'list') {
+      depth++
+      current = current[0].items ?? []
+    }
+    assert.equal(depth, MAX_LIST_NESTING_DEPTH + 1)
+    assert.deepEqual(current, [])
+  })
+
+  it('createList and patchList preserve nested list snapshots with recursive stable ids', async () => {
+    let created = await createList(db, {
+      title: 'Host',
+      description: '',
+      items: [
+        { label: 'Text' },
+        {
+          label: 'Nested',
+          kind: 'list',
+          items: [
+            { label: 'Child', done: true, priority: 'high', tags: ['tag'] },
+            { label: 'Inner', kind: 'list', items: [{ label: 'Grand' }] },
+          ],
+        },
+      ],
+    })
+    let nested = created.list[1]!
+    assert.equal(nested.kind, 'list')
+    assert.equal(nested.label, 'Nested')
+    assert.ok(nested.id.length > 0)
+    assert.equal(nested.done, undefined)
+    assert.equal(nested.items!.length, 2)
+    assert.ok(nested.items![0]!.id.length > 0)
+    assert.equal(nested.items![0]!.done, true)
+    assert.equal(nested.items![0]!.priority, 'high')
+    assert.deepEqual(nested.items![0]!.tags, ['tag'])
+    let inner = nested.items![1]!
+    assert.equal(inner.kind, 'list')
+    assert.ok(inner.items![0]!.id.length > 0)
+    assert.equal(inner.items![0]!.label, 'Grand')
+
+    let patched = await patchList(db, created.id, { items: created.list }, undefined, {
+      expectedUpdatedAt: created.updated_at,
+    })
+    assert.ok(patched.ok)
+    if (patched.ok) {
+      assert.deepEqual(patched.row.list, created.list)
+    }
+
+    await db.delete(lists, { id: created.id })
+  })
+
+  it('insertListIntoList copies a source list as a nested snapshot with fresh ids', async () => {
+    let source = await createList(db, {
+      title: 'Einkaufen',
+      description: 'Wöchentlich',
+      items: [
+        { id: 'src-a', label: 'Milch', done: true, priority: 'high', tags: ['Haushalt'] },
+        {
+          id: 'src-b',
+          label: 'Nested child',
+          kind: 'list',
+          items: [{ id: 'src-c', label: 'Brot', due: '2025-12-31' }],
+        },
+      ],
+    })
+    let target = await createList(db, {
+      title: 'Projekt',
+      description: '',
+      items: [{ id: 't1', label: 'Bestehend' }],
+    })
+
+    let result = await insertListIntoList(db, target.id, source.id, undefined, {
+      expectedUpdatedAt: target.updated_at,
+    })
+    assert.ok(result.ok)
+    if (!result.ok) return
+
+    assert.equal(result.target.list.length, 2)
+    assert.equal(result.target.list[0]!.label, 'Bestehend')
+    let snapshot = result.target.list[1]!
+    assert.equal(snapshot.kind, 'list')
+    assert.equal(snapshot.label, 'Einkaufen')
+    assert.ok(snapshot.id.length > 0 && snapshot.id !== 't1')
+    assert.equal(snapshot.done, undefined)
+    assert.equal(snapshot.items!.length, 2)
+    assert.equal(snapshot.items![0]!.label, 'Milch')
+    assert.equal(snapshot.items![0]!.done, true)
+    assert.equal(snapshot.items![0]!.priority, 'high')
+    assert.deepEqual(snapshot.items![0]!.tags, ['Haushalt'])
+    assert.notEqual(snapshot.items![0]!.id, 'src-a')
+    let inner = snapshot.items![1]!
+    assert.equal(inner.kind, 'list')
+    assert.notEqual(inner.id, 'src-b')
+    assert.equal(inner.items![0]!.label, 'Brot')
+    assert.notEqual(inner.items![0]!.id, 'src-c')
+    assert.equal(inner.items![0]!.due, '2025-12-31')
+    assert.ok(result.target.updated_at >= target.updated_at)
+
+    // Source is unchanged and later source edits do not mutate the snapshot.
+    let sourceAfter = await getListById(db, source.id)
+    assert.deepEqual(sourceAfter!.list, source.list)
+    assert.equal(sourceAfter!.updated_at, source.updated_at)
+    await patchList(db, source.id, { items: [{ id: 'src-a', label: 'Geändert' }] }, undefined, {
+      expectedUpdatedAt: source.updated_at,
+    })
+    let targetAfter = await getListById(db, target.id)
+    assert.equal(targetAfter!.list[1]!.items![0]!.label, 'Milch')
+
+    await db.delete(lists, { id: source.id })
+    await db.delete(lists, { id: target.id })
+  })
+
+  it('insertListIntoList falls back to the source description or untitled label', async () => {
+    let descriptionOnly = await createList(db, {
+      title: '',
+      description: 'Nur Beschreibung',
+      items: [{ label: 'A' }],
+    })
+    let untitled = await createList(db, {
+      title: '',
+      description: '',
+      items: [{ label: 'B' }],
+    })
+    let target = await createList(db, { title: 'Host', description: '', items: [] })
+
+    let first = await insertListIntoList(db, target.id, descriptionOnly.id, undefined, {
+      expectedUpdatedAt: target.updated_at,
+    })
+    assert.ok(first.ok)
+    if (!first.ok) return
+    assert.equal(first.target.list[0]!.label, 'Nur Beschreibung')
+
+    let second = await insertListIntoList(db, target.id, untitled.id, undefined, {
+      expectedUpdatedAt: first.target.updated_at,
+    })
+    assert.ok(second.ok)
+    if (!second.ok) return
+    assert.equal(second.target.list[1]!.label, `Unbenannte Liste (#${untitled.id})`)
+
+    await db.delete(lists, { id: descriptionOnly.id })
+    await db.delete(lists, { id: untitled.id })
+    await db.delete(lists, { id: target.id })
+  })
+
+  it('insertListIntoList rejects same-list, empty source, foreign owner, and stale precondition', async () => {
+    let source = await createList(
+      db,
+      { title: 'Source', description: '', items: [{ id: 's1', label: 'A' }] },
+      1,
+    )
+    let empty = await createList(db, { title: 'Empty', description: '', items: [] }, 1)
+    let target = await createList(
+      db,
+      { title: 'Target', description: '', items: [{ id: 't1', label: 'Keep' }] },
+      1,
+    )
+
+    assert.deepEqual(await insertListIntoList(db, source.id, source.id, 1), {
+      ok: false,
+      reason: 'same_list',
+    })
+    assert.deepEqual(
+      await insertListIntoList(db, target.id, empty.id, 1, {
+        expectedUpdatedAt: target.updated_at,
+      }),
+      { ok: false, reason: 'empty_source' },
+    )
+    assert.deepEqual(
+      await insertListIntoList(db, target.id, source.id, 2, {
+        expectedUpdatedAt: target.updated_at,
+      }),
+      { ok: false, reason: 'not_found' },
+    )
+    let stale = await insertListIntoList(db, target.id, source.id, 1, {
+      expectedUpdatedAt: target.updated_at - 1,
+    })
+    assert.ok(!stale.ok && stale.reason === 'conflict')
+    if (!stale.ok && stale.reason === 'conflict') {
+      assert.equal(stale.current.id, target.id)
+      assert.equal(stale.current.list.length, 1)
+    }
+
+    let targetAfter = await getListById(db, target.id)
+    assert.deepEqual(targetAfter!.list, target.list, 'failed inserts leave the target untouched')
+
+    await db.delete(lists, { id: source.id })
+    await db.delete(lists, { id: empty.id })
+    await db.delete(lists, { id: target.id })
+  })
+
+  it('copyList deep-copies nested snapshots with fresh ids at every level', async () => {
+    let source = await createList(
+      db,
+      {
+        title: 'Nested copy',
+        description: '',
+        items: [
+          {
+            id: 'outer',
+            label: 'Outer',
+            kind: 'list',
+            items: [{ id: 'inner', label: 'Inner', done: true }],
+          },
+        ],
+      },
+      1,
+    )
+    let copy = await copyList(db, source.id, 1)
+    assert.ok(copy)
+    if (copy) {
+      let snapshot = copy.list[0]!
+      assert.equal(snapshot.kind, 'list')
+      assert.notEqual(snapshot.id, 'outer')
+      assert.equal(snapshot.items![0]!.label, 'Inner')
+      assert.notEqual(snapshot.items![0]!.id, 'inner')
+      assert.equal(snapshot.items![0]!.done, true)
       await db.delete(lists, { id: copy.id })
     }
     await db.delete(lists, { id: source.id })

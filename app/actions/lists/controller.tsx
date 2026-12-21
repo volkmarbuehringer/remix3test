@@ -22,6 +22,7 @@ import {
   copyList,
   mergeListIntoList,
   copyItemsToList,
+  insertListIntoList,
   type ListRow,
   type ListSummary,
   type ListItemInput,
@@ -107,6 +108,10 @@ const listsMergeSchema = s.object({
 const listsCopyItemsSchema = s.object({
   targetId: s.number(),
   itemIds: s.array(s.string()),
+})
+
+const listsInsertListSchema = s.object({
+  sourceId: s.number(),
 })
 
 export default createController(routes.lists, {
@@ -743,6 +748,77 @@ export default createController(routes.lists, {
         items: result.target.list,
         updated_at: result.target.updated_at,
         copied: result.copied,
+      })
+    },
+
+    async insertList(context) {
+      let user = getCurrentUser()
+      let listUserId = user.role === 'admin' ? undefined : user.id
+
+      let targetId = parseId(context.params.id)
+      if (targetId === undefined || targetId < 1) {
+        return context.json({ error: 'Invalid list ID' }, { status: 400 })
+      }
+
+      let body = context.jsonBody
+      if (!body) {
+        return context.json({ error: 'Invalid JSON body' }, { status: 400 })
+      }
+
+      let parseResult = s.parseSafe(listsInsertListSchema, body)
+      if (!parseResult.success) {
+        let message =
+          parseResult.issues.length > 0 ? parseResult.issues[0]!.message : 'Invalid fields'
+        return context.json({ error: message }, { status: 400 })
+      }
+
+      let { sourceId } = parseResult.value
+      if (!Number.isSafeInteger(sourceId) || sourceId < 1) {
+        return context.json({ error: 'Invalid source list ID' }, { status: 400 })
+      }
+
+      let ifMatch = context.request.headers.get('If-Match')
+      if (ifMatch == null && typeof body === 'object' && body !== null && '_if_match' in body) {
+        let bf = (body as Record<string, unknown>)._if_match
+        ifMatch = bf != null ? String(bf) : null
+      }
+      let expectedUpdatedAt = ifMatch ? Number(ifMatch) : undefined
+      if (expectedUpdatedAt == null || !Number.isFinite(expectedUpdatedAt)) {
+        return context.json({ error: 'If-Match precondition is required' }, { status: 400 })
+      }
+
+      let result = await insertListIntoList(context.db, targetId, sourceId, listUserId, {
+        expectedUpdatedAt,
+      })
+
+      if (!result.ok && result.reason === 'not_found') {
+        return context.json({ error: 'List not found' }, { status: 404 })
+      }
+      if (!result.ok && result.reason === 'conflict') {
+        return context.json(
+          {
+            id: result.current.id,
+            title: result.current.title,
+            description: result.current.description,
+            items: result.current.list,
+            updated_at: result.current.updated_at,
+          },
+          { status: 409, headers: { ETag: String(result.current.updated_at) } },
+        )
+      }
+      if (!result.ok && result.reason === 'same_list') {
+        return context.json({ error: 'Cannot insert a list into itself' }, { status: 400 })
+      }
+      if (!result.ok && result.reason === 'empty_source') {
+        return context.json({ error: 'Source list is empty' }, { status: 400 })
+      }
+
+      return context.json({
+        id: result.target.id,
+        title: result.target.title,
+        description: result.target.description,
+        items: result.target.list,
+        updated_at: result.target.updated_at,
       })
     },
 

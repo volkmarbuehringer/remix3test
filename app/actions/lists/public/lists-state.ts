@@ -6,11 +6,23 @@ export type SortMode = 'manual' | 'az' | 'done' | 'due' | 'updated'
 export type ListItem = {
   id: string
   label: string
+  /** Present only for a copied list snapshot; absent means a normal text item. */
+  kind?: 'list'
+  /** Copied source-list item snapshot (present when `kind === 'list'`). */
+  items?: ListItem[]
   done?: boolean
   priority?: ItemPriority
   due?: string
   tags?: string[]
   updatedAt?: number
+}
+
+/** Nested list snapshots are containers: the container itself is not a task,
+ *  but the text items inside it can be marked done or open. */
+export function isNestedListItem(
+  item: Pick<ListItem, 'kind'> | undefined | null,
+): item is Pick<ListItem, 'kind' | 'items'> & { kind: 'list' } {
+  return item?.kind === 'list'
 }
 
 export type ListInitialState = {
@@ -93,9 +105,14 @@ export function dueBadge(
     : { text: `${short}${due.slice(0, 4)}`, overdue: false }
 }
 
-/** Shallow copy used for undo snapshots and hydration; mirrors the old inline .map. */
+/** Shallow copy used for undo snapshots and hydration; nested list snapshots
+ *  are copied recursively so no two editor states share their child array. */
 export function cloneItems(items: ListItem[]): ListItem[] {
-  return items.map((item) => ({ ...item }))
+  return items.map((item) => ({
+    ...item,
+    ...(Array.isArray(item.tags) ? { tags: [...item.tags] } : {}),
+    ...(isNestedListItem(item) ? { items: cloneItems(item.items ?? []) } : {}),
+  }))
 }
 
 export function createItem(label: string, id: string, now: number): ListItem {
@@ -113,20 +130,56 @@ export function deleteItemAt(items: ListItem[], index: number): ListItem[] {
 
 export function toggleDoneAt(items: ListItem[], index: number, now: number): ListItem[] {
   return items.map((item, i) =>
-    i === index ? { ...item, done: !(item.done === true), updatedAt: now } : item,
+    i === index && !isNestedListItem(item)
+      ? { ...item, done: !(item.done === true), updatedAt: now }
+      : item,
   )
 }
 
 /** Set the completion state for every selected id in one pass. Ids that no
  *  longer exist are ignored, so a stale hidden selection can never resurrect a
- *  deleted row. */
+ *  deleted row. Nested list snapshots are containers, not task rows, and stay
+ *  untouched. */
 export function setDoneByIds(
   items: ListItem[],
   ids: ReadonlySet<string>,
   done: boolean,
   now: number,
 ): ListItem[] {
-  return items.map((item) => (ids.has(item.id) ? { ...item, done, updatedAt: now } : item))
+  return items.map((item) =>
+    ids.has(item.id) && !isNestedListItem(item) ? { ...item, done, updatedAt: now } : item,
+  )
+}
+
+/**
+ * Toggle the done state of one text item inside a nested list snapshot. The
+ * owning nested-list containers on the path also get a fresh `updatedAt` so
+ * "Nach Änderung" ordering reflects the edit. Returns the original array when
+ * the id is unknown or belongs to a nested-list container itself.
+ */
+export function toggleNestedItemDone(items: ListItem[], id: string, now: number): ListItem[] {
+  let changed = false
+  function walk(list: ListItem[], depth: number): ListItem[] {
+    let next: ListItem[] | null = null
+    for (let i = 0; i < list.length; i++) {
+      let item = list[i]!
+      if (isNestedListItem(item)) {
+        let children = item.items ?? []
+        let nextChildren = walk(children, depth + 1)
+        if (nextChildren !== children) {
+          next ??= list.slice()
+          next[i] = { ...item, items: nextChildren, updatedAt: now }
+        }
+      } else if (depth > 0 && !changed && item.id === id) {
+        changed = true
+        next ??= list.slice()
+        next[i] = { ...item, done: !(item.done === true), updatedAt: now }
+      }
+    }
+    return next ?? list
+  }
+  let next = walk(items, 0)
+  return changed ? next : items
 }
 
 export function reverseItems(items: ListItem[]): ListItem[] {
@@ -298,8 +351,15 @@ export function buildVisibleItems(
 }
 
 export function clearDoneItems(items: ListItem[]): { items: ListItem[]; removedIds: string[] } {
-  let removedIds = items.filter((item) => item.done === true).map((item) => item.id)
-  return { items: items.filter((item) => item.done !== true), removedIds }
+  // Nested containers are never removed by done-state operations; inner done
+  // states are toggled in place via toggleNestedItemDone.
+  let removedIds = items
+    .filter((item) => !isNestedListItem(item) && item.done === true)
+    .map((item) => item.id)
+  return {
+    items: items.filter((item) => isNestedListItem(item) || item.done !== true),
+    removedIds,
+  }
 }
 
 export function removeItemsByIds(
@@ -336,6 +396,7 @@ type ItemEdit = {
 }
 
 export function editItemFields(item: ListItem, edit: ItemEdit, now: number): ListItem {
+  if (isNestedListItem(item)) return item
   let next: ListItem = { ...item, label: edit.label.trim(), updatedAt: now }
   if (edit.priority) next.priority = edit.priority
   else delete next.priority

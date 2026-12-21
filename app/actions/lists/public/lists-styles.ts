@@ -293,6 +293,81 @@ export const listItemDoneStyle = css({
   color: theme.colors.text.muted,
 })
 
+// ── Nested list snapshots ──────────────────────────────────────────────
+// A copied list appears as one top-level element; its inner text items can
+// toggle their done state, while the element title/container stays read-only.
+export const nestedListMarkerStyle = css({
+  width: '22px',
+  height: '22px',
+  flexShrink: 0,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  color: theme.colors.text.muted,
+  fontSize: theme.fontSize.sm,
+  lineHeight: theme.lineHeight.none,
+  userSelect: 'none',
+  '@media (hover: none)': {
+    width: '30px',
+    height: '30px',
+  },
+})
+
+export const nestedListTitleStyle = css({
+  fontWeight: theme.fontWeight.semibold,
+})
+
+export const nestedListBlockStyle = css({
+  marginTop: theme.space.xs,
+  paddingLeft: theme.space.sm,
+  borderLeft: `2px solid ${theme.colors.border.default}`,
+  minWidth: 0,
+})
+
+export const nestedListItemsStyle = css({
+  listStyle: 'none',
+  margin: 0,
+  padding: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.space.xs,
+})
+
+export const nestedListItemRowStyle = css({
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: theme.space.xs,
+  minWidth: 0,
+})
+
+export const nestedListItemMainStyle = css({
+  flex: 1,
+  minWidth: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '0.125rem',
+})
+
+export const nestedListItemLabelStyle = css({
+  color: theme.colors.text.secondary,
+  fontSize: theme.fontSize.sm,
+  lineHeight: theme.lineHeight.normal,
+  wordBreak: 'break-word',
+  overflowWrap: 'anywhere',
+  whiteSpace: 'pre-wrap',
+})
+
+export const nestedListItemCheckboxStyle = css({
+  marginTop: '2px',
+})
+
+export const nestedListEmptyStyle = css({
+  margin: 0,
+  fontSize: theme.fontSize.xs,
+  color: theme.colors.text.muted,
+  fontStyle: 'italic',
+})
+
 export const rowActionsForcedStyle = css({
   opacity: 1,
   pointerEvents: 'auto',

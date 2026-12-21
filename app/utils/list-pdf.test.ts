@@ -96,6 +96,24 @@ describe('buildListPdf', () => {
     assert.equal(pdfTable(invalidDateList).table.body[1]?.[3], '2026-02-31')
   })
 
+  it('renders a nested list snapshot row with a list marker and item count', () => {
+    let table = pdfTable({
+      ...LIST,
+      list: [
+        {
+          id: 'nested',
+          kind: 'list',
+          label: 'Einkaufen',
+          items: [
+            { id: 'c1', label: 'Milch', done: true },
+            { id: 'c2', label: 'Brot' },
+          ],
+        },
+      ],
+    })
+    assert.deepEqual(table.table.body[1], ['Liste', 'Einkaufen (Liste, 2 Einträge)', '—', '—', '—'])
+  })
+
   it('keeps long unbroken user text in wrappable columns', () => {
     let longLabel = 'x'.repeat(500)
     let document = createListPdfDocument({ ...LIST, list: [{ id: 'long', label: longLabel }] })

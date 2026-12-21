@@ -46,6 +46,7 @@ export const routes = route({
     copy: post('/:id/copy'),
     merge: post('/:id/merge'),
     copyItems: post('/:id/copy-items'),
+    insertList: post('/:id/insert-list'),
     destroy: post('/:id/delete'),
     // The frame commits a POST form action as its address, so a reload GETs
     // these write endpoints. Redirect them to the grid (the same destination

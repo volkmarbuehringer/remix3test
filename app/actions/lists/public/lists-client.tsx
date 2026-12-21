@@ -23,6 +23,7 @@ import {
   deleteItemAt,
   editItemFields,
   filterItems,
+  isNestedListItem,
   itemsFingerprint,
   parseItemsFingerprint,
   removeItemsByIds,
@@ -32,6 +33,7 @@ import {
   statusFilterLabel,
   clearDoneItems,
   toggleDoneAt,
+  toggleNestedItemDone,
   addItem as appendItem,
   toggleSelected as toggleSelectedIn,
   toggleAllVisible as toggleAllVisibleIn,
@@ -39,6 +41,7 @@ import {
 import {
   copyItemsRequest,
   createListRequest,
+  insertListRequest,
   listsJsonHeaders,
   mergeListRequest,
   moveItemRequest,
@@ -195,7 +198,7 @@ export const ListsClient = clientEntry(
 
     let undo = () => {
       if (undoSnapshot === null) return
-      items = undoSnapshot.map((item) => ({ ...item }))
+      items = cloneItems(undoSnapshot)
       clearUndo()
       setDirty()
       announce('Rückgängig gemacht')
@@ -812,6 +815,74 @@ export const ListsClient = clientEntry(
       }
     }
 
+    let insertListToTarget = async (target: ListTarget) => {
+      let hostId = loadedListId
+      if (hostId === null || copyBusy) return
+      if (target.count === 0) {
+        copyError = 'Die Quellliste ist leer'
+        void handle.update()
+        return
+      }
+      copyBusy = true
+      copyError = ''
+      void handle.update()
+      try {
+        // Persist pending edits first: the server checks If-Match against the
+        // host list's updated_at, which a pending autosave is about to bump.
+        let flushed = await flushNow()
+        if (handle.signal.aborted) return
+        if (!flushed) return
+        if (loadedListId !== hostId) {
+          copyError = 'Die Liste wurde gewechselt – Aktion abgebrochen'
+          return
+        }
+        let baseTitle = title
+        let baseDescription = description
+        let outcome = await insertListRequest(getCsrfHeaders(), hostId, target.id, handle.signal)
+        if (handle.signal.aborted) return
+        if (outcome.status === 'ok') {
+          if (loadedListId !== hostId) {
+            copyError = 'Die Liste wurde gewechselt – Aktion abgebrochen'
+            return
+          }
+          items = cloneItems(outcome.state.items)
+          loadedUpdatedAt = outcome.state.updated_at
+          clearSelection()
+          // Keep title/description edits typed while the request was in flight
+          // dirty; only the items baseline is taken from the server echo.
+          if (title === baseTitle && description === baseDescription) {
+            snapshotClean()
+            saveStatus = 'saved'
+          } else {
+            cleanTitle = baseTitle
+            cleanDescription = baseDescription
+            cleanItemsJSON = itemsFingerprint(items)
+            saveStatus = 'dirty'
+            scheduleAutosave()
+          }
+          syncEditorSidebar()
+          showTargetNotice(`Liste „${targetDisplayLabel(target)}" eingefügt`)
+          setTimeout(scrollToBottom, 0)
+        } else if (outcome.status === 'conflict') {
+          conflictState = { show: true, serverState: outcome.state }
+        } else if (outcome.status === 'not_found') {
+          copyError = 'Liste nicht gefunden'
+        } else if (outcome.status === 'bad_request') {
+          copyError = 'Einfügen nicht möglich'
+        } else {
+          copyError = outcome.network
+            ? 'Einfügen fehlgeschlagen (Netzwerkfehler)'
+            : 'Einfügen fehlgeschlagen'
+        }
+      } catch {
+        if (handle.signal.aborted) return
+        copyError = 'Einfügen fehlgeschlagen (Netzwerkfehler)'
+      } finally {
+        copyBusy = false
+        if (!handle.signal.aborted) void handle.update()
+      }
+    }
+
     let moveItemsToTarget = async (target: ListTarget, itemIds: string[]) => {
       let sourceId = loadedListId
       if (sourceId === null || copyBusy || itemIds.length === 0) return
@@ -945,6 +1016,7 @@ export const ListsClient = clientEntry(
       copyItems: (target, itemIds) => copyItemsToTarget(target, itemIds),
       moveItem: (itemId, target) => moveSingleItemToTarget(itemId, target),
       moveItems: (target, itemIds) => moveItemsToTarget(target, itemIds),
+      insertList: (target) => insertListToTarget(target),
       queueTask: (task) => handle.queueTask(task),
       update: () => {
         void handle.update()
@@ -954,7 +1026,12 @@ export const ListsClient = clientEntry(
 
     let setDoneSelected = (done: boolean) => {
       if (selectedItemIds.size === 0) return
-      let ids = new Set(items.filter((item) => selectedItemIds.has(item.id)).map((item) => item.id))
+      // Nested list snapshots are display-only and never become tasks.
+      let ids = new Set(
+        items
+          .filter((item) => selectedItemIds.has(item.id) && !isNestedListItem(item))
+          .map((item) => item.id),
+      )
       if (ids.size === 0) return
       showUndo(done ? 'bulkDone' : 'bulkOpen', cloneItems(items))
       items = setDoneByIds(items, ids, done, Date.now())
@@ -969,6 +1046,16 @@ export const ListsClient = clientEntry(
     let openBulkPicker = (purpose: 'copy' | 'move', trigger: HTMLElement | null) => {
       let itemIds = items.filter((item) => selectedItemIds.has(item.id)).map((item) => item.id)
       targetPicker.open(purpose, itemIds, trigger)
+    }
+
+    let openInsertPicker = (trigger: HTMLElement | null) => {
+      if (loadedListId === null) {
+        copyError = 'Bitte zuerst die Liste speichern, um eine andere Liste einzufügen'
+        void handle.update()
+        return
+      }
+      if (editingIndex !== null) cancelEdit()
+      targetPicker.openInsert(trigger)
     }
 
     let openItemMovePicker = (itemId: string, trigger: HTMLElement | null) => {
@@ -1453,7 +1540,18 @@ export const ListsClient = clientEntry(
     }
 
     let toggleDone = (index: number) => {
+      if (!items[index] || isNestedListItem(items[index])) return
       items = toggleDoneAt(items, index, Date.now())
+      setDirty()
+      void handle.update()
+      scheduleAutosave(true)
+    }
+
+    let toggleNestedDone = (id: string) => {
+      if (!id) return
+      let next = toggleNestedItemDone(items, id, Date.now())
+      if (next === items) return
+      items = next
       setDirty()
       void handle.update()
       scheduleAutosave(true)
@@ -1499,9 +1597,12 @@ export const ListsClient = clientEntry(
     let moveDown = (index: number) => moveVisibleStep(index, 1)
 
     let startEditing = (index: number) => {
+      let target = items[index]
+      // Nested list snapshots are read-only in the editor.
+      if (!target || isNestedListItem(target)) return
       itemMenu.openItemMenuId = null
       editingIndex = index
-      let item = items[index]!
+      let item = target
       editText = item.label
       editPriority = item.priority ?? ''
       editDue = item.due ?? ''
@@ -1892,6 +1993,7 @@ export const ListsClient = clientEntry(
       toggleSelectAllVisible,
       setDoneSelected,
       openBulkPicker,
+      openInsertPicker,
       openItemMovePicker,
       selectPickerTarget: (target) => targetPicker.select(target),
       closeTargetPicker: (restoreFocus) => targetPicker.close(restoreFocus),
@@ -1907,6 +2009,7 @@ export const ListsClient = clientEntry(
       },
       toggleSelected,
       toggleDone,
+      toggleNestedDone,
       startEditing,
       saveEdit,
       cancelEdit,

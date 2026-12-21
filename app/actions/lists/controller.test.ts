@@ -1912,6 +1912,166 @@ describe('Lists controller', () => {
   })
 
   // -----------------------------------------------------------------------
+  // POST /lists/:id/insert-list — copy a list as a nested snapshot element
+  // -----------------------------------------------------------------------
+
+  it('POST /lists/:id/insert-list appends the source items as a nested snapshot', async () => {
+    let sourceResponse = await router.fetch(LISTS_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Csrf-Token': userCsrfToken,
+        Cookie: userCookie,
+      },
+      body: JSON.stringify({
+        title: 'Einkaufen',
+        description: 'Wöchentlich',
+        items: [
+          {
+            id: 'src-a',
+            label: 'Milch',
+            done: true,
+            priority: 'high',
+            due: '2026-01-02',
+            tags: ['Haushalt'],
+          },
+          { id: 'src-b', label: 'Brot' },
+        ],
+      }),
+    })
+    assert.equal(sourceResponse.status, 200)
+    let source = await sourceResponse.json()
+    let target = await createListFor(userCookie, userCsrfToken, 'Projekt', ['Bestehend'])
+
+    let response = await router.fetch(`${LISTS_URL}/${target.id}/insert-list`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Csrf-Token': userCsrfToken,
+        Cookie: userCookie,
+        'If-Match': String(target.updated_at),
+      },
+      body: JSON.stringify({ sourceId: source.id }),
+    })
+    assert.equal(response.status, 200)
+    let body = await response.json()
+    assert.equal(body.id, target.id)
+    assert.equal(body.description, 'Projekt')
+    assert.equal(body.items.length, 2)
+    assert.equal(body.items[0].label, 'Bestehend')
+
+    let snapshot = body.items[1]
+    assert.equal(snapshot.kind, 'list')
+    assert.equal(snapshot.label, 'Einkaufen')
+    assert.equal(snapshot.items.length, 2)
+    assert.equal(snapshot.items[0].label, 'Milch')
+    assert.equal(snapshot.items[0].done, true)
+    assert.equal(snapshot.items[0].priority, 'high')
+    assert.equal(snapshot.items[0].due, '2026-01-02')
+    assert.deepEqual(snapshot.items[0].tags, ['Haushalt'])
+    assert.notEqual(snapshot.items[0].id, 'src-a', 'snapshot child gets a fresh id')
+    assert.notEqual(snapshot.items[1].id, 'src-b', 'second snapshot child gets a fresh id')
+    assert.ok(body.updated_at >= target.updated_at)
+
+    // Source row unchanged.
+    let sourceRow = await db.findOne(lists, { where: { id: source.id } })
+    assert.ok(sourceRow)
+    assert.equal(Number(sourceRow.updated_at), Number(source.updated_at))
+    let sourceItems = sourceRow.list as Array<Record<string, unknown>>
+    assert.equal(sourceItems.length, 2)
+    assert.equal(sourceItems[0]!.id, 'src-a')
+
+    // Saving the host list again preserves the nested snapshot.
+    let patchResponse = await router.fetch(`${LISTS_URL}/${target.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Csrf-Token': userCsrfToken,
+        Cookie: userCookie,
+        'If-Match': String(body.updated_at),
+      },
+      body: JSON.stringify({ items: body.items }),
+    })
+    assert.equal(patchResponse.status, 200)
+    let patched = await patchResponse.json()
+    assert.deepEqual(patched.items[1], snapshot)
+
+    await db.delete(lists, { id: source.id })
+    await db.delete(lists, { id: target.id })
+  })
+
+  it('POST /lists/:id/insert-list rejects invalid or stale requests with 400/404/409', async () => {
+    let source = await createListFor(userCookie, userCsrfToken, 'Insert source', ['A'])
+    let target = await createListFor(userCookie, userCsrfToken, 'Insert target', ['Keep'])
+    let emptyResponse = await router.fetch(LISTS_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Csrf-Token': userCsrfToken,
+        Cookie: userCookie,
+      },
+      body: JSON.stringify({ title: 'Leer', description: '', items: [] }),
+    })
+    assert.equal(emptyResponse.status, 200)
+    let empty = await emptyResponse.json()
+
+    let post = (body: unknown, ifMatch?: string) =>
+      router.fetch(`${LISTS_URL}/${target.id}/insert-list`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Csrf-Token': userCsrfToken,
+          Cookie: userCookie,
+          ...(ifMatch !== undefined ? { 'If-Match': ifMatch } : {}),
+        },
+        body: JSON.stringify(body),
+      })
+
+    let same = await post({ sourceId: target.id }, String(target.updated_at))
+    assert.equal(same.status, 400)
+    assert.match((await same.json()).error, /itself/)
+
+    let emptyResult = await post({ sourceId: empty.id }, String(target.updated_at))
+    assert.equal(emptyResult.status, 400)
+    assert.match((await emptyResult.json()).error, /empty/)
+
+    let invalidId = await post({ sourceId: 1.5 }, String(target.updated_at))
+    assert.equal(invalidId.status, 400)
+
+    let missingPrecondition = await post({ sourceId: source.id })
+    assert.equal(missingPrecondition.status, 400)
+    assert.match((await missingPrecondition.json()).error, /If-Match/)
+
+    let stale = await post({ sourceId: source.id }, String(target.updated_at - 1))
+    assert.equal(stale.status, 409)
+    assert.equal(stale.headers.get('ETag'), String(target.updated_at))
+    let staleBody = await stale.json()
+    assert.equal(staleBody.id, target.id)
+    assert.equal(staleBody.items.length, 1)
+
+    let unknown = await post({ sourceId: 999_999_999 }, String(target.updated_at))
+    assert.equal(unknown.status, 404)
+
+    let foreignTarget = await createListFor(adminCookie, adminCsrfToken, 'Admin target', ['B'])
+    let foreign = await router.fetch(`${LISTS_URL}/${foreignTarget.id}/insert-list`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Csrf-Token': userCsrfToken,
+        Cookie: userCookie,
+        'If-Match': String(foreignTarget.updated_at),
+      },
+      body: JSON.stringify({ sourceId: source.id }),
+    })
+    assert.equal(foreign.status, 404, 'a user cannot insert into another user owned list')
+
+    await db.delete(lists, { id: source.id })
+    await db.delete(lists, { id: target.id })
+    await db.delete(lists, { id: empty.id })
+    await db.delete(lists, { id: foreignTarget.id })
+  })
+
+  // -----------------------------------------------------------------------
   // POST /lists/:id/delete — destroy a list
   // -----------------------------------------------------------------------
 

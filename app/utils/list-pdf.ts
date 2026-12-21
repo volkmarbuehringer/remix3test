@@ -58,7 +58,16 @@ function buildItemRows(list: ListRow): {
   let truncated = false
 
   for (let item of list.list) {
-    let label = clampCell(item.label)
+    // Step 1 displays nested snapshots read-only in the editor; the PDF keeps
+    // the parent row honest with a list marker/count instead of an item task.
+    let isNestedList = item.kind === 'list'
+    let nestedCount = item.items?.length ?? 0
+    let rawLabel = isNestedList
+      ? `${item.label || 'Unbenannte Liste'} (Liste, ${nestedCount} ${
+          nestedCount === 1 ? 'Eintrag' : 'Einträge'
+        })`
+      : item.label
+    let label = clampCell(rawLabel)
     let tags = clampCell(item.tags && item.tags.length > 0 ? item.tags.join(', ') : '—')
     shortened ||= label.truncated || tags.truncated
 
@@ -74,7 +83,7 @@ function buildItemRows(list: ListRow): {
 
     usedChars += label.text.length + tags.text.length
     rows.push([
-      item.done === true ? 'Erledigt' : 'Offen',
+      isNestedList ? 'Liste' : item.done === true ? 'Erledigt' : 'Offen',
       label.text,
       item.priority ? priorityLabels[item.priority] : '—',
       formatDueDate(item.due),

@@ -15,6 +15,7 @@ import {
   editItemFields,
   filterItems,
   filterItemsByStatus,
+  isNestedListItem,
   isOverdueItem,
   itemsFingerprint,
   orderViewItems,
@@ -22,10 +23,12 @@ import {
   removeItemsByIds,
   replaceCurrentTag,
   reverseItems,
+  setDoneByIds,
   shuffleItems,
   sortItems,
   toggleAllVisible,
   toggleDoneAt,
+  toggleNestedItemDone,
   toggleSelected,
 } from './lists-state.ts'
 import type { ListItem } from './lists-state.ts'
@@ -367,5 +370,81 @@ describe('lists-state', () => {
       overdue: false,
     })
     assert.equal(isOverdueItem(item('x', 'Impossible', { due: '2026-02-31' }), '2026-10-14'), false)
+  })
+
+  it('treats nested list snapshots as read-only non-task elements', () => {
+    let nested = item('n', 'Einkaufen', {
+      kind: 'list',
+      items: [item('c1', 'Milch', { done: true }), item('c2', 'Brot')],
+    })
+    assert.equal(isNestedListItem(nested), true)
+    assert.equal(isNestedListItem(item('t', 'Text')), false)
+
+    let items: ListItem[] = [item('a', 'Offen'), nested, item('d', 'Fertig', { done: true })]
+
+    // Clone clones the nested child array too.
+    let copy = cloneItems(items)
+    copy[1]!.items![0]!.label = 'Changed'
+    assert.equal(items[1]!.items![0]!.label, 'Milch')
+
+    let toggled = toggleDoneAt(items, 1, 99)
+    assert.equal(toggled[1]!.done, undefined)
+    assert.equal(toggled[1]!.updatedAt, undefined)
+    assert.equal(toggled[0]!.done, undefined)
+    assert.equal(toggleDoneAt(items, 0, 99)[0]!.done, true)
+
+    let marked = setDoneByIds(items, new Set(['a', 'n', 'd']), true, 77)
+    assert.equal(marked[0]!.done, true)
+    assert.equal(marked[1]!.done, undefined, 'nested list is not marked done')
+    assert.equal(marked[2]!.done, true)
+
+    assert.deepEqual(clearDoneItems(items).removedIds, ['d'])
+    assert.equal(
+      clearDoneItems(items).items.some((entry) => entry.id === 'n'),
+      true,
+    )
+    assert.equal(clearDoneItems(items).items.length, 2)
+
+    // Nested snapshot labels are not editable even if called directly.
+    let edit = { label: 'Renamed', priority: '' as const, due: '', tags: '' }
+    assert.equal(editItemFields(nested, edit, 5), nested)
+  })
+
+  it('toggles a nested text item done in place and stamps its containers', () => {
+    let nested = item('n', 'Einkaufen', {
+      kind: 'list',
+      items: [
+        item('c1', 'Milch', { done: true }),
+        item('c2', 'Brot'),
+        item('inner', 'Tief', {
+          kind: 'list',
+          items: [item('deep', 'Kaffee')],
+        }),
+      ],
+      updatedAt: 10,
+    })
+    let input: ListItem[] = [item('top', 'Top'), nested]
+
+    let next = toggleNestedItemDone(input, 'c2', 99)
+    assert.notEqual(next, input)
+    assert.equal(next[0], input[0], 'untouched top-level rows keep their reference')
+    assert.equal(next[1]!.updatedAt, 99, 'the owning nested container is stamped')
+    let children = next[1]!.items!
+    assert.equal(children[0]!.done, true, 'other nested items are unchanged')
+    assert.equal(children[1]!.done, true)
+    assert.equal(children[1]!.updatedAt, 99)
+    assert.equal(children[2]!.updatedAt, undefined, 'unrelated branch untouched')
+    assert.equal(input[1]!.items![1]!.done, undefined, 'the input snapshot is immutable')
+
+    let deep = toggleNestedItemDone(input, 'deep', 100)
+    assert.equal(deep[1]!.items![2]!.items![0]!.done, true)
+    assert.equal(deep[1]!.items![2]!.items![0]!.updatedAt, 100)
+    assert.equal(deep[1]!.items![2]!.updatedAt, 100)
+    assert.equal(deep[1]!.updatedAt, 100)
+
+    // Unknown ids and the container's own id are no-ops.
+    assert.equal(toggleNestedItemDone(input, 'missing', 5), input)
+    assert.equal(toggleNestedItemDone(input, 'n', 5), input)
+    assert.equal(toggleNestedItemDone(input, 'top', 5), input, 'top-level ids are not nested')
   })
 })

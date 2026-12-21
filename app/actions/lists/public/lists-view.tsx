@@ -31,6 +31,7 @@ import {
   currentTagToken,
   distinctTags,
   dueBadge,
+  isNestedListItem,
   priorityLabel,
   replaceCurrentTag,
 } from './lists-state.ts'
@@ -55,6 +56,15 @@ import {
   listItemRowStyle,
   listItemRowToneStyle,
   listItemDoneStyle,
+  nestedListMarkerStyle,
+  nestedListTitleStyle,
+  nestedListBlockStyle,
+  nestedListItemsStyle,
+  nestedListItemRowStyle,
+  nestedListItemMainStyle,
+  nestedListItemLabelStyle,
+  nestedListItemCheckboxStyle,
+  nestedListEmptyStyle,
   rowActionsForcedStyle,
   cardStyle,
   cardHeaderStyle,
@@ -209,7 +219,7 @@ export type ListsEditorView = {
   copyError: string
   copyNotice: string
   picker: {
-    purpose: 'copy' | 'move'
+    purpose: 'copy' | 'move' | 'insert'
     itemIds: string[]
     singleItemId: string | null
   } | null
@@ -262,6 +272,7 @@ export type ListsEditorView = {
   toggleSelectAllVisible: () => void
   setDoneSelected: (done: boolean) => void
   openBulkPicker: (purpose: 'copy' | 'move', trigger: HTMLElement | null) => void
+  openInsertPicker: (trigger: HTMLElement | null) => void
   openItemMovePicker: (itemId: string, trigger: HTMLElement | null) => void
   selectPickerTarget: (target: ListTarget) => void
   closeTargetPicker: (restoreFocus?: boolean) => void
@@ -272,6 +283,7 @@ export type ListsEditorView = {
   clearSelectionAndError: () => void
   toggleSelected: (id: string) => void
   toggleDone: (index: number) => void
+  toggleNestedDone: (id: string) => void
   startEditing: (index: number) => void
   saveEdit: () => void
   cancelEdit: () => void
@@ -348,6 +360,97 @@ const rowExit = animateExit(
     },
   }),
 )
+
+function renderNestedListItems(items: ListItem[]): RemixNode {
+  if (items.length === 0) {
+    return (
+      <div mix={nestedListBlockStyle} data-nested-list="">
+        <p mix={nestedListEmptyStyle}>Keine Einträge</p>
+      </div>
+    )
+  }
+  return (
+    <div mix={nestedListBlockStyle} data-nested-list="">
+      <ul mix={nestedListItemsStyle}>
+        {items.map((child, index) => {
+          let key = `${child.id || 'nested'}-${index}`
+          if (isNestedListItem(child)) {
+            return (
+              <li
+                key={key}
+                data-nested-list-item={child.id || undefined}
+                mix={nestedListItemRowStyle}
+              >
+                <span mix={nestedListMarkerStyle} aria-hidden="true">
+                  ☰
+                </span>
+                <div mix={nestedListItemMainStyle}>
+                  <span mix={[nestedListItemLabelStyle, nestedListTitleStyle]}>
+                    {child.label || UNTITLED_LIST_LABEL}
+                  </span>
+                  {renderNestedListItems(child.items ?? [])}
+                </div>
+              </li>
+            )
+          }
+          let dueInfo = child.due != null ? dueBadge(child.due, child.done === true) : null
+          let hasMeta =
+            child.priority != null ||
+            child.due != null ||
+            (child.tags != null && child.tags.length > 0)
+          return (
+            <li key={key} data-nested-item={child.id || undefined} mix={nestedListItemRowStyle}>
+              <input
+                type="checkbox"
+                data-nested-done-item={child.id || undefined}
+                checked={child.done === true}
+                disabled={!child.id}
+                aria-label={child.done === true ? 'Als offen markieren' : 'Als erledigt markieren'}
+                title={child.done === true ? 'Als offen markieren' : 'Als erledigt markieren'}
+                mix={[doneCheckboxStyle, nestedListItemCheckboxStyle]}
+              />
+              <div mix={nestedListItemMainStyle}>
+                <span
+                  mix={[
+                    nestedListItemLabelStyle,
+                    ...(child.done === true ? [listItemDoneStyle] : []),
+                  ]}
+                >
+                  {child.label}
+                </span>
+                {hasMeta && (
+                  <div mix={metaRowStyle}>
+                    {child.priority != null && (
+                      <span mix={[metaBadgeStyle, priorityBadge(child.priority)]}>
+                        {priorityLabel(child.priority)}
+                      </span>
+                    )}
+                    {child.due != null && dueInfo && (
+                      <span
+                        mix={[
+                          metaBadgeStyle,
+                          dueBadgeStyle,
+                          ...(dueInfo.overdue ? [overdueBadgeStyle] : []),
+                        ]}
+                      >
+                        📅 {dueInfo.text}
+                      </span>
+                    )}
+                    {Array.from(new Set(child.tags ?? [])).map((tag) => (
+                      <span key={tag} mix={[metaBadgeStyle, tagChipStyle]}>
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
 
 export function renderListsEditor(view: ListsEditorView): RemixNode {
   // Loading feedback for a frame swap (list switch, sidebar-search submit,
@@ -460,6 +563,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
     toggleSelectAllVisible,
     setDoneSelected,
     openBulkPicker,
+    openInsertPicker,
     openItemMovePicker,
     selectPickerTarget,
     closeTargetPicker,
@@ -470,6 +574,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
     pickerInput,
     toggleSelected,
     toggleDone,
+    toggleNestedDone,
     startEditing,
     saveEdit,
     cancelEdit,
@@ -553,6 +658,11 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
   let onListChange = on<HTMLDivElement, 'change'>('change', (event) => {
     let target = event.target
     if (!(target instanceof HTMLInputElement)) return
+    if (target.dataset.nestedDoneItem !== undefined) {
+      let itemId = target.dataset.nestedDoneItem
+      if (itemId) toggleNestedDone(itemId)
+      return
+    }
     if (target.dataset.selectItem !== undefined) {
       toggleSelected(target.dataset.selectItem)
       return
@@ -1159,6 +1269,31 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
           >
             + Element hinzufügen
           </button>
+          <button
+            type="button"
+            data-insert-list-trigger=""
+            mix={[
+              button({ tone: 'secondary' }),
+              buttonBehavior({
+                disabled: loadedListId === null || saving || copyBusy,
+                focusableWhenDisabled: true,
+              }),
+              css({
+                flexShrink: 0,
+                [media.lower.sm]: {
+                  width: '100%',
+                },
+              }),
+              on('click', (event) => openInsertPicker(event.currentTarget)),
+            ]}
+            title={
+              loadedListId === null
+                ? 'Liste zuerst speichern, um eine andere Liste einzufügen'
+                : 'Eine andere Liste als Kopie in diese Liste einfügen'
+            }
+          >
+            ⧉ Liste einfügen
+          </button>
         </div>
 
         {/* Screen-reader live region for reorder/undo announcements */}
@@ -1625,7 +1760,11 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
               >
                 <div mix={targetPickerHeaderStyle}>
                   <h2 id="target-picker-title" mix={targetPickerTitleStyle}>
-                    {picker.purpose === 'copy' ? 'In Liste kopieren' : 'In Liste verschieben'}
+                    {picker.purpose === 'copy'
+                      ? 'In Liste kopieren'
+                      : picker.purpose === 'move'
+                        ? 'In Liste verschieben'
+                        : 'Liste einfügen'}
                   </h2>
                   <button
                     type="button"
@@ -1639,8 +1778,11 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                 </div>
                 <div mix={targetPickerBodyStyle}>
                   <p mix={targetPickerHintStyle} data-target-picker-count>
-                    {picker.itemIds.length} {picker.itemIds.length === 1 ? 'Element' : 'Elemente'}{' '}
-                    ausgewählt. Ziel-Liste suchen:
+                    {picker.purpose === 'insert'
+                      ? 'Liste suchen, die als Kopie in diese Liste eingefügt wird:'
+                      : `${picker.itemIds.length} ${
+                          picker.itemIds.length === 1 ? 'Element' : 'Elemente'
+                        } ausgewählt. Ziel-Liste suchen:`}
                   </p>
                   <input
                     type="search"
@@ -1868,16 +2010,23 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
             >
               {vis.map((item, index) => {
                 let realIndex = realIndexById.get(item.id) ?? index
+                let nestedList = isNestedListItem(item)
+                let nestedItems = nestedList ? (item.items ?? []) : []
+                let nestedDoneCount = nestedItems.filter(
+                  (child) => !isNestedListItem(child) && child.done === true,
+                ).length
                 // Humanized due date for the badge (heute/morgen/überfällig);
                 // done items never read as overdue.
-                let dueInfo = item.due != null ? dueBadge(item.due, item.done === true) : null
-                let rowEditing = editingIndex === realIndex
+                let dueInfo =
+                  !nestedList && item.due != null ? dueBadge(item.due, item.done === true) : null
+                let rowEditing = !nestedList && editingIndex === realIndex
                 let menuOpen = openItemMenuId === item.id
                 return (
                   <div
                     key={item.id}
                     data-grabbed={item.id === grabbedId ? '' : undefined}
                     data-item-actions-open={menuOpen ? '' : undefined}
+                    data-item-kind={nestedList ? 'list' : undefined}
                     mix={[
                       listItemRowStyle,
                       listItemRowToneStyle(index, vis.length),
@@ -1914,17 +2063,44 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                     <span mix={gripStyle} data-grip="" aria-hidden="true">
                       ⠿
                     </span>
-                    <input
-                      type="checkbox"
-                      data-done-item={item.id}
-                      checked={item.done === true}
-                      aria-label={
-                        item.done === true ? 'Als offen markieren' : 'Als erledigt markieren'
-                      }
-                      title={item.done === true ? 'Als offen markieren' : 'Als erledigt markieren'}
-                      mix={doneCheckboxStyle}
-                    />
-                    {rowEditing ? (
+                    {nestedList ? (
+                      <span mix={nestedListMarkerStyle} aria-hidden="true" title="Eingefügte Liste">
+                        ☰
+                      </span>
+                    ) : (
+                      <input
+                        type="checkbox"
+                        data-done-item={item.id}
+                        checked={item.done === true}
+                        aria-label={
+                          item.done === true ? 'Als offen markieren' : 'Als erledigt markieren'
+                        }
+                        title={
+                          item.done === true ? 'Als offen markieren' : 'Als erledigt markieren'
+                        }
+                        mix={doneCheckboxStyle}
+                      />
+                    )}
+                    {nestedList ? (
+                      <div mix={itemMainStyle}>
+                        <span
+                          mix={[multilineDisplayStyle, nestedListTitleStyle]}
+                          title="Eingefügte Liste (Titel schreibgeschützt)"
+                        >
+                          {item.label || UNTITLED_LIST_LABEL}
+                        </span>
+                        <div mix={metaRowStyle} data-nested-list-meta="">
+                          <span mix={metaBadgeStyle}>Liste</span>
+                          <span mix={metaBadgeStyle}>
+                            {nestedItems.length} {nestedItems.length === 1 ? 'Eintrag' : 'Einträge'}
+                          </span>
+                          {nestedDoneCount > 0 && (
+                            <span mix={metaBadgeStyle}>{nestedDoneCount} erledigt</span>
+                          )}
+                        </div>
+                        {renderNestedListItems(nestedItems)}
+                      </div>
+                    ) : rowEditing ? (
                       <div mix={[itemMainStyle, itemEditMainStyle]}>
                         <textarea
                           mix={[
@@ -2159,25 +2335,32 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                           </>
                         ) : (
                           <>
-                            <Tooltip label="Bearbeiten">
-                              <button
-                                data-row-action="edit"
-                                mix={[
-                                  iconActionStyle,
-                                  iconActionFirstStyle,
-                                  tooltipTrigger,
-                                  rowActionsKeepVisible,
-                                ]}
-                                aria-label="Bearbeiten"
-                              >
-                                <Glyph name="edit" width={16} height={16} />
-                              </button>
-                            </Tooltip>
+                            {!nestedList && (
+                              <Tooltip label="Bearbeiten">
+                                <button
+                                  data-row-action="edit"
+                                  mix={[
+                                    iconActionStyle,
+                                    iconActionFirstStyle,
+                                    tooltipTrigger,
+                                    rowActionsKeepVisible,
+                                  ]}
+                                  aria-label="Bearbeiten"
+                                >
+                                  <Glyph name="edit" width={16} height={16} />
+                                </button>
+                              </Tooltip>
+                            )}
                             <Tooltip label="In Liste verschieben">
                               <button
                                 data-item-move-button={item.id}
                                 data-row-action="move"
-                                mix={[iconActionStyle, tooltipTrigger, rowActionsKeepVisible]}
+                                mix={[
+                                  iconActionStyle,
+                                  ...(nestedList ? [iconActionFirstStyle] : []),
+                                  tooltipTrigger,
+                                  rowActionsKeepVisible,
+                                ]}
                                 aria-label="In Liste verschieben"
                               >
                                 <Glyph name="arrowRight" width={16} height={16} />
@@ -2267,13 +2450,15 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                           }),
                         ]}
                       >
-                        <button
-                          type="button"
-                          data-row-action="edit"
-                          mix={[button({ tone: 'secondary' }), itemMenuItemStyle]}
-                        >
-                          Bearbeiten
-                        </button>
+                        {!nestedList && (
+                          <button
+                            type="button"
+                            data-row-action="edit"
+                            mix={[button({ tone: 'secondary' }), itemMenuItemStyle]}
+                          >
+                            Bearbeiten
+                          </button>
+                        )}
                         {/* ↑/↓ step through the visible order, so they stay
                             available when only completed rows are hidden.
                             Text/status filters and view-only orders still
