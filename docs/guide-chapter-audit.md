@@ -71,9 +71,10 @@ assert.ok(fallbackAt > 0 && templateAt > fallbackAt, 'fallback must stream befor
 
 Run it with `NODE_ENV=test npx remix test --type server --concurrency 1 tmp/<probe>.test.ts`
 (imports from `tmp/` resolve to `../app/...`; setup gives the run an isolated DB, and `tmp/` is
-gitignored), then delete the file. This relies on `remix.json` keeping `test.exclude` empty:
-discovery excludes apply to explicit positional globs too, so excluding `tmp/**` would filter the
-probe out and report “No test files found”. When a test names an ordering, read its assertion: replace
+gitignored), then delete the file. This relies on `remix.json` keeping `tmp/**` out of
+`test.exclude` (`node_modules/**` is fine): discovery excludes apply to explicit positional globs
+too, so excluding `tmp/**` would filter the probe out and report “No test files found”. When a
+test names an ordering, read its assertion: replace
 `readUntil(marker)` + `assert.includes(marker)` with a first-chunk assertion and a template-order
 check.
 
@@ -138,8 +139,8 @@ Classify every assertion you touch first:
   headers belong to the outer response; a follow inside those middlewares re-reads pre-save state.
 - **`createHtmlResponse` prepends a doctype to fragments.** Assert on `<html`/`Layout` markers, not
   `<!DOCTYPE`.
-- **Unfinished chapters move.** Chapters 12/14/16/17 say "This chapter is unfinished."; record their
-  gaps as watch items and re-audit on authoring.
+- **Unfinished chapters move.** Chapters 14 and 17 still say "This chapter is unfinished."; record
+  their gaps as watch items and re-audit on authoring.
 
 ## When to Use
 

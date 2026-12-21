@@ -1,4 +1,4 @@
-# Cheap push/pull-request guard: install, typecheck, lint, format.
+# Cheap push/pull-request guard: install, typecheck, lint, format, doctor.
 #
 # The full suite lives in ci.yml and is manual only (Postgres + Playwright,
 # ~30 min). This job exists so a lint/type regression cannot sit on main
@@ -37,3 +37,4 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format
+      - run: pnpm exec remix doctor

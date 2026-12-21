@@ -8,7 +8,7 @@ Consolidated from: `assets-config-inspection.md`, `browser-source-public-colocat
 
 **Source:** `remix3-assets-config-inspection`  
 **Extracted:** 2026-08-27  
-**Context:** Upstream commit `207dcd2` ("Add shared asset config and remix assets inspector") added an `assets` section to `remix.json` plus a `remix assets` / `remix assets inspect` CLI. **Current build:** `9696913` ("Replace assets `fileMap` with `mounts`") removed `fileMap` in favour of directory-based `mounts`; `parseAssetsConfig` now rejects the old key. Applies when wiring the asset server in this app or adopting the shared-config split.
+**Context:** Upstream commit `207dcd2` ("Add shared asset config and remix assets inspector") added an `assets` section to `remix.json` plus a `remix assets` / `remix assets inspect` CLI. **Build context:** `9696913` ("Replace assets `fileMap` with `mounts`") removed `fileMap` in favour of directory-based `mounts`; `parseAssetsConfig` now rejects the old key. Revalidated at the current pin `de73497a` (2026-12-21), where the same strict parser and `mounts` contract still apply. Applies when wiring the asset server in this app or adopting the shared-config split.
 
 ### Problem
 
@@ -65,7 +65,7 @@ files (the self-hosted fonts) stay on `staticFiles()`, not the asset server.
 - `node_modules/remix/schema/remix.json` — `assets` JSON schema (`additionalProperties: false`, `mounts`).
 - `node_modules/.pnpm/@remix-run+assets@*/node_modules/@remix-run/assets/src/lib/inspection.ts` — `AssetStatus`, `AssetKind`, `getAssets()`, `getAssetDetails()`.
 - `node_modules/.pnpm/@remix-run+assets@*/node_modules/@remix-run/assets/src/lib/asset-server.ts` — `AssetServerOptions` (accepts `rootDir`, `basePath`, `mounts`, `allowFiles`, `allowPackages`, `denyFiles`, `files`).
-- App wiring: `app/assets.ts`, `remix.json → assets`, covered by `app/assets.test.ts` (revalidated 2026-12-15 against `v0.0.20261215-main-8c0f8106` / source `8c0f8106` in the §11 re-audit: `remix assets inspect` still reports a `*.test.*` file as `denied` by `app/**/*.test.*`, `app/middleware/uploads.ts` as `not-allowed`, and `app/utils/session-secrets.ts` as `not-allowed`; the non-dev config fingerprints/minifies, `assetServer.close()` runs after server close, and the entry's compiled graph ships the node-hmr `server:update` reload helper; no config drift).
+- App wiring: `app/assets.ts`, `remix.json → assets`, covered by `app/assets.test.ts` (revalidated 2026-12-21 against `v0.0.20261221-main-de73497a` / source `de73497a` in the §16 audit: `remix assets` lists 3,021 reachable entries — 253 under `/assets/app/`, including the 15 allowed `app/utils/*` files, and 2,768 under `/assets/npm/`; `remix assets inspect` reports an allowlisted `*.test.*` file as `denied` by `app/**/*.test.*`, `app/actions/mastra/shared-agent.ts` and `app/utils/session-secrets.ts` as `not-allowed`, and a missing path as `missing`; the non-dev config fingerprints/minifies, `assetServer.close()` runs after server close, and the entry's compiled graph ships the node-hmr `server:update` reload helper; no config drift).
 
 ## Remix 3 Browser Source Colocation into `public/`
 
@@ -162,18 +162,22 @@ Canonical API: `node_modules/remix/src/cli/README.md`, `node_modules/remix/src/n
 
 ### Route-tree discovery
 
-`remix routes` reads only the export **named `routes`** from `routes.ts`. The loader worker requires `'routes' in routeModule` and otherwise throws `must export a named "routes" value`. Independently mounted named trees (`adminRoutes`, `aiRoutes`, …) work at runtime but are invisible in CLI output — do not treat missing routes in `remix routes` as a wiring error.
+`remix routes` reads only the export **named `routes`** from `app/routes.ts`. The loader worker requires `'routes' in routeModule` and otherwise throws `must export a named "routes" value`. Independently exported route trees work at runtime but are invisible in CLI output: this app has 184 leaves under `routes` (0 `[missing]` owners) while `legal` (2 leaves) and `system` (7 leaves) are separate exports, so `remix routes`/`remix doctor` never inspect those 9 leaves. Do not treat their absence from CLI output as a wiring error; `app/route-contract.test.ts` merges all three via `collectLeaves({ ...routes, legal, system })` and is the app-level guard for the full 193-leaf contract.
 
 ### App scripts
 
-- Test scripts pass a positional glob plus `--type=server|browser|e2e`; there is no `--run <pattern>`.
+- Test scripts pass `--type=server|browser|e2e` and a per-leg `--concurrency`; discovery globs come from `remix.json` (`files`/`browserFiles`/`e2eFiles`), not a positional glob. There is no `--run <pattern>`. Appending an explicit file path/glob to `npm run test:... -- <path>` overrides the configured globs.
 - A positional argument with no glob metacharacters, path separator, or `.ts`/`.tsx` extension expands to `**/*<name>*.test*.{ts,tsx}` — `remix test frame` matches `frame.test.ts`, not `frame.ts`. Multiple arguments form a union; expanded arguments override `--glob.test`.
 - `remix test` defaults `NODE_ENV` to `test` via `process.env.NODE_ENV ??= 'test'`; an explicit value wins. App scripts still prefix `NODE_ENV=test`.
 - `runRemix` from `remix/cli` is available for programmatic use.
 
+### CI-enforced CLI config
+
+`remix.json` `"doctor": { "strict": true }` only changes `remix doctor`'s exit behavior when the command actually runs. This app pairs it with `pnpm exec remix doctor` in `.github/workflows/preflight.yml` and `.github/workflows/ci.yml`; `scripts/preflight-workflow.test.ts` asserts both the workflow step and `config.doctor.strict === true`. Treat a guide's “set X for CI” wording as a two-part requirement: set the config **and** verify/test the invocation path.
+
 ### node-tsx
 
-App scripts run source through `node --import remix/node-tsx`; `loadModule` from `remix/node-tsx/load-module` scopes JSX loading. Required tsconfig flags: `module`/`moduleResolution: NodeNext`, `allowImportingTsExtensions`, `isolatedModules`, `verbatimModuleSyntax`, `rewriteRelativeImportExtensions`.
+Server, HMR, database, and Mastra eval scripts run source through `node --env-file-if-exists=.env --import remix/node-tsx`. Repo-maintenance scripts (`check:pnpm`, `update:deps`, `update:remix`, `remix:pin:check`, `run-e2e-projects`, `postinstall`, and `lint`'s theme-conformance check) run plain `node` against Node 26 native TypeScript stripping. `tsconfig.json` sets `erasableSyntaxOnly: true` to keep that split valid, which deliberately rejects code-generating TypeScript such as enums and parameter properties even though `remix/node-tsx` can transform them. No app code imports `loadModule` from `remix/node-tsx/load-module`; the `loadModule` passed to `run()` in `app/assets/entry.tsx` is the browser runtime's module-loader hook. Required node-tsx tsconfig flags: `module`/`moduleResolution: NodeNext`, `allowImportingTsExtensions`, `isolatedModules`, `verbatimModuleSyntax`, `rewriteRelativeImportExtensions`.
 
 ### Mocking frozen ES module exports
 

@@ -36,6 +36,9 @@
     "allowPackages": ["@remix-run/ui", "remix"],
     "denyFiles": ["app/**/*.server.*", "app/**/*.test.*"]
   },
+  "doctor": {
+    "strict": true
+  },
   "db": {
     "adapter": {
       "type": "postgres",
