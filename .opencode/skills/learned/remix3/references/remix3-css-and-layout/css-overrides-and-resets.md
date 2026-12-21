@@ -141,7 +141,7 @@ Detect it by comparing the SSR `<style>` rule with the constructed rule in `docu
 ## Dynamic `css()` class deduplication can lose to a later static class
 
 **Extracted:** 2026-12-20
-**Re-tested:** 2026-12-20 at source `b6da231c` (still active on `8d7c2682`).
+**Re-tested:** 2026-12-20 at source `b6da231c` (still active on `4d083615`).
 **Context:** `/appointment` week grid. The header and body each composed a static
 base style plus the same dynamic `css({ gridTemplateColumns })` mix. With four
 visible days the header computed `44px repeat(4, 1fr)`, while the body kept
