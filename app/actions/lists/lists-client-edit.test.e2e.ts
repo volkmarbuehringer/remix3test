@@ -315,6 +315,88 @@ describe('lists autosave persistence', () => {
 })
 
 // ---------------------------------------------------------------------------
+// Inline row editing (double-click opens the edit textarea).
+// ---------------------------------------------------------------------------
+
+describe('lists inline row editing', () => {
+  let adminCookie: string
+  let adminUserId: number
+
+  before(async () => {
+    await initializeAppDatabase()
+
+    let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
+    assert.ok(auth?.cookie, 'admin session must be created')
+    adminCookie = auth!.cookie
+
+    let userRows = (await pool.query('SELECT id FROM users WHERE email = $1', ['admin@newapp.com']))
+      .rows as { id: number }[]
+    assert.ok(userRows.length > 0, 'admin user must exist')
+    adminUserId = Number(userRows[0]!.id)
+  })
+
+  it('positions the caret with a mouse click after double-clicking a row', async (t) => {
+    let now = Date.now()
+    let label =
+      'Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November'
+    let seeded = await pool.query(
+      'INSERT INTO lists (user_id, title, description, list, created_at, updated_at) VALUES ($1, $2, $3, $4::jsonb, $5, $5) RETURNING id',
+      [adminUserId, `Inline edit ${now}`, '', itemsJson([{ id: 'caret-a', label }]), now],
+    )
+    let listId = Number(seeded.rows[0]!.id as number)
+    try {
+      let server = await createTestServer((request) => router.fetch(request))
+      let page = await t.serve(server)
+      await page
+        .context()
+        .addCookies([{ name: 'session', value: adminCookie.slice(8), url: server.baseUrl }])
+
+      await page.goto(`/lists?load=${listId}`)
+      await page
+        .locator('[data-lists-ready="true"]')
+        .waitFor({ state: 'attached', timeout: 15_000 })
+      let labelSpan = page.locator(
+        '[data-item-id="caret-a"] span[title="Doppelklick zum Bearbeiten"]',
+      )
+      await labelSpan.waitFor({ timeout: 15_000 })
+      await labelSpan.dblclick()
+
+      let row = page.locator('[data-item-id="caret-a"]')
+      let textarea = row.locator('textarea')
+      await textarea.waitFor({ timeout: 15_000 })
+      // Firefox refuses to place a caret in a text field inside a draggable
+      // ancestor; the editing row must relinquish native dragging.
+      assert.equal(
+        await row.getAttribute('draggable'),
+        'false',
+        'the row being edited must not be draggable',
+      )
+
+      let box = await textarea.boundingBox()
+      assert.ok(box, 'the edit textarea must have a layout box')
+      await textarea.click({ position: { x: Math.round(box!.width * 0.6), y: 12 } })
+      let caret = await page.evaluate(() => {
+        let input = document.querySelector<HTMLTextAreaElement>(
+          '[data-item-id="caret-a"] textarea',
+        )!
+        return {
+          focused: document.activeElement === input,
+          start: input.selectionStart,
+          length: input.value.length,
+        }
+      })
+      assert.equal(caret.focused, true, 'clicking the editor must focus it')
+      assert.ok(
+        caret.start > 0 && caret.start < caret.length,
+        `clicking the editor must place the caret at the pointer, got ${caret.start}/${caret.length}`,
+      )
+    } finally {
+      await pool.query('DELETE FROM lists WHERE id = $1', [listId])
+    }
+  })
+})
+
+// ---------------------------------------------------------------------------
 // View-only sort control (A–Z). It must never rewrite the persisted order.
 // ---------------------------------------------------------------------------
 

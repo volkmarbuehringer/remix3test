@@ -181,6 +181,41 @@ describe('row affordances', () => {
     )
   })
 
+  it('disables native row dragging while that row is being edited', async () => {
+    let result = mount()
+    let container = result.container as HTMLElement
+    let row = container.querySelector('[data-item-id="a"]') as HTMLElement
+    let otherRow = container.querySelector('[data-item-id="b"]') as HTMLElement
+    assert.equal(row.getAttribute('draggable'), 'true', 'idle rows stay draggable')
+
+    await result.act(() => {
+      row.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }))
+    })
+    assert.ok(
+      await waitFor(() => row.querySelector('textarea') !== null),
+      'double-clicking opens the editor',
+    )
+    let textarea = row.querySelector('textarea') as HTMLTextAreaElement
+    // Firefox refuses caret placement inside a text field whose draggable
+    // ancestor owns the pointer gesture.
+    assert.equal(
+      row.getAttribute('draggable'),
+      'false',
+      'the row being edited must not be draggable',
+    )
+    assert.equal(
+      otherRow.getAttribute('draggable'),
+      'true',
+      'other rows keep their drag affordance while one row is edited',
+    )
+
+    await result.act(() => {
+      textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    assert.ok(await waitFor(() => row.querySelector('textarea') === null))
+    assert.equal(row.getAttribute('draggable'), 'true', 'leaving edit mode restores dragging')
+  })
+
   it('does not start editing when a double click lands on a control', async () => {
     let result = mount()
     let container = result.container as HTMLElement

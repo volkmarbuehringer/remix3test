@@ -1887,7 +1887,10 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                       rowExit,
                     ]}
                     role="listitem"
-                    draggable={rowDraggable}
+                    // Firefox refuses caret placement inside a text field whose
+                    // draggable ancestor claims the pointer gesture, so the row
+                    // being edited must not be draggable.
+                    draggable={rowDraggable && !rowEditing}
                     data-index={realIndex}
                     data-item-id={item.id}
                     tabIndex={item.id === activeId ? 0 : -1}
