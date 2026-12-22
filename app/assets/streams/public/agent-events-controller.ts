@@ -1,6 +1,6 @@
 import { updateUrl } from 'remix/component'
 
-import { readEventStream, fetchSseStream, type SseInit } from './sse-post.ts'
+import { isAbortError, readEventStream, fetchSseStream, type SseInit } from './sse-post.ts'
 import { frames } from '../../../routes.ts'
 import {
   formatTime,
@@ -168,11 +168,13 @@ export function createAgentEventsStreamController(
 
   async function startStream(url: string, init: SseInit) {
     abort()
-    abortController = new AbortController()
-    let signal = abortController.signal
+    let controller = new AbortController()
+    abortController = controller
+    let signal = controller.signal
 
     try {
       let outcome = await fetchSseStream(url, init, signal)
+      if (signal.aborted || lifetimeSignal.aborted) return
       if (!outcome.ok) {
         ui.showInfo('Fehler: ' + outcome.message, { kind: 'error' })
         ui.setFormEnabled(true)
@@ -180,7 +182,7 @@ export function createAgentEventsStreamController(
       }
       let res = outcome.res
 
-      await readEventStream(
+      let stopped = await readEventStream(
         res,
         (eventType, data) => {
           try {
@@ -267,17 +269,22 @@ export function createAgentEventsStreamController(
         },
         { signal },
       )
+      // A stopped read is a cancellation (abort or superseding run), not a
+      // settled stream: leave the composer to whoever owns the newer state
+      // (guide 05 §"Async work and cancellation").
+      if (stopped || signal.aborted || lifetimeSignal.aborted) return
 
       ui.setFormEnabled(true)
     } catch (err) {
-      if ((err as Error)?.name === 'AbortError') return
+      if (isAbortError(err) || signal.aborted || lifetimeSignal.aborted) return
       ui.showInfo('Fehler: ' + String(err), { kind: 'error' })
       ui.setFormEnabled(true)
     } finally {
       // The stream has settled: clear the "run active" marker so the
       // reconnect race guard (`if (abortController) return`) only skips the
-      // probe while a stream is genuinely in flight.
-      abortController = null
+      // probe while a stream is genuinely in flight. A superseded stream must
+      // not clear the newer stream's controller.
+      if (abortController === controller) abortController = null
     }
   }
 
@@ -303,6 +310,7 @@ export function createAgentEventsStreamController(
       let res = await fetch(reconnectHref, {
         signal,
       })
+      if (signal.aborted) return
       if (!res.ok) return
       let body = (await res.json()) as {
         status: string
@@ -310,6 +318,7 @@ export function createAgentEventsStreamController(
         workflowId?: string
         suspendPayload?: Record<string, unknown>
       }
+      if (signal.aborted) return
       if (body.status !== 'suspended' || !body.runId || !body.suspendPayload) return
 
       // A stream (submit or resume) is already active: the admin submitted a

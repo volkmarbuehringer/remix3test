@@ -256,4 +256,97 @@ describe('AgentEventsStreamController', () => {
       globalThis.fetch = originalFetch
     }
   })
+
+  it('does not re-enable the composer when a silent stream stops on disposal', async () => {
+    let state = make()
+    let originalFetch = globalThis.fetch
+    globalThis.fetch = (async () =>
+      new Response(new ReadableStream(), {
+        headers: { 'Content-Type': 'text/event-stream' },
+      })) as typeof fetch
+    try {
+      state.controller.beginCommand('/admin/agent-events', new FormData())
+      await new Promise((r) => setTimeout(r, 10))
+      let beforeAbort = calls(state, 'setFormEnabled').length
+
+      state.lifecycle.abort()
+      await new Promise((r) => setTimeout(r, 10))
+
+      assert.deepEqual(
+        calls(state, 'setFormEnabled').slice(beforeAbort),
+        [],
+        'an aborted stream must not mutate the composer after disposal',
+      )
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('keeps the newer stream live when a superseded stream unwinds', async () => {
+    let state = make()
+    let signals: AbortSignal[] = []
+    let originalFetch = globalThis.fetch
+    globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      let signal = init?.signal
+      assert.ok(signal)
+      signals.push(signal)
+      return new Response(new ReadableStream(), {
+        headers: { 'Content-Type': 'text/event-stream' },
+      })
+    }) as typeof fetch
+    try {
+      state.controller.beginCommand('/admin/agent-events', new FormData())
+      await new Promise((r) => setTimeout(r, 10))
+      state.controller.beginCommand('/admin/agent-events', new FormData())
+      await new Promise((r) => setTimeout(r, 10))
+
+      assert.equal(signals.length, 2)
+      assert.equal(signals[0]!.aborted, true, 'a newer command aborts the previous stream')
+      assert.equal(signals[1]!.aborted, false, 'the newer stream stays live')
+      assert.deepEqual(calls(state, 'setFormEnabled').at(-1), {
+        op: 'setFormEnabled',
+        enabled: false,
+      })
+
+      state.lifecycle.abort()
+      await new Promise((r) => setTimeout(r, 10))
+      assert.equal(
+        signals[1]!.aborted,
+        true,
+        'the superseded stream must not clear the newer stream controller',
+      )
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('reconnect ignores a response that settles after the entry aborts', async () => {
+    let state = make({ pipelineFrame: true })
+    let originalFetch = globalThis.fetch
+    let response = Promise.withResolvers<Response>()
+    globalThis.fetch = (() => response.promise) as typeof fetch
+    try {
+      let pending = state.controller.reconnect(state.lifecycle.signal)
+      state.lifecycle.abort()
+      response.resolve(
+        new Response(
+          JSON.stringify({
+            status: 'suspended',
+            runId: 'run-late',
+            suspendPayload: { question: 'Zu spät?' },
+          }),
+          { status: 200 },
+        ),
+      )
+      await pending
+
+      assert.equal(
+        calls(state, 'renderConfirmGate').length,
+        0,
+        'a late reconnect response must not render a gate',
+      )
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
 })

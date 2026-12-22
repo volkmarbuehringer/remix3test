@@ -1,5 +1,6 @@
 import { afterEach, describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
+import type { Handle, RemixNode } from 'remix/component'
 import { render } from 'remix/component/test'
 
 import { ThemeToggle } from './theme-toggle.browser.tsx'
@@ -185,6 +186,56 @@ describe('ThemeToggle', () => {
 
     assert.deepEqual(rejections, [], 'a skipped transition must not leak unhandled rejections')
     assert.equal(document.documentElement.getAttribute('data-theme'), 'dark')
+  })
+
+  it('leaves the system-theme listener and state untouched when its queued setup runs after disposal', () => {
+    resetThemeState()
+    let controller = new AbortController()
+    let queuedTasks: Array<() => void> = []
+    let updates = 0
+    let mediaListenerAdds = 0
+    let originalMatchMedia = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {
+        mediaListenerAdds++
+      },
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+
+    let handle = {
+      props: {},
+      signal: controller.signal,
+      queueTask: (task: () => void) => {
+        queuedTasks.push(task)
+      },
+      update: () => {
+        updates++
+      },
+      frame: new EventTarget(),
+      frames: new Map(),
+    } as unknown as Handle
+    // Call the component factory with the synthetic handle so the queued
+    // browser-only setup can be deferred past disposal (guide 05 §"DOM work
+    // with ref and queueTask").
+    let renderToggle = ThemeToggle(handle) as unknown as () => RemixNode
+    let result = render(<div>{renderToggle()}</div>)
+    try {
+      controller.abort()
+      let task = queuedTasks.pop()
+      task?.()
+
+      assert.equal(updates, 0, 'a disposed entry must not call handle.update()')
+      assert.equal(mediaListenerAdds, 0, 'a disposed entry must not attach matchMedia listeners')
+    } finally {
+      result.cleanup()
+      window.matchMedia = originalMatchMedia
+    }
   })
 
   it('switches back to light: explicit light attribute, storage and cookie say light', () => {

@@ -111,6 +111,7 @@ export const ThemeToggle = clientEntry(
     }
 
     handle.queueTask(() => {
+      if (handle.signal.aborted) return
       syncState()
       let query = window.matchMedia?.('(prefers-color-scheme: dark)')
       query?.addEventListener?.('change', syncState, { signal: handle.signal })
