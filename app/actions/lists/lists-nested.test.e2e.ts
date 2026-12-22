@@ -1,6 +1,7 @@
 import { describe, it, before } from 'remix/test'
 import * as assert from 'remix/assert'
 import { createTestServer } from 'remix/node-fetch-server/test'
+import type { Locator } from 'playwright'
 
 import { router } from '../../test-router.ts'
 import { initializeAppDatabase } from '../../db.ts'
@@ -99,7 +100,16 @@ describe('lists nested snapshot e2e', () => {
       let nestedText = await nestedBlock.innerText()
       assert.ok(nestedText.includes('Milch'))
       assert.ok(nestedText.includes('Brot'))
-      assert.equal(await nestedBlock.locator('button').count(), 0, 'nested rows have no actions')
+      assert.equal(
+        await nestedBlock.locator('[data-nested-item-menu-button]').count(),
+        2,
+        'each nested row exposes its own ... menu',
+      )
+      assert.equal(
+        await nestedBlock.locator('[data-row-action="edit"]').count(),
+        0,
+        'nested rows stay non-editable',
+      )
       assert.equal(
         await nestedBlock.locator('[data-nested-item] input[type="checkbox"]:disabled').count(),
         0,
@@ -183,6 +193,196 @@ describe('lists nested snapshot e2e', () => {
       assert.deepEqual(sourceRow.rows[0]!.list, sourceItems, 'source list stays untouched')
     } finally {
       await pool.query('DELETE FROM lists WHERE id = ANY($1::int[])', [[source.id, target.id]])
+    }
+  })
+
+  it('moves and deletes nested inner items through their ... menu and persists', async (t) => {
+    let token = String(Date.now())
+    let targetTitle = `${TITLE_PREFIX}menu-${token}`
+    let target = await seedList(targetTitle, 'Ziel', [
+      { id: 't1', label: 'Bestehend' },
+      {
+        id: 'n1',
+        label: 'Einkaufen',
+        kind: 'list',
+        items: [
+          { id: 'c1', label: 'Milch' },
+          { id: 'c2', label: 'Brot' },
+          { id: 'c3', label: 'Käse' },
+        ],
+      },
+    ])
+    let nestedIds = (block: Locator) =>
+      block
+        .locator('[data-nested-item]')
+        .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-nested-item')))
+
+    try {
+      let server = await createTestServer((request) => router.fetch(request))
+      let page = await t.serve(server)
+      await page
+        .context()
+        .addCookies([{ name: 'session', value: adminCookie.slice(8), url: server.baseUrl }])
+
+      await page.goto(`/lists?load=${target.id}`)
+      await page
+        .locator('[data-lists-ready="true"]')
+        .waitFor({ state: 'attached', timeout: 15_000 })
+      let nested = page.locator('[data-item-id="n1"] [data-nested-list]')
+      await nested.locator('[data-nested-item="c2"]').waitFor({ timeout: 15_000 })
+      assert.deepEqual(await nestedIds(nested), ['c1', 'c2', 'c3'])
+
+      // Rename Milch through its nested menu.
+      await nested.locator('[data-nested-item="c1"] [data-nested-item-menu-button]').click()
+      let renameMenu = page.locator('[data-nested-item-menu="c1"]')
+      await renameMenu.waitFor({ timeout: 5000 })
+      await renameMenu.locator('[data-nested-row-action="edit"]').click()
+      let editInput = page.locator('[data-nested-item="c1"] [data-nested-edit-input]')
+      await editInput.waitFor({ timeout: 5000 })
+      assert.equal(await editInput.inputValue(), 'Milch')
+      assert.equal(
+        await page.locator('[data-item-id="n1"]').getAttribute('draggable'),
+        'false',
+        'the draggable row releases the pointer gesture while its nested editor is open',
+      )
+      // Put the caret at the end, then click inside the field near the start:
+      // the mouse click itself must reposition the caret.
+      let textLength = (await editInput.inputValue()).length
+      await editInput.evaluate((element: HTMLTextAreaElement) => {
+        element.focus()
+        element.setSelectionRange(element.value.length, element.value.length)
+      })
+      let editBox = await editInput.boundingBox()
+      assert.ok(editBox, 'the nested editor must be laid out')
+      await page.mouse.click(editBox!.x + 20, editBox!.y + 12)
+      let selection = await editInput.evaluate(
+        (element: HTMLTextAreaElement) => element.selectionStart,
+      )
+      assert.ok(
+        selection < textLength,
+        `clicking inside the nested edit box positions the caret (got ${selection} of ${textLength})`,
+      )
+      await editInput.fill('Bio-Milch')
+      let renameResponse = page.waitForResponse(
+        (response) =>
+          response.url().includes(`/lists/${target.id}`) && response.request().method() === 'PATCH',
+        { timeout: 15_000 },
+      )
+      await page.locator('[data-nested-item="c1"] [data-nested-edit-action="save"]').click()
+      assert.equal((await renameResponse).status(), 200, 'renaming a nested row must save')
+      await page
+        .locator('[data-nested-item="c1"]')
+        .filter({ hasText: 'Bio-Milch' })
+        .waitFor({ timeout: 5000 })
+
+      // Move Brot one step up inside the nested list.
+      await nested.locator('[data-nested-item="c2"] [data-nested-item-menu-button]').click()
+      let moveMenu = page.locator('[data-nested-item-menu="c2"]')
+      await moveMenu.waitFor({ timeout: 5000 })
+      let moveResponse = page.waitForResponse(
+        (response) =>
+          response.url().includes(`/lists/${target.id}`) && response.request().method() === 'PATCH',
+        { timeout: 15_000 },
+      )
+      await moveMenu.locator('[data-nested-row-action="up"]').click()
+      assert.equal((await moveResponse).status(), 200, 'moving a nested row must save')
+      await page.locator('[data-item-id="n1"] [data-nested-item="c2"]').waitFor({ timeout: 5000 })
+      assert.deepEqual(await nestedIds(nested), ['c2', 'c1', 'c3'])
+
+      // Delete Käse through its menu.
+      await nested.locator('[data-nested-item="c3"] [data-nested-item-menu-button]').click()
+      let deleteMenu = page.locator('[data-nested-item-menu="c3"]')
+      await deleteMenu.waitFor({ timeout: 5000 })
+      let deleteResponse = page.waitForResponse(
+        (response) =>
+          response.url().includes(`/lists/${target.id}`) && response.request().method() === 'PATCH',
+        { timeout: 15_000 },
+      )
+      await deleteMenu.locator('[data-nested-row-action="delete"]').click()
+      assert.equal((await deleteResponse).status(), 200, 'deleting a nested row must save')
+      await nested.locator('[data-nested-item="c3"]').waitFor({ state: 'detached', timeout: 5000 })
+      assert.deepEqual(await nestedIds(nested), ['c2', 'c1'])
+
+      // Reload to prove the nested mutations were persisted.
+      await page.reload()
+      await page.locator('[data-item-id="t1"]').waitFor({ timeout: 15_000 })
+      await page
+        .locator('[data-lists-ready="true"]')
+        .waitFor({ state: 'attached', timeout: 15_000 })
+      let reloaded = page.locator('[data-item-id="n1"] [data-nested-list]')
+      await reloaded.locator('[data-nested-item="c2"]').waitFor({ timeout: 15_000 })
+      assert.deepEqual(await nestedIds(reloaded), ['c2', 'c1'])
+
+      let targetRow = await pool.query('SELECT list FROM lists WHERE id = $1', [target.id])
+      let persisted = targetRow.rows[0]!.list as Array<Record<string, unknown>>
+      let persistedNested = persisted[1]!.items as Array<Record<string, unknown>>
+      assert.deepEqual(
+        persistedNested.map((entry) => entry.id),
+        ['c2', 'c1'],
+      )
+      assert.equal(persistedNested[1]!.label, 'Bio-Milch', 'the renamed nested label persists')
+
+      // Add a new element through the nested list composer.
+      let composerInput = reloaded.locator('[data-nested-new-item-input="n1"]')
+      await composerInput.waitFor({ timeout: 5000 })
+      await composerInput.fill('Test')
+      assert.equal(
+        await page.locator('[data-item-id="n1"]').getAttribute('draggable'),
+        'false',
+        'focusing the nested composer releases the draggable host row',
+      )
+      await composerInput.evaluate((element: HTMLTextAreaElement) => {
+        element.focus()
+        element.setSelectionRange(element.value.length, element.value.length)
+      })
+      let composerBox = await composerInput.boundingBox()
+      assert.ok(composerBox, 'the nested composer must be laid out')
+      await page.mouse.click(composerBox!.x + 20, composerBox!.y + 12)
+      let composerSelection = await composerInput.evaluate(
+        (element: HTMLTextAreaElement) => element.selectionStart,
+      )
+      assert.ok(
+        composerSelection < 4,
+        `clicking inside the nested composer positions the caret (got ${composerSelection})`,
+      )
+      await composerInput.fill('Butter')
+      let addResponse = page.waitForResponse(
+        (response) =>
+          response.url().includes(`/lists/${target.id}`) && response.request().method() === 'PATCH',
+        { timeout: 15_000 },
+      )
+      await reloaded.locator('[data-nested-add-item="n1"]').click()
+      assert.equal((await addResponse).status(), 200, 'adding a nested row must save')
+      await reloaded
+        .locator('[data-nested-item]')
+        .filter({ hasText: 'Butter' })
+        .waitFor({ timeout: 5000 })
+      assert.equal(await composerInput.inputValue(), '', 'the nested composer clears after adding')
+      assert.equal(await reloaded.locator('[data-nested-item]').count(), 3)
+
+      // Reload again to prove the appended nested item was persisted.
+      await page.reload()
+      await page.locator('[data-item-id="t1"]').waitFor({ timeout: 15_000 })
+      await page
+        .locator('[data-lists-ready="true"]')
+        .waitFor({ state: 'attached', timeout: 15_000 })
+      let reloadedAgain = page.locator('[data-item-id="n1"] [data-nested-list]')
+      await reloadedAgain
+        .locator('[data-nested-item]')
+        .filter({ hasText: 'Butter' })
+        .waitFor({ timeout: 15_000 })
+      assert.equal(await reloadedAgain.locator('[data-nested-item]').count(), 3)
+
+      let targetRowAfterAdd = await pool.query('SELECT list FROM lists WHERE id = $1', [target.id])
+      let persistedAfterAdd = targetRowAfterAdd.rows[0]!.list as Array<Record<string, unknown>>
+      let persistedNestedAfterAdd = persistedAfterAdd[1]!.items as Array<Record<string, unknown>>
+      assert.equal(persistedNestedAfterAdd.length, 3)
+      assert.equal(persistedNestedAfterAdd[2]!.label, 'Butter')
+      assert.ok(typeof persistedNestedAfterAdd[2]!.id === 'string')
+      assert.notEqual(persistedNestedAfterAdd[2]!.id, persistedNested[0]!.id)
+      assert.notEqual(persistedNestedAfterAdd[2]!.id, persistedNested[1]!.id)
+    } finally {
+      await pool.query('DELETE FROM lists WHERE id = $1', [target.id])
     }
   })
 })

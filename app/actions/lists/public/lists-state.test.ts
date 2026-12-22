@@ -3,6 +3,7 @@ import * as assert from 'remix/assert'
 
 import {
   addItem,
+  appendNestedItem,
   buildVisibleItems,
   clearDoneItems,
   countItemsByStatus,
@@ -10,14 +11,19 @@ import {
   createItem,
   currentTagToken,
   deleteItemAt,
+  deleteNestedItem,
   distinctTags,
   dueBadge,
   editItemFields,
+  editNestedItemLabel,
   filterItems,
   filterItemsByStatus,
+  findNestedItemLabel,
+  findNestedItemNeighbors,
   isNestedListItem,
   isOverdueItem,
   itemsFingerprint,
+  moveNestedItem,
   orderViewItems,
   parseItemsFingerprint,
   removeItemsByIds,
@@ -446,5 +452,223 @@ describe('lists-state', () => {
     assert.equal(toggleNestedItemDone(input, 'missing', 5), input)
     assert.equal(toggleNestedItemDone(input, 'n', 5), input)
     assert.equal(toggleNestedItemDone(input, 'top', 5), input, 'top-level ids are not nested')
+  })
+
+  it('appends a nested element to a container and stamps its ancestors', () => {
+    let nested = item('n', 'Einkaufen', {
+      kind: 'list',
+      items: [
+        item('c1', 'Milch'),
+        item('inner', 'Tief', {
+          kind: 'list',
+          items: [item('deep', 'Kaffee')],
+        }),
+      ],
+      updatedAt: 10,
+    })
+    let input: ListItem[] = [item('top', 'Top'), nested]
+    let added = item('c2', 'Brot', { updatedAt: 99 })
+
+    let next = appendNestedItem(input, 'n', added, 99)
+    assert.notEqual(next, input)
+    assert.equal(next[0], input[0], 'top-level siblings keep their reference')
+    assert.equal(next[1]!.updatedAt, 99, 'the target container is stamped')
+    assert.deepEqual(
+      next[1]!.items!.map((entry) => entry.id),
+      ['c1', 'inner', 'c2'],
+    )
+    assert.deepEqual(next[1]!.items![2], added)
+    assert.equal(input[1]!.items!.length, 2, 'the input snapshot is immutable')
+
+    let deep = appendNestedItem(input, 'inner', item('deep2', 'Tee'), 100)
+    assert.deepEqual(
+      deep[1]!.items![1]!.items!.map((entry) => entry.id),
+      ['deep', 'deep2'],
+    )
+    assert.equal(deep[1]!.items![1]!.updatedAt, 100, 'the inner target is stamped')
+    assert.equal(deep[1]!.updatedAt, 100, 'the outer ancestor is stamped')
+
+    assert.equal(appendNestedItem(input, 'missing', added, 5), input)
+    assert.equal(
+      appendNestedItem(input, 'c1', added, 5),
+      input,
+      'only nested containers accept children',
+    )
+    assert.equal(
+      appendNestedItem(input, 'top', added, 5),
+      input,
+      'top-level ids are not nested containers',
+    )
+  })
+
+  it('deletes a nested element and stamps every owning container', () => {
+    let nested = item('n', 'Einkaufen', {
+      kind: 'list',
+      items: [
+        item('c1', 'Milch'),
+        item('c2', 'Brot'),
+        item('inner', 'Tief', {
+          kind: 'list',
+          items: [item('deep', 'Kaffee'), item('deep2', 'Tee')],
+        }),
+      ],
+      updatedAt: 10,
+    })
+    let input: ListItem[] = [item('top', 'Top'), nested]
+
+    let next = deleteNestedItem(input, 'c1', 99)
+    assert.notEqual(next, input)
+    assert.equal(next[0], input[0], 'top-level siblings keep their reference')
+    assert.equal(next[1]!.updatedAt, 99, 'the owning nested container is stamped')
+    assert.deepEqual(
+      next[1]!.items!.map((entry) => entry.id),
+      ['c2', 'inner'],
+    )
+    assert.equal(input[1]!.items!.length, 3, 'the input snapshot is immutable')
+
+    let deep = deleteNestedItem(input, 'deep', 100)
+    assert.deepEqual(
+      deep[1]!.items![2]!.items!.map((entry) => entry.id),
+      ['deep2'],
+    )
+    assert.equal(deep[1]!.items![2]!.updatedAt, 100, 'inner container is stamped')
+    assert.equal(deep[1]!.updatedAt, 100, 'outer container is stamped')
+
+    let containerGone = deleteNestedItem(input, 'inner', 101)
+    assert.deepEqual(
+      containerGone[1]!.items!.map((entry) => entry.id),
+      ['c1', 'c2'],
+    )
+
+    assert.equal(deleteNestedItem(input, 'missing', 5), input)
+    assert.equal(
+      deleteNestedItem(input, 'n', 5),
+      input,
+      'containers are not deleted by their children walk',
+    )
+    assert.equal(deleteNestedItem(input, 'top', 5), input, 'top-level ids are not nested')
+  })
+
+  it('moves a nested element within its own sibling list only', () => {
+    let nested = item('n', 'Einkaufen', {
+      kind: 'list',
+      items: [
+        item('c1', 'Milch'),
+        item('c2', 'Brot'),
+        item('inner', 'Tief', {
+          kind: 'list',
+          items: [item('deep', 'Kaffee'), item('deep2', 'Tee')],
+        }),
+      ],
+      updatedAt: 10,
+    })
+    let input: ListItem[] = [item('top', 'Top'), nested]
+
+    let down = moveNestedItem(input, 'c1', 1, 99)
+    assert.notEqual(down, input)
+    assert.deepEqual(
+      down[1]!.items!.map((entry) => entry.id),
+      ['c2', 'c1', 'inner'],
+    )
+    assert.equal(down[1]!.updatedAt, 99)
+    assert.equal(input[1]!.items![0]!.id, 'c1', 'the input snapshot is immutable')
+
+    let up = moveNestedItem(down, 'c1', -1, 100)
+    assert.deepEqual(
+      up[1]!.items!.map((entry) => entry.id),
+      ['c1', 'c2', 'inner'],
+    )
+
+    let deep = moveNestedItem(input, 'deep', 1, 101)
+    assert.deepEqual(
+      deep[1]!.items![2]!.items!.map((entry) => entry.id),
+      ['deep2', 'deep'],
+    )
+    assert.equal(deep[1]!.items![2]!.updatedAt, 101)
+    assert.equal(deep[1]!.updatedAt, 101)
+
+    assert.equal(moveNestedItem(input, 'c1', -1, 5), input, 'first sibling cannot move up')
+    assert.equal(moveNestedItem(input, 'inner', 1, 5), input, 'last sibling cannot move down')
+    assert.equal(moveNestedItem(input, 'missing', 1, 5), input)
+    assert.equal(moveNestedItem(input, 'top', 1, 5), input, 'top-level ids are not nested')
+  })
+
+  it('edits a nested item label and stamps its owning containers', () => {
+    let nested = item('n', 'Einkaufen', {
+      kind: 'list',
+      items: [
+        item('c1', 'Milch'),
+        item('inner', 'Tief', {
+          kind: 'list',
+          items: [item('deep', 'Kaffee')],
+        }),
+      ],
+      updatedAt: 10,
+    })
+    let input: ListItem[] = [item('top', 'Top'), nested]
+
+    let next = editNestedItemLabel(input, 'c1', '  Hafermilch  ', 99)
+    assert.notEqual(next, input)
+    assert.equal(next[0], input[0], 'top-level siblings keep their reference')
+    assert.equal(next[1]!.updatedAt, 99, 'the owning nested container is stamped')
+    assert.equal(next[1]!.items![0]!.label, 'Hafermilch')
+    assert.equal(next[1]!.items![0]!.updatedAt, 99)
+    assert.equal(input[1]!.items![0]!.label, 'Milch', 'the input snapshot is immutable')
+
+    let deep = editNestedItemLabel(input, 'deep', 'Tee', 100)
+    assert.equal(deep[1]!.items![1]!.items![0]!.label, 'Tee')
+    assert.equal(deep[1]!.items![1]!.items![0]!.updatedAt, 100)
+    assert.equal(deep[1]!.items![1]!.updatedAt, 100)
+    assert.equal(deep[1]!.updatedAt, 100)
+
+    assert.equal(editNestedItemLabel(input, 'c1', '   ', 5), input, 'empty labels are ignored')
+    assert.equal(editNestedItemLabel(input, 'missing', 'X', 5), input)
+    assert.equal(
+      editNestedItemLabel(input, 'inner', 'Umbenannt', 5),
+      input,
+      'nested container titles stay read-only',
+    )
+    assert.equal(editNestedItemLabel(input, 'top', 'X', 5), input, 'top-level ids are not nested')
+
+    assert.equal(findNestedItemLabel(input, 'c1'), 'Milch')
+    assert.equal(findNestedItemLabel(input, 'deep'), 'Kaffee')
+    assert.equal(findNestedItemLabel(input, 'inner'), null)
+    assert.equal(findNestedItemLabel(input, 'top'), null)
+    assert.equal(findNestedItemLabel(input, 'missing'), null)
+  })
+
+  it('reports nested sibling and parent ids for focus restoration', () => {
+    let input: ListItem[] = [
+      item('top', 'Top'),
+      item('n', 'Einkaufen', {
+        kind: 'list',
+        items: [
+          item('c1', 'Milch'),
+          item('c2', 'Brot'),
+          item('inner', 'Tief', {
+            kind: 'list',
+            items: [item('deep', 'Kaffee')],
+          }),
+        ],
+      }),
+    ]
+    assert.deepEqual(findNestedItemNeighbors(input, 'c1'), {
+      parentId: 'n',
+      prevId: null,
+      nextId: 'c2',
+    })
+    assert.deepEqual(findNestedItemNeighbors(input, 'inner'), {
+      parentId: 'n',
+      prevId: 'c2',
+      nextId: null,
+    })
+    assert.deepEqual(findNestedItemNeighbors(input, 'deep'), {
+      parentId: 'inner',
+      prevId: null,
+      nextId: null,
+    })
+    assert.equal(findNestedItemNeighbors(input, 'n'), null)
+    assert.equal(findNestedItemNeighbors(input, 'top'), null)
+    assert.equal(findNestedItemNeighbors(input, 'missing'), null)
   })
 })

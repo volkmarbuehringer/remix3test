@@ -21,16 +21,22 @@ import {
   countItemsByStatus,
   createItem,
   deleteItemAt,
+  deleteNestedItem as deleteNestedItemIn,
   editItemFields,
+  editNestedItemLabel as editNestedItemLabelIn,
   filterItems,
+  findNestedItemLabel,
+  findNestedItemNeighbors,
   isNestedListItem,
   itemsFingerprint,
+  moveNestedItem as moveNestedItemIn,
   parseItemsFingerprint,
   removeItemsByIds,
   setDoneByIds,
   shuffleItems,
   sortModeLabel,
   statusFilterLabel,
+  appendNestedItem,
   clearDoneItems,
   toggleDoneAt,
   toggleNestedItemDone,
@@ -98,6 +104,17 @@ export const ListsClient = clientEntry(
     let editPriority: '' | ItemPriority = ''
     let editDue = ''
     let editTags = ''
+    // Inline name editor for an element inside a nested list snapshot.
+    let editingNestedId: string | null = null
+    let nestedEditText = ''
+    // Top-level row whose nested-list composer currently owns focus. Releasing
+    // that row's drag attribute lets the text field receive the pointer/caret.
+    let focusedNestedComposerRowId: string | null = null
+    let clearNestedEdit = () => {
+      editingNestedId = null
+      nestedEditText = ''
+      focusedNestedComposerRowId = null
+    }
     // Only the token after the last comma filters the tag suggestions; the full
     // comma-separated string stays canonical in `editTags`.
     let tagQuery = ''
@@ -1243,6 +1260,8 @@ export const ListsClient = clientEntry(
         clearTimeout(autosaveTimer)
         autosaveTimer = null
       }
+      // Inline nested edit state must not leak into the next list.
+      clearNestedEdit()
       resetUndoState()
       itemMenu.openItemMenuId = null
       helpOpen = false
@@ -1268,6 +1287,7 @@ export const ListsClient = clientEntry(
       descriptionMode = 'closed'
       loadedListId = state.id
       loadedUpdatedAt = state.updated_at
+      clearNestedEdit()
       itemMenu.openItemMenuId = null
       helpOpen = false
       targetPicker.clear()
@@ -1320,6 +1340,7 @@ export const ListsClient = clientEntry(
         descriptionMode = 'closed'
         loadedListId = null
         loadedUpdatedAt = null
+        clearNestedEdit()
         itemMenu.openItemMenuId = null
         resetUndoState()
         clearSelection()
@@ -1339,6 +1360,7 @@ export const ListsClient = clientEntry(
       descriptionMode = 'closed'
       loadedListId = null
       loadedUpdatedAt = null
+      clearNestedEdit()
       itemMenu.openItemMenuId = null
       resetUndoState()
       clearSelection()
@@ -1374,6 +1396,7 @@ export const ListsClient = clientEntry(
       // where the edit can still be attributed to the right row.
       function beginFrameReload() {
         flushWithKeepalive()
+        clearNestedEdit()
         itemMenu.openItemMenuId = null
         // Real loading feedback for the frame swap (list switch, sidebar search,
         // pagination). reloadFromFrame clears it on reloadComplete.
@@ -1602,6 +1625,102 @@ export const ListsClient = clientEntry(
       scheduleAutosave(true)
     }
 
+    let moveNestedItem = (id: string, direction: -1 | 1) => {
+      if (!id) return
+      let next = moveNestedItemIn(items, id, direction, Date.now())
+      if (next === items) return
+      itemMenu.openItemMenuId = null
+      items = next
+      setDirty()
+      announce(
+        direction < 0
+          ? 'In Unterliste nach oben verschoben'
+          : 'In Unterliste nach unten verschoben',
+      )
+      void handle.update()
+      scheduleAutosave(true)
+      itemMenu.focusNestedTrigger(id)
+    }
+
+    let deleteNestedItem = (id: string) => {
+      if (!id) return
+      let neighbors = findNestedItemNeighbors(items, id)
+      let next = deleteNestedItemIn(items, id, Date.now())
+      if (next === items) return
+      let nextFocusId = neighbors?.nextId ?? neighbors?.prevId ?? neighbors?.parentId ?? null
+      showUndo('delete', cloneItems(items))
+      itemMenu.openItemMenuId = null
+      if (editingNestedId === id) clearNestedEdit()
+      items = next
+      setDirty()
+      announce('Element aus Unterliste gelöscht')
+      void handle.update()
+      scheduleAutosave(true)
+      itemMenu.focusNestedTrigger(nextFocusId)
+    }
+
+    let startNestedEdit = (id: string) => {
+      if (!id) return
+      let label = findNestedItemLabel(items, id)
+      if (label === null) return
+      if (editingIndex !== null) {
+        editingIndex = null
+        editText = ''
+        editPriority = ''
+        editDue = ''
+        editTags = ''
+        tagQuery = ''
+      }
+      itemMenu.openItemMenuId = null
+      editingNestedId = id
+      nestedEditText = label
+      void handle.update()
+    }
+
+    let saveNestedEdit = () => {
+      let id = editingNestedId
+      let label = nestedEditText
+      clearNestedEdit()
+      if (id !== null && label.trim()) {
+        let next = editNestedItemLabelIn(items, id, label, Date.now())
+        if (next !== items) {
+          items = next
+          setDirty()
+          announce('Name geändert')
+          scheduleAutosave(true)
+        }
+      }
+      void handle.update()
+    }
+
+    let cancelNestedEdit = () => {
+      if (editingNestedId === null) return
+      clearNestedEdit()
+      void handle.update()
+    }
+
+    let setNestedComposerRowFocus = (rowId: string | null) => {
+      if (focusedNestedComposerRowId === rowId) return
+      focusedNestedComposerRowId = rowId
+      void handle.update()
+    }
+
+    let addNestedItem = (parentId: string, label: string): boolean => {
+      if (!parentId) return false
+      let trimmed = label.trim()
+      if (!trimmed) return false
+      let now = Date.now()
+      let added = createItem(trimmed, crypto.randomUUID(), now)
+      let next = appendNestedItem(items, parentId, added, now)
+      if (next === items) return false
+      items = next
+      setDirty()
+      announce('Element zur Unterliste hinzugefügt')
+      void handle.update()
+      scheduleAutosave(true)
+      return true
+    }
+
     // Full-array reorder for the keyboard quick-move / grab paths. Those stay
     // locked whenever `reorderLocked()` is true (including hide-done); the
     // ↑/↓ buttons use `moveVisibleStep` so they also work while done rows are
@@ -1643,8 +1762,9 @@ export const ListsClient = clientEntry(
 
     let startEditing = (index: number) => {
       let target = items[index]
-      // Nested list snapshots are read-only in the editor.
+      // Nested list snapshots are containers, not editable task rows.
       if (!target || isNestedListItem(target)) return
+      clearNestedEdit()
       itemMenu.openItemMenuId = null
       editingIndex = index
       let item = target
@@ -1994,6 +2114,9 @@ export const ListsClient = clientEntry(
       editPriority,
       editDue,
       editTags,
+      editingNestedId,
+      nestedEditText,
+      focusedNestedComposerRowId,
       tagQuery,
       selectedItemIds,
       enteringItemIds,
@@ -2063,6 +2186,13 @@ export const ListsClient = clientEntry(
       toggleSelected,
       toggleDone,
       toggleNestedDone,
+      deleteNestedItem,
+      moveNestedItem,
+      startNestedEdit,
+      saveNestedEdit,
+      cancelNestedEdit,
+      setNestedComposerRowFocus,
+      addNestedItem,
       startEditing,
       saveEdit,
       cancelEdit,
@@ -2129,6 +2259,10 @@ export const ListsClient = clientEntry(
       },
       setEditTags: (value) => {
         editTags = value
+      },
+      setNestedEditText: (value) => {
+        nestedEditText = value
+        void handle.update()
       },
       setTagQuery: (value) => {
         tagQuery = value

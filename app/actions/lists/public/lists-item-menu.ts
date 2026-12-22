@@ -62,17 +62,47 @@ export class ListsItemMenuController implements Mixable<HTMLElement> {
     this.#ctx.queueTask((signal) => {
       if (this.#ctx.signal.aborted || signal?.aborted) return
       if (id) {
+        let escaped = CSS.escape(id)
         let trigger = document.querySelector<HTMLElement>(
-          `[data-item-menu-button="${CSS.escape(id)}"]`,
+          `[data-item-menu-button="${escaped}"], [data-nested-item-menu-button="${escaped}"]`,
         )
         let touchPointer = window.matchMedia('(hover: none)').matches
         if (touchPointer && trigger && trigger.offsetParent !== null) {
           trigger.focus()
           return
         }
-        let row = document.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`)
+        let row = document.querySelector<HTMLElement>(`[data-item-id="${escaped}"]`)
         if (row) {
           row.focus()
+          return
+        }
+        // Nested rows are not in the roving top-level tab order, so restore
+        // focus to their kebab trigger instead of the next top-level row.
+        let nestedRow = document.querySelector<HTMLElement>(
+          `[data-nested-item="${escaped}"], [data-nested-list-item="${escaped}"]`,
+        )
+        if (nestedRow && trigger) {
+          trigger.focus()
+          return
+        }
+      }
+      this.#ctx.focusNewItem()
+    })
+  }
+
+  /** Restore focus to a nested row's kebab trigger (after a nested move or
+   *  delete). Falls back to the top-level trigger when the neighbour is the
+   *  top-level container itself, then to the new-item field. */
+  focusNestedTrigger(id: string | null): void {
+    this.#ctx.queueTask((signal) => {
+      if (this.#ctx.signal.aborted || signal?.aborted) return
+      if (id) {
+        let escaped = CSS.escape(id)
+        let trigger =
+          document.querySelector<HTMLElement>(`[data-nested-item-menu-button="${escaped}"]`) ??
+          document.querySelector<HTMLElement>(`[data-item-menu-button="${escaped}"]`)
+        if (trigger) {
+          trigger.focus()
           return
         }
       }
@@ -113,8 +143,10 @@ export class ListsItemMenuController implements Mixable<HTMLElement> {
         if (this.#openItemMenuId !== null && target instanceof Element) {
           if (
             !target.closest('[data-item-menu]') &&
+            !target.closest('[data-nested-item-menu]') &&
             !target.closest('[data-item-actions]') &&
-            !target.closest('[data-item-menu-button]')
+            !target.closest('[data-item-menu-button]') &&
+            !target.closest('[data-nested-item-menu-button]')
           ) {
             this.#openItemMenuId = null
             this.#ctx.update()

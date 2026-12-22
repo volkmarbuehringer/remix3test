@@ -332,8 +332,147 @@ export const nestedListItemsStyle = css({
 export const nestedListItemRowStyle = css({
   display: 'flex',
   alignItems: 'flex-start',
+  flexWrap: 'wrap',
   gap: theme.space.xs,
   minWidth: 0,
+})
+
+export const nestedListItemMenuButtonStyle = css({
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '28px',
+  height: '28px',
+  padding: 0,
+  flexShrink: 0,
+  alignSelf: 'flex-start',
+  border: '1px solid transparent',
+  borderRadius: theme.radius.sm,
+  background: 'transparent',
+  color: theme.colors.text.muted,
+  cursor: 'pointer',
+  fontSize: theme.fontSize.md,
+  lineHeight: theme.lineHeight.none,
+  '&:hover': {
+    background: theme.surface.lvl2,
+    color: theme.colors.text.primary,
+  },
+  '&[aria-expanded="true"]': {
+    background: theme.surface.lvl3,
+    color: theme.colors.text.primary,
+  },
+  '@media (hover: none)': {
+    width: '40px',
+    height: '40px',
+  },
+})
+
+export const nestedListItemMenuStyle = css({
+  flexBasis: '100%',
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  gap: theme.space.xs,
+  paddingTop: theme.space.xs,
+})
+
+export const nestedListItemMenuItemStyle = css({
+  justifyContent: 'center',
+  minHeight: '36px',
+  width: '100%',
+  '@media (hover: none)': {
+    minHeight: '44px',
+  },
+})
+
+export const nestedListItemMenuItemWideStyle = css({
+  gridColumn: '1 / -1',
+})
+
+export const nestedListItemEditStyle = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.space.xs,
+  width: '100%',
+})
+
+export const nestedListItemEditTextareaStyle = css({
+  padding: `${theme.space.xs} ${theme.space.sm}`,
+  borderRadius: theme.radius.sm,
+  border: `1px solid ${theme.colors.border.control}`,
+  width: '100%',
+  boxSizing: 'border-box',
+  fontSize: theme.fontSize.sm,
+  lineHeight: theme.lineHeight.normal,
+  fontFamily: theme.fontFamily.sans,
+  outline: 'none',
+  minHeight: '38px',
+  resize: 'vertical',
+  backgroundColor: theme.surface.lvl0,
+  color: theme.colors.text.primary,
+  '&:focus': {
+    borderColor: theme.colors.focus.ring,
+    boxShadow: `0 0 0 3px ${theme.colors.focus.ring}33`,
+  },
+})
+
+export const nestedListItemEditActionsStyle = css({
+  display: 'flex',
+  justifyContent: 'flex-end',
+  gap: theme.space.xs,
+})
+
+export const nestedListItemEditButtonStyle = css({
+  minHeight: '32px',
+  padding: `0 ${theme.space.sm}`,
+  fontSize: theme.fontSize.xs,
+  '@media (hover: none)': {
+    minHeight: '44px',
+  },
+})
+
+export const nestedListComposerStyle = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'flex-start',
+  gap: theme.space.xs,
+  marginTop: theme.space.xs,
+})
+
+export const nestedListComposerInputStyle = css({
+  flex: '1 1 160px',
+  minWidth: 0,
+  padding: `${theme.space.xs} ${theme.space.sm}`,
+  borderRadius: theme.radius.sm,
+  border: `1px solid ${theme.colors.border.control}`,
+  fontSize: theme.fontSize.sm,
+  lineHeight: theme.lineHeight.normal,
+  fontFamily: theme.fontFamily.sans,
+  outline: 'none',
+  minHeight: '32px',
+  resize: 'vertical',
+  backgroundColor: theme.surface.lvl0,
+  color: theme.colors.text.primary,
+  '&::placeholder': {
+    color: theme.colors.text.muted,
+  },
+  '&:focus': {
+    borderColor: theme.colors.focus.ring,
+    boxShadow: `0 0 0 3px ${theme.colors.focus.ring}33`,
+  },
+  '@media (hover: none)': {
+    minHeight: '44px',
+  },
+})
+
+export const nestedListComposerButtonStyle = css({
+  flexShrink: 0,
+  minHeight: '32px',
+  padding: `0 ${theme.space.sm}`,
+  fontSize: theme.fontSize.xs,
+  whiteSpace: 'nowrap',
+  '@media (hover: none)': {
+    minHeight: '44px',
+  },
 })
 
 export const nestedListItemMainStyle = css({

@@ -156,7 +156,16 @@ describe('nested list snapshots', () => {
     assert.ok(nested, 'the nested list block renders')
     assert.ok(nested!.textContent?.includes('Milch'))
     assert.ok(nested!.textContent?.includes('Brot'))
-    assert.equal(nested!.querySelectorAll('button').length, 0, 'inner rows have no actions')
+    assert.equal(
+      nested!.querySelectorAll('[data-nested-item-menu-button]').length,
+      2,
+      'each inner row exposes a ... menu',
+    )
+    assert.equal(
+      nested!.querySelectorAll('[data-nested-row-action]').length,
+      0,
+      'inner menus start closed',
+    )
     assert.equal(nested!.querySelectorAll('[data-item-id]').length, 0)
 
     let firstCheckbox = nested!.querySelector<HTMLInputElement>(
@@ -232,9 +241,9 @@ describe('nested list snapshots', () => {
       null,
       'container hides the edit action',
     )
-    assert.equal(row!.querySelector('textarea'), null)
+    assert.equal(row!.querySelector('[data-nested-edit-input]'), null)
 
-    // Double-clicking nested content must not enter edit mode.
+    // Double-clicking a nested inner label opens its inline name editor.
     let label = [...nested!.querySelectorAll('span')].find((span) =>
       span.textContent?.includes('Milch'),
     )
@@ -242,7 +251,20 @@ describe('nested list snapshots', () => {
     await result.act(() =>
       label!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })),
     )
-    assert.equal(row!.querySelector('textarea'), null, 'nested label cannot be edited')
+    let nestedInput = nested!.querySelector<HTMLTextAreaElement>(
+      '[data-nested-item="c1"] [data-nested-edit-input]',
+    )
+    assert.ok(nestedInput, 'nested label opens the inline editor')
+    assert.equal(nestedInput!.value, 'Milch')
+    await result.act(() =>
+      nested!.querySelector<HTMLButtonElement>('[data-nested-edit-action="cancel"]')!.click(),
+    )
+    assert.equal(
+      nested!.querySelector('[data-nested-edit-input]'),
+      null,
+      'cancel closes the nested editor without changing the label',
+    )
+    assert.ok(nested!.textContent?.includes('Milch'))
 
     // Parent-level counters treat the snapshot as one open top-level element;
     // completed nested tasks do not leak into the parent's done count.
@@ -327,5 +349,373 @@ describe('nested list snapshots', () => {
       savedItems.map((item) => item.id),
       ['n1', 'a'],
     )
+  })
+
+  it('adds items through each nested list composer and autosaves', async () => {
+    let result = mount([
+      { id: 'a', label: 'Alpha' },
+      {
+        id: 'n1',
+        label: 'Einkaufen',
+        kind: 'list',
+        items: [
+          { id: 'c1', label: 'Milch' },
+          {
+            id: 'n2',
+            label: 'Tief',
+            kind: 'list',
+            items: [{ id: 'd1', label: 'Kaffee' }],
+          },
+        ],
+      },
+    ])
+    let container = result.container as HTMLElement
+    assert.ok(
+      await waitFor(() => container.querySelector('[data-nested-new-item-input="n1"]') !== null),
+    )
+
+    let outerInput = container.querySelector<HTMLTextAreaElement>(
+      '[data-nested-new-item-input="n1"]',
+    )!
+    outerInput.value = 'Brot'
+    await result.act(() =>
+      outerInput.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      ),
+    )
+    assert.ok(
+      await waitFor(
+        () =>
+          container
+            .querySelector('[data-item-id="n1"] [data-nested-list]')
+            ?.textContent?.includes('Brot') ?? false,
+      ),
+      'Enter appends the item to the nested list',
+    )
+    assert.equal(outerInput.value, '', 'the composer clears after adding')
+    assert.ok(
+      await waitFor(() => document.activeElement === outerInput),
+      'focus stays in the composer for the next entry',
+    )
+    assert.ok(
+      await waitFor(() =>
+        calls.some((call) => {
+          if (call.url !== '/lists/7' || call.method !== 'PATCH') return false
+          let saved = call.body?.items as
+            | Array<{ id: string; items?: Array<{ id: string; label: string }> }>
+            | undefined
+          return (
+            saved?.[1]?.items?.some((child) => child.id !== 'c1' && child.label === 'Brot') ?? false
+          )
+        }),
+      ),
+      'the new nested item autosaves with a fresh id',
+    )
+
+    // The recursive nested list renders its own composer too.
+    let innerInput = container.querySelector<HTMLTextAreaElement>(
+      '[data-nested-new-item-input="n2"]',
+    )!
+    innerInput.value = 'Tee'
+    await result.act(() =>
+      container.querySelector<HTMLButtonElement>('[data-nested-add-item="n2"]')!.click(),
+    )
+    assert.ok(
+      await waitFor(
+        () =>
+          container.querySelector('[data-nested-list-item="n2"]')?.textContent?.includes('Tee') ??
+          false,
+      ),
+      'the nested child container composer appends into that child list',
+    )
+    assert.equal(innerInput.value, '', 'the child composer clears after adding')
+    assert.ok(
+      await waitFor(() => {
+        let patches = calls.filter((call) => call.url === '/lists/7' && call.method === 'PATCH')
+        let saved = patches.at(-1)?.body?.items as
+          | Array<{ items?: Array<{ id: string; items?: Array<{ label: string }> }> }>
+          | undefined
+        return (
+          saved?.[1]?.items?.some(
+            (child) => child.id === 'n2' && child.items?.some((entry) => entry.label === 'Tee'),
+          ) ?? false
+        )
+      }),
+      'adding to the child list autosaves through the host list',
+    )
+
+    let row = container.querySelector<HTMLElement>('[data-item-id="n1"]')!
+    await result.act(() => outerInput.focus())
+    assert.ok(
+      await waitFor(
+        () => container.querySelector('[data-item-id="n1"]')?.getAttribute('draggable') === 'false',
+      ),
+      'focusing a nested composer releases the draggable host row',
+    )
+    await result.act(() => outerInput.blur())
+    assert.ok(
+      await waitFor(
+        () => container.querySelector('[data-item-id="n1"]')?.getAttribute('draggable') === 'true',
+      ),
+      'blurring the nested composer restores the draggable host row',
+    )
+    assert.ok(row)
+  })
+
+  it('edits nested item names through the menu and double-click, then autosaves', async () => {
+    let result = mount([{ id: 'a', label: 'Alpha' }, nestedSnapshot()])
+    let container = result.container as HTMLElement
+    assert.ok(
+      await waitFor(() => container.querySelector('[data-nested-item-menu-button="c1"]') !== null),
+    )
+
+    let c1Kebab = container.querySelector<HTMLButtonElement>('[data-nested-item-menu-button="c1"]')!
+    assert.equal(
+      container.querySelector('[data-item-id="n1"]')?.getAttribute('draggable'),
+      'true',
+      'the nested-list row is draggable outside edit mode',
+    )
+    await result.act(() => c1Kebab.click())
+    let menu = container.querySelector<HTMLElement>('[data-nested-item-menu="c1"]')
+    assert.ok(menu)
+    let editAction = menu!.querySelector<HTMLButtonElement>('[data-nested-row-action="edit"]')
+    assert.ok(editAction, 'the nested row menu offers Bearbeiten')
+    await result.act(() => editAction!.click())
+    let input = container.querySelector<HTMLTextAreaElement>(
+      '[data-nested-item="c1"] [data-nested-edit-input]',
+    )
+    assert.ok(input, 'choosing Bearbeiten opens the inline editor')
+    assert.equal(input!.value, 'Milch')
+    assert.equal(
+      container.querySelector('[data-item-id="n1"]')?.getAttribute('draggable'),
+      'false',
+      'the draggable ancestor releases the pointer gesture so mouse caret placement works',
+    )
+    assert.equal(
+      container.querySelector('[data-nested-item-menu="c1"]'),
+      null,
+      'the row menu closes when editing starts',
+    )
+
+    input!.value = 'Hafermilch'
+    await result.act(() => input!.dispatchEvent(new Event('input', { bubbles: true })))
+    await result.act(() =>
+      container
+        .querySelector<HTMLButtonElement>(
+          '[data-nested-item="c1"] [data-nested-edit-action="save"]',
+        )!
+        .click(),
+    )
+    assert.ok(
+      await waitFor(
+        () =>
+          container.querySelector('[data-nested-item="c1"]')?.textContent?.includes('Hafermilch') ??
+          false,
+      ),
+      'saving updates the nested label',
+    )
+    assert.equal(
+      container.querySelector('[data-item-id="n1"]')?.getAttribute('draggable'),
+      'true',
+      'the row is draggable again after the nested editor closes',
+    )
+    assert.ok(
+      await waitFor(() =>
+        calls.some((call) => {
+          if (call.url !== '/lists/7' || call.method !== 'PATCH') return false
+          let saved = call.body?.items as
+            | Array<{ id: string; items?: Array<{ id: string; label: string }> }>
+            | undefined
+          return (
+            saved?.some(
+              (item) =>
+                item.id === 'n1' &&
+                item.items?.some((child) => child.id === 'c1' && child.label === 'Hafermilch'),
+            ) ?? false
+          )
+        }),
+      ),
+      'the renamed nested item autosaves',
+    )
+
+    // Double-clicking the other nested label opens the same editor.
+    let brotLabel = [...container.querySelectorAll('[data-nested-item="c2"] span')].find(
+      (span) => span.textContent?.trim() === 'Brot',
+    )
+    assert.ok(brotLabel)
+    await result.act(() =>
+      brotLabel!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })),
+    )
+    let secondInput = container.querySelector<HTMLTextAreaElement>(
+      '[data-nested-item="c2"] [data-nested-edit-input]',
+    )
+    assert.ok(secondInput)
+    assert.equal(secondInput!.value, 'Brot')
+    secondInput!.value = 'Roggenbrot'
+    await result.act(() => secondInput!.dispatchEvent(new Event('input', { bubbles: true })))
+    await result.act(() =>
+      container
+        .querySelector<HTMLButtonElement>(
+          '[data-nested-item="c2"] [data-nested-edit-action="save"]',
+        )!
+        .click(),
+    )
+    assert.ok(
+      await waitFor(
+        () =>
+          container.querySelector('[data-nested-item="c2"]')?.textContent?.includes('Roggenbrot') ??
+          false,
+      ),
+      'double-click editing saves the nested label as well',
+    )
+    assert.ok(
+      await waitFor(() => {
+        let patches = calls.filter((call) => call.url === '/lists/7' && call.method === 'PATCH')
+        let saved = patches.at(-1)?.body?.items as
+          | Array<{ items?: Array<{ id: string; label: string }> }>
+          | undefined
+        return saved?.[1]?.items?.some((child) => child.label === 'Roggenbrot') ?? false
+      }),
+      'the second nested rename autosaves',
+    )
+  })
+
+  it('dismisses a nested row menu on Escape and outside pointerdown', async () => {
+    let result = mount([{ id: 'a', label: 'Alpha' }, nestedSnapshot()])
+    let container = result.container as HTMLElement
+    assert.ok(
+      await waitFor(() => container.querySelector('[data-nested-item-menu-button="c1"]') !== null),
+    )
+    let kebab = container.querySelector<HTMLButtonElement>('[data-nested-item-menu-button="c1"]')!
+    await result.act(() => kebab.click())
+    assert.ok(container.querySelector('[data-nested-item-menu="c1"]'))
+
+    await result.act(() =>
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+    )
+    assert.ok(
+      await waitFor(() => container.querySelector('[data-nested-item-menu="c1"]') === null),
+      'Escape closes the nested menu',
+    )
+    assert.ok(
+      await waitFor(
+        () => document.activeElement?.getAttribute('data-nested-item-menu-button') === 'c1',
+      ),
+      'Escape returns focus to the nested kebab trigger',
+    )
+
+    await result.act(() => kebab.click())
+    assert.ok(container.querySelector('[data-nested-item-menu="c1"]'))
+    await result.act(() => {
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    })
+    assert.equal(
+      container.querySelector('[data-nested-item-menu="c1"]'),
+      null,
+      'an outside pointerdown closes the nested menu',
+    )
+  })
+
+  it('moves and deletes inner items through their ... menu and autosaves', async () => {
+    let result = mount([{ id: 'a', label: 'Alpha' }, nestedSnapshot()])
+    let container = result.container as HTMLElement
+    assert.ok(
+      await waitFor(() => container.querySelector('[data-nested-item-menu-button="c1"]') !== null),
+    )
+    let innerLabels = () =>
+      [...container.querySelectorAll('[data-nested-item]')].map((row) =>
+        row.querySelector('span')?.textContent?.trim(),
+      )
+    assert.deepEqual(innerLabels(), ['Milch', 'Brot'])
+
+    let c1Kebab = container.querySelector<HTMLButtonElement>('[data-nested-item-menu-button="c1"]')!
+    await result.act(() => c1Kebab.click())
+    let menu = container.querySelector<HTMLElement>('[data-nested-item-menu="c1"]')
+    assert.ok(menu, 'the nested row menu opens')
+    let labels = [...menu!.querySelectorAll('button')].map((button) => button.textContent?.trim())
+    assert.ok(labels.includes('Nach oben'))
+    assert.ok(labels.includes('Nach unten'))
+    assert.ok(labels.includes('Löschen'))
+    assert.equal(
+      menu!.querySelector('[data-nested-row-action="up"]')?.getAttribute('aria-disabled'),
+      'true',
+      'the first inner row cannot move further up',
+    )
+    assert.equal(
+      menu!.querySelector('[data-nested-row-action="down"]')?.getAttribute('aria-disabled'),
+      null,
+    )
+
+    await result.act(() =>
+      menu!.querySelector<HTMLButtonElement>('[data-nested-row-action="down"]')!.click(),
+    )
+    assert.ok(
+      await waitFor(() => innerLabels().join(',') === 'Brot,Milch'),
+      'down swaps the inner rows inside the nested list',
+    )
+    assert.equal(
+      container.querySelector('[data-nested-item-menu="c1"]'),
+      null,
+      'choosing a move action closes the menu',
+    )
+    assert.ok(
+      await waitFor(
+        () => document.activeElement?.getAttribute('data-nested-item-menu-button') === 'c1',
+      ),
+      'focus follows the moved inner row',
+    )
+    assert.ok(
+      await waitFor(() => calls.some((call) => call.url === '/lists/7' && call.method === 'PATCH')),
+      'the nested reorder autosaves',
+    )
+    let reorderSave = calls
+      .filter((call) => call.url === '/lists/7' && call.method === 'PATCH')
+      .at(-1)!
+    let reordered = reorderSave.body?.items as Array<{
+      id: string
+      items?: Array<{ id: string }>
+    }>
+    assert.deepEqual(
+      reordered[1]!.items!.map((child) => child.id),
+      ['c2', 'c1'],
+      'the PATCH carries the swapped nested order',
+    )
+
+    let c2Kebab = container.querySelector<HTMLButtonElement>('[data-nested-item-menu-button="c2"]')!
+    await result.act(() => c2Kebab.click())
+    let deleteButton = container.querySelector<HTMLButtonElement>(
+      '[data-nested-item-menu="c2"] [data-nested-row-action="delete"]',
+    )!
+    await result.act(() => deleteButton.click())
+    assert.ok(
+      await waitFor(() => innerLabels().join(',') === 'Milch'),
+      'delete removes only the chosen inner row',
+    )
+    assert.ok(
+      await waitFor(
+        () => document.activeElement?.getAttribute('data-nested-item-menu-button') === 'c1',
+      ),
+      'focus moves to the surviving sibling',
+    )
+    assert.ok(
+      await waitFor(() => {
+        let patches = calls.filter((call) => call.url === '/lists/7' && call.method === 'PATCH')
+        let last = patches.at(-1)
+        let saved = last?.body?.items as Array<{ items?: Array<{ id: string }> }> | undefined
+        return saved?.[1]?.items?.length === 1
+      }),
+      'the nested delete autosaves',
+    )
+    let deleteSave = calls
+      .filter((call) => call.url === '/lists/7' && call.method === 'PATCH')
+      .at(-1)!
+    let afterDelete = deleteSave.body?.items as Array<{
+      items?: Array<{ id: string; label: string }>
+    }>
+    assert.deepEqual(
+      afterDelete[1]!.items!.map((child) => child.id),
+      ['c1'],
+    )
+    assert.ok(container.textContent?.includes('Rückgängig'), 'the nested delete offers undo')
   })
 })

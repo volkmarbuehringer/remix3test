@@ -182,6 +182,184 @@ export function toggleNestedItemDone(items: ListItem[], id: string, now: number)
   return changed ? next : items
 }
 
+/** Delete one element (text row or nested container) inside a nested list
+ *  snapshot. The owning nested containers on the path get a fresh `updatedAt`
+ *  so "Nach Änderung" ordering reflects the change. Top-level ids are ignored;
+ *  unknown ids return the original array. */
+export function deleteNestedItem(items: ListItem[], id: string, now: number): ListItem[] {
+  function walk(list: ListItem[], depth: number): ListItem[] {
+    let next: ListItem[] | null = null
+    for (let i = 0; i < list.length; i++) {
+      let item = list[i]!
+      if (depth > 0 && item.id === id) {
+        next ??= list.slice(0, i)
+        continue
+      }
+      if (isNestedListItem(item)) {
+        let children = item.items ?? []
+        let nextChildren = walk(children, depth + 1)
+        if (nextChildren !== children) {
+          next ??= list.slice(0, i)
+          next.push({ ...item, items: nextChildren, updatedAt: now })
+          continue
+        }
+      }
+      if (next) next.push(item)
+    }
+    return next ?? list
+  }
+  return walk(items, 0)
+}
+
+/** Swap one nested element with its direct sibling inside the same nested
+ *  list. Moving past the first/last sibling is a no-op, and owning nested
+ *  containers are stamped like other nested edits. */
+export function moveNestedItem(
+  items: ListItem[],
+  id: string,
+  direction: -1 | 1,
+  now: number,
+): ListItem[] {
+  function walk(list: ListItem[], depth: number): ListItem[] {
+    if (depth > 0) {
+      let index = list.findIndex((item) => item.id === id)
+      if (index !== -1) {
+        let target = index + direction
+        if (target < 0 || target >= list.length) return list
+        let next = list.slice()
+        ;[next[index], next[target]] = [next[target]!, next[index]!]
+        return next
+      }
+    }
+    let next: ListItem[] | null = null
+    for (let i = 0; i < list.length; i++) {
+      let item = list[i]!
+      if (!isNestedListItem(item)) continue
+      let children = item.items ?? []
+      let nextChildren = walk(children, depth + 1)
+      if (nextChildren !== children) {
+        next ??= list.slice()
+        next[i] = { ...item, items: nextChildren, updatedAt: now }
+      }
+    }
+    return next ?? list
+  }
+  return walk(items, 0)
+}
+
+/** Append a new element to the child array of one nested list container.
+ *  The parent container and every ancestor container on the path get a fresh
+ *  `updatedAt`; unknown, leaf, or top-level ids return the original array. */
+export function appendNestedItem(
+  items: ListItem[],
+  parentId: string,
+  item: ListItem,
+  now: number,
+): ListItem[] {
+  function walk(list: ListItem[]): ListItem[] {
+    let next: ListItem[] | null = null
+    for (let i = 0; i < list.length; i++) {
+      let entry = list[i]!
+      if (!isNestedListItem(entry)) continue
+      if (entry.id === parentId) {
+        next ??= list.slice()
+        next[i] = { ...entry, items: [...(entry.items ?? []), item], updatedAt: now }
+        continue
+      }
+      let children = entry.items ?? []
+      let nextChildren = walk(children)
+      if (nextChildren !== children) {
+        next ??= list.slice()
+        next[i] = { ...entry, items: nextChildren, updatedAt: now }
+      }
+    }
+    return next ?? list
+  }
+  return walk(items)
+}
+
+/** Update the name of one text item inside a nested list snapshot. Nested
+ *  containers themselves stay title-read-only, and owning containers on the
+ *  path get a fresh `updatedAt`. Empty labels and unknown/top-level ids are
+ *  no-ops that return the original array. */
+export function editNestedItemLabel(
+  items: ListItem[],
+  id: string,
+  label: string,
+  now: number,
+): ListItem[] {
+  let trimmed = label.trim()
+  if (!trimmed) return items
+  function walk(list: ListItem[], depth: number): ListItem[] {
+    let next: ListItem[] | null = null
+    for (let i = 0; i < list.length; i++) {
+      let item = list[i]!
+      if (depth > 0 && !isNestedListItem(item) && item.id === id) {
+        next ??= list.slice()
+        next[i] = { ...item, label: trimmed, updatedAt: now }
+        continue
+      }
+      if (isNestedListItem(item)) {
+        let children = item.items ?? []
+        let nextChildren = walk(children, depth + 1)
+        if (nextChildren !== children) {
+          next ??= list.slice()
+          next[i] = { ...item, items: nextChildren, updatedAt: now }
+        }
+      }
+    }
+    return next ?? list
+  }
+  return walk(items, 0)
+}
+
+/** Current label of one nested text item, or `null` when the id belongs to a
+ *  nested container, a top-level row, or nothing at all. */
+export function findNestedItemLabel(items: ListItem[], id: string): string | null {
+  function walk(list: ListItem[], depth: number): string | null {
+    for (let item of list) {
+      if (depth > 0 && !isNestedListItem(item) && item.id === id) return item.label
+      if (isNestedListItem(item)) {
+        let found = walk(item.items ?? [], depth + 1)
+        if (found !== null) return found
+      }
+    }
+    return null
+  }
+  return walk(items, 0)
+}
+
+/** Sibling and parent ids around one nested element, used to restore focus to
+ *  a sensible neighbour after a nested delete. `null` when the id is unknown or
+ *  belongs to a top-level row. */
+export function findNestedItemNeighbors(
+  items: ListItem[],
+  id: string,
+): { parentId: string | null; prevId: string | null; nextId: string | null } | null {
+  let found: { parentId: string | null; prevId: string | null; nextId: string | null } | null = null
+  function walk(list: ListItem[], depth: number, parentId: string | null): void {
+    if (found) return
+    if (depth > 0) {
+      let index = list.findIndex((item) => item.id === id)
+      if (index !== -1) {
+        found = {
+          parentId,
+          prevId: list[index - 1]?.id ?? null,
+          nextId: list[index + 1]?.id ?? null,
+        }
+        return
+      }
+    }
+    for (let item of list) {
+      if (!isNestedListItem(item)) continue
+      walk(item.items ?? [], depth + 1, item.id)
+      if (found) return
+    }
+  }
+  walk(items, 0, null)
+  return found
+}
+
 export function reverseItems(items: ListItem[]): ListItem[] {
   return items.toReversed()
 }

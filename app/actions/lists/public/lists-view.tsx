@@ -31,6 +31,7 @@ import {
   currentTagToken,
   distinctTags,
   dueBadge,
+  findNestedItemLabel,
   isNestedListItem,
   priorityLabel,
   replaceCurrentTag,
@@ -64,6 +65,17 @@ import {
   nestedListItemMainStyle,
   nestedListItemLabelStyle,
   nestedListItemCheckboxStyle,
+  nestedListItemMenuButtonStyle,
+  nestedListItemMenuStyle,
+  nestedListItemMenuItemStyle,
+  nestedListItemMenuItemWideStyle,
+  nestedListItemEditStyle,
+  nestedListItemEditTextareaStyle,
+  nestedListItemEditActionsStyle,
+  nestedListItemEditButtonStyle,
+  nestedListComposerStyle,
+  nestedListComposerInputStyle,
+  nestedListComposerButtonStyle,
   nestedListEmptyStyle,
   rowActionsForcedStyle,
   cardStyle,
@@ -210,6 +222,9 @@ export type ListsEditorView = {
   editPriority: '' | ItemPriority
   editDue: string
   editTags: string
+  editingNestedId: string | null
+  nestedEditText: string
+  focusedNestedComposerRowId: string | null
   /** Current comma-delimited token used to filter tag suggestions. */
   tagQuery: string
   selectedItemIds: Set<string>
@@ -284,6 +299,14 @@ export type ListsEditorView = {
   toggleSelected: (id: string) => void
   toggleDone: (index: number) => void
   toggleNestedDone: (id: string) => void
+  deleteNestedItem: (id: string) => void
+  moveNestedItem: (id: string, direction: -1 | 1) => void
+  startNestedEdit: (id: string) => void
+  saveNestedEdit: () => void
+  cancelNestedEdit: () => void
+  setNestedEditText: (value: string) => void
+  setNestedComposerRowFocus: (rowId: string | null) => void
+  addNestedItem: (parentId: string, label: string) => boolean
   startEditing: (index: number) => void
   saveEdit: () => void
   cancelEdit: () => void
@@ -361,11 +384,179 @@ const rowExit = animateExit(
   }),
 )
 
-function renderNestedListItems(items: ListItem[]): RemixNode {
+function renderNestedRowMenu(
+  child: ListItem,
+  index: number,
+  total: number,
+  menuOpen: boolean,
+): RemixNode {
+  if (!child.id) return null
+  let label = child.label || UNTITLED_LIST_LABEL
+  return (
+    <>
+      <button
+        type="button"
+        draggable="false"
+        data-nested-item-menu-button={child.id}
+        aria-label={`Weitere Aktionen für ${label}`}
+        aria-expanded={menuOpen}
+        mix={nestedListItemMenuButtonStyle}
+      >
+        ⋯
+      </button>
+      {menuOpen && (
+        <div
+          draggable="false"
+          data-nested-item-menu={child.id}
+          role="group"
+          aria-label="Element-Aktionen"
+          mix={[
+            nestedListItemMenuStyle,
+            ref((el: HTMLElement) => {
+              if (el && !el.dataset.focusReady) {
+                el.dataset.focusReady = 'true'
+                el.querySelector<HTMLButtonElement>(
+                  'button:not(:disabled):not([aria-disabled="true"])',
+                )?.focus()
+              }
+            }),
+          ]}
+        >
+          {!isNestedListItem(child) && (
+            <button
+              type="button"
+              data-nested-row-action="edit"
+              mix={[
+                button({ tone: 'secondary' }),
+                nestedListItemMenuItemStyle,
+                nestedListItemMenuItemWideStyle,
+              ]}
+            >
+              Bearbeiten
+            </button>
+          )}
+          <button
+            type="button"
+            data-nested-row-action="up"
+            mix={[
+              button({ tone: 'secondary' }),
+              nestedListItemMenuItemStyle,
+              index === 0 ? rowMoveButtonDisabled : rowMoveButtonEnabled,
+            ]}
+          >
+            Nach oben
+          </button>
+          <button
+            type="button"
+            data-nested-row-action="down"
+            mix={[
+              button({ tone: 'secondary' }),
+              nestedListItemMenuItemStyle,
+              index === total - 1 ? rowMoveButtonDisabled : rowMoveButtonEnabled,
+            ]}
+          >
+            Nach unten
+          </button>
+          <button
+            type="button"
+            data-nested-row-action="delete"
+            mix={[
+              button({ tone: 'dangerOutline' }),
+              nestedListItemMenuItemStyle,
+              nestedListItemMenuItemWideStyle,
+            ]}
+          >
+            Löschen
+          </button>
+        </div>
+      )}
+    </>
+  )
+}
+
+function submitNestedComposer(
+  view: ListsEditorView,
+  parentId: string,
+  input: HTMLTextAreaElement,
+): void {
+  if (!view.addNestedItem(parentId, input.value)) return
+  input.value = ''
+  input.focus()
+}
+
+function renderNestedComposer(
+  view: ListsEditorView,
+  parentId: string | undefined,
+  parentLabel: string | undefined,
+): RemixNode {
+  if (!parentId) return null
+  let label = parentLabel?.trim() || UNTITLED_LIST_LABEL
+  return (
+    <div mix={nestedListComposerStyle} data-nested-composer={parentId}>
+      <textarea
+        draggable="false"
+        data-nested-new-item-input={parentId}
+        aria-label={`Neues Element in ${label}`}
+        placeholder="Neues Element in Unterliste…"
+        rows={1}
+        maxLength={ITEM_LABEL_MAX_LENGTH}
+        wrap="soft"
+        mix={[
+          nestedListComposerInputStyle,
+          on('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              submitNestedComposer(view, parentId, e.currentTarget)
+            }
+          }),
+          // Release the ancestor row's drag gesture before focus/caret handling
+          // runs, mirroring the top-level row's inline-edit drag lock.
+          on('pointerdown', (e) => {
+            let row = e.currentTarget.closest<HTMLElement>('[data-item-id]')
+            if (row) row.draggable = false
+          }),
+          on('focus', (e) => {
+            let rowId = e.currentTarget.closest<HTMLElement>('[data-item-id]')?.dataset.itemId
+            view.setNestedComposerRowFocus(rowId ?? null)
+          }),
+          on('blur', () => {
+            view.setNestedComposerRowFocus(null)
+          }),
+        ]}
+      />
+      <button
+        type="button"
+        draggable="false"
+        data-nested-add-item={parentId}
+        aria-label={`Element zu ${label} hinzufügen`}
+        mix={[
+          button({ tone: 'secondary' }),
+          nestedListComposerButtonStyle,
+          on('click', (e) => {
+            let composer = e.currentTarget.closest<HTMLElement>('[data-nested-composer]')
+            let input = composer?.querySelector<HTMLTextAreaElement>('[data-nested-new-item-input]')
+            if (input) submitNestedComposer(view, parentId, input)
+          }),
+        ]}
+      >
+        + Eintrag
+      </button>
+    </div>
+  )
+}
+
+function renderNestedListItems(
+  items: ListItem[],
+  view: ListsEditorView,
+  parentId: string | undefined,
+  parentLabel: string | undefined,
+): RemixNode {
+  let composer = renderNestedComposer(view, parentId, parentLabel)
   if (items.length === 0) {
     return (
       <div mix={nestedListBlockStyle} data-nested-list="">
         <p mix={nestedListEmptyStyle}>Keine Einträge</p>
+        {composer}
       </div>
     )
   }
@@ -374,6 +565,7 @@ function renderNestedListItems(items: ListItem[]): RemixNode {
       <ul mix={nestedListItemsStyle}>
         {items.map((child, index) => {
           let key = `${child.id || 'nested'}-${index}`
+          let menuOpen = child.id ? view.openItemMenuId === child.id : false
           if (isNestedListItem(child)) {
             return (
               <li
@@ -388,11 +580,19 @@ function renderNestedListItems(items: ListItem[]): RemixNode {
                   <span mix={[nestedListItemLabelStyle, nestedListTitleStyle]}>
                     {child.label || UNTITLED_LIST_LABEL}
                   </span>
-                  {renderNestedListItems(child.items ?? [])}
+                  {renderNestedListItems(
+                    child.items ?? [],
+                    view,
+                    child.id,
+                    child.label || UNTITLED_LIST_LABEL,
+                  )}
                 </div>
+                {renderNestedRowMenu(child, index, items.length, menuOpen)}
               </li>
             )
           }
+          let nestedEditing = Boolean(child.id) && view.editingNestedId === child.id
+          menuOpen = !nestedEditing && child.id ? view.openItemMenuId === child.id : false
           let dueInfo = child.due != null ? dueBadge(child.due, child.done === true) : null
           let hasMeta =
             child.priority != null ||
@@ -410,44 +610,101 @@ function renderNestedListItems(items: ListItem[]): RemixNode {
                 mix={[doneCheckboxStyle, nestedListItemCheckboxStyle]}
               />
               <div mix={nestedListItemMainStyle}>
-                <span
-                  mix={[
-                    nestedListItemLabelStyle,
-                    ...(child.done === true ? [listItemDoneStyle] : []),
-                  ]}
-                >
-                  {child.label}
-                </span>
-                {hasMeta && (
-                  <div mix={metaRowStyle}>
-                    {child.priority != null && (
-                      <span mix={[metaBadgeStyle, priorityBadge(child.priority)]}>
-                        {priorityLabel(child.priority)}
-                      </span>
-                    )}
-                    {child.due != null && dueInfo && (
-                      <span
+                {nestedEditing ? (
+                  <div mix={nestedListItemEditStyle}>
+                    <textarea
+                      data-nested-edit-input={child.id}
+                      aria-label={`Name für ${child.label}`}
+                      mix={[
+                        nestedListItemEditTextareaStyle,
+                        on('input', (e) => {
+                          view.setNestedEditText(e.currentTarget.value)
+                        }),
+                        on('keydown', (e) => {
+                          if (e.key === 'Escape') {
+                            e.preventDefault()
+                            view.cancelNestedEdit()
+                          } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                            e.preventDefault()
+                            view.saveNestedEdit()
+                          }
+                        }),
+                      ]}
+                      autoFocus
+                      rows={2}
+                      maxLength={ITEM_LABEL_MAX_LENGTH}
+                      wrap="soft"
+                      defaultValue={view.nestedEditText}
+                    />
+                    <div mix={nestedListItemEditActionsStyle}>
+                      <button
+                        type="button"
+                        data-nested-edit-action="cancel"
                         mix={[
-                          metaBadgeStyle,
-                          dueBadgeStyle,
-                          ...(dueInfo.overdue ? [overdueBadgeStyle] : []),
+                          button({ tone: 'secondary' }),
+                          nestedListItemEditButtonStyle,
+                          on('click', () => view.cancelNestedEdit()),
                         ]}
                       >
-                        📅 {dueInfo.text}
-                      </span>
-                    )}
-                    {Array.from(new Set(child.tags ?? [])).map((tag) => (
-                      <span key={tag} mix={[metaBadgeStyle, tagChipStyle]}>
-                        #{tag}
-                      </span>
-                    ))}
+                        Abbrechen
+                      </button>
+                      <button
+                        type="button"
+                        data-nested-edit-action="save"
+                        mix={[
+                          button({ tone: 'primary' }),
+                          nestedListItemEditButtonStyle,
+                          on('click', () => view.saveNestedEdit()),
+                        ]}
+                      >
+                        Speichern
+                      </button>
+                    </div>
                   </div>
+                ) : (
+                  <>
+                    <span
+                      mix={[
+                        nestedListItemLabelStyle,
+                        ...(child.done === true ? [listItemDoneStyle] : []),
+                      ]}
+                    >
+                      {child.label}
+                    </span>
+                    {hasMeta && (
+                      <div mix={metaRowStyle}>
+                        {child.priority != null && (
+                          <span mix={[metaBadgeStyle, priorityBadge(child.priority)]}>
+                            {priorityLabel(child.priority)}
+                          </span>
+                        )}
+                        {child.due != null && dueInfo && (
+                          <span
+                            mix={[
+                              metaBadgeStyle,
+                              dueBadgeStyle,
+                              ...(dueInfo.overdue ? [overdueBadgeStyle] : []),
+                            ]}
+                          >
+                            📅 {dueInfo.text}
+                          </span>
+                        )}
+                        {Array.from(new Set(child.tags ?? [])).map((tag) => (
+                          <span key={tag} mix={[metaBadgeStyle, tagChipStyle]}>
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
+              {!nestedEditing && renderNestedRowMenu(child, index, items.length, menuOpen)}
             </li>
           )
         })}
       </ul>
+      {composer}
     </div>
   )
 }
@@ -515,6 +772,8 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
     editPriority,
     editDue,
     editTags,
+    editingNestedId,
+    focusedNestedComposerRowId,
     tagQuery,
     selectedItemIds,
     copyBusy,
@@ -575,6 +834,9 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
     toggleSelected,
     toggleDone,
     toggleNestedDone,
+    deleteNestedItem,
+    moveNestedItem,
+    startNestedEdit,
     startEditing,
     saveEdit,
     cancelEdit,
@@ -687,7 +949,13 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
     let row = target.closest<HTMLElement>('[data-item-id]')
     if (!row) return
     let rowId = row.dataset.itemId
-    if (rowId !== undefined) view.setFocusedId(rowId)
+    // Clicking inside a text field only places the caret. Re-rendering for the
+    // row's focus state here would reset the selection in Chromium, making
+    // mouse caret positioning inside inline editors feel broken.
+    let editingField = target.closest(
+      'textarea, select, input:not([type="checkbox"]):not([type="radio"])',
+    )
+    if (rowId !== undefined && !editingField) view.setFocusedId(rowId)
     if (target.closest('[disabled], [aria-disabled="true"]')) return
 
     let tagTrigger = target.closest<HTMLElement>('[data-tag-filter]')
@@ -697,10 +965,37 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
       return
     }
 
-    let menuTrigger = target.closest<HTMLElement>('[data-item-menu-button]')
+    let menuTrigger = target.closest<HTMLElement>(
+      '[data-item-menu-button], [data-nested-item-menu-button]',
+    )
     if (menuTrigger) {
-      let itemId = menuTrigger.dataset.itemMenuButton
+      let itemId = menuTrigger.dataset.itemMenuButton ?? menuTrigger.dataset.nestedItemMenuButton
       if (itemId !== undefined) toggleItemMenu(itemId)
+      return
+    }
+
+    let nestedActionTrigger = target.closest<HTMLElement>('[data-nested-row-action]')
+    if (nestedActionTrigger) {
+      let nestedRow = nestedActionTrigger.closest<HTMLElement>(
+        '[data-nested-item], [data-nested-list-item]',
+      )
+      let nestedId = nestedRow?.dataset.nestedItem ?? nestedRow?.dataset.nestedListItem
+      if (nestedId) {
+        switch (nestedActionTrigger.dataset.nestedRowAction) {
+          case 'edit':
+            startNestedEdit(nestedId)
+            break
+          case 'up':
+            moveNestedItem(nestedId, -1)
+            break
+          case 'down':
+            moveNestedItem(nestedId, 1)
+            break
+          case 'delete':
+            deleteNestedItem(nestedId)
+            break
+        }
+      }
       return
     }
 
@@ -753,6 +1048,12 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
 
     if (event.detail !== 2) return
     if (target.closest('input, button, a, textarea, select')) return
+    let nestedRow = target.closest<HTMLElement>('[data-nested-item]')
+    let nestedId = nestedRow?.dataset.nestedItem
+    if (nestedId) {
+      startNestedEdit(nestedId)
+      return
+    }
     startEditing(rowIndexOf(row))
   })
 
@@ -2021,6 +2322,10 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                 let dueInfo =
                   !nestedList && item.due != null ? dueBadge(item.due, item.done === true) : null
                 let rowEditing = !nestedList && editingIndex === realIndex
+                let rowContainsNestedEdit =
+                  nestedList &&
+                  editingNestedId !== null &&
+                  findNestedItemLabel([item], editingNestedId) !== null
                 let menuOpen = openItemMenuId === item.id
                 return (
                   <div
@@ -2038,9 +2343,15 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                     ]}
                     role="listitem"
                     // Firefox refuses caret placement inside a text field whose
-                    // draggable ancestor claims the pointer gesture, so the row
-                    // being edited must not be draggable.
-                    draggable={rowDraggable && !rowEditing}
+                    // draggable ancestor claims the pointer gesture, so neither a
+                    // row being edited nor a nested-list container whose inner
+                    // element editor/composer owns focus may be draggable.
+                    draggable={
+                      rowDraggable &&
+                      !rowEditing &&
+                      !rowContainsNestedEdit &&
+                      focusedNestedComposerRowId !== item.id
+                    }
                     data-index={realIndex}
                     data-item-id={item.id}
                     tabIndex={item.id === activeId ? 0 : -1}
@@ -2099,7 +2410,12 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                             <span mix={metaBadgeStyle}>{nestedDoneCount} erledigt</span>
                           )}
                         </div>
-                        {renderNestedListItems(nestedItems)}
+                        {renderNestedListItems(
+                          nestedItems,
+                          view,
+                          item.id,
+                          item.label || UNTITLED_LIST_LABEL,
+                        )}
                       </div>
                     ) : rowEditing ? (
                       <div mix={[itemMainStyle, itemEditMainStyle]}>
