@@ -36,7 +36,7 @@ export type BaseEvent =
 export type EventHandler = {
   name: string
   eventType: BaseEvent['type']
-  handle(event: BaseEvent, emit: (e: BaseEvent) => void): Promise<void> | void
+  handle(event: BaseEvent, emit: (e: BaseEvent) => void, signal?: AbortSignal): Promise<void> | void
 }
 
 export class EventBus {
@@ -48,17 +48,20 @@ export class EventBus {
     this.#handlers.set(handler.eventType, existing)
   }
 
-  async *run(initialEvent: BaseEvent): AsyncGenerator<BaseEvent> {
+  async *run(initialEvent: BaseEvent, signal?: AbortSignal): AsyncGenerator<BaseEvent> {
     let queue: BaseEvent[] = [initialEvent]
 
     while (queue.length > 0) {
+      if (signal?.aborted) return
       let event = queue.shift()!
       yield event
+      if (signal?.aborted) return
 
       let handlers = this.#handlers.get(event.type) || []
       for (let handler of handlers) {
         let emitted: BaseEvent[] = []
-        await handler.handle(event, (e) => void emitted.push(e))
+        await handler.handle(event, (e) => void emitted.push(e), signal)
+        if (signal?.aborted) return
         queue.push(...emitted)
       }
     }

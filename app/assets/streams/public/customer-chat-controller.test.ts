@@ -199,4 +199,130 @@ describe('CustomerChatStreamController', () => {
     assert.equal(shown.data.selectionMode, 'single_select')
     assert.deepEqual(calls(delegate, 'setFormEnabled')[0], { op: 'setFormEnabled', enabled: false })
   })
+
+  it('cancels an in-flight turn on unmount without touching the delegate afterwards', async () => {
+    let delegate = recordingDelegate()
+    let lifecycle = new AbortController()
+    let controller = createCustomerChatController(delegate, {
+      lifecycleSignal: lifecycle.signal,
+      reconnectHref: '/chat/reconnect',
+    })
+    let originalFetch = globalThis.fetch
+    let encoder = new TextEncoder()
+    globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      let body = new ReadableStream<Uint8Array>({
+        start(stream) {
+          stream.enqueue(encoder.encode('event: message\ndata: {"text":"Hallo"}\n\n'))
+          init?.signal?.addEventListener(
+            'abort',
+            () => {
+              stream.error(new DOMException('The operation was aborted', 'AbortError'))
+            },
+            { once: true },
+          )
+        },
+      })
+      return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } })
+    }) as typeof fetch
+    try {
+      let pending = controller.submit('/chat', new FormData())
+      let deadline = Date.now() + 1000
+      while (
+        !calls(delegate, 'appendMessage').some((call) => call.text === 'Hallo') &&
+        Date.now() < deadline
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+      }
+      assert.ok(
+        calls(delegate, 'appendMessage').some((call) => call.text === 'Hallo'),
+        'the first SSE frame is applied while the stream is live',
+      )
+      let beforeAbort = delegate.calls.length
+      lifecycle.abort(new DOMException('disposed', 'AbortError'))
+      await pending
+      assert.equal(
+        delegate.calls.length,
+        beforeAbort,
+        'an aborted turn must not reset busy/form/focus state after disposal',
+      )
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('ignores a reconnect response that settles after the component aborts', async () => {
+    let delegate = recordingDelegate()
+    let lifecycle = new AbortController()
+    let controller = createCustomerChatController(delegate, {
+      lifecycleSignal: lifecycle.signal,
+      reconnectHref: '/chat/reconnect',
+    })
+    let originalFetch = globalThis.fetch
+    let response = Promise.withResolvers<Response>()
+    globalThis.fetch = (() => response.promise) as typeof fetch
+    try {
+      let pending = controller.reconnect()
+      lifecycle.abort(new DOMException('disposed', 'AbortError'))
+      response.resolve(
+        new Response(
+          JSON.stringify({
+            status: 'suspended',
+            runId: 'run-late',
+            threadId: 'thread-late',
+            gateType: 'question',
+            suspendPayload: { question: 'Zu spät?' },
+          }),
+          { status: 200 },
+        ),
+      )
+      await pending
+      assert.deepEqual(
+        calls(delegate, 'showQuestion'),
+        [],
+        'a late reconnect response must not render a gate',
+      )
+      assert.deepEqual(calls(delegate, 'setFormEnabled'), [])
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('keeps a superseding turn in control while the previous request unwinds', async () => {
+    let delegate = recordingDelegate()
+    let controller = createCustomerChatController(delegate, {
+      lifecycleSignal: null,
+      reconnectHref: '/chat/reconnect',
+    })
+    let originalFetch = globalThis.fetch
+    let signals: AbortSignal[] = []
+    globalThis.fetch = ((_url: RequestInfo | URL, init?: RequestInit) => {
+      let signal = init?.signal
+      assert.ok(signal, 'submit must pass its request signal to fetch')
+      signals.push(signal)
+      return new Promise<Response>((_resolve, reject) => {
+        let abort = () => reject(new DOMException('The operation was aborted', 'AbortError'))
+        if (signal.aborted) abort()
+        else signal.addEventListener('abort', abort, { once: true })
+      })
+    }) as typeof fetch
+    try {
+      let first = controller.submit('/chat', new FormData())
+      let second = controller.submit('/chat', new FormData())
+      assert.equal(signals.length, 2)
+      assert.equal(signals[0]!.aborted, true, 'the superseded turn is aborted')
+      assert.equal(signals[1]!.aborted, false, 'the new turn keeps running')
+      let beforeUnwind = delegate.calls.length
+      await first
+      assert.equal(
+        delegate.calls.length,
+        beforeUnwind,
+        'the superseded turn must not clear the new turn pending state',
+      )
+      controller.abort()
+      await second
+      assert.equal(signals[1]!.aborted, true, 'the new turn still owns the active abort controller')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
 })

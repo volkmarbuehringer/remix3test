@@ -20,7 +20,7 @@ async function getAgent(): Promise<ClassifyAgent> {
 export const classifyHandler: EventHandler = {
   name: 'classify',
   eventType: 'request.validated',
-  async handle(event, emit) {
+  async handle(event, emit, signal) {
     let e = event as BaseEvent & { type: 'request.validated' }
     let agent
     try {
@@ -30,7 +30,13 @@ export const classifyHandler: EventHandler = {
       emit({ type: 'intent.unclear', text: 'Could not initialize the intent resolver.' })
       return
     }
-    let result = await classifyWithAgent(agent, e.message)
+    if (signal?.aborted) return
+    let result = await classifyWithAgent(
+      agent,
+      e.message,
+      signal ? { abortSignal: signal } : undefined,
+    )
+    if (signal?.aborted) return
 
     if ('unclear' in result) {
       emit({ type: 'intent.unclear', text: result.unclear })

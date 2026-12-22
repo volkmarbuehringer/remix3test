@@ -414,6 +414,41 @@ describe('classify handler', () => {
     assert.equal(status, 'pending')
   })
 
+  it('cancels the classifier with the caller abort signal', async () => {
+    let run = new AbortController()
+    let seen: AbortSignal | undefined
+    let pending = classifyWithAgent(
+      {
+        generate(_message, opts) {
+          seen = opts?.abortSignal
+          return new Promise((_resolve, reject) => {
+            let signal = opts?.abortSignal
+            if (!signal) {
+              reject(new Error('missing abort signal'))
+              return
+            }
+            if (signal.aborted) {
+              reject(signal.reason)
+              return
+            }
+            signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+          })
+        },
+      },
+      'cancel user 42',
+      { abortSignal: run.signal },
+    )
+
+    assert.ok(seen instanceof AbortSignal, 'the classifier receives an abort signal')
+    assert.equal(seen.aborted, false, 'the signal stays live while the run is active')
+    let reason = new DOMException('request cancelled', 'AbortError')
+    run.abort(reason)
+
+    let result = await pending
+    assert.equal(seen.aborted, true, 'the caller abort reaches the classifier call')
+    assert.ok('unclear' in result, 'an aborted classifier call degrades to unclear')
+  })
+
   it('emits intent.unclear when the agent rejects after abort', async () => {
     let result = await classifyWithAgent(
       {
@@ -590,6 +625,51 @@ describe('classify handler', () => {
       }
 
       assert.ok(unclear)
+    } finally {
+      __setAgent(FAKE_CLASSIFY_AGENT)
+    }
+  })
+
+  it('classify handler forwards the bus abort signal to the classifier call', async () => {
+    let run = new AbortController()
+    let started = Promise.withResolvers<AbortSignal>()
+    __setAgent({
+      async generate(_message, opts) {
+        let signal = opts?.abortSignal
+        if (!signal) throw new Error('missing abort signal')
+        started.resolve(signal)
+        await new Promise<void>((_resolve, reject) => {
+          if (signal.aborted) reject(signal.reason)
+          else signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+        })
+        return { object: undefined }
+      },
+    })
+
+    try {
+      let bus = new EventBus()
+      bus.register(classifyHandler)
+      let events: string[] = []
+      let pending = (async () => {
+        for await (let event of bus.run(
+          {
+            type: 'request.validated' as const,
+            message: 'cancel user 42',
+            ...ADMIN_USER,
+          },
+          run.signal,
+        )) {
+          events.push(event.type)
+        }
+      })()
+
+      let seen = await started.promise
+      assert.equal(seen.aborted, false)
+      run.abort(new DOMException('stream cancelled', 'AbortError'))
+      await pending
+
+      assert.equal(seen.aborted, true, 'the stream signal reaches the classifier call')
+      assert.deepEqual(events, ['request.validated'], 'no event is emitted after the abort')
     } finally {
       __setAgent(FAKE_CLASSIFY_AGENT)
     }

@@ -345,6 +345,61 @@ describe('SupportAgentStreamController', () => {
     }
   })
 
+  it('startStream leaves the UI untouched when the component aborts', async () => {
+    let component = new AbortController()
+    let state = make({ signal: component.signal })
+    let requests: string[] = []
+    let originalFetch = globalThis.fetch
+    globalThis.fetch = abortableFetch(requests)
+    try {
+      let pending = state.controller.startStream('/admin/support-agent', { method: 'POST' })
+      await new Promise((r) => setTimeout(r, 5))
+      assert.deepEqual(requests, ['/admin/support-agent'])
+      let beforeAbort = state.calls.length
+
+      component.abort()
+      await pending
+
+      assert.equal(
+        state.calls.length,
+        beforeAbort,
+        'an aborted stream must not hide thinking, show an error, or touch the composer',
+      )
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it('reconnect ignores a response that settles after the component aborts', async () => {
+    let component = new AbortController()
+    let state = make({ signal: component.signal })
+    let originalFetch = globalThis.fetch
+    let response = Promise.withResolvers<Response>()
+    globalThis.fetch = (() => response.promise) as typeof fetch
+    try {
+      let pending = state.controller.reconnect()
+      component.abort()
+      response.resolve(
+        new Response(
+          JSON.stringify({
+            status: 'suspended',
+            runId: 'run-late',
+            gateType: 'question',
+            suspendPayload: { question: 'Zu spät?' },
+          }),
+          { status: 200 },
+        ),
+      )
+      await pending
+
+      assert.deepEqual(calls(state, 'renderQuestionCard'), [], 'no question gate after abort')
+      assert.deepEqual(calls(state, 'renderApprovalCard'), [], 'no approval gate after abort')
+      assert.deepEqual(calls(state, 'setFormEnabled'), [], 'no composer mutation after abort')
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
   it('reconnect aborts with the component signal and renders no gate', async () => {
     let component = new AbortController()
     let state = make({ signal: component.signal })

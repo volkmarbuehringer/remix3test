@@ -68,16 +68,24 @@ function toQueryText(value: string | number | null | undefined): string {
 export async function classifyWithAgent(
   agent: ClassifyAgent,
   message: string,
-  opts?: { timeoutMs?: number },
+  opts?: { timeoutMs?: number; abortSignal?: AbortSignal },
 ): Promise<ClassifyResult> {
+  let timeoutSignal = AbortSignal.timeout(opts?.timeoutMs ?? AGENT_TIMEOUT_MS)
+  let abortSignal = opts?.abortSignal
+    ? AbortSignal.any([opts.abortSignal, timeoutSignal])
+    : timeoutSignal
   let result
   try {
-    result = await agent.generate(message, {
-      abortSignal: AbortSignal.timeout(opts?.timeoutMs ?? AGENT_TIMEOUT_MS),
-    })
+    if (abortSignal.aborted) throw abortSignal.reason
+    result = await agent.generate(message, { abortSignal })
   } catch (err) {
-    let isTimeout = err instanceof DOMException && err.name === 'TimeoutError'
-    if (!isTimeout) console.error('[intent-classifier] agent error:', err)
+    let cancelled = opts?.abortSignal?.aborted === true
+    let timedOut = abortSignal.aborted && !cancelled
+    let isTimeout = (err instanceof DOMException && err.name === 'TimeoutError') || timedOut
+    if (!isTimeout && !cancelled) console.error('[intent-classifier] agent error:', err)
+    return { unclear: `Could not resolve intent from: "${message}"` }
+  }
+  if (opts?.abortSignal?.aborted) {
     return { unclear: `Could not resolve intent from: "${message}"` }
   }
 

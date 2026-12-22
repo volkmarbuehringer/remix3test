@@ -221,6 +221,47 @@ describe('ListsClient autosave', () => {
     assert.equal(calls.length, 0, 'a disposed editor must clear its autosave timer')
   })
 
+  it('clears the pending force-overwrite save timer when the editor unmounts', async (t) => {
+    let timers = t.useFakeTimers({ now: new Date('2026-11-11T12:00:00Z') })
+    window.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init: init ?? {} })
+      if ((init?.method ?? 'GET') !== 'GET') {
+        return new Response(
+          JSON.stringify({
+            id: 7,
+            title: 'Server',
+            description: 'D',
+            items: [],
+            updated_at: 333,
+          }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } },
+        )
+      }
+      return responseFor(init)
+    }) as typeof window.fetch
+
+    let result = renderEditor({
+      id: 7,
+      title: 'Alt',
+      description: 'D',
+      items: [],
+      updated_at: 111,
+    })
+    typeTitle(titleInputOf(result.container), 'Neu')
+    timers.advance(1500)
+    await flushAsyncWork(result)
+    assert.equal(calls.length, 1)
+
+    let overwrite = buttonByText(result.container, 'Trotzdem speichern')
+    assert.ok(overwrite, 'the conflict banner offers force overwrite')
+    await result.act(() => overwrite!.click())
+    result.cleanup()
+    cleanup = null
+
+    timers.advance(1)
+    assert.equal(calls.length, 1, 'a disposed editor must clear its deferred overwrite save')
+  })
+
   it('coalesces rapid edits into a single PATCH', async (t) => {
     let timers = t.useFakeTimers({ now: new Date('2026-11-11T12:00:00Z') })
     let result = renderEditor({

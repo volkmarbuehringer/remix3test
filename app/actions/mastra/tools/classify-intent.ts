@@ -39,8 +39,13 @@ export const classifyIntentTool = createTool({
       unclear: z.string().describe('Why the request could not be resolved'),
     }),
   ]),
-  execute: async ({ message }) => {
-    let result = await classifyWithAgent(await resolveWorkflowAgent(), message)
+  execute: async ({ message }, context) => {
+    let abortSignal = context?.abortSignal
+    let result = await classifyWithAgent(
+      await resolveWorkflowAgent(),
+      message,
+      abortSignal ? { abortSignal } : undefined,
+    )
     if ('unclear' in result) {
       return { resolved: false as const, unclear: result.unclear }
     }

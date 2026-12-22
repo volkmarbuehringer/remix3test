@@ -267,11 +267,13 @@ export function createCustomerChatController(
   // ── Turn lifecycle ────────────────────────────────────────────
 
   async function submit(url: string, formData: FormData): Promise<void> {
+    if (lifecycleSignal?.aborted) return
     abort()
     let requestAbort = new AbortController()
     currentAbort = requestAbort
+    let onLifecycleAbort = () => requestAbort.abort()
     if (lifecycleSignal) {
-      lifecycleSignal.addEventListener('abort', () => requestAbort.abort(), { once: true })
+      lifecycleSignal.addEventListener('abort', onLifecycleAbort, { once: true })
     }
 
     // The `?new=1` marker is what keeps a refresh on the fresh conversation
@@ -295,6 +297,7 @@ export function createCustomerChatController(
 
       if (!res.ok && !isSse) {
         let text = await res.text()
+        if (requestAbort.signal.aborted || lifecycleSignal?.aborted) return
         ui.appendMessage('Fehler: ' + (text || res.statusText), 'error')
         return
       }
@@ -304,22 +307,30 @@ export function createCustomerChatController(
       turnAccepted = true
 
       if (isSse) {
-        await readEventStream(res, handleEvent)
+        await readEventStream(res, handleEvent, { signal: requestAbort.signal })
       } else {
         await res.text()
       }
     } catch (err) {
-      if (isAbortError(err)) return
+      if (isAbortError(err) || requestAbort.signal.aborted || lifecycleSignal?.aborted === true) {
+        return
+      }
       ui.appendMessage('Fehler: ' + String(err), 'error')
     } finally {
-      if (turnAccepted) clearFreshParam(lifecycleSignal ?? undefined)
-      currentAbort = null
-      ui.setBusy(false)
-      if (!suspended) {
-        ui.endStreamingBubble()
-        ui.focusComposer()
+      lifecycleSignal?.removeEventListener('abort', onLifecycleAbort)
+      if (currentAbort === requestAbort) currentAbort = null
+      let cancelled = requestAbort.signal.aborted || lifecycleSignal?.aborted === true
+      if (turnAccepted && !lifecycleSignal?.aborted) {
+        clearFreshParam(lifecycleSignal ?? undefined)
       }
-      ui.setFormEnabled(true)
+      if (!cancelled) {
+        ui.setBusy(false)
+        if (!suspended) {
+          ui.endStreamingBubble()
+          ui.focusComposer()
+        }
+        ui.setFormEnabled(true)
+      }
     }
   }
 
@@ -340,8 +351,10 @@ export function createCustomerChatController(
         headers: { 'X-Sse-Request': '1' },
         signal: lifecycleSignal ?? null,
       })
+      if (lifecycleSignal?.aborted) return
       if (!res.ok) return
       let data = (await res.json()) as CustomerChatReconnectPayload
+      if (lifecycleSignal?.aborted) return
       if (!data || data.status !== 'suspended' || !data.runId) return
 
       currentRunId = data.runId

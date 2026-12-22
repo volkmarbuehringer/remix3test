@@ -313,7 +313,7 @@ export default createController(routes.admin.agentEvents, {
             adminEmail: user.email,
           }
 
-          for await (let event of bus.run(initialEvent)) {
+          for await (let event of bus.run(initialEvent, scope.signal)) {
             if (scope.signal.aborted) break
 
             switch (event.type) {

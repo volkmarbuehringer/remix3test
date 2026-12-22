@@ -1,7 +1,6 @@
 /**
- * Minimal browser-side SSE frame parser for `fetch` streaming responses.
- *
- * The request/response body is a `text/event-stream` (see app/utils/agent-sse.ts):
+ * Minimal browser-side SSE frame parser for `fetch` streaming responses. The
+ * request/response body is a `text/event-stream` (see app/utils/agent-sse.ts):
  * frames are `event: <type>\ndata: <json>\n\n`. This reads the stream and calls
  * `onEvent(type, data)` for each dispatched frame, closing when the body ends.
  */
@@ -46,6 +45,10 @@ function parseSseFrame(frame: string): { event: string; data: unknown } | null {
  * Returns `true` when reading stopped early (abort or handler request) and
  * `false` when the stream was exhausted. Callers that keep stream-level state
  * (for example a suspended-run gate) use this to skip their "settled" cleanup.
+ *
+ * The abort listener cancels the reader rather than waiting for the next chunk:
+ * a component can be disposed while the server is silent between events, and
+ * the pending `reader.read()` must settle and release the body immediately.
  */
 export async function readEventStream(
   res: Response,
@@ -53,38 +56,72 @@ export async function readEventStream(
   options?: ReadEventStreamOptions,
 ): Promise<boolean> {
   if (!res.body) throw new Error('No response body')
+  let signal = options?.signal
   let reader = res.body.getReader()
   let decoder = new TextDecoder()
   let buffer = ''
   let stopped = false
+  let cancelPromise: Promise<void> | undefined
+
+  function cancelReading(): Promise<void> {
+    cancelPromise ??= reader.cancel(signal?.reason).catch(() => {})
+    return cancelPromise
+  }
+
+  function onAbort(): void {
+    stopped = true
+    void cancelReading()
+  }
+
+  if (signal) {
+    if (signal.aborted) onAbort()
+    else signal.addEventListener('abort', onAbort, { once: true })
+  }
 
   try {
-    let done = false
-    while (!done && !stopped) {
-      if (options?.signal?.aborted) {
-        stopped = true
-        await reader.cancel().catch(() => {})
-        break
-      }
-
-      let read = await reader.read()
-      done = read.done
-      buffer += decoder.decode(read.value ?? new Uint8Array(), { stream: !done })
-
-      let idx: number
-      while ((idx = buffer.indexOf('\n\n')) !== -1) {
-        let frame = buffer.slice(0, idx)
-        buffer = buffer.slice(idx + 2)
-        if (!frame.trim()) continue
-        let parsed = parseSseFrame(frame)
-        if (parsed && onEvent(parsed.event, parsed.data) === false) {
-          stopped = true
-          await reader.cancel().catch(() => {})
+    if (!stopped) {
+      let done = false
+      while (!done && !stopped) {
+        if (signal?.aborted) {
+          onAbort()
           break
+        }
+
+        let read: { done: boolean; value?: Uint8Array | undefined }
+        try {
+          read = await reader.read()
+        } catch (error) {
+          if (stopped || signal?.aborted) {
+            stopped = true
+            break
+          }
+          throw error
+        }
+        if (stopped || signal?.aborted) {
+          stopped = true
+          break
+        }
+
+        done = read.done
+        buffer += decoder.decode(read.value ?? new Uint8Array(), { stream: !done })
+
+        let idx: number
+        while ((idx = buffer.indexOf('\n\n')) !== -1) {
+          let frame = buffer.slice(0, idx)
+          buffer = buffer.slice(idx + 2)
+          if (!frame.trim()) continue
+          let parsed = parseSseFrame(frame)
+          if (parsed && onEvent(parsed.event, parsed.data) === false) {
+            stopped = true
+            void cancelReading()
+            break
+          }
         }
       }
     }
+    if (stopped) await cancelReading()
   } finally {
+    signal?.removeEventListener('abort', onAbort)
     reader.releaseLock()
   }
 

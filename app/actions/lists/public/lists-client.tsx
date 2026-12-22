@@ -146,6 +146,9 @@ export const ListsClient = clientEntry(
     let copyError = ''
     let copyNotice = ''
     let copyNoticeTimer: ReturnType<typeof setTimeout> | null = null
+    let scrollToBottomTimer: ReturnType<typeof setTimeout> | null = null
+    let focusItemTimer: ReturnType<typeof setTimeout> | null = null
+    let overwriteSaveTimer: ReturnType<typeof setTimeout> | null = null
 
     // Searchable target picker state lives in ListsTargetPickerController,
     // which owns its debounced search, focus handling, and input binding.
@@ -440,6 +443,15 @@ export const ListsClient = clientEntry(
       }
     }
 
+    let scheduleScrollToBottom = () => {
+      if (scrollToBottomTimer !== null) clearTimeout(scrollToBottomTimer)
+      scrollToBottomTimer = setTimeout(() => {
+        scrollToBottomTimer = null
+        if (handle.signal.aborted) return
+        scrollToBottom()
+      }, 0)
+    }
+
     function navigateFrame(href: string) {
       handle.frame.reload({ src: href }).catch(() => {})
     }
@@ -638,12 +650,13 @@ export const ListsClient = clientEntry(
     }
 
     let scheduleAutosave = (fast = false) => {
+      if (handle.signal.aborted) return
       if (conflictState.show) return
       if (autosaveTimer) clearTimeout(autosaveTimer)
       autosaveTimer = setTimeout(
         async () => {
           autosaveTimer = null
-          if (!isDirty()) return
+          if (handle.signal.aborted || !isDirty()) return
           // Re-check conflict before saving
           if (conflictState.show) return
           await saveNow()
@@ -725,11 +738,13 @@ export const ListsClient = clientEntry(
       target.title.trim() || target.description.trim() || `${UNTITLED_LIST_LABEL} (#${target.id})`
 
     let showTargetNotice = (message: string) => {
+      if (handle.signal.aborted) return
       copyNotice = message
       if (copyNoticeTimer) clearTimeout(copyNoticeTimer)
       copyNoticeTimer = setTimeout(() => {
-        copyNotice = ''
         copyNoticeTimer = null
+        if (handle.signal.aborted) return
+        copyNotice = ''
         void handle.update()
       }, 5000)
       announce(message)
@@ -861,7 +876,7 @@ export const ListsClient = clientEntry(
           }
           syncEditorSidebar()
           showTargetNotice(`Liste „${targetDisplayLabel(target)}" eingefügt`)
-          setTimeout(scrollToBottom, 0)
+          scheduleScrollToBottom()
         } else if (outcome.status === 'conflict') {
           conflictState = { show: true, serverState: outcome.state }
         } else if (outcome.status === 'not_found') {
@@ -1023,9 +1038,10 @@ export const ListsClient = clientEntry(
       signal: handle.signal,
     })
 
-    // Autosave and copy notices own timers that must not outlive the entry
-    // (guide 14 §"Cancel browser work with component signals"). Clear both on
-    // disposal; the race guards inside saveNow still cover an in-flight save.
+    // Autosave, copy notices, and deferred focus/scroll/save tasks own timers
+    // that must not outlive the entry (guide 14 §"Cancel browser work with
+    // component signals"). Clear all of them on disposal; the race guards
+    // inside saveNow still cover an in-flight save.
     handle.signal.addEventListener(
       'abort',
       () => {
@@ -1036,6 +1052,18 @@ export const ListsClient = clientEntry(
         if (copyNoticeTimer !== null) {
           clearTimeout(copyNoticeTimer)
           copyNoticeTimer = null
+        }
+        if (scrollToBottomTimer !== null) {
+          clearTimeout(scrollToBottomTimer)
+          scrollToBottomTimer = null
+        }
+        if (focusItemTimer !== null) {
+          clearTimeout(focusItemTimer)
+          focusItemTimer = null
+        }
+        if (overwriteSaveTimer !== null) {
+          clearTimeout(overwriteSaveTimer)
+          overwriteSaveTimer = null
         }
       },
       { once: true },
@@ -1518,7 +1546,7 @@ export const ListsClient = clientEntry(
         if (handle.signal.aborted || signal?.aborted) return
         enteringItemIds.delete(added.id)
       })
-      setTimeout(scrollToBottom, 0)
+      scheduleScrollToBottom()
       scheduleAutosave(true)
     }
 
@@ -1679,7 +1707,12 @@ export const ListsClient = clientEntry(
       conflictState = { show: false, serverState: null }
       void handle.update()
       // Re-trigger save immediately
-      setTimeout(() => saveNow(), 0)
+      if (overwriteSaveTimer !== null) clearTimeout(overwriteSaveTimer)
+      overwriteSaveTimer = setTimeout(() => {
+        overwriteSaveTimer = null
+        if (handle.signal.aborted) return
+        void saveNow()
+      }, 0)
     }
 
     // Best-effort keepalive flush of any pending edit to the currently loaded
@@ -1769,7 +1802,10 @@ export const ListsClient = clientEntry(
     }
 
     let focusItem = (id: string) => {
-      setTimeout(() => {
+      if (focusItemTimer !== null) clearTimeout(focusItemTimer)
+      focusItemTimer = setTimeout(() => {
+        focusItemTimer = null
+        if (handle.signal.aborted) return
         let el = listRef?.querySelector<HTMLElement>(`[data-item-id="${id}"]`)
         if (el) el.focus()
       }, 0)

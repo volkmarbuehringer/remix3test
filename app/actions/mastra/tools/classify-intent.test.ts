@@ -115,4 +115,41 @@ describe('classify_intent tool', () => {
     assert.equal(result.resolved, false)
     assert.equal(result.unclear, 'Welchen Benutzer meinst du?')
   })
+
+  it('forwards the tool run abort signal to the classifier call', async () => {
+    let run = new AbortController()
+    let seen: AbortSignal | undefined
+    __setWorkflowAgent({
+      generate(_message, opts) {
+        seen = opts?.abortSignal
+        return new Promise((_resolve, reject) => {
+          let signal = opts?.abortSignal
+          if (!signal) {
+            reject(new Error('missing abort signal'))
+            return
+          }
+          if (signal.aborted) {
+            reject(signal.reason)
+            return
+          }
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+        })
+      },
+    })
+    let execute = classifyIntentTool.execute as unknown as (
+      input: Record<string, unknown>,
+      context: { abortSignal?: AbortSignal },
+    ) => Promise<Record<string, unknown>>
+
+    let pending = execute({ message: 'cancel user 42' }, { abortSignal: run.signal })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.ok(seen instanceof AbortSignal, 'the tool must pass the run signal to the classifier')
+    assert.equal(seen.aborted, false)
+    run.abort(new DOMException('run cancelled', 'AbortError'))
+    let result = await pending
+
+    assert.equal(seen.aborted, true)
+    assert.equal(result.resolved, false)
+    assert.ok('unclear' in result)
+  })
 })

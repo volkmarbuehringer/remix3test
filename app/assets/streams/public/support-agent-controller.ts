@@ -404,8 +404,10 @@ export function createSupportAgentStreamController(
         headers: { 'X-Sse-Request': '1' },
         signal,
       })
+      if (signal.aborted) return
       if (!res.ok) return
       let data = (await res.json()) as SupportAgentReconnectPayload
+      if (signal.aborted) return
       if (!data || data.status !== 'suspended') return
 
       currentRunId = data.runId ?? null
@@ -566,8 +568,8 @@ export function createSupportAgentStreamController(
         ui.setFormEnabled(true)
       }
     } catch (err) {
+      if (isAbortError(err) || requestSignal.aborted || signal.aborted) return
       ui.hideThinking()
-      if (isAbortError(err)) return
       ui.showErrorWithRetry('Fehler: ' + String(err), retry)
       ui.setFormEnabled(true)
     }
@@ -639,7 +641,7 @@ export function createSupportAgentStreamController(
       }
     } catch (err) {
       // An abort is an intentional cancellation, not a failed submission.
-      if (isAbortError(err)) return
+      if (isAbortError(err) || signal.aborted) return
       ui.appendStatusMessage('Fehler: ' + String(err), true)
     } finally {
       signal.removeEventListener('abort', onComponentAbort)

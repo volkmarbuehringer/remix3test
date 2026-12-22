@@ -79,4 +79,53 @@ describe('readEventStream', () => {
     assert.equal(called, false)
     assert.equal(stopped, true)
   })
+
+  it('cancels the body and resolves true when the signal aborts mid-stream', async () => {
+    let encoder = new TextEncoder()
+    let cancelReason = Promise.withResolvers<unknown>()
+    let body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('event: a\ndata: 1\n\n'))
+      },
+      cancel(reason) {
+        cancelReason.resolve(reason)
+      },
+    })
+    let controller = new AbortController()
+    let firstFrame = Promise.withResolvers<void>()
+    let events: string[] = []
+    let pending = readEventStream(
+      new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }),
+      (type) => {
+        events.push(type)
+        if (type === 'a') firstFrame.resolve()
+      },
+      { signal: controller.signal },
+    )
+
+    await firstFrame.promise
+    let reason = new DOMException('cancelled', 'AbortError')
+    controller.abort(reason)
+
+    let stopped = await Promise.race([
+      pending,
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('abort did not cancel the pending read')), 500)
+      }),
+    ])
+
+    assert.equal(stopped, true, 'a mid-stream abort resolves as stopped')
+    assert.deepEqual(
+      events,
+      ['a'],
+      'already dispatched frames remain and no later frames are parsed',
+    )
+    let cancelled = await Promise.race([
+      cancelReason.promise,
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('response body was not cancelled')), 500)
+      }),
+    ])
+    assert.equal(cancelled, reason, 'the cancel reaches the underlying body with the abort reason')
+  })
 })

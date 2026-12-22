@@ -1163,6 +1163,7 @@ describe('Customer chat resume + theme + busy state', () => {
     resetCreatedEventSources()
 
     let streamState: { controller?: ReadableStreamDefaultController } = {}
+    let cancelled = false
     let originalFetch = window.fetch
     window.fetch = async () => {
       let body = new ReadableStream({
@@ -1170,7 +1171,9 @@ describe('Customer chat resume + theme + busy state', () => {
           streamState.controller = c as ReadableStreamDefaultController
         },
         pull() {},
-        cancel() {},
+        cancel() {
+          cancelled = true
+        },
       })
       return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } })
     }
@@ -1194,9 +1197,8 @@ describe('Customer chat resume + theme + busy state', () => {
     assert.ok(!document.getElementById('chat-busy'), 'busy should be cleared on cancel')
     textarea = document.getElementById('msg') as HTMLTextAreaElement
     assert.ok(!textarea.disabled, 'composer should be re-enabled after cancel')
-
-    streamState.controller?.close()
-    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(cancelled, true, 'cancel should cancel the response body reader')
+    assert.ok(streamState.controller, 'the stubbed stream controller was created')
 
     window.fetch = originalFetch
   })
