@@ -12,14 +12,16 @@ import { reportRenderError } from './render-errors.ts'
 import { createServerHandler, handleServerError } from './server-handler.ts'
 
 // ---------------------------------------------------------------------------
-// Guide 14 §"Handle uncaught action and middleware errors at the server
-// boundary", §"Report streaming render failures", §"Treat request aborts as
-// cancellation".
+// Guide 14 §"Handle errors that reach the server", §"Report streaming render
+// failures", §"Cancel server work with request.signal".
 //
-// `createRequestListener`'s `onError` is the app's only pre-response boundary:
-// a throwing action or a root/blocking render failure must be reported and
+// `createRequestListener`'s `onError` remains the fallback pre-response
+// boundary for routers without `errorHandler`, plus router-middleware throws,
+// render shell failures, and errors thrown by the router error handler. A
+// throwing action or a root/blocking render failure must be reported and
 // answered with the app 500 page, while an expected client abort must be
 // dropped after in-flight work settles (remix #12446) without a 500 log.
+// app/ui/server-error-page.test.tsx covers the routed `errorHandler` path.
 // ---------------------------------------------------------------------------
 
 function rawGet(port: number, path: string): Promise<{ status: number; body: string }> {

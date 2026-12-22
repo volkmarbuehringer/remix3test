@@ -34,7 +34,8 @@ import { sessionCookie, sessionStorage } from './middleware/session.ts'
 import { legal, routes, system } from './routes.ts'
 import { createNewappMiddleware } from './middleware/root.ts'
 import type { AppContext } from './types/context.ts'
-import { renderNotFoundResponse } from './ui/not-found-page.tsx'
+import { notFound } from './ui/not-found-page.tsx'
+import { serverError } from './ui/server-error-page.tsx'
 
 declare module 'remix' {
   interface RouterTypes {
@@ -53,16 +54,8 @@ export function createNewappRouter(options?: NewappRouterOptions) {
 
   let router = createRouter({
     middleware: createNewappMiddleware(cookie, storage),
-    defaultHandler(context) {
-      let accept = context.request.headers.get('Accept')?.toLowerCase() ?? ''
-      if (accept.includes('application/json')) {
-        return context.json({ error: 'Not Found' }, { status: 404 })
-      }
-      return renderNotFoundResponse(
-        context.render,
-        context.request.headers.get('X-Remix-Frame') === 'true',
-      )
-    },
+    defaultHandler: notFound,
+    errorHandler: serverError,
   })
 
   // Main app routes

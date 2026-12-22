@@ -547,7 +547,7 @@ Send them the same way as the guide: `router.fetch(url, { headers: { Cookie: adm
 
 **Node adapter boundary (`createRequestListener` + `onError`) needs a real HTTP server**
 
-`router.fetch()` stops at the router: it never exercises `createRequestListener`'s `onError`/abort policy, which is where the app's generic 500 page and client-disconnect handling live. Build a raw listener with the same wrapper as `server.ts`:
+`router.fetch()` stops at the router: it never exercises `createRequestListener`'s `onError`/abort policy, which owns the fallback generic 500 page (router-middleware throws, pre-shell render failures, and errors thrown by the router `errorHandler`) and client-disconnect handling. Routed action errors go through `app/ui/server-error-page.tsx`'s `errorHandler` and are exercised directly by `app/ui/server-error-page.test.tsx`; build a raw listener with the same wrapper as `server.ts` to cover the fallback boundary:
 
 ```ts
 let handleRequest = createServerHandler(router)
@@ -561,11 +561,11 @@ let server = http.createServer(
 
 Drive it with `http.request` rather than `fetch` (the abort case needs a socket you can destroy) and assert:
 
-- a throwing action → 500 HTML (`Serverfehler`), no exception detail in the body;
+- a throwing action on a router without `errorHandler` → 500 HTML (`Serverfehler`), no exception detail in the body;
 - a throwing root component → `router.fetch()` rejects and `render()`'s `onError` fires, and the adapter still answers 500;
 - a client abort → the handler's `context.request.signal` aborts, cleanup settles, and `console.error`/`handleServerError` is not called.
 
-`createServerHandler` expects a string client IP, not `createRequestListener`'s `ClientAddress` object: passing it directly stamps `X-Client-Ip` as `[object Object]` (typecheck rejects it). End each test by calling `server.closeAllConnections()` before `server.close(cb)` so a destroyed socket cannot hang teardown. Live guard: `app/utils/server-boundary.test.tsx` (2026-11-28).
+`createServerHandler` expects a string client IP, not `createRequestListener`'s `ClientAddress` object: passing it directly stamps `X-Client-Ip` as `[object Object]` (typecheck rejects it). End each test by calling `server.closeAllConnections()` before `server.close(cb)` so a destroyed socket cannot hang teardown. Live guards: `app/utils/server-boundary.test.tsx` (2026-11-28) and `app/ui/server-error-page.test.tsx` (2026-12-22).
 
 **End-to-end (`t.serve` + `createTestServer`)**
 

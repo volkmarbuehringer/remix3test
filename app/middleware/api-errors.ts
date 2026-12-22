@@ -4,7 +4,7 @@ import type { Middleware } from 'remix/router'
 import { logEvent } from '../utils/log-event.ts'
 import { RequestId } from './request-id.ts'
 
-function isApiPath(pathname: string): boolean {
+export function isApiPath(pathname: string): boolean {
   return pathname === '/api' || pathname.startsWith('/api/')
 }
 
@@ -17,7 +17,9 @@ function isApiPath(pathname: string): boolean {
  * the normal hardening headers) and inside the request logger (so the `500` is
  * still counted). It logs the failure as its own structured event because
  * catching the error here keeps it from reaching the request logger's `error`
- * field. Non-API paths rethrow unchanged.
+ * field. Non-API paths rethrow unchanged; `serverError()` in the router
+ * `errorHandler` rethrows `/api/*` errors so this middleware remains their
+ * single JSON boundary and structured-log owner.
  */
 export function apiJsonErrors(): Middleware {
   return async (context, next) => {

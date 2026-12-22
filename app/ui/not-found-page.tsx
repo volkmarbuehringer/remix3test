@@ -1,6 +1,5 @@
 import { css, type Handle } from 'remix/component'
-
-import type { AppContext } from '../types/context.ts'
+import type { RenderFunction } from 'remix/middleware/render'
 
 import { routes } from '../routes.ts'
 import { theme } from './theme/theme.ts'
@@ -60,7 +59,26 @@ const homeLinkCss = css({
   textDecoration: 'none',
 })
 
+interface NotFoundContext {
+  headers: Headers
+  render: RenderFunction
+}
+
+/**
+ * App-wide `defaultHandler` for unmatched routes. Typed with only the context
+ * values it uses: `AppContext` derives from the router, so using it here would
+ * make the router options circular (guide 14 §"Return expected failures and
+ * 404s as responses").
+ */
+export function notFound({ headers, render }: NotFoundContext): Response {
+  let accept = headers.get('Accept')?.toLowerCase() ?? ''
+  if (accept.includes('application/json')) {
+    return Response.json({ error: 'Not Found' }, { status: 404 })
+  }
+  return renderNotFoundResponse(render, headers.get('X-Remix-Frame') === 'true')
+}
+
 /** Render the document or frame-safe fragment from a plain (non-TSX) router module. */
-export function renderNotFoundResponse(render: AppContext['render'], frame: boolean): Response {
+function renderNotFoundResponse(render: RenderFunction, frame: boolean): Response {
   return render(frame ? <NotFoundPanel /> : <NotFoundPage />, { status: 404 })
 }
