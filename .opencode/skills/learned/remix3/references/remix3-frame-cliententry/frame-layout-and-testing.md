@@ -458,6 +458,16 @@ The two tones need different mechanisms:
 
 `app/utils/flash.ts` owns `FLASH_KEYS` (`error`, `success`), `FlashTone`, `readFlash`, and the write helpers `flash`/`flashError`/`flashSuccess`. `app/middleware/session.ts` passes `FLASH_KEYS` to `mergeSessionWrites`, so the banner, the merge, and the write sites cannot disagree: a key outside the list is silently dropped by the merge (the old `reset`/`verified` bug), and a bespoke key never renders. `app/utils/flash.test.ts` has a source guard that fails if production code calls `session.flash()` directly — write through the typed helpers.
 
+#### 1e. Addressed one-shot messages for sibling-frame races
+
+Ordinary flash is a **broadcast** owned by the first response that renders `FlashFragment`. When several sibling frames load after a PRG (or a frame mutation targets one row's button while another frame reloads), the wrong frame can consume the message and the intended one never sees it. For item-specific feedback use the addressed mailbox rather than `session.flash()`:
+
+- Writer: ``context.flashUntilRead.set('row-status:' + id, error)`` before redirecting (add the frame target to the key when a row can render in more than one frame).
+- Consumer: read only in the target frame's **GET** render path — ``let error = s.parseSafe(schema, context.flashUntilRead.get('row-status:' + id))``. Never read it on the mutation response; `get()` consumes the value (`unset`).
+- Values live under `flashUntilRead:`-prefixed **ordinary** session keys (`app/middleware/flash-until-read.ts`), not the session's flash maps. `flashUntilRead()` is wired right after `session()` in `app/middleware/root.ts` (also inside `exceptMetrics()`).
+- `mergeSessionWrites` takes `consumePrefixes: [FLASH_UNTIL_READ_PREFIX]`: an unrelated frame's save preserves the key, and a stale consumer's `unset` cannot erase a newer message written concurrently (same consumed-vs-newer rule as `flashKeys`). A message no consumer ever reads stays in the session until that consumer next renders, so key tightly (frame target + row id) and never build the prefixed key by hand; `app/utils/flash.test.ts` guards both `session.flash()` and raw prefixed keys.
+- Guards: `app/middleware/flash-until-read.test.ts` (unit round-trip/consume/falsy values, missing-session throw, sibling-frame save + targeted consume, concurrent newer-write survival) and `app/utils/session-storage-merge.test.ts` (merge cases).
+
 #### 2. Read the flash in tests via the parsed session id
 
 Use the codec helpers exported from `app/middleware/session.ts` — do not hand-roll `sessionCookie.parse`/`serialize`, because the middleware wraps the id in a lifetime envelope when `maxAge` (or `expires`) is configured:
@@ -478,6 +488,7 @@ assert.ok(err?.includes('...'), 'flash error should be set')
 ### When to Use
 
 - A PRG form in a frame-based Remix 3 admin app where the error/success flash never appears after a redirect.
+- One sibling frame's message vanishes or appears in the wrong frame after a PRG/parallel frame reload: use `context.flashUntilRead.set()/get()` keyed by frame target + row id; read only on the target's GET path.
 - Adding a new fragment renderer or changing which component owns the flash: wrap the content in `FlashFragment`; never render `<FlashBanner compact />` by hand at a new path.
 - You need a new flash tone/key: add it to `FLASH_KEYS` in `app/utils/flash.ts` and write through `flash`/`flashError`/`flashSuccess` (the source guard rejects a bare `session.flash()` call).
 - Writing a test that asserts a `session.flash` value — unwrap the signed cookie with `readSessionId` first.

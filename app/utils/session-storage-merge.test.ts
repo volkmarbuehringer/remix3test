@@ -3,6 +3,7 @@ import { createSession, type Session, type SessionStorage } from 'remix/session'
 import { describe, it } from 'remix/test'
 
 import { mergeSessionWrites } from './session-storage-merge.ts'
+import { FLASH_UNTIL_READ_PREFIX } from './flash.ts'
 
 type SessionData = Session['data']
 
@@ -68,6 +69,71 @@ describe('mergeSessionWrites', () => {
     await merged.save(reader)
 
     assert.deepEqual(files.get(cookie)?.[1], {})
+  })
+
+  it('preserves an addressed one-shot value across an unrelated save', async () => {
+    let { storage, files } = createFakeStorage()
+    let merged = mergeSessionWrites(storage, {
+      flashKeys,
+      consumePrefixes: [FLASH_UNTIL_READ_PREFIX],
+    })
+    let cookie = await seed(merged, (session) => session.set('base', true))
+    let key = `${FLASH_UNTIL_READ_PREFIX}row:7`
+
+    let writer = await merged.read(cookie)
+    let sibling = await merged.read(cookie)
+    writer.set(key, { message: 'kaputt' })
+    sibling.set('pageSize', 50)
+
+    await merged.save(writer)
+    await merged.save(sibling)
+
+    assert.deepEqual(files.get(cookie)?.[0], {
+      base: true,
+      pageSize: 50,
+      [key]: { message: 'kaputt' },
+    })
+  })
+
+  it('lets only the consumer clear an addressed value', async () => {
+    let { storage, files } = createFakeStorage()
+    let merged = mergeSessionWrites(storage, {
+      flashKeys,
+      consumePrefixes: [FLASH_UNTIL_READ_PREFIX],
+    })
+    let key = `${FLASH_UNTIL_READ_PREFIX}row:7`
+    let cookie = await seed(merged, (session) => session.set(key, 'kaputt'))
+
+    let reader = await merged.read(cookie)
+    let sibling = await merged.read(cookie)
+    sibling.set('pageSize', 50)
+    await merged.save(sibling)
+    assert.equal(files.get(cookie)?.[0]?.[key], 'kaputt', 'sibling save keeps the value')
+
+    assert.equal(reader.get(key), 'kaputt')
+    reader.unset(key)
+    await merged.save(reader)
+    assert.deepEqual(files.get(cookie)?.[0], { pageSize: 50 }, 'consumer clears the value')
+  })
+
+  it('does not let a stale consume erase a newer addressed value', async () => {
+    let { storage, files } = createFakeStorage()
+    let merged = mergeSessionWrites(storage, {
+      flashKeys,
+      consumePrefixes: [FLASH_UNTIL_READ_PREFIX],
+    })
+    let key = `${FLASH_UNTIL_READ_PREFIX}row:7`
+    let cookie = await seed(merged, (session) => session.set(key, 'old'))
+
+    let reader = await merged.read(cookie)
+    let writer = await merged.read(cookie)
+    writer.set(key, 'new')
+    await merged.save(writer)
+
+    reader.unset(key)
+    await merged.save(reader)
+
+    assert.equal(files.get(cookie)?.[0]?.[key], 'new', 'newer addressed value survives')
   })
 
   it('ignores sessions it did not read', async () => {

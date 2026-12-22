@@ -312,7 +312,7 @@ Rendering, `css()`/`@remix-run/ui`, theme tokens, motion, frames, and client ent
 | Converting a clientEntry tab/panel switcher to frame navigation, a POST message vanishing because the frame came from a separate GET, or whether a frame conversion reduces code | `references/remix3-frame-cliententry/frame-navigation.md` |
 | A frame-shell page shows the breadcrumb/page name twice on a full GET | `references/remix3-frame-cliententry/frame-layout-and-testing.md` |
 | A frame editor's "create new" mode has no server id and navigation would lose typed content | `references/remix3-frame-cliententry/frame-navigation.md` |
-| A `session.flash` PRG message never appears in a frame fragment, or a test reads an empty session | `references/remix3-frame-cliententry/frame-layout-and-testing.md` |
+| A `session.flash` PRG message never appears in a frame fragment, a sibling frame steals the message, or a test reads an empty session | `references/remix3-frame-cliententry/frame-layout-and-testing.md` |
 | A client-owned attribute on a reconciled element (root `data-theme`, `open`, custom) reverts after reload | `references/remix3-frame-cliententry/cliententry-dom-and-styling.md` |
 | A frame fails/cancels or the resolver must choose fallback vs login; server frame work forwarding `request.signal` to upstream HTTP fetches; whether returned frame HTML is safe; `renderToString`/`renderWith`; a `data-rmx-src` link is not intercepted; native validation/`novalidate`; stale props after reload | `references/remix3-frame-cliententry/frame-navigation.md` |
 | Writing inline SVG (camelCase attributes do not render), or an `rmx-*` runtime attribute appears dead after a rename | `references/remix3-jsx-attribute-conventions/jsx-attributes.md` |

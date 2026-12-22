@@ -11,6 +11,13 @@ type MergeSessionWritesOptions = {
    * reads the value map first.
    */
   flashKeys?: readonly string[]
+  /**
+   * Prefixes for addressed one-shot values stored as ordinary session values
+   * and cleared by one consumer with `unset()` (see `FlashUntilRead`). When a
+   * request clears such a key, a newer value written concurrently survives
+   * instead of being erased by the clearing request's stale snapshot.
+   */
+  consumePrefixes?: readonly string[]
 }
 
 /**
@@ -39,7 +46,9 @@ type Snapshot = {
  *
  * Flash data is merged per `flashKeys`: a consumed flash is cleared unless a
  * concurrent request wrote a newer value for that key, and a flash written by
- * another request while this one ran is kept.
+ * another request while this one ran is kept. Keys matching
+ * `consumePrefixes` get the same consumed-vs-newer-write handling for their
+ * plain session values.
  *
  * This is a per-process merge. Session files are only read/written through one
  * Node process here; a multi-process deployment would need a shared, versioned
@@ -50,6 +59,8 @@ export function mergeSessionWrites(
   options: MergeSessionWritesOptions = {},
 ): SessionStorage {
   let flashKeys = options.flashKeys ?? []
+  let consumePrefixes = options.consumePrefixes ?? []
+  let isConsumedKey = (key: string) => consumePrefixes.some((prefix) => key.startsWith(prefix))
   let snapshots = new WeakMap<Session, Snapshot>()
 
   function readFlash(session: Session): Map<string, unknown> {
@@ -94,7 +105,7 @@ export function mergeSessionWrites(
       }
 
       let merged = createSession<Record<string, unknown>, Record<string, unknown>>(session.id, [
-        mergeValues(snapshot.data[0], session.data[0], latest.data[0]),
+        mergeValues(snapshot.data[0], session.data[0], latest.data[0], isConsumedKey),
         {},
       ])
       // The constructor's second element is the flash this request *consumed*;
@@ -116,11 +127,27 @@ function mergeValues(
   base: Record<string, unknown>,
   current: Record<string, unknown>,
   latest: Record<string, unknown>,
+  isConsumedKey: (key: string) => boolean,
 ): Record<string, unknown> {
   let values: Record<string, unknown> = { ...latest }
 
   for (let key of unionKeys(base, current)) {
     if (isDeepStrictEqual(current[key], base[key])) continue
+
+    let latestValue = latest[key]
+    if (
+      isConsumedKey(key) &&
+      current[key] === undefined &&
+      base[key] !== undefined &&
+      latestValue !== undefined &&
+      !isDeepStrictEqual(latestValue, base[key])
+    ) {
+      // This request consumed the older addressed value, but another request
+      // stored a newer one meanwhile. Keep the newer value for its consumer.
+      values[key] = latestValue
+      continue
+    }
+
     if (current[key] === undefined) delete values[key]
     else values[key] = current[key]
   }

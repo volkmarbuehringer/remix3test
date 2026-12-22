@@ -12,6 +12,21 @@ export type FlashTone = (typeof FLASH_KEYS)[number]
 
 export type FlashState = Partial<Record<FlashTone, string>>
 
+/**
+ * Reserved session-key prefix for addressed one-shot messages read through
+ * `FlashUntilRead` (`app/middleware/flash-until-read.ts`).
+ *
+ * These are ordinary session values, not `session.flash()` entries: unrelated
+ * frame responses carry them through their own saves, and only the intended
+ * consumer's read clears them. Keep the literal out of call sites — use the
+ * middleware's `context.flashUntilRead.set()/get()`.
+ */
+export const FLASH_UNTIL_READ_PREFIX = 'flashUntilRead:'
+
+export function isFlashUntilReadKey(key: string): boolean {
+  return key.startsWith(FLASH_UNTIL_READ_PREFIX)
+}
+
 /** The session surface a write goes through; structural so tests can fake it. */
 export type FlashWriter = {
   flash(key: FlashTone, value: string): void

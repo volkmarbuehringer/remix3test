@@ -14,6 +14,7 @@ import { staticFiles } from 'remix/middleware/static'
 import type { SessionStorage } from 'remix/session'
 
 import { globalRateLimit } from './global-rate-limit.ts'
+import { flashUntilRead } from './flash-until-read.ts'
 import { apiJsonErrors } from './api-errors.ts'
 import { requestTimeout } from './request-timeout.ts'
 import { queryAbortScope } from './query-abort.ts'
@@ -227,6 +228,10 @@ export function createNewappMiddleware(cookie: Cookie, storage: SessionStorage) 
     // single byte is parsed or stored. The parser still runs before route-level
     // requireAuth(), so upload ownership is claimed in the action afterwards.
     exceptMetrics(session(cookie, storage)),
+    // Addressed one-shot messages for one frame consumer (`context.flashUntilRead`).
+    // Must run after session() — stores ordinary values on the session and is
+    // skipped for /metrics like session() itself.
+    exceptMetrics(flashUntilRead()),
     // Mirrors the client's layout breakpoint from the `viewport` cookie into the
     // session, so the page-size resolution can pick a phone-sized default.
     // Must run after session() — it writes to the session.

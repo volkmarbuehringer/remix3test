@@ -4,7 +4,16 @@ import * as path from 'node:path'
 import { describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
 
-import { FLASH_KEYS, flash, flashError, flashSuccess, readFlash, type FlashTone } from './flash.ts'
+import {
+  FLASH_KEYS,
+  FLASH_UNTIL_READ_PREFIX,
+  flash,
+  flashError,
+  flashSuccess,
+  isFlashUntilReadKey,
+  readFlash,
+  type FlashTone,
+} from './flash.ts'
 
 // ---------------------------------------------------------------------------
 // Flash vocabulary
@@ -72,6 +81,12 @@ describe('flash helpers', () => {
     assert.deepEqual(readFlash(null), {})
     assert.deepEqual(readFlash(fakeSession()), {})
   })
+
+  it('recognizes the reserved addressed-message namespace', () => {
+    assert.equal(isFlashUntilReadKey(`${FLASH_UNTIL_READ_PREFIX}cart:7`), true)
+    assert.equal(isFlashUntilReadKey('cart:7'), false)
+    assert.equal(isFlashUntilReadKey('error'), false)
+  })
 })
 
 // ---------------------------------------------------------------------------
@@ -83,6 +98,10 @@ const FLASH_MODULE = path.join(APP_ROOT, 'utils', 'flash.ts')
 // The merge layer re-applies flash values on a merged session (`merged.flash`),
 // and its comment quotes the Session API; it is not a write site.
 const MERGE_MODULE = path.join(APP_ROOT, 'utils', 'session-storage-merge.ts')
+// The middleware owns the keyed helper; the session wiring passes its prefix to
+// the merge layer.
+const FLASH_UNTIL_READ_MODULE = path.join(APP_ROOT, 'middleware', 'flash-until-read.ts')
+const SESSION_MODULE = path.join(APP_ROOT, 'middleware', 'session.ts')
 
 function productionFiles(dir: string): string[] {
   let files: string[] = []
@@ -112,6 +131,28 @@ describe('flash writes', () => {
       offenders,
       [],
       'write flashes with flash/flashError/flashSuccess from app/utils/flash.ts',
+    )
+  })
+
+  it('addresses until-read messages through FlashUntilRead, not raw session keys', () => {
+    let offenders = productionFiles(APP_ROOT)
+      .filter(
+        (file) =>
+          file !== FLASH_MODULE && file !== FLASH_UNTIL_READ_MODULE && file !== SESSION_MODULE,
+      )
+      .flatMap((file) => {
+        let lines = fs.readFileSync(file, 'utf8').split('\n')
+        return lines.flatMap((line, index) =>
+          line.includes('flashUntilRead:') || line.includes('FLASH_UNTIL_READ_PREFIX')
+            ? [`${path.relative(APP_ROOT, file)}:${index + 1}`]
+            : [],
+        )
+      })
+
+    assert.deepEqual(
+      offenders,
+      [],
+      'use context.flashUntilRead.set()/get() instead of building addressed keys by hand',
     )
   })
 })
