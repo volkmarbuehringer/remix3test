@@ -104,6 +104,11 @@ describe('lists frame navigation', () => {
 
       await page.goto(`/lists?load=${a}`)
       await page.locator(`[data-list-id="${b}"]`).waitFor({ timeout: 15_000 })
+      // The description toggle is a hydrated client-entry button; a click
+      // before `[data-lists-ready]` appears is not replayed.
+      await page
+        .locator('[data-lists-ready="true"]')
+        .waitFor({ state: 'attached', timeout: 15_000 })
       // Wait for hydration: the frame swaps in list A's title.
       await page.waitForFunction(
         (expected) =>
@@ -133,6 +138,9 @@ describe('lists frame navigation', () => {
       // The new list's description starts collapsed again. Opening it must show
       // B's own description, not the value typed into list A.
       assert.equal(await page.locator('#lists-description').count(), 0)
+      await page
+        .locator('[data-lists-ready="true"]')
+        .waitFor({ state: 'attached', timeout: 15_000 })
       await page.locator('[data-lists-description-toggle]').click()
       assert.equal(await page.inputValue('#lists-description'), 'Beschreibung B sync')
     } finally {
