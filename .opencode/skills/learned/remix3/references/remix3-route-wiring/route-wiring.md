@@ -64,7 +64,7 @@ When moving from admin frame sidebar to full-page `Layout`:
 
 When upgrading form validation from URL-redirect to `parseSafe` + `context.render()`, see the full detailed pattern in:
 
-> **`form-error-handling-remix3`** — covers `parseSafe` schemas, `issuesToFieldErrors`, error styling, checkbox preservation, DB constraint re-rendering, `coerce.number()` pitfalls, grid state preservation, wizard POST state, and testing.
+> **`remix-forms/forms-and-validation.md`** — covers `parseSafe` schemas, `issuesToFieldErrors`, error styling, checkbox preservation, DB constraint re-rendering, `coerce.number()` pitfalls, grid state preservation, wizard POST state, and testing.
 
 The relocation-specific checklist below covers what to verify after the validation upgrade.
 

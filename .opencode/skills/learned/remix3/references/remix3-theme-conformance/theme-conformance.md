@@ -72,13 +72,9 @@ If the required semantic color has no token, **add it to the theme** — do not 
 2. Add matching values to both `Theme` and `DarkTheme` in `app/theme.tsx`.
 3. Then reference `theme.colors.<group>.<key>`.
 
-### Fixed in #12598: a `var()` gradient in the `background` shorthand disappeared after hydration
+### Post-hydration style adoption (#12598 fix)
 
-**Extracted:** 2026-12-17
-**Fixed:** 2026-12-21 at pin `4d083615` (source `1e4551f6`, #12598).
-**History:** On pins `9514c0df` through `b6da231c`, a `css()` class using `background: linear-gradient(…, var(…))` together with `background-clip: text` and `-webkit-text-fill-color: transparent` rendered correctly during SSR but lost its `background` declaration after client style adoption, leaving the text transparent. The cause was the same CSSOM reserialization path fixed by #12598 (see `remix3-css-and-layout` → `references/remix3-css-and-layout/css-overrides-and-resets.md`).
-
-**Current app status:** The landing hero still uses solid `accentText.indigo` in `app/ui/scaffold-home-page.tsx`. That is now a deliberate design/contrast choice (also avoiding AI-gradient hero styling), not a runtime workaround. If gradient-clipped text is reintroduced, assert `getComputedStyle(el).backgroundImage` after client boot.
+The landing hero still uses solid `accentText.indigo` in `app/ui/scaffold-home-page.tsx` by design (not a runtime workaround). If gradient-clipped text is reintroduced, assert `getComputedStyle(el).backgroundImage` after client boot; do not reintroduce a `var()` shorthand workaround for older pins.
 
 ## Enforcement and Key Tokens
 

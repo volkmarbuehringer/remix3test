@@ -2,7 +2,7 @@
 
 **Consolidated:** 2026-12-17 from `native-dialog-drawer.md`, `shell-overlay-portal.md`.
 
-**Source:** extracted 2026-11-09 from the nav-drawer migration (`app/ui/main-nav.tsx` → `app/ui/layout/nav-toggle.browser.tsx`); re-checked 2026-11-26. This reference now covers only surfaces that need the platform top layer (nav drawer, lists help/target picker). The shell confirmation modal moved to `@remix-run/ui/dialog` and is owned by `remix3 § Data > Forms & Mutations` → `references/remix-forms/delete-confirmation.md`.
+**Source:** extracted 2026-11-09 from the nav-drawer migration (`app/ui/main-nav.tsx` → `app/ui/layout/nav-toggle.browser.tsx`); re-checked 2026-11-26. This reference now covers only surfaces that need the platform top layer (nav drawer, lists help/target picker). The shell confirmation modal moved to `@remix-run/ui/dialog` and is owned by `remix3 § Data > Forms & Mutations` → `references/remix-forms/forms-and-sessions.md`.
 
 **Context:** Replacing a hand-rolled drawer or modal — `is-open` state, Escape/backdrop listeners, `previousFocus` bookkeeping — with a native `<dialog>` opened by `showModal()`. The platform owns the top layer, background inertness, Escape (`cancel`), focus containment, and focus restore; the app keeps only the page scroll lock and the trigger's `aria-expanded`. Do not use this for confirmations that must share the vendor overlay/focus stack — use `@remix-run/ui/dialog` there.
 
@@ -142,7 +142,7 @@ Or close it from a `matchMedia` change listener.
 
 ### Test recipe
 
-Working test: `app/ui/layout/nav-toggle.test.browser.tsx`. The shell confirmation dialog's test recipe lives with its vendor-dialog implementation in `references/remix-forms/delete-confirmation.md`.
+Working test: `app/ui/layout/nav-toggle.test.browser.tsx`. The shell confirmation dialog's test recipe lives with its vendor-dialog implementation in `references/remix-forms/forms-and-sessions.md`.
 
 - Assert `dialog.open` **and** `dialog.matches(':modal')` — `open` alone does not prove the top layer.
 - Use `dialog.close()` for the platform-initiated path in browser/unit tests; synthetic `keydown` or `dispatchEvent(new Event('cancel'))` does not run the default close.
@@ -280,7 +280,7 @@ That keeps `#app-overlay-root` empty on load and removes the viewport with the l
 - **Theme tones:** browser-test documents do not run the shell's `Theme`; set `--rmx-*` variables on `document.documentElement` before asserting computed colours (same as `app/actions/lists/public/lists-editor-layout.test.browser.tsx`).
 - **E2E:** hidden ready markers are not “visible”; wait with `state: 'attached'`, then dispatch the bridge event and assert the viewport's parent is `#app-overlay-root`.
 - **E2E (frame survival):** `app/ui/toast-frame-survival.test.e2e.ts` seeds the appointment weeks, waits for `[data-toast-host-ready]` with `state: 'attached'`, dispatches the bridge event, then clicks the next-week frame link. It counts `page.on('load')` and sets a `window` probe, proving the toast in `#app-overlay-root` survives a same-document frame swap rather than a document reload. Keep the click/date assertion inside the 3500 ms display window; do not extend production timings for the test.
-- **Server mocks:** if a module imported by a server test can call the imperative API, a fake `document` must implement `dispatchEvent()`. A mock built for an older imperative DOM (`getElementById` / `createElement` / `body.appendChild`) throws `document.dispatchEvent is not a function`; `{ dispatchEvent: () => true }` models “no host mounted”. Same failure mode as the `requestConfirm` stub in `remix3 § Data` → `references/remix-forms/delete-confirmation.md`.
+- **Server mocks:** if a module imported by a server test can call the imperative API, a fake `document` must implement `dispatchEvent()`. A mock built for an older imperative DOM (`getElementById` / `createElement` / `body.appendChild`) throws `document.dispatchEvent is not a function`; `{ dispatchEvent: () => true }` models “no host mounted”. Same failure mode as the `requestConfirm` stub in `remix3 § Data` → `references/remix-forms/forms-and-sessions.md`.
 
 ### Use / avoid
 
@@ -316,7 +316,7 @@ Do **not** use for:
 
 ### Related
 
-- `remix3 § Data` → `references/remix-forms/delete-confirmation.md` — the same event bridge and fake-document gotcha for `requestConfirm`
+- `remix3 § Data` → `references/remix-forms/forms-and-sessions.md` — the same event bridge and fake-document gotcha for `requestConfirm`
 - `remix3 § UI` → `references/remix3-client-entries/overlays-and-dialogs.md` — top-layer alternative
 - `remix3 § UI` → `references/remix3-frame-cliententry/cliententry-dom-and-styling.md` — shell-owned persistent live region
 - `remix3 § UI` → `references/remix3-rendering-ui/rendering-ui.md` — why the app keeps its own toast renderer

@@ -11,7 +11,7 @@ Driving Remix 3 Frame navigation from agent SSE events and prefilling the destin
 - The client handler: frame reload + `history.pushState`
 - The five-hop prefill flow and its UTF-8/key-matching traps
 
-For agent-aware form submission, see `agent-routing.md`.
+For agent-aware form submission, see the form-controller sections below.
 
 ## Agent-Driven Frame Navigation
 
@@ -204,7 +204,7 @@ Letting existing HTML form controllers participate in agent-driven workflows. Re
 - Multi-form chaining and reload-race pitfalls
 - CSRF bypass, rate limiting, path validation
 
-For the navigate/prefill side, see `agent-routing.md`.
+For the navigate/prefill side, see the sections above.
 
 ### Problem
 
@@ -451,5 +451,4 @@ strands a pending `ask_user` gate on every create submission.
 - `agent-routing.md` — the X-Agent-Thread JSON branch and the
   intercept this decision constrains
 - `remix3-frame-cliententry/references/remix3-frame-cliententry/frame-navigation.md` — vendor frame
-  interception background (pre-#11668 history is stale: this build intercepts
-  at the Navigation API level, not pointer level)
+  interception background; this build intercepts at the Navigation API level, not pointer level

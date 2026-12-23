@@ -52,11 +52,10 @@ export function Layout(handle: Handle<LayoutProps>) {
   }
 }
 
-// A definite `0` basis (not the `0%` that `flex: 1` now serializes to since
-// remix #12121): the body is auto-height (`min-height: 100vh`), and a
-// percentage basis resolves to content there, which un-bounds the page
-// scroller. `1 1 0` keeps the shell, main, and page filling the viewport like
-// the pre-#12121 `1 1 1px` output did.
+// A definite `0` basis (not the `0%` that `flex: 1` serializes to): the body is
+// auto-height (`min-height: 100vh`), and a percentage basis resolves to content
+// there, which un-bounds the page scroller. `1 1 0` keeps the shell, main, and
+// page filling the viewport.
 const shellCss = css({
   display: 'flex',
   flexDirection: 'column',

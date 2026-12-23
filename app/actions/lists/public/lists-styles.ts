@@ -17,9 +17,8 @@ export const multilineDisplayStyle = css({
   fontSize: theme.fontSize.lg,
   color: theme.colors.text.primary,
   display: '-webkit-box',
-  // Numeric values for vendor-prefixed properties serialize unitless since
-  // remix #12121; before that this rendered the invalid `-webkit-line-clamp:
-  // 2px`, the browser dropped it, and long labels grew to five lines.
+  // Numeric values for vendor-prefixed properties serialize unitless, so
+  // `-webkit-line-clamp` keeps its line count.
   WebkitLineClamp: 2,
   WebkitBoxOrient: 'vertical',
   overflow: 'hidden',

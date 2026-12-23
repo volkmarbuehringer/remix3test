@@ -97,44 +97,10 @@ Then confirm with `getComputedStyle` — a declaration that lost the cascade con
 
 ## Fixed in #12598: `var()`-valued shorthand + longhand loss during style adoption
 
-**Extracted:** 2026-12-18
-**Fixed:** 2026-12-21 at pin `0b14d054` (fix first landed in source `1e4551f6`, #12598).
-**Context:** On pins `9681e820` through `b6da231c`, a `css()` descriptor that set a `var()`-valued shorthand followed by an overlapping longhand rendered correctly in SSR HTML but lost the shorthand's untouched sides after client style adoption. `/lists` item rows had `padding` + `paddingRight` and hydrated with only `padding-right`; the same loss affected the shared page scroller gutters, card-body padding, joined icon-button borders, the settings danger-zone border, the agent-events confirmation gate, and customer chat bubble radii.
+**Fixed:** 2026-12-21 at pin `0b14d054` (source `1e4551f6`, #12598).
+**Guard:** `css()` style adoption now preserves `var()`-valued shorthands and their untouched longhand sides. Do not reintroduce explicit physical-longhand workarounds; keep the post-hydration computed-style guards in `app/actions/lists/lists-compact-layout.test.e2e.ts` and `app/ui/app-footer.test.e2e.ts` as regression coverage for future bumps.
 
-### What was broken
-
-The style manager adopted server `<style data-rmx-style>` blocks by unwrapping `@layer rmx` and reading `CSSRule.cssText`. Chromium's CSSOM serializes a partially overridden `var()` shorthand by emptying the untouched longhands, so:
-
-```ts
-css({
-  padding: '0 var(--rmx-space-lg)',
-  paddingTop: 'var(--rmx-space-lg)',
-  paddingBottom: 0,
-})
-```
-
-kept only `padding-top` and `padding-bottom`; left/right computed as `0`. The same happened for `border` + `borderLeft`/`borderRight` and `borderRadius` + corner longhands. Literal shorthands such as `border: 0` expanded safely; the trigger required a `var()` (or equivalent unresolved custom-property function) in the shorthand.
-
-### Current fix and app state
-
-#12598 unwraps server `<style>` blocks and splits multi-rule CSS directly from raw CSS text instead of round-tripping through `CSSRule.cssText`, preserving the shorthand and its untouched longhand sides. It also identifies `@layer rmx` by `CSSLayerBlockRule` (so `@keyframes rmx` is not unwrapped as a layer) and leaves the server style tag in place if adoption loses parsed rules.
-
-The app reverted the corresponding longhand workarounds in `app/ui/layout.tsx`, `app/actions/lists/public/lists-styles.ts`, `app/ui/mixins/admin-table.ts`, `app/actions/settings/controller.tsx`, `app/ui/agent-events-page.tsx`, and `app/ui/agent-chat/shell.tsx`. Keep the post-hydration computed-style guards in `app/actions/lists/lists-compact-layout.test.e2e.ts` and `app/ui/app-footer.test.e2e.ts` as regression coverage for future bumps.
-
-### If you are on an older pin
-
-On pins before `1e4551f6`, spell out the physical longhands as a workaround:
-
-```ts
-css({
-  paddingTop: theme.space.sm,
-  paddingBottom: theme.space.sm,
-  paddingLeft: theme.space.md,
-  paddingRight: '12.5rem',
-})
-```
-
-Detect it by comparing the SSR `<style>` rule with the constructed rule in `document.adoptedStyleSheets` and reading `getComputedStyle()` after client boot; `document.styleSheets` does not show the generated rules (see § Verifying).
+Detect a regression by comparing the SSR `<style>` rule with the constructed rule in `document.adoptedStyleSheets` and reading `getComputedStyle()` after client boot; `document.styleSheets` does not show the generated rules (see § Verifying).
 
 ---
 

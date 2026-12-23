@@ -1,6 +1,6 @@
 # Remix 3 Rendering: UI Blocks, Document Shell, and Raw HTML
 
-**Consolidated:** 2026-12-17 from `first-party-ui-blocks.md`, `rendering-ui-and-html.md`.
+**Consolidated:** 2026-12-17 from `first-party-ui-blocks.md`, `rendering-ui-and-html.md`; 2026-12-23 absorbed `remix3-jsx-attribute-conventions/jsx-attributes.md`.
 
 **Source:** installed guide `node_modules/remix/guides/04-rendering-ui.md` — §"Optional headless UI primitives", with the styling sections §"Styling with css and dynamic style values" and §"Cascade layers and app-owned design tokens".
 
@@ -28,7 +28,7 @@ Interactive controls must sit inside a `clientEntry(...)` boundary, directly or 
 
 **Styling deltas:**
 
-- **JSX `style` props are blocked by the app CSP.** The guide recommends the `style` prop for values that change continuously (progress, coordinates, transforms), but `contentSecurityPolicy()` sets `style-src-attr 'none'` and the component runtime writes a **string** `style` prop with `setAttribute('style', …)` (`@remix-run/component/src/runtime/vdom.ts:3714` at source `9ab112e2`; style *objects* go through CSSOM `patchStyleObject` at `:3880`, which CSP does not block), so a string `style` prop never reaches the page. Use `css()` for bounded value sets (generated classes are content-addressed and cached by serialized style, so a repeated value reuses its class) and CSSOM (`el.style.x = …` in a ref/handler) for continuously changing geometry. Examples: `app/ui/scaffold-home-page.tsx` (bounded progress widths/tones), `app/actions/admin/uploads/controller.tsx` (quota bar), `app/ui/appointment-grid.browser.tsx` (drag transforms). Policy detail: `remix3 § Server > Security`→ `security-gotchas/security-checks.md`.
+- **JSX `style` props are blocked by the app CSP.** The guide recommends the `style` prop for values that change continuously (progress, coordinates, transforms), but `contentSecurityPolicy()` sets `style-src-attr 'none'` and the component runtime writes a **string** `style` prop with `setAttribute('style', …)` (`@remix-run/component/src/runtime/vdom.ts:3714` at source `9ab112e2`; style *objects* go through CSSOM `patchStyleObject` at `:3880`, which CSP does not block), so a string `style` prop never reaches the page. Use `css()` for bounded value sets (generated classes are content-addressed and cached by serialized style, so a repeated value reuses its class) and CSSOM (`el.style.x = …` in a ref/handler) for continuously changing geometry. Examples: `app/ui/scaffold-home-page.tsx` (bounded progress widths/tones), `app/actions/admin/uploads/controller.tsx` (quota bar), `app/ui/appointment-grid.browser.tsx` (drag transforms). Policy detail: `remix3 § Server > Security`→ `security-gotchas/security-middleware.md`.
 - **Keep hot per-row `css()` objects flat.** Since #12595 (`5a18b09a`), `processStyleClass` has a dedicated flat-object key path (`serializeFlatStyleKey`): plain style objects with primitive values skip `JSON.stringify`, while nested selectors/at-rules, arrays, functions, class instances, and strings needing JSON escaping fall back to the `JSON.stringify` cache. Keep static nested rule trees in module-scoped descriptors and put only changing primitive values in a flat per-row/per-cell descriptor. The `/lists` item row does this: `listItemRowStyle` owns the hover/focus/media/grabbed selectors, `listItemRowToneStyle` selects one of four flat border/background descriptors, and `priorityBadge`/`listItemDoneStyle`/`rowActionsForcedStyle` are module-scoped instead of minted per row. `app/ui/mixins/segmented.ts` keeps its `@media` min-height in `segmentedButtonBaseStyle` and returns `[base, css(flat per-segment props)]`. Do not fold nested selectors, arrays, functions, or object values into dynamic per-item descriptors.
 - **Share per-row event descriptors instead of minting them in the row loop.** Since #12596 (`39339fae`), `@remix-run/component` fast-paths direct `on()`/`css()` mixin descriptors during host prop normalization and shares `matchesKeyed` for keyed prefix/suffix diffing. Keep static tooltip/button descriptors module-scoped and delegate repeated row interactions from one element-list container listener (the `/lists` `onListClick`/`onListChange`/`onListKeyDown` path); `lists-render-complexity.test.browser.tsx` asserts the unique direct event descriptor count does not scale with row count.
 - **Single-site named styles are a pre-#12193 convention.** The guide's placement rule (keep a descriptor used at one JSX site inline; name it when multiple sites share it or a variant map clarifies; extract at the second use) postdates most of this app: 472 of 1,068 `css()` descriptors were named constants used at exactly one site at the 2026-11-14 audit, and the population has grown to ~1,390 raw `css({` sites since. Follow the guide for new code; do not churn the existing set without a dedicated sweep. The variant half of the rule is live: `app/actions/lists/public/lists-view.tsx` puts the grabbed-row highlight behind `&[data-grabbed]` in the row style instead of a second `css()` call.
@@ -164,7 +164,7 @@ Use the guide for the head/shell rules; wire them to these app seams.
 - **Head wiring:** render `<ImportMap value={entry.importMap} />`, a nonced `modulepreload` link per `entry.preloads` href, and the browser entry script — all in `<head>`, as the chapter's head-content list requires. The entry script uses `entry.href` **with** `nonce={getCspNonce()}` and the fallback `routes.assets.href({ path: 'app/assets/entry.tsx' })`; it is a module script, so it stays deferred. `render()` inherits the request nonce for the generated import map — do not pass it manually. `app/ui/document-shell.test.ts` pins the head placement.
 - **Frames skip the entry:** `loadAssetEntry` only loads when `context.request.headers.get('X-Remix-Frame') !== 'true'`. Do not assume `getAssetEntry()` is populated in a fragment/frame render — keep global head, import-map, and preload work on document responses.
 - **Entry failures:** an HTML document whose entry cannot be loaded fails loudly (the middleware throws, so the server answers 500) instead of shipping without an import map; non-document responses are reported through the request logger and still served.
-- **CSP nonce:** authored inline `<script>`/`<style>` and modulepreloads carry `getCspNonce()` (`app/middleware/security-headers.ts`); the generated import map gets the nonce from `render()`. See `security-gotchas/security-checks.md` before adding another inline script or style.
+- **CSP nonce:** authored inline `<script>`/`<style>` and modulepreloads carry `getCspNonce()` (`app/middleware/security-headers.ts`); the generated import map gets the nonce from `render()`. See `security-gotchas/security-middleware.md` before adding another inline script or style.
 - **Per-page head:** `Document` accepts `head?: RemixNode` and renders it inside `<head>`. Pass page-specific `<style>`/`<link>`/`<meta>` there (home: `head={<HomeStyles />}`); do not put `<style>` in page body.
 - **Explicit theme:** the shell emits `data-theme="dark"|"light"` for a cookie choice and the standalone bootstrap in `app/ui/theme-bootstrap.ts` does the same for localStorage, then maps it to `color-scheme` (`html[data-theme="dark"] { color-scheme: dark }`). Auto mode leaves the attribute off and uses the `light dark` meta. This keeps vendor `light-dark(...)` palettes (menus/buttons) aligned with `data-theme`. The bootstrap is a string so `app/ui/theme-bootstrap.test.browser.tsx` executes exactly what `Document` renders.
 - **Server panel entrance:** `app/ui/mixins/panel-entrance.ts` (`panelEntrance`) uses the shell's `app-panel-enter` keyframes. `animateEntrance` from `@remix-run/ui/animation` is `ssr: false` and only runs inside a `clientEntry`; do not apply it to plain server page components.
@@ -220,3 +220,87 @@ createElement('style', {
 - `node_modules/remix/src/html-template/README.md`
 - `app/ui/document.tsx`, `app/middleware/asset-entry.ts`, `app/middleware/security-headers.ts`, `app/utils/server-handler.ts`, `app/ui/theme/runtime.ts`
 - `app/ui/document-shell.test.ts` (head placement: import map, preloads, entry script, generated styles)
+
+---
+
+## JSX Attribute Conventions
+
+**Source:** consolidated from `remix3-svg-attributes`, `remix3-jsx-attribute-rename-blind-spot`
+
+**Validated:** 2026-11-25 against preview release `v0.0.20261125-main-24311e52` / source `24311e52` (`remix` 3.3.0, `component` 1.3.0, `ui` 0.14.0); the SVG normalization below was re-checked empirically against the installed `renderToString()`, and the boolean `aria-*`/`data-*` and `data-rmx-*` reads were re-pinned after #12183 shifted `navigation.ts`.
+**Context:** Attributes in `remix/component` JSX — SVG naming, boolean `aria-*`/`data-*` serialization, and runtime-renamed `data-rmx-*` props.
+
+### SVG attributes: prefer kebab-case
+
+App code should write native kebab-case (`stroke-width`, `stop-color`). The runtime also normalizes React-style camelCase SVG props, so `strokeWidth` is **not** silently broken at this pin: `normalizeAttributeName()` kebab-cases props matching the compact `SVG_KEBAB_PROP` regex (`@remix-run/component` `src/runtime/vdom.ts:3993`, normalization at `:3997-4002`; #12433 replaced the former canonical allowlist with this fallback), while canonical camelCase SVG attributes (`viewBox`, `clipPathUnits`, `stdDeviation`) pass through verbatim. Prefer the native spelling anyway — it is the actual attribute, independent of the regex, and reads the same as the emitted markup.
+
+```tsx
+// Works, but not the app convention — use the native spelling below.
+<svg strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <stop stopColor="#6366f1" />
+</svg>
+
+// ✅ Native SVG convention
+<svg stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <stop stop-color="#6366f1" />
+</svg>
+```
+
+Verified at `d0a8767a` with `renderToString()`: `<svg stroke-width="2" viewBox="0 0 10 10" stop-color="red" xlink:title="Star"><use href="#icon"></use></svg>`.
+
+**`<use>` / xlink:** `xlinkHref` and `xlink:href` normalize to SVG2 `href` (`vdom.ts:3996`), so pass `href` directly in app code. The other camelCase xlink props (`xlinkTitle`, `xlinkShow`, `xlinkRole`, `xlinkArcrole`, `xlinkActuate`, `xlinkType`) become `xlink:*` and are set in the XLink namespace in the browser (`PREFIXED_SVG_PROP` at `:3990`, mapping at `:3997-3998`); for scripts, write `href` rather than hand-rolling the namespaced legacy attribute. The app's glyph (`app/ui/theme/glyph/glyph.tsx`) passes `href` directly, and `app/ui/password-toggle.script.ts` writes only `href`.
+
+Common renames: `strokeWidth`→`stroke-width`, `strokeLinecap`→`stroke-linecap`, `strokeLinejoin`→`stroke-linejoin`, `strokeMiterlimit`→`stroke-miterlimit`, `fillOpacity`→`fill-opacity`, `strokeOpacity`→`stroke-opacity`, `strokeDasharray`→`stroke-dasharray`, `stopColor`→`stop-color`, `stopOpacity`→`stop-opacity`, `clipRule`→`clip-rule`, `fillRule`→`fill-rule`.
+
+### Attribute renames are invisible to typecheck and render tests
+
+`remix/component`'s JSX runtime types props as `ElementProps = Record<string, any>` (`@remix-run/component` `src/runtime/vnode.ts:20` at source `9ab112e2`; #12435 moved `core/vnode.ts` up to `runtime/vnode.ts`), so every attribute is accepted on any intrinsic element. Consequences:
+
+- Typos, removed attributes, and renames compile cleanly.
+- Server-render assertions pass because they check what the component **emits**, not what the runtime **reads**.
+- Breakage surfaces only when the real browser runtime runs.
+
+Real case: the runtime renamed frame-navigation attributes from `rmx-*` to `data-rmx-*` (commit `0839bbf77`, beta.11). The app still emitted bare `rmx-*` in 129 places; typecheck and all tests passed while frame navigation was silently dead.
+
+When a runtime contract changes, verify at the runtime layer:
+
+1. **Grep the active installed package**, not the source or a stale `.pnpm` copy — resolve the one `remix` links:
+   ```bash
+   UI=$(dirname "$(node -e "console.log(require.resolve('@remix-run/component/package.json',{paths:[require.resolve('remix/package.json')]}))")")
+   rg -n "getAttribute\('data-rmx" "$UI/dist/runtime/navigation.js"
+   ```
+2. **Sweep for stale attributes** with a negative lookbehind so `data-rmx-*` is excluded:
+   ```bash
+   rg -n '(?<!data-)rmx-(target|src|document|history|reset-scroll|preserve-dom)' app/ -P
+   ```
+3. **Add a focused render test** asserting the new attribute name is emitted.
+4. **Exercise the real flow in a browser** — the only layer that proves the runtime reads it.
+
+Current reads (source `9ab112e2`): `data-rmx-target` is typed on `FormHTMLProps` (`src/runtime/dom.ts:2309`, also on anchors/buttons at `:1792`), navigation reads `data-rmx-document` at `src/runtime/run.ts:1111`/`:1130` (link/form) and `data-rmx-target`/`-src`/`-reset-scroll`/`-reset-focus`/`-history` at `:1158-1165` (`dist/runtime/run.js:857-896`), and `data-rmx-preserve-dom` is in `src/runtime/diff-dom.ts:41`.
+
+### Boolean `aria-*` / `data-*` values
+
+Since remix #12152, `true`/`false` on `aria-*`,
+`data-*`, and the MathML booleanish attributes serialize to `"true"`/`"false"`
+on **both** the server and the browser. Before that, SSR emitted an empty
+attribute for `true` and omitted `false`, while the browser runtime wrote
+strings — hydration changed the DOM, and pre-hydration ARIA state was wrong.
+`data-rmx-document`/`data-rmx-preserve-dom` remain presence-based (true =
+empty, false = omitted), as does `popover`; plain boolean host props
+(`disabled`, `hidden`, …) are still presence-only. `value` is stringified like
+`aria-*`/`data-*` — `value={true}` renders `value="true"`, so do not use a
+boolean `value` for presence/absence.
+
+Consequences:
+
+- A bare JSX marker (`data-foo`) now renders `data-foo="true"`. Tests that
+  assert `getAttribute('data-foo') === ''` must switch to `hasAttribute`.
+- Boolean ARIA is safe: `aria-expanded={menuOpen}` renders `"true"`/`"false"`
+  in SSR and survives hydration. Prefer it over a string ternary.
+- Presence selectors (`[data-foo]`) keep working; value selectors can use
+  `[aria-expanded="true"]`.
+
+App seams: `app/actions/lists/public/lists-view.tsx` passes boolean
+`aria-pressed`/`aria-expanded`; `app/actions/lists/lists-sidebar-menu.test.e2e.ts`
+asserts focus through the bare `data-list-menu-button` marker, now via
+`hasAttribute`.

@@ -395,13 +395,13 @@ class and the `buttonLink()` fix; this check is additive to the AST rule.
 - A control arms on the first click and confirms on the second; a scripted double-click is a live delete.
 - A crash card hides the real exception stack from `pageerror`/console.
 - An assertion on an `href`/`action`/query string in rendered HTML fails unexpectedly.
-- You need a screenshot to check a UI change's placement or responsive layout without touching the
+- You need a screenshot to check a UI change's placement or responsive layout without touching a persistent DB.
 - The e2e suite is slow or flaky and many cases only assert client behavior.
 - A new UI behavior is about to be added as another e2e case by default.
-- You need to decide whether a failing test belongs in browser or e2e before
+- You need to decide whether a failing test belongs in browser or e2e before writing it.
 - You are auditing an existing suite for duplicated coverage.
-- An invariant is enforced by comments, `AGENTS.md`, or reviewer memory; a new
-- A workaround keeps being re-applied per site (`*Resolve`, `data-rmx-target`
+- An invariant is enforced only by comments, `AGENTS.md`, or reviewer memory; a new architecture fitness test is needed.
+- A workaround keeps being re-applied per site (`*Resolve`, `data-rmx-target`); derive the rule and remove the per-site workaround.
 - A derived registry replaces parallel lists (labels, nav, frame targets).
 - A rendered page needs content-model validation (`<a><button>`, `<h2>` in `<span>`, `<style>` in `<div>`).
 

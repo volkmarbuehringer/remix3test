@@ -298,10 +298,9 @@ const heroTitleCss = css({
   },
 })
 
-// Keep the headline a solid colour by design. A gradient-clipped variant
-// previously disappeared after client-style adoption; #12598 fixed the
-// underlying `var()` background shorthand bug, but the solid accent remains
-// the chosen landing-hero treatment.
+// Keep the headline a solid colour by design. If gradient-clipped text is
+// introduced, assert `getComputedStyle(el).backgroundImage` after client boot
+// (style adoption regression guard).
 const heroTitleAccentCss = css({
   color: theme.colors.brand.accent,
 })

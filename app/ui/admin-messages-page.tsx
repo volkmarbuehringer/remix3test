@@ -119,9 +119,7 @@ const descriptionStyle = css({
  */
 const contentCellStyle = css({
   display: '-webkit-box',
-  // Numeric vendor-prefixed values serialize unitless since remix #12121;
-  // before that this rendered the invalid `-webkit-line-clamp: 2px`, the
-  // browser dropped it, and long messages grew unbounded.
+  // Numeric vendor-prefixed values serialize unitless, so the clamp stays valid.
   WebkitLineClamp: 2,
   WebkitBoxOrient: 'vertical',
   overflow: 'hidden',

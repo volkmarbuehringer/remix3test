@@ -414,7 +414,7 @@ let rows = (await queryRows(db, sql`...`, wireSchema)).map(toDomainRow)
 
 - Adding a new raw-SQL join/aggregate query and about to write `as unknown as SomeRow[]`
 - A hand-written row interface has drifted from its SQL (typed `string`/`number` mismatch with the actual column type)
-- The Mastra tool boundary: `db.exec(...).map((r: any) => ...)` — decode wire rows first, then map to the tool's output shape (int8 fields decode with the shared `int8` schema; see `postgres-gotchas`)
+- The Mastra tool boundary: `db.exec(...).map((r: any) => ...)` — decode wire rows first, then map to the tool's output shape (int8 fields decode with the shared `int8` schema; see `database-gotchas/database-errors-and-migrations.md` § PostgreSQL Gotchas)
 
 ---
 

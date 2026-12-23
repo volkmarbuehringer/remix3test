@@ -14,7 +14,7 @@ The `parseSafe`-based direct re-render pattern and the schema traps that come wi
 - Cross-field validation and multi-step wizard state on POST
 - Testing validation failure (400) and mutation success (303)
 
-For admin grid state and the 400 grid-error path, see `forms-and-validation.md`.
+For admin grid state and the 400 grid-error path, see the sections below.
 
 ## Pattern: direct re-render
 
@@ -453,7 +453,7 @@ Keeping admin CRUD grid state (sort/filter/pagination) across a failed POST, and
 - Adding a URL-query-param filter through the 8+ grid/controller/UI touchpoints, or separating status tabs from text search
 - Unicode escapes in JSX text
 
-For the core validation pattern, see `forms-and-validation.md`. For adding a new filter end-to-end, see §"URL-Param-Driven SQL Filter Checklist" below.
+For the core validation pattern, see § Pattern: direct re-render above. For adding a new filter end-to-end, see §"URL-Param-Driven SQL Filter Checklist" below.
 
 ### Admin Forms: Grid State Preservation
 
@@ -518,7 +518,7 @@ Keep absence real: delete keys the form did not submit before building `formValu
 - The edit panel's `<select>`/date controls then fall back to `row.*`.
 - Do **not** rebuild `editRow` from raw values; load the current row.
 - Trigger: a partial/API PUT that omits optional fields and fails another field. Browser forms submit every control, so normal UI submissions are unaffected — but the schema explicitly supports omission.
-- Parse with `parseSafe(schema, formData, { errorMap })` so vendor check messages are localized by `code`; `issuesToFieldErrors()` then only keys them by field. See `forms-and-validation.md` § "Localize Built-In Check Messages by `code`, Not `message`".
+- Parse with `parseSafe(schema, formData, { errorMap })` so vendor check messages are localized by `code`; `issuesToFieldErrors()` then only keys them by field. See § "Localize Built-In Check Messages by `code`, Not `message`" above.
 - Reference implementation: `app/actions/client/controller.tsx:207` (`readClientFormValues`) and the partial-PUT test in `app/actions/client/controller.test.ts`. Admin users does the same for its optional `role` field and passes the stored `toSafeUser(existingUser)` as `editRow` (2026-12-15; no `buildEditRowFromRaw` rebuild or extra metadata query).
 
 #### Keep an Open Edit/Create Panel Across Grid Navigation
@@ -547,7 +547,7 @@ When an admin **grid** page routes its validation-error re-render through `rende
 
 This is the `/admin/users` pattern. A grid action using this helper asserts 400. Reference calls: `app/actions/client/controller.tsx` (`renderClientsError`), `app/actions/admin/lists/controller.tsx` (`renderListsError`).
 
-**Contrast:** full-page / non-admin-frame forms also use `context.render(<Page/>, { status: 400 })` (direct re-render in `forms-and-validation.md`), and the Verwaltung panel editors (offerings, appointments, resources, offering-configs) pass `{ status: 400 }` on the same error paths. If a spec/test still says "returns 200" for a validation re-render, it predates this convention — change it to 400 (see `app/actions/admin/admin-lists.test.ts` and `app/actions/admin/admin-users.test.ts`).
+**Contrast:** full-page / non-admin-frame forms also use `context.render(<Page/>, { status: 400 })` (direct re-render, § Pattern: direct re-render), and the Verwaltung panel editors (offerings, appointments, resources, offering-configs) pass `{ status: 400 }` on the same error paths. If a spec/test still says "returns 200" for a validation re-render, it predates this convention — change it to 400 (see `app/actions/admin/admin-lists.test.ts` and `app/actions/admin/admin-users.test.ts`).
 
 #### Form Error Banner Styles
 
