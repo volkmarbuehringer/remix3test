@@ -3,13 +3,13 @@ import type { FormSubmission } from 'remix/data-schema/experimental/form'
 import { clientEntry, css, ref, type Handle } from 'remix/component'
 
 import { FormErrorFocus } from '../../../ui/form-error-focus.browser.tsx'
+import { SelectField, TextField } from '../../../ui/form-field.tsx'
 import { GridStateHiddenInputs } from '../../../ui/grid-state-hidden.tsx'
 import { table } from '../../../ui/mixins/admin-table.ts'
-import { input } from '../../../ui/mixins/input.ts'
 import { panelEntrance } from '../../../ui/mixins/panel-entrance.ts'
 import { buttonLink } from '../../../ui/theme/button.ts'
-import { theme } from '../../../ui/theme/theme.ts'
 import { PendingSubmitButton } from '../../../ui/pending-submit.browser.tsx'
+import { theme } from '../../../ui/theme/theme.ts'
 import { CLIENT_ROLES, CLIENT_STATUSES, ClientFormSchema } from './client-form-schema.ts'
 import { clientEditItemTransition } from './client-edit-transition.ts'
 
@@ -47,39 +47,6 @@ const rowIdBadgeStyle = css({
   fontWeight: theme.fontWeight.semibold,
   color: theme.colors.text.secondary,
   fontFamily: theme.fontFamily.mono,
-})
-
-const requiredStarStyle = css({
-  color: theme.surface.dangerText,
-  fontSize: theme.fontSize.xs,
-  fontWeight: theme.fontWeight.bold,
-})
-
-const fieldHintStyle = css({
-  marginTop: theme.space.xs,
-  fontSize: theme.fontSize.xxs,
-  color: theme.colors.text.muted,
-})
-
-const selectStyle = css({
-  cursor: 'pointer',
-})
-
-/** `form.control()` owns the live aria-invalid state; style from that. */
-const controlErrorStyle = css({
-  '&[aria-invalid="true"]': {
-    borderColor: theme.colors.action.danger.border,
-    '&:focus': {
-      borderColor: theme.colors.action.danger.border,
-      boxShadow: `0 0 0 3px ${theme.colors.action.danger.background}33`,
-    },
-  },
-})
-
-const fieldErrorStyle = css({
-  marginTop: theme.space.xs,
-  fontSize: theme.fontSize.xxs,
-  color: theme.surface.dangerText,
 })
 
 /**
@@ -142,7 +109,7 @@ export const ClientEditForm = clientEntry(
                 <GridStateHiddenInputs state={{ offset, sort, order, filter, status }} />
 
                 {errors.form ? (
-                  <div role="alert" data-form-error="" mix={[table.errorBanner, fieldErrorStyle]}>
+                  <div role="alert" data-form-error="" mix={table.errorBanner}>
                     {errors.form.join(' ')}
                   </div>
                 ) : null}
@@ -154,146 +121,53 @@ export const ClientEditForm = clientEntry(
                   </div>
 
                   <div mix={table.panelBody}>
-                    <div mix={table.fieldGroup}>
-                      <label mix={[table.label, form.label(fields.name)]}>
-                        Name{' '}
-                        <span aria-hidden="true" mix={requiredStarStyle}>
-                          *
-                        </span>
-                      </label>
-                      <input
-                        type="text"
-                        defaultValue={restored('name', row.name)}
-                        placeholder="Vollständigen Namen eingeben"
-                        required
-                        minLength={8}
-                        maxLength={100}
-                        aria-describedby="ef-name-hint"
-                        mix={[
-                          input.base,
-                          input.focus,
-                          controlErrorStyle,
-                          form.control(fields.name),
-                        ]}
-                      />
-                      <div id="ef-name-hint" mix={fieldHintStyle}>
-                        Mindestens 8 Zeichen.
-                      </div>
-                      {fields.name.errors.length > 0 ? (
-                        <div role="alert" mix={[fieldErrorStyle, form.error(fields.name)]}>
-                          {fields.name.errors.join(' ')}
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <div mix={table.fieldGroup}>
-                      <label mix={[table.label, form.label(fields.email)]}>
-                        E-Mail{' '}
-                        <span aria-hidden="true" mix={requiredStarStyle}>
-                          *
-                        </span>
-                      </label>
-                      <input
-                        type="email"
-                        defaultValue={restored('email', row.email)}
-                        placeholder="user@example.com"
-                        required
-                        maxLength={100}
-                        mix={[
-                          input.base,
-                          input.focus,
-                          controlErrorStyle,
-                          form.control(fields.email),
-                        ]}
-                      />
-                      {fields.email.errors.length > 0 ? (
-                        <div role="alert" mix={[fieldErrorStyle, form.error(fields.email)]}>
-                          {fields.email.errors.join(' ')}
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <div mix={table.fieldGroup}>
-                      <label mix={[table.label, form.label(fields.role)]}>Rolle</label>
-                      <select
-                        defaultValue={selectedRole}
-                        aria-describedby="ef-role-hint"
-                        mix={[
-                          input.base,
-                          input.focus,
-                          selectStyle,
-                          controlErrorStyle,
-                          form.control(fields.role),
-                        ]}
-                      >
-                        <option value="Admin">Admin</option>
-                        <option value="Editor">Editor</option>
-                        <option value="Viewer">Viewer</option>
-                      </select>
-                      <div id="ef-role-hint" mix={fieldHintStyle}>
-                        Berechtigungsstufe
-                      </div>
-                      {fields.role.errors.length > 0 ? (
-                        <div role="alert" mix={[fieldErrorStyle, form.error(fields.role)]}>
-                          {fields.role.errors.join(' ')}
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <div mix={table.fieldGroup}>
-                      <label mix={[table.label, form.label(fields.status)]}>Status</label>
-                      <select
-                        defaultValue={selectedStatus}
-                        aria-describedby="ef-status-hint"
-                        mix={[
-                          input.base,
-                          input.focus,
-                          selectStyle,
-                          controlErrorStyle,
-                          form.control(fields.status),
-                        ]}
-                      >
-                        <option value="Active">Aktiv</option>
-                        <option value="Inactive">Inaktiv</option>
-                      </select>
-                      <div id="ef-status-hint" mix={fieldHintStyle}>
-                        Aktivierungsstatus
-                      </div>
-                      {fields.status.errors.length > 0 ? (
-                        <div role="alert" mix={[fieldErrorStyle, form.error(fields.status)]}>
-                          {fields.status.errors.join(' ')}
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <div mix={table.fieldGroup}>
-                      <label mix={[table.label, form.label(fields.registered)]}>
-                        Registriert{' '}
-                        <span aria-hidden="true" mix={requiredStarStyle}>
-                          *
-                        </span>
-                      </label>
-                      <input
-                        type="date"
-                        defaultValue={restored('registered', row.registered)}
-                        required
-                        aria-describedby="ef-registered-hint"
-                        mix={[
-                          input.base,
-                          input.focus,
-                          controlErrorStyle,
-                          form.control(fields.registered),
-                        ]}
-                      />
-                      <div id="ef-registered-hint" mix={fieldHintStyle}>
-                        Datum aus 2026.
-                      </div>
-                      {fields.registered.errors.length > 0 ? (
-                        <div role="alert" mix={[fieldErrorStyle, form.error(fields.registered)]}>
-                          {fields.registered.errors.join(' ')}
-                        </div>
-                      ) : null}
-                    </div>
+                    <TextField
+                      field={fields.name}
+                      label="Name"
+                      hint="Mindestens 8 Zeichen."
+                      required
+                      type="text"
+                      defaultValue={restored('name', row.name)}
+                      placeholder="Vollständigen Namen eingeben"
+                      minLength={8}
+                      maxLength={100}
+                    />
+                    <TextField
+                      field={fields.email}
+                      label="E-Mail"
+                      required
+                      type="email"
+                      defaultValue={restored('email', row.email)}
+                      placeholder="user@example.com"
+                      maxLength={100}
+                    />
+                    <SelectField
+                      field={fields.role}
+                      label="Rolle"
+                      hint="Berechtigungsstufe"
+                      defaultValue={selectedRole}
+                    >
+                      <option value="Admin">Admin</option>
+                      <option value="Editor">Editor</option>
+                      <option value="Viewer">Viewer</option>
+                    </SelectField>
+                    <SelectField
+                      field={fields.status}
+                      label="Status"
+                      hint="Aktivierungsstatus"
+                      defaultValue={selectedStatus}
+                    >
+                      <option value="Active">Aktiv</option>
+                      <option value="Inactive">Inaktiv</option>
+                    </SelectField>
+                    <TextField
+                      field={fields.registered}
+                      label="Registriert"
+                      hint="Datum aus 2026."
+                      required
+                      type="date"
+                      defaultValue={restored('registered', row.registered)}
+                    />
 
                     <div mix={table.actions}>
                       <PendingSubmitButton>Speichern</PendingSubmitButton>

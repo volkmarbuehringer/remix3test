@@ -8,6 +8,7 @@ import { getSelfFrameTarget } from '../../utils/frame-target.ts'
 import { buildCancelUrl } from '../../ui/mixins/admin-urls.ts'
 import { tryGetCsrfToken } from '../../ui/csrf-token-input.tsx'
 import { ClientEditForm, type ClientEditFormRow } from './public/client-edit-form.tsx'
+import { adaptFormSubmission } from './form.ts'
 
 interface ClientEditPageProps {
   row: Pick<Client, 'id' | 'name' | 'email' | 'role' | 'status' | 'registered'>
@@ -19,8 +20,8 @@ interface ClientEditPageProps {
   /** Failed server submission consumed by form.Context (restores values + errors). */
   submission?: FormSubmission | undefined
   /**
-   * Legacy restoration props still passed by the service-backed client lab.
-   * The direct lab passes `submission` instead.
+   * Legacy restoration props still passed by the create/service-backed paths.
+   * The direct edit lab passes `submission` instead.
    */
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
@@ -36,19 +37,6 @@ function normalizeRole(value: string): ClientEditFormRow['role'] {
 
 function normalizeStatus(value: string): ClientEditFormRow['status'] {
   return value === 'Active' || value === 'Inactive' ? value : 'Active'
-}
-
-/** Adapts the legacy formValues/fieldErrors props to the shared FormSubmission shape. */
-function legacySubmission(
-  formValues: Record<string, string> | undefined,
-  fieldErrors: Record<string, string> | undefined,
-): FormSubmission | undefined {
-  if (!formValues && !fieldErrors) return undefined
-  let fields: Record<string, string[]> = {}
-  for (let [field, message] of Object.entries(fieldErrors ?? {})) {
-    if (message) fields[field] = [message]
-  }
-  return { values: formValues ?? {}, errors: { fields } }
 }
 
 function ClientEditPage(handle: Handle<ClientEditPageProps>) {
@@ -110,7 +98,7 @@ function ClientEditPage(handle: Handle<ClientEditPageProps>) {
         }
         csrfToken={tryGetCsrfToken()}
         frameTarget={getSelfFrameTarget()}
-        submission={submission ?? legacySubmission(formValues, fieldErrors)}
+        submission={submission ?? adaptFormSubmission(formValues, fieldErrors)}
       />
     )
   }

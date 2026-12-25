@@ -11,7 +11,7 @@ import { routes } from '../../routes.ts'
 // this e2e covers the real clientEntry hydration path and native form controls
 // after a frame/document render.
 
-describe('admin clients: shared edit form hydration', () => {
+describe('admin clients: shared edit/create form hydration', () => {
   before(async () => {
     await initializeAppDatabase()
   })
@@ -32,6 +32,46 @@ describe('admin clients: shared edit form hydration', () => {
     await page.goto(`${routes.admin.clients.index.href()}?editing=1`)
     let ready = page.locator('[data-client-edit-form-ready]')
     await ready.waitFor({ state: 'attached', timeout: 15_000 })
+
+    let name = page.getByRole('textbox', { name: /^Name/ })
+    await name.fill('Ed')
+    await name.blur()
+
+    await page.waitForFunction(() => {
+      let control = document.querySelector<HTMLInputElement>('input[name="name"]')
+      return control?.getAttribute('aria-invalid') === 'true'
+    })
+    await page
+      .getByRole('alert')
+      .filter({ hasText: 'Der Name muss mindestens 8 Zeichen' })
+      .waitFor()
+    assert.equal(await name.inputValue(), 'Ed')
+
+    await name.fill('Valid Client Name')
+    await page.waitForFunction(() => {
+      let control = document.querySelector<HTMLInputElement>('input[name="name"]')
+      return control?.getAttribute('aria-invalid') !== 'true'
+    })
+    assert.deepEqual(pageErrors, [])
+  })
+
+  it('validates via form.Context after the create panel hydrates', async (t) => {
+    let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
+    assert.ok(auth?.cookie, 'admin session must be created')
+
+    let server = await createTestServer((request) => router.fetch(request))
+    let page = await t.serve(server)
+    await page
+      .context()
+      .addCookies([{ name: 'session', value: auth!.cookie.slice(8), url: server.baseUrl }])
+
+    let pageErrors: string[] = []
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+
+    await page.goto(`${routes.admin.clients.index.href()}?creating=true`)
+    await page
+      .locator('[data-client-create-form-ready]')
+      .waitFor({ state: 'attached', timeout: 15_000 })
 
     let name = page.getByRole('textbox', { name: /^Name/ })
     await name.fill('Ed')

@@ -76,8 +76,12 @@ describe('ClientEditPage', () => {
     let name = inputByName(html, 'name')
     assert.ok(name.includes('value="Ed"'), 'should preserve the invalid name')
     assert.ok(name.includes('aria-invalid="true"'), 'should mark the invalid control')
+    let nameId = name.match(/\bid="([^"]+)"/)?.[1]
+    let describedBy = name.match(/\baria-describedby="([^"]+)"/)?.[1]?.split(' ') ?? []
+    assert.ok(nameId, 'the control should have a field id')
+    assert.ok(describedBy.includes(`${nameId}-hint`), 'control should reference its hint id')
     assert.ok(
-      name.includes('aria-describedby="ef-name-hint ') && name.includes('data-form-error-id='),
+      describedBy.length >= 2 && name.includes('data-form-error-id='),
       'control should reference both hint and error ids',
     )
     assert.ok(html.includes('value="ed@example.com"'), 'should preserve the email value')

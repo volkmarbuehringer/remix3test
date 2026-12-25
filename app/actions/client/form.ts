@@ -1,5 +1,6 @@
 import * as s from 'remix/data-schema'
 import * as fd from 'remix/data-schema/experimental/form'
+import type { FormSubmission } from 'remix/data-schema/experimental/form'
 
 import { parseIsoDateUtc } from '../../utils/date-utils.ts'
 import { readFormFieldValues } from '../../utils/schema-utils.ts'
@@ -48,6 +49,23 @@ export function parseClientForm(formData: FormData) {
  */
 export function parseClientFormSubmission(formData: FormData) {
   return fd.parseSafe(ClientFormSchema, formData, { errorMap: clientErrorMap })
+}
+
+/**
+ * Adapts the legacy `{ formValues, fieldErrors }` page props still passed by
+ * the create path and the service-backed Client Lab routes into the
+ * `FormSubmission` shape `form.Context` consumes for server error restoration.
+ */
+export function adaptFormSubmission(
+  formValues: Record<string, string> | undefined,
+  fieldErrors: Record<string, string> | undefined,
+): FormSubmission | undefined {
+  if (!formValues && !fieldErrors) return undefined
+  let fields: Record<string, string[]> = {}
+  for (let [field, message] of Object.entries(fieldErrors ?? {})) {
+    if (message) fields[field] = [message]
+  }
+  return { values: formValues ?? {}, errors: { fields } }
 }
 
 /**
