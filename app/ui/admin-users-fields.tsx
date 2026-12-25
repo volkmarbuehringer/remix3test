@@ -1,220 +1,135 @@
-import type { Handle, RemixNode } from 'remix/component'
-import { css } from 'remix/component'
+import type { FieldBindings } from '@remix-run/ui/form'
+import type { FormSubmission } from 'remix/data-schema/experimental/form'
+import { css, type Handle } from 'remix/component'
 
-import { theme } from './theme/theme.ts'
-import { input } from './mixins/input.ts'
-import { table } from './mixins/admin-table.ts'
-import { PasswordReveal } from './password-reveal.browser.tsx'
+import { ADMIN_USER_ROLES, type AdminUserFormSchema } from '../actions/admin/users/public/schema.ts'
+import { PASSWORD_MIN_LENGTH } from '../utils/input-limits.ts'
+import { CheckboxField, SelectField, TextField } from './form-field.tsx'
 import { PasswordComplexityChecklist } from './password-complexity.browser.tsx'
-import { PASSWORD_MIN_LENGTH } from '../utils/password-complexity.ts'
+import { PasswordReveal } from './password-reveal.browser.tsx'
+
+type AdminUserFieldsBindings = FieldBindings<typeof AdminUserFormSchema.entries>
 
 interface UserAccountFieldsProps {
-  /** Prefix for the field ids, e.g. `au` (edit) or `au-c` (create). */
-  idPrefix: string
-  formValues?: Record<string, string> | undefined
-  fieldErrors?: Record<string, string> | undefined
+  fields: AdminUserFieldsBindings
+  /** Failed submission values consumed for restoration. */
+  values?: FormSubmission['values'] | undefined
   defaultName: string
   defaultEmail: string
   defaultRole: string
+  defaultDisabled?: boolean | undefined
+  /** Show the disabled-account toggle in edit mode. */
+  showDisabled?: boolean | undefined
+  isSelf?: boolean | undefined
   /** Optional helper under the email field (the create panel explains the login). */
   emailHint?: string | undefined
-  /** Optional block rendered between the role select and the password field. */
-  statusSlot?: RemixNode
-  passwordRequired?: boolean
+  passwordRequired?: boolean | undefined
   passwordPlaceholder?: string | undefined
   passwordHint: string
 }
 
 /**
- * The account fields shared by the users edit and create panels.
+ * The account fields shared by the users edit and create panels, bound to the
+ * shared `AdminUserFormSchema` through `form.Context` field bindings.
  *
  * Keeping one field set means a new field or an accessibility fix cannot land
  * in one panel and drift from the other. The panels own only their header,
- * identity/meta block, deactivated switch and actions.
+ * identity/meta block and actions.
  */
 export function UserAccountFields(handle: Handle<UserAccountFieldsProps>) {
   return () => {
     let {
-      idPrefix,
-      formValues,
-      fieldErrors,
+      fields,
+      values,
       defaultName,
       defaultEmail,
       defaultRole,
+      defaultDisabled = false,
+      showDisabled = false,
+      isSelf = false,
       emailHint,
-      statusSlot,
       passwordRequired = false,
       passwordPlaceholder,
       passwordHint,
     } = handle.props
 
-    let nameId = `${idPrefix}-name`
-    let emailId = `${idPrefix}-email`
-    let roleId = `${idPrefix}-role`
-    let passwordId = `${idPrefix}-password`
-    let nameErrorId = `${nameId}-error`
-    let emailErrorId = `${emailId}-error`
-    let roleErrorId = `${roleId}-error`
-    let passwordErrorId = `${passwordId}-error`
-    let emailHintId = `${emailId}-hint`
-    let roleHintId = `${roleId}-hint`
-    let passwordHintId = `${passwordId}-hint`
-
-    let emailDescribedBy = [
-      emailHint ? emailHintId : undefined,
-      fieldErrors?.email ? emailErrorId : undefined,
-    ]
-      .filter(Boolean)
-      .join(' ')
-    let roleDescribedBy = [roleHintId, fieldErrors?.role ? roleErrorId : undefined]
-      .filter(Boolean)
-      .join(' ')
-    let passwordDescribedBy = [passwordHintId, fieldErrors?.password ? passwordErrorId : undefined]
-      .filter(Boolean)
-      .join(' ')
+    let restored = (key: string, fallback: string): string => {
+      let value = values?.[key]
+      return typeof value === 'string' ? value : fallback
+    }
+    let fallbackRole = ADMIN_USER_ROLES.some((role) => role === defaultRole)
+      ? defaultRole
+      : 'customer'
+    let restoredRole = restored('role', fallbackRole)
+    let selectedRole = ADMIN_USER_ROLES.some((role) => role === restoredRole)
+      ? restoredRole
+      : fallbackRole
+    let restoredDisabled = values?.disabled
+    let disabledChecked = typeof restoredDisabled === 'boolean' ? restoredDisabled : defaultDisabled
 
     return (
       <>
-        <div mix={table.fieldGroup}>
-          <label mix={table.label} htmlFor={nameId}>
-            Name
-          </label>
-          <input
-            id={nameId}
-            name="name"
-            type="text"
-            autoComplete="name"
-            mix={[input.base, input.focus, fieldErrors?.name ? inputErrorStyle : null].filter(
-              Boolean,
-            )}
-            value={formValues?.name ?? defaultName}
-            required
-            aria-invalid={fieldErrors?.name ? true : undefined}
-            aria-describedby={fieldErrors?.name ? nameErrorId : undefined}
+        <TextField
+          field={fields.name}
+          label="Name"
+          required
+          type="text"
+          autoComplete="name"
+          defaultValue={restored('name', defaultName)}
+          editorAutofocus
+        />
+        <TextField
+          field={fields.email}
+          label="E-Mail"
+          required
+          type="email"
+          autoComplete="email"
+          hint={emailHint}
+          defaultValue={restored('email', defaultEmail)}
+        />
+        <SelectField
+          field={fields.role}
+          label="Rolle"
+          hint="Admins erhalten Zugriff auf Verwaltung und Administration."
+          defaultValue={selectedRole}
+        >
+          <option value="customer">Kunde</option>
+          <option value="admin">Admin</option>
+        </SelectField>
+
+        {showDisabled ? (
+          <CheckboxField
+            field={fields.disabled}
+            label="Konto deaktiviert"
+            toggle
+            disabled={isSelf}
+            defaultChecked={disabledChecked}
+            hint={
+              isSelf
+                ? 'Das eigene Konto kann nicht deaktiviert werden.'
+                : 'Deaktivierte Konten können sich nicht anmelden. Bestehende Sitzungen und API-Tokens werden ungültig.'
+            }
           />
-          {fieldErrors?.name ? (
-            <div id={nameErrorId} role="alert" mix={fieldErrorStyle}>
-              {fieldErrors.name}
-            </div>
-          ) : null}
-        </div>
+        ) : null}
 
-        <div mix={table.fieldGroup}>
-          <label mix={table.label} htmlFor={emailId}>
-            E-Mail
-          </label>
-          <input
-            id={emailId}
-            name="email"
-            type="email"
-            autoComplete="email"
-            mix={[input.base, input.focus, fieldErrors?.email ? inputErrorStyle : null].filter(
-              Boolean,
-            )}
-            value={formValues?.email ?? defaultEmail}
-            required
-            aria-invalid={fieldErrors?.email ? true : undefined}
-            aria-describedby={emailDescribedBy || undefined}
-          />
-          {emailHint ? (
-            <div id={emailHintId} mix={fieldHintStyle}>
-              {emailHint}
-            </div>
-          ) : null}
-          {fieldErrors?.email ? (
-            <div id={emailErrorId} role="alert" mix={fieldErrorStyle}>
-              {fieldErrors.email}
-            </div>
-          ) : null}
-        </div>
-
-        <div mix={table.fieldGroup}>
-          <label mix={table.label} htmlFor={roleId}>
-            Rolle
-          </label>
-          <select
-            id={roleId}
-            name="role"
-            mix={[input.base, input.focus, table.select]}
-            aria-invalid={fieldErrors?.role ? true : undefined}
-            aria-describedby={roleDescribedBy}
-          >
-            <option value="customer" selected={(formValues?.role ?? defaultRole) === 'customer'}>
-              Kunde
-            </option>
-            <option value="admin" selected={(formValues?.role ?? defaultRole) === 'admin'}>
-              Admin
-            </option>
-          </select>
-          <div id={roleHintId} mix={fieldHintStyle}>
-            Admins erhalten Zugriff auf Verwaltung und Administration.
-          </div>
-          {fieldErrors?.role ? (
-            <div id={roleErrorId} role="alert" mix={fieldErrorStyle}>
-              {fieldErrors.role}
-            </div>
-          ) : null}
-        </div>
-
-        {statusSlot}
-
-        <div mix={table.fieldGroup}>
-          <label mix={table.label} htmlFor={passwordId}>
-            {passwordRequired ? 'Passwort' : 'Neues Passwort'}
-          </label>
-          <div mix={passwordWrapStyle}>
-            <input
-              id={passwordId}
-              name="password"
-              type="password"
-              required={passwordRequired}
-              minLength={PASSWORD_MIN_LENGTH}
-              placeholder={passwordPlaceholder}
-              autoComplete="new-password"
-              mix={[
-                input.base,
-                input.focus,
-                passwordInputStyle,
-                fieldErrors?.password ? inputErrorStyle : null,
-              ].filter(Boolean)}
-              aria-invalid={fieldErrors?.password ? true : undefined}
-              aria-describedby={passwordDescribedBy}
-            />
-            <PasswordReveal fieldName="password" />
-          </div>
-          <div id={passwordHintId} mix={fieldHintStyle}>
-            {passwordHint}
-          </div>
-          {fieldErrors?.password ? (
-            <div id={passwordErrorId} role="alert" mix={fieldErrorStyle}>
-              {fieldErrors.password}
-            </div>
-          ) : null}
-          <PasswordComplexityChecklist fieldName="password" />
-        </div>
+        <TextField
+          field={fields.password}
+          label={passwordRequired ? 'Passwort' : 'Neues Passwort'}
+          hint={passwordHint}
+          required={passwordRequired}
+          type="password"
+          placeholder={passwordPlaceholder}
+          autoComplete="new-password"
+          minLength={PASSWORD_MIN_LENGTH}
+          controlWrapMix={passwordWrapStyle}
+          controlSuffix={<PasswordReveal fieldName={fields.password.name} />}
+          inputMix={passwordInputStyle}
+          footer={<PasswordComplexityChecklist fieldName={fields.password.name} />}
+        />
       </>
     )
   }
 }
-
-export const fieldHintStyle = css({
-  marginTop: theme.space.xs,
-  fontSize: theme.fontSize.xxs,
-  color: theme.colors.text.muted,
-})
-
-const inputErrorStyle = css({
-  borderColor: theme.colors.action.danger.border,
-  '&:focus': {
-    borderColor: theme.colors.action.danger.border,
-  },
-})
-
-const fieldErrorStyle = css({
-  marginTop: theme.space.xs,
-  fontSize: theme.fontSize.xxs,
-  color: theme.surface.dangerText,
-})
 
 const passwordWrapStyle = css({
   position: 'relative',

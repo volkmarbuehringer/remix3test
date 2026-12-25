@@ -1,4 +1,7 @@
-export const PASSWORD_MIN_LENGTH = 10
+import { PASSWORD_MIN_LENGTH } from './input-limits.ts'
+
+export { PASSWORD_MIN_LENGTH }
+
 const DIGIT_RE = /[0-9]/
 const SPECIAL_RE = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?`~]/
 

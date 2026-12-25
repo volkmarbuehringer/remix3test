@@ -1,5 +1,6 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
+import type { FormSubmission } from 'remix/data-schema/experimental/form'
 import { button as buttonBehavior } from '@remix-run/ui/button'
 import { theme } from '../ui/theme/theme.ts'
 import { media } from './theme/breakpoints.ts'
@@ -10,8 +11,22 @@ import { routes } from '../routes.ts'
 import { getSelfFrameTarget } from '../utils/frame-target.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
-import { PendingSubmitButton } from './pending-submit.browser.tsx'
-import { UserAccountFields, fieldHintStyle } from './admin-users-fields.tsx'
+import {
+  AdminUserCreateForm,
+  AdminUserEditForm,
+} from '../actions/admin/users/public/admin-user-form.tsx'
+import {
+  avatarAdminStyle,
+  avatarStyle,
+  emailLineStyle,
+  pendingChipStyle,
+  roleBadgeAdminStyle,
+  roleBadgeStyle,
+  roleLabel,
+  userInitials,
+  verifiedIconStyle,
+} from './admin-users-shared.ts'
+import { tryGetCsrfToken } from './csrf-token-input.tsx'
 import { table } from './mixins/admin-table.ts'
 import {
   buildSortUrl,
@@ -26,13 +41,11 @@ import { AdminUsersContextMenu } from '../actions/admin/public/admin-users-conte
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
 import { GridStateScript } from './grid-state-script.tsx'
 import { GridPagination } from './grid-pagination.tsx'
-import { AdminFormPanel } from './grid/admin-form-panel.tsx'
 import { GridEmptyState } from './grid/grid-empty-state.tsx'
 import { GridFilterBar } from './grid/grid-filter-bar.tsx'
 import { GridTable } from './grid/grid-table.tsx'
 import { SortHeader } from './grid/sort-header.tsx'
 import { dataGridFill } from './mixins/data-grid.ts'
-import { PASSWORD_MIN_LENGTH } from '../utils/password-complexity.ts'
 import type { UserStatus } from '../utils/user-status.ts'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
 
@@ -67,8 +80,7 @@ interface AdminUsersPageProps {
   pageSize: number
   pageKey: PageSizeKey
   pageSizeOverride: number | null
-  formValues?: Record<string, string> | undefined
-  fieldErrors?: Record<string, string> | undefined
+  submission?: FormSubmission | undefined
   formError?: string | undefined
 }
 
@@ -79,32 +91,6 @@ const userCellStyle = css({
   alignItems: 'center',
   gap: theme.space.sm,
   minWidth: 0,
-})
-
-const avatarStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  flexShrink: 0,
-  width: '28px',
-  height: '28px',
-  borderRadius: theme.radius.full,
-  background: theme.surface.lvl3,
-  color: theme.colors.text.secondary,
-  fontSize: theme.fontSize.xxs,
-  fontWeight: theme.fontWeight.bold,
-  letterSpacing: theme.letterSpacing.normal,
-})
-
-const avatarAdminStyle = css({
-  background: theme.colors.action.primary.background,
-  color: theme.colors.action.primary.foreground,
-})
-
-const avatarLargeStyle = css({
-  width: '40px',
-  height: '40px',
-  fontSize: theme.fontSize.xs,
 })
 
 const userTextStyle = css({
@@ -124,57 +110,12 @@ const userNameLinkStyle = css({
   '&:hover': { color: theme.colors.brand.accent, textDecoration: 'underline' },
 })
 
-const emailLineStyle = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.space.xs,
-  minWidth: 0,
-})
-
 const userEmailStyle = css({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
   color: theme.colors.text.muted,
   fontSize: theme.fontSize.xs,
-})
-
-const verifiedIconStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  flexShrink: 0,
-  color: theme.colors.success.foreground,
-})
-
-const pendingChipStyle = css({
-  flexShrink: 0,
-  padding: '0 4px',
-  borderRadius: theme.radius.sm,
-  background: theme.surface.lvl0,
-  border: `1px solid ${theme.colors.border.default}`,
-  color: theme.colors.text.muted,
-  fontSize: theme.fontSize.xxxs,
-  fontWeight: theme.fontWeight.semibold,
-  whiteSpace: 'nowrap',
-})
-
-const roleBadgeStyle = css({
-  display: 'inline-flex',
-  alignItems: 'center',
-  padding: `2px ${theme.space.sm}`,
-  borderRadius: theme.radius.full,
-  background: theme.surface.lvl2,
-  border: `1px solid ${theme.colors.border.default}`,
-  color: theme.colors.text.secondary,
-  fontSize: theme.fontSize.xs,
-  fontWeight: theme.fontWeight.semibold,
-  whiteSpace: 'nowrap',
-})
-
-const roleBadgeAdminStyle = css({
-  background: theme.colors.action.primary.background,
-  borderColor: theme.colors.action.primary.border,
-  color: theme.colors.action.primary.foreground,
 })
 
 const statusPillStyle = css({
@@ -270,110 +211,6 @@ const usersGridScrollStyle = css({
   scrollbarGutter: 'stable',
 })
 
-const panelIdentityStyle = css({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.space.sm,
-  padding: `${theme.space.md} ${theme.space.lg}`,
-  borderBottom: `1px solid ${theme.colors.border.subtle}`,
-  background: theme.surface.lvl0,
-})
-
-const panelIdentityTextStyle = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '1px',
-  minWidth: 0,
-})
-
-const panelIdentityNameStyle = css({
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  fontSize: theme.fontSize.sm,
-  fontWeight: theme.fontWeight.semibold,
-  color: theme.colors.text.primary,
-})
-
-const panelIdentityEmailStyle = css({
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  fontSize: theme.fontSize.xs,
-  color: theme.colors.text.muted,
-})
-
-const panelIdStyle = css({
-  marginLeft: 'auto',
-  fontFamily: theme.fontFamily.mono,
-  fontSize: theme.fontSize.xs,
-  color: theme.colors.text.muted,
-})
-
-const panelMetaStyle = css({
-  display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
-  gap: `${theme.space.xs} ${theme.space.md}`,
-  padding: `${theme.space.sm} ${theme.space.lg}`,
-  borderBottom: `1px solid ${theme.colors.border.subtle}`,
-  background: theme.surface.lvl0,
-})
-
-const panelMetaItemStyle = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '1px',
-})
-
-const panelMetaLabelStyle = css({
-  fontSize: theme.fontSize.xxxs,
-  fontWeight: theme.fontWeight.semibold,
-  letterSpacing: theme.letterSpacing.meta,
-  textTransform: 'uppercase',
-  color: theme.colors.text.muted,
-})
-
-const panelMetaValueStyle = css({
-  fontSize: theme.fontSize.xs,
-  color: theme.colors.text.secondary,
-  whiteSpace: 'nowrap',
-})
-
-const toggleRowStyle = css({
-  display: 'flex',
-  alignItems: 'flex-start',
-  justifyContent: 'space-between',
-  gap: theme.space.md,
-  padding: theme.space.sm,
-  border: `1px solid ${theme.colors.border.default}`,
-  borderRadius: theme.radius.md,
-  background: theme.surface.lvl0,
-})
-
-const toggleTextStyle = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '2px',
-  minWidth: 0,
-})
-
-const toggleLabelStyle = css({
-  fontSize: theme.fontSize.sm,
-  fontWeight: theme.fontWeight.semibold,
-  color: theme.colors.text.primary,
-  cursor: 'pointer',
-})
-
-const toggleCheckboxStyle = css({
-  flexShrink: 0,
-  width: '18px',
-  height: '18px',
-  marginTop: '2px',
-  accentColor: theme.colors.action.primary.background,
-  cursor: 'pointer',
-  '&:disabled': { cursor: 'not-allowed', opacity: 0.5 },
-})
-
 /**
  * Stacked (<=1100px) layout puts the edit/create panel below the grid, where a
  * frame navigation to `?editing=` scrolled back to the top would leave the
@@ -395,19 +232,6 @@ const titleBarStyle = css({
 })
 
 // ── Helpers ──
-
-function userInitials(name: string, email: string): string {
-  let parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length >= 2) {
-    return (parts[0]!.charAt(0) + parts[parts.length - 1]!.charAt(0)).toUpperCase()
-  }
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase()
-  return email.slice(0, 2).toUpperCase()
-}
-
-function roleLabel(role: string): string {
-  return role === 'admin' ? 'Admin' : 'Kunde'
-}
 
 function formatDatePart(ts: number | null | undefined): string {
   if (!ts) return '—'
@@ -447,8 +271,7 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
       pageSize,
       pageKey,
       pageSizeOverride,
-      formValues,
-      fieldErrors,
+      submission,
       formError,
     } = handle.props
     let pageStart = rows.length > 0 ? offset + 1 : 0
@@ -1084,7 +907,6 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
             <h1 mix={table.title}>Benutzer</h1>
             {pdfLink}
           </div>
-          {formError ? <div mix={table.errorBanner}>{formError}</div> : null}
           <div mix={table.twoColumn}>
             {gridSection}
             <div mix={[table.stickyPanel, mobilePanelFirstStyle]}>
@@ -1097,8 +919,7 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
                   filter={filter}
                   status={activeStatus}
                   isSelf={currentUserId != null && editRow.id === currentUserId}
-                  formValues={formValues}
-                  fieldErrors={fieldErrors}
+                  submission={submission}
                 />
               ) : (
                 <AdminUsersCreatePanel
@@ -1107,8 +928,7 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
                   order={sortDirection}
                   filter={filter}
                   status={activeStatus}
-                  formValues={formValues}
-                  fieldErrors={fieldErrors}
+                  submission={submission}
                 />
               )}
             </div>
@@ -1144,8 +964,7 @@ interface EditPanelProps {
   filter?: string | undefined
   status?: string | undefined
   isSelf?: boolean
-  formValues?: Record<string, string> | undefined
-  fieldErrors?: Record<string, string> | undefined
+  submission?: FormSubmission | undefined
 }
 
 function AdminUsersEditPanel(handle: Handle<EditPanelProps>) {
@@ -1158,8 +977,7 @@ function AdminUsersEditPanel(handle: Handle<EditPanelProps>) {
       filter = '',
       status = '',
       isSelf = false,
-      formValues,
-      fieldErrors,
+      submission,
     } = handle.props
     let cancelHref = buildCancelUrl(
       routes.admin.users.index.href(),
@@ -1170,128 +988,21 @@ function AdminUsersEditPanel(handle: Handle<EditPanelProps>) {
       undefined,
       status,
     )
-    let disabled =
-      formValues?.disabled !== undefined ? formValues.disabled === 'true' : !!row.disabled_at
-    let displayName = formValues?.name || row.name
-    let displayEmail = formValues?.email || row.email
     return (
-      <AdminFormPanel
-        method="PUT"
+      <AdminUserEditForm
+        row={row}
+        isSelf={isSelf}
+        offset={offset}
+        sort={sort}
+        order={order}
+        filter={filter}
+        status={status}
         action={routes.admin.users.update.href({ id: row.id })}
+        cancelHref={cancelHref}
+        csrfToken={tryGetCsrfToken()}
         frameTarget={getSelfFrameTarget()}
-        novalidate
-        state={{ offset, sort, order, filter, status }}
-        title="Benutzer bearbeiten"
-        headerId={<span mix={panelIdStyle}>#{row.id}</span>}
-        closeHref={cancelHref}
-        closeLabel="Panel schließen"
-      >
-        <div mix={panelIdentityStyle}>
-          <span
-            mix={[
-              avatarStyle,
-              avatarLargeStyle,
-              row.role === 'admin' ? avatarAdminStyle : undefined,
-            ]}
-            aria-hidden="true"
-          >
-            {userInitials(displayName, displayEmail)}
-          </span>
-          <span mix={panelIdentityTextStyle}>
-            <span mix={panelIdentityNameStyle}>{displayName}</span>
-            <span mix={emailLineStyle}>
-              <span mix={panelIdentityEmailStyle}>{displayEmail}</span>
-              {row.email_verified ? (
-                <span
-                  mix={verifiedIconStyle}
-                  role="img"
-                  title="E-Mail-Adresse bestätigt"
-                  aria-label="E-Mail-Adresse bestätigt"
-                >
-                  <Glyph name="check" width={11} height={11} />
-                </span>
-              ) : (
-                <span mix={pendingChipStyle} title="E-Mail-Adresse noch nicht bestätigt">
-                  unbestätigt
-                </span>
-              )}
-            </span>
-          </span>
-          <span mix={[roleBadgeStyle, row.role === 'admin' ? roleBadgeAdminStyle : undefined]}>
-            {roleLabel(row.role)}
-          </span>
-        </div>
-
-        <div mix={panelMetaStyle}>
-          <span mix={panelMetaItemStyle}>
-            <span mix={panelMetaLabelStyle}>Erstellt</span>
-            <span mix={panelMetaValueStyle}>
-              {row.created_at ? formatTimestamp(row.created_at) : '—'}
-            </span>
-          </span>
-          <span mix={panelMetaItemStyle}>
-            <span mix={panelMetaLabelStyle}>Aktualisiert</span>
-            <span mix={panelMetaValueStyle}>
-              {row.updated_at ? formatTimestamp(row.updated_at) : '—'}
-            </span>
-          </span>
-        </div>
-
-        <div mix={table.panelBody}>
-          <UserAccountFields
-            idPrefix="au"
-            formValues={formValues}
-            fieldErrors={fieldErrors}
-            defaultName={row.name ?? ''}
-            defaultEmail={row.email ?? ''}
-            defaultRole={row.role}
-            passwordPlaceholder="Unverändert lassen"
-            passwordHint={`Leer lassen, um das aktuelle Passwort beizubehalten. Mindestens ${PASSWORD_MIN_LENGTH} Zeichen, eine Zahl und ein Sonderzeichen.`}
-            statusSlot={
-              <div mix={table.fieldGroup}>
-                <div mix={toggleRowStyle}>
-                  <span mix={toggleTextStyle}>
-                    <label htmlFor="au-disabled" mix={toggleLabelStyle}>
-                      Konto deaktiviert
-                    </label>
-                    <span id="au-disabled-hint" mix={fieldHintStyle}>
-                      {isSelf
-                        ? 'Das eigene Konto kann nicht deaktiviert werden.'
-                        : 'Deaktivierte Konten können sich nicht anmelden. Bestehende Sitzungen und API-Tokens werden ungültig.'}
-                    </span>
-                  </span>
-                  <input
-                    id="au-disabled"
-                    name="disabled"
-                    type="checkbox"
-                    value="true"
-                    checked={disabled}
-                    disabled={isSelf}
-                    mix={toggleCheckboxStyle}
-                    aria-describedby="au-disabled-hint"
-                  />
-                </div>
-              </div>
-            }
-          />
-
-          <div mix={table.actions}>
-            <PendingSubmitButton>Speichern</PendingSubmitButton>
-            <a
-              href={cancelHref}
-              data-rmx-target={getSelfFrameTarget()}
-              mix={[
-                table.spacer,
-                table.linkPlain,
-                buttonLink({ tone: 'secondary' }),
-                css({ flex: 1 }),
-              ]}
-            >
-              Abbrechen
-            </a>
-          </div>
-        </div>
-      </AdminFormPanel>
+        {...(submission !== undefined ? { submission } : {})}
+      />
     )
   }
 }
@@ -1304,21 +1015,12 @@ interface CreatePanelProps {
   order?: string | undefined
   filter?: string | undefined
   status?: string | undefined
-  formValues?: Record<string, string> | undefined
-  fieldErrors?: Record<string, string> | undefined
+  submission?: FormSubmission | undefined
 }
 
 function AdminUsersCreatePanel(handle: Handle<CreatePanelProps>) {
   return () => {
-    let {
-      offset = '',
-      sort = '',
-      order = '',
-      filter = '',
-      status = '',
-      formValues,
-      fieldErrors,
-    } = handle.props
+    let { offset = '', sort = '', order = '', filter = '', status = '', submission } = handle.props
     let cancelHref = buildCancelUrl(
       routes.admin.users.index.href(),
       offset,
@@ -1329,46 +1031,18 @@ function AdminUsersCreatePanel(handle: Handle<CreatePanelProps>) {
       status,
     )
     return (
-      <AdminFormPanel
-        method="POST"
+      <AdminUserCreateForm
+        offset={offset}
+        sort={sort}
+        order={order}
+        filter={filter}
+        status={status}
         action={routes.admin.users.create.href()}
+        cancelHref={cancelHref}
+        csrfToken={tryGetCsrfToken()}
         frameTarget={getSelfFrameTarget()}
-        novalidate
-        state={{ offset, sort, order, filter, status }}
-        title="Neuer Benutzer"
-        closeHref={cancelHref}
-        closeLabel="Panel schließen"
-      >
-        <div mix={table.panelBody}>
-          <UserAccountFields
-            idPrefix="au-c"
-            formValues={formValues}
-            fieldErrors={fieldErrors}
-            defaultName=""
-            defaultEmail=""
-            defaultRole="customer"
-            emailHint="Wird als Login verwendet und muss eindeutig sein."
-            passwordRequired
-            passwordHint={`Mindestens ${PASSWORD_MIN_LENGTH} Zeichen, eine Zahl und ein Sonderzeichen.`}
-          />
-
-          <div mix={table.actions}>
-            <PendingSubmitButton>Anlegen</PendingSubmitButton>
-            <a
-              href={cancelHref}
-              data-rmx-target={getSelfFrameTarget()}
-              mix={[
-                table.spacer,
-                table.linkPlain,
-                buttonLink({ tone: 'secondary' }),
-                css({ flex: 1 }),
-              ]}
-            >
-              Abbrechen
-            </a>
-          </div>
-        </div>
-      </AdminFormPanel>
+        {...(submission !== undefined ? { submission } : {})}
+      />
     )
   }
 }

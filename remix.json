@@ -24,6 +24,7 @@
       "app/utils/frame-utils.ts",
       "app/utils/grid-state.ts",
       "app/utils/ids.ts",
+      "app/utils/input-limits.ts",
       "app/utils/lists-keyboard.ts",
       "app/utils/markdown.ts",
       "app/utils/math.ts",

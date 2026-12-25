@@ -14,6 +14,7 @@ interface FormFieldProps {
   hint?: RemixNode | undefined
   required?: boolean | undefined
   containerMix?: MixInput<HTMLDivElement> | undefined
+  footer?: RemixNode | undefined
   children: (control: { hintId: string }) => RemixNode
 }
 
@@ -34,6 +35,11 @@ interface TextFieldProps {
   autoComplete?: string | undefined
   disabled?: boolean | undefined
   readOnly?: boolean | undefined
+  editorAutofocus?: boolean | undefined
+  inputMix?: MixInput<HTMLInputElement> | undefined
+  controlWrapMix?: MixInput<HTMLDivElement> | undefined
+  controlSuffix?: RemixNode | undefined
+  footer?: RemixNode | undefined
   'aria-describedby'?: string | undefined
 }
 
@@ -47,6 +53,18 @@ interface SelectFieldProps {
   disabled?: boolean | undefined
   'aria-describedby'?: string | undefined
   children?: RemixNode
+}
+
+interface CheckboxFieldProps {
+  field: FieldBinding
+  label: RemixNode
+  hint?: RemixNode | undefined
+  containerMix?: MixInput<HTMLDivElement> | undefined
+  defaultChecked?: boolean | undefined
+  disabled?: boolean | undefined
+  /** Render the label/hint and checkbox side-by-side as a setting toggle. */
+  toggle?: boolean | undefined
+  'aria-describedby'?: string | undefined
 }
 
 const requiredStarStyle = css({
@@ -85,6 +103,52 @@ const selectCursorStyle = css({
   cursor: 'pointer',
 })
 
+const checkboxToggleRowStyle = css({
+  display: 'flex',
+  alignItems: 'flex-start',
+  justifyContent: 'space-between',
+  gap: theme.space.md,
+  padding: theme.space.sm,
+  border: `1px solid ${theme.colors.border.default}`,
+  borderRadius: theme.radius.md,
+  background: theme.surface.lvl0,
+})
+
+const checkboxToggleTextStyle = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '2px',
+  minWidth: 0,
+})
+
+const checkboxToggleLabelStyle = css({
+  fontSize: theme.fontSize.sm,
+  fontWeight: theme.fontWeight.semibold,
+  color: theme.colors.text.primary,
+  cursor: 'pointer',
+})
+
+const checkboxToggleControlStyle = css({
+  flexShrink: 0,
+  width: '18px',
+  height: '18px',
+  marginTop: '2px',
+  accentColor: theme.colors.action.primary.background,
+  cursor: 'pointer',
+  '&:disabled': { cursor: 'not-allowed', opacity: 0.5 },
+})
+
+/**
+ * Drop explicit `undefined` props so they do not override constraints or
+ * restored defaults supplied by `form.control()` (schema required/length
+ * attributes and failed-submission values).
+ */
+function omitUndefined<T extends Record<string, unknown>>(props: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(props).filter(([, value]) => value !== undefined),
+  ) as Partial<T>
+}
+
 /**
  * Shared accessible field wrapper for schemas binding through `form.Context`.
  *
@@ -95,7 +159,7 @@ const selectCursorStyle = css({
  */
 function FormField(handle: Handle<FormFieldProps>) {
   return () => {
-    let { field, label, hint, required = false, containerMix, children } = handle.props
+    let { field, label, hint, required = false, containerMix, footer, children } = handle.props
     let hintId = `${field.id}-hint`
 
     return (
@@ -122,6 +186,7 @@ function FormField(handle: Handle<FormFieldProps>) {
             {field.errors.join(' ')}
           </div>
         ) : null}
+        {footer}
       </div>
     )
   }
@@ -147,10 +212,15 @@ export function TextField(handle: Handle<TextFieldProps>) {
       autoComplete,
       disabled,
       readOnly,
+      editorAutofocus,
+      inputMix,
+      controlWrapMix,
+      controlSuffix,
+      footer,
       'aria-describedby': describedBy,
     } = handle.props
     let hintId = `${field.id}-hint`
-    let shared = {
+    let shared = omitUndefined({
       required,
       defaultValue,
       placeholder,
@@ -162,9 +232,17 @@ export function TextField(handle: Handle<TextFieldProps>) {
       autoComplete,
       disabled,
       readOnly,
-      'aria-describedby': [describedBy, hintId].filter(Boolean).join(' ') || undefined,
-      mix: [input.base, input.focus, invalidControlStyle, form.control(field)],
-    }
+      'data-editor-autofocus-field': editorAutofocus ? '' : undefined,
+      'aria-describedby':
+        [describedBy, hint ? hintId : undefined].filter(Boolean).join(' ') || undefined,
+      mix: [
+        input.base,
+        input.focus,
+        invalidControlStyle,
+        form.control(field),
+        ...(inputMix ? [inputMix] : []),
+      ],
+    })
 
     function control() {
       switch (type) {
@@ -187,6 +265,17 @@ export function TextField(handle: Handle<TextFieldProps>) {
       }
     }
 
+    let rendered = control()
+    let content =
+      controlWrapMix || controlSuffix ? (
+        <div mix={[controlWrapMix]}>
+          {rendered}
+          {controlSuffix}
+        </div>
+      ) : (
+        rendered
+      )
+
     return (
       <FormField
         field={field}
@@ -194,8 +283,9 @@ export function TextField(handle: Handle<TextFieldProps>) {
         hint={hint}
         required={required}
         containerMix={containerMix}
+        footer={footer}
       >
-        {() => control()}
+        {() => content}
       </FormField>
     )
   }
@@ -217,6 +307,15 @@ export function SelectField(handle: Handle<SelectFieldProps>) {
     } = handle.props
     let hintId = `${field.id}-hint`
 
+    let shared = omitUndefined({
+      required,
+      defaultValue,
+      disabled,
+      'aria-describedby':
+        [describedBy, hint ? hintId : undefined].filter(Boolean).join(' ') || undefined,
+      mix: [input.base, input.focus, invalidControlStyle, selectCursorStyle, form.control(field)],
+    })
+
     return (
       <FormField
         field={field}
@@ -225,24 +324,66 @@ export function SelectField(handle: Handle<SelectFieldProps>) {
         required={required}
         containerMix={containerMix}
       >
-        {() => (
-          <select
-            required={required}
-            defaultValue={defaultValue}
-            disabled={disabled}
-            aria-describedby={[describedBy, hintId].filter(Boolean).join(' ') || undefined}
-            mix={[
-              input.base,
-              input.focus,
-              invalidControlStyle,
-              selectCursorStyle,
-              form.control(field),
-            ]}
-          >
-            {children}
-          </select>
-        )}
+        {() => <select {...shared}>{children}</select>}
       </FormField>
+    )
+  }
+}
+
+/** Checkbox/Switch bound to the shared schema's restoration and feedback. */
+export function CheckboxField(handle: Handle<CheckboxFieldProps>) {
+  return () => {
+    let {
+      field,
+      label,
+      hint,
+      containerMix,
+      defaultChecked,
+      disabled,
+      toggle = false,
+      'aria-describedby': describedBy,
+    } = handle.props
+    let hintId = `${field.id}-hint`
+    let ariaDescribedBy =
+      [describedBy, hint ? hintId : undefined].filter(Boolean).join(' ') || undefined
+
+    if (!toggle) {
+      return (
+        <FormField field={field} label={label} hint={hint} containerMix={containerMix}>
+          {() => (
+            <input
+              type="checkbox"
+              {...omitUndefined({ defaultChecked, disabled, 'aria-describedby': ariaDescribedBy })}
+              mix={[form.control(field)]}
+            />
+          )}
+        </FormField>
+      )
+    }
+
+    return (
+      <div mix={[table.fieldGroup, containerMix]}>
+        <div mix={checkboxToggleRowStyle}>
+          <span mix={checkboxToggleTextStyle}>
+            <label mix={[checkboxToggleLabelStyle, form.label(field)]}>{label}</label>
+            {hint ? (
+              <span id={hintId} mix={fieldHintStyle}>
+                {hint}
+              </span>
+            ) : null}
+          </span>
+          <input
+            type="checkbox"
+            {...omitUndefined({ defaultChecked, disabled, 'aria-describedby': ariaDescribedBy })}
+            mix={[checkboxToggleControlStyle, form.control(field)]}
+          />
+        </div>
+        {field.errors.length > 0 ? (
+          <div role="alert" mix={[fieldErrorStyle, form.error(field)]}>
+            {field.errors.join(' ')}
+          </div>
+        ) : null}
+      </div>
     )
   }
 }

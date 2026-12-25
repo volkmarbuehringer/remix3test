@@ -1,7 +1,6 @@
 import { type Database, type TableRow } from 'remix/data-table'
-import * as s from 'remix/data-schema'
-import * as f from 'remix/data-schema/form-data'
-import { email, maxLength, minLength } from 'remix/data-schema/checks'
+import * as fd from 'remix/data-schema/experimental/form'
+import type { FormSubmission } from 'remix/data-schema/experimental/form'
 import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 
@@ -36,17 +35,8 @@ import {
   gridStateFromFormData,
   gridStateToParams,
 } from '../../../utils/grid-state.ts'
-import {
-  issuesToFieldErrors,
-  readFormFieldValues,
-  trimmedText,
-} from '../../../utils/schema-utils.ts'
+import { readFormFieldValues } from '../../../utils/schema-utils.ts'
 import { validatePasswordComplexity } from '../../../utils/password-complexity.ts'
-import {
-  EMAIL_MAX_LENGTH,
-  NAME_MAX_LENGTH,
-  PASSWORD_MAX_LENGTH,
-} from '../../../utils/input-limits.ts'
 import { parseUserStatus, type UserStatus } from '../../../utils/user-status.ts'
 import { renderAdminPage } from '../../../ui/admin-layout.tsx'
 import { renderGridFormError, type AdminGridErrorState } from '../../../ui/admin-grid-error.tsx'
@@ -54,6 +44,7 @@ import { AdminUsersPage } from '../../../ui/admin-users-page.tsx'
 import { hashPassword } from '../../../utils/password-hash.ts'
 import { sendAccountDeletionEmail } from '../../../utils/send-email.ts'
 
+import { AdminUserFormSchema, adminUserErrorMap } from './public/schema.ts'
 import { getPageSize, getPageSizeOverride, PAGE_SIZE_KEYS } from '../../../utils/get-page-size.ts'
 import { flashError } from '../../../utils/flash.ts'
 import { logEvent } from '../../../utils/log-event.ts'
@@ -73,45 +64,44 @@ const USERS_FORM_KEYS = [
   '_status',
 ] as const
 
-const userCreateSchema = f.object({
-  name: f.field(s.defaulted(trimmedText(), '').pipe(minLength(1), maxLength(NAME_MAX_LENGTH))),
-  email: f.field(s.defaulted(trimmedText(), '').pipe(maxLength(EMAIL_MAX_LENGTH), email())),
-  role: f.field(s.defaulted(s.string(), '')),
-  password: f.field(s.defaulted(s.string(), '').pipe(maxLength(PASSWORD_MAX_LENGTH))),
-  _offset: f.field(s.defaulted(s.string(), '')),
-  _sort: f.field(s.defaulted(s.string(), '')),
-  _order: f.field(s.defaulted(s.string(), '')),
-  _filter: f.field(s.defaulted(s.string(), '')),
-})
-
-const userUpdateSchema = f.object({
-  name: f.field(s.defaulted(trimmedText(), '').pipe(minLength(1), maxLength(NAME_MAX_LENGTH))),
-  email: f.field(s.defaulted(trimmedText(), '').pipe(maxLength(EMAIL_MAX_LENGTH), email())),
-  role: f.field(s.defaulted(s.string(), '')),
-  password: f.field(s.defaulted(s.string(), '').pipe(maxLength(PASSWORD_MAX_LENGTH))),
-  disabled: f.field(s.defaulted(s.string(), '')),
-  _offset: f.field(s.defaulted(s.string(), '')),
-  _sort: f.field(s.defaulted(s.string(), '')),
-  _order: f.field(s.defaulted(s.string(), '')),
-  _filter: f.field(s.defaulted(s.string(), '')),
-})
-
 // ── Helpers ──
 
-/** Strips sensitive/private fields before passing form values to the UI. Password
- *  is never echoed back into the DOM; grid-state keys are passed as separate props.
- *
- *  `role` is optional on update: preserve its absence so the select falls back to
- *  the stored row instead of fabricating a `customer` default (guide 11
- *  validation re-renders preserve what the user submitted, not invented values). */
-function userFormValues(raw: Record<string, string>, formData?: FormData): Record<string, string> {
-  let values: Record<string, string> = {
-    name: raw.name ?? '',
-    email: raw.email ?? '',
-    disabled: raw.disabled ?? '',
+function readUserSubmissionValue(formData: FormData, key: string): string {
+  let value = formData.get(key)
+  return typeof value === 'string' ? value : ''
+}
+
+/** Raw values restored by the shared client form on a failed submit (never passwords). */
+function userSubmissionValues(formData: FormData): FormSubmission['values'] {
+  let values: Record<string, string | boolean> = {
+    name: readUserSubmissionValue(formData, 'name'),
+    email: readUserSubmissionValue(formData, 'email'),
+    disabled: formData.has('disabled'),
   }
-  if (!formData || formData.has('role')) values.role = raw.role ?? ''
+  if (formData.has('role')) values.role = readUserSubmissionValue(formData, 'role')
   return values
+}
+
+/**
+ * Form submission for server-side business-rule failures (duplicate email,
+ * password complexity, guard errors). Restores submitted values and groups
+ * messages for `form.Context` without ever echoing a password.
+ */
+function userSubmission(
+  formData: FormData,
+  errors: { fieldErrors?: Record<string, string>; formError?: string },
+): FormSubmission {
+  let fields: Record<string, string[]> = {}
+  for (let [key, message] of Object.entries(errors.fieldErrors ?? {})) {
+    if (message) fields[key] = [message]
+  }
+  return {
+    values: userSubmissionValues(formData),
+    errors: {
+      fields,
+      ...(errors.formError ? { form: [errors.formError] } : {}),
+    },
+  }
 }
 
 /**
@@ -184,8 +174,7 @@ async function renderUsersError(
   opts: {
     creating?: boolean
     editRow?: SafeUser | null
-    formValues?: Record<string, string>
-    fieldErrors?: Record<string, string>
+    submission?: FormSubmission | undefined
     formError?: string
     offset: number
     column: string
@@ -210,9 +199,10 @@ async function renderUsersError(
   }
   // Callers resolve the stored row and pass it here (guide 11 "Return
   // validation failures with the form"). Submitted input travels separately in
-  // `formValues`, so the panel metadata stays persisted instead of fabricated
-  // from the raw payload (1970 dates, a bogus "unverified" badge, or a
-  // role/name the partial submit never sent).
+  // `submission` (or `formError` for grid-only destroy guards), so the panel
+  // metadata stays persisted instead of fabricated from the raw payload (1970
+  // dates, a bogus "unverified" badge, or a role/name the partial submit never
+  // sent).
   let editRow = opts.editRow ?? null
   let currentUserId = getAdminIdentity(context.auth)?.id ?? null
   return renderGridFormError<SafeUser>({
@@ -245,14 +235,12 @@ async function renderUsersError(
         pageSize={page.pageSize}
         pageKey={page.pageKey}
         pageSizeOverride={page.pageSizeOverride}
-        formValues={page.formValues}
-        fieldErrors={page.fieldErrors}
         formError={page.formError}
+        submission={page.submission}
       />
     ),
-    formValues: opts.formValues,
-    fieldErrors: opts.fieldErrors,
     formError: opts.formError,
+    submission: opts.submission,
     fullHeight: !(editRow || opts.creating),
     grid,
     status: opts.responseStatus,
@@ -353,13 +341,14 @@ export default createController(routes.admin.users, {
       )
 
       let rawValues = readFormFieldValues(USERS_FORM_KEYS, formData)
-      let parseResult = s.parseSafe(userCreateSchema, formData)
+      let parseResult = fd.parseSafe(AdminUserFormSchema, formData, {
+        errorMap: adminUserErrorMap,
+      })
 
       if (!parseResult.success) {
         return renderUsersError(context, {
           creating: true,
-          formValues: userFormValues(rawValues),
-          fieldErrors: issuesToFieldErrors(parseResult.issues),
+          submission: parseResult,
           offset: gridOffset(rawValues),
           column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
           direction: gridSortDirection(rawValues),
@@ -373,8 +362,9 @@ export default createController(routes.admin.users, {
       if (!fields.password) {
         return renderUsersError(context, {
           creating: true,
-          formValues: userFormValues(rawValues),
-          fieldErrors: { password: 'Passwort ist erforderlich.' },
+          submission: userSubmission(formData, {
+            fieldErrors: { password: 'Passwort ist erforderlich.' },
+          }),
           offset: gridOffset(rawValues),
           column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
           direction: gridSortDirection(rawValues),
@@ -387,8 +377,9 @@ export default createController(routes.admin.users, {
       if (complexityError) {
         return renderUsersError(context, {
           creating: true,
-          formValues: userFormValues(rawValues),
-          fieldErrors: { password: complexityError },
+          submission: userSubmission(formData, {
+            fieldErrors: { password: complexityError },
+          }),
           offset: gridOffset(rawValues),
           column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
           direction: gridSortDirection(rawValues),
@@ -404,8 +395,9 @@ export default createController(routes.admin.users, {
       if (existing) {
         return renderUsersError(context, {
           creating: true,
-          formValues: userFormValues(rawValues),
-          fieldErrors: { email: 'E-Mail existiert bereits.' },
+          submission: userSubmission(formData, {
+            fieldErrors: { email: 'E-Mail existiert bereits.' },
+          }),
           offset: gridOffset(rawValues),
           column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
           direction: gridSortDirection(rawValues),
@@ -484,13 +476,14 @@ export default createController(routes.admin.users, {
       }
 
       let rawValues = readFormFieldValues(USERS_FORM_KEYS, formData)
-      let parseResult = s.parseSafe(userUpdateSchema, formData)
+      let parseResult = fd.parseSafe(AdminUserFormSchema, formData, {
+        errorMap: adminUserErrorMap,
+      })
 
       if (!parseResult.success) {
         return renderUsersError(context, {
           editRow: toSafeUser(existingUser),
-          formValues: userFormValues(rawValues, formData),
-          fieldErrors: issuesToFieldErrors(parseResult.issues),
+          submission: parseResult,
           offset: gridOffset(rawValues),
           column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
           direction: gridSortDirection(rawValues),
@@ -508,8 +501,7 @@ export default createController(routes.admin.users, {
         }
         return renderUsersError(context, {
           editRow: toSafeUser(existingUser),
-          formValues: userFormValues(rawValues, formData),
-          formError: reason,
+          submission: userSubmission(formData, { formError: reason }),
           offset: gridOffset(rawValues),
           column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
           direction: gridSortDirection(rawValues),
@@ -527,8 +519,9 @@ export default createController(routes.admin.users, {
         if (existing && existing.id !== id) {
           return renderUsersError(context, {
             editRow: toSafeUser(existingUser),
-            formValues: userFormValues(rawValues, formData),
-            fieldErrors: { email: 'E-Mail existiert bereits.' },
+            submission: userSubmission(formData, {
+              fieldErrors: { email: 'E-Mail existiert bereits.' },
+            }),
             offset: gridOffset(rawValues),
             column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
             direction: gridSortDirection(rawValues),
@@ -544,8 +537,9 @@ export default createController(routes.admin.users, {
         if (complexityError) {
           return renderUsersError(context, {
             editRow: toSafeUser(existingUser),
-            formValues: userFormValues(rawValues, formData),
-            fieldErrors: { password: complexityError },
+            submission: userSubmission(formData, {
+              fieldErrors: { password: complexityError },
+            }),
             offset: gridOffset(rawValues),
             column: gridSortColumn(rawValues, USERS_SORTABLE_FIELDS, 'name'),
             direction: gridSortDirection(rawValues),
@@ -557,7 +551,7 @@ export default createController(routes.admin.users, {
       }
 
       // Guard self-disable / last-admin-disable (mirrors the destroy guards).
-      if (fields.disabled === 'true') {
+      if (fields.disabled) {
         let currentUser = (await db.find(users, id)) as User | undefined
         if (currentUser && currentUser.disabled_at == null) {
           let reason = await disableGuardReason(db, currentUser, getAdminIdentity(context.auth))
@@ -567,7 +561,7 @@ export default createController(routes.admin.users, {
         }
       }
 
-      let desiredDisabled = fields.disabled === 'true'
+      let desiredDisabled = fields.disabled
       let disabledChanged = desiredDisabled !== (existingUser.disabled_at != null)
       let now = Date.now()
 

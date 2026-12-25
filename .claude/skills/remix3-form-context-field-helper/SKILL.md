@@ -144,6 +144,48 @@ function control() {
 
 Omit `role`/`list` from the narrow prop surface unless the helper genuinely supports those branches.
 
+### 2b. Omit undefined props so schema constraints and restoration survive
+
+`form.control(field)` computes native constraints and restored values, then
+`fieldValidity` merges element props over them (`{ ...config.attrs, ...props }`).
+A wrapper that spreads every optional prop as an explicit `undefined`
+(`required: undefined`, `maxLength: undefined`, `defaultValue: undefined`)
+overrides those generated attributes; the browser loses schema `required`/
+length constraints and submission values stop restoring. Build the control
+attribute object without undefined keys:
+
+```ts
+function omitUndefined<T extends Record<string, unknown>>(props: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(props).filter(([, value]) => value !== undefined),
+  ) as Partial<T>
+}
+
+let shared = omitUndefined({
+  required,
+  defaultValue,
+  maxLength,
+  'aria-describedby': [describedBy, hint ? `${field.id}-hint` : undefined]
+    .filter(Boolean).join(' ') || undefined,
+  mix: [input.base, input.focus, invalidControlStyle, form.control(field)],
+})
+```
+
+Only include the hint id in `aria-describedby` when a hint is rendered;
+`form.control` appends `field.errorId` itself when errors are visible.
+
+### 2c. Extend the helper for password and checkbox controls
+
+- `TextField`: add `editorAutofocus` (`data-editor-autofocus-field`),
+  `inputMix`, `controlWrapMix`/`controlSuffix` (wrapper for `PasswordReveal`),
+  and `footer` (for `PasswordComplexityChecklist`) rather than hand-wiring the
+  password row.
+- `CheckboxField` for `fd.checkbox()`: use `form.label(field)` and
+  `form.control(field)`; compute authored `defaultChecked` from
+  `submission.values[key]` with the stored row state as fallback, since authored
+  `defaultChecked` also overrides binding restoration. A `toggle` mode gives the
+  settings-row layout while keeping the hint id and error `role="alert"` linked.
+
 ### 3. Convert a server-only panel into a schema-validated client panel
 
 Keep the route's page module as a thin server wrapper and move the interactive form into an allowed browser path (`app/actions/<route>/public/`):
@@ -172,11 +214,35 @@ Inside the browser `clientEntry`:
 - Add a `data-*-form-ready` marker via `ref` so e2e tests wait for real hydration.
 - Use `adaptFormSubmission()` to bridge legacy `{ formValues, fieldErrors }` page props while older/service-backed routes still pass them.
 
+For failed server submissions, pass a failed `fd.parseSafe(...)` result directly
+as `submission`; for server-only business/guard failures construct
+`{ values, errors: { fields, form } }` and never include a password in `values`
+(even if the browser sent one). Render form-level errors inside the `<form>`:
+
+```tsx
+{errors.form ? (
+  <div role="alert" tabIndex={-1} data-form-error="" mix={table.errorBanner}>
+    {errors.form.join(' ')}
+  </div>
+) : null}
+```
+
+`FormErrorFocus` only searches within the form it is rendered in; a page-level
+banner outside the form will not receive focus. Keep page-level `formError`
+only for non-panel guard paths.
+
+If the shared schema imports a browser-visible util constant, ensure that file
+is allowlisted in `remix.json`; the asset-boundary test derives the browser graph.
+
 ### 4. Test both sides of the boundary
 
 - Browser `render()` test: dispatch `input` + `focusout`, assert `aria-invalid="true"`, matching `role="alert"` error text, and clearing after valid input; also mount with a failed `submission` and verify restored values/errors.
 - Real e2e test: wait for the hydration marker, fill/blur an invalid field, assert the error appears, fix it, and assert no `pageerror`s.
 - Server controller tests must still verify 400 re-renders preserve values and errors for no-JS submissions, and existing `FormErrorFocus` behavior still lands focus on the first invalid control/form error.
+- In browser tests, resolve an error from the control's describedby tokens by
+  finding the element with `role="alert"`; do not assume the last token is the
+  error id. When no error is visible the only remaining token may be the hint id
+  (`-hint`), whose `getElementById` is non-null and makes clearing assertions fail.
 
 ## When to Use
 

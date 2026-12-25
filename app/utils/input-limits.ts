@@ -12,6 +12,9 @@ export const EMAIL_MAX_LENGTH = 254
 /** Maximum display name length. */
 export const NAME_MAX_LENGTH = 100
 
+/** Minimum plaintext password length enforced before complexity checks. */
+export const PASSWORD_MIN_LENGTH = 10
+
 /** Maximum plaintext password length bound to cap PBKDF2 input work. */
 export const PASSWORD_MAX_LENGTH = 256
 

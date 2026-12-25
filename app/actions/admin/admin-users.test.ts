@@ -727,7 +727,7 @@ describe('Admin Users Controller', () => {
 
         assert.equal(response.status, 400)
         let html = await response.text()
-        let rolePos = html.indexOf('id="au-role"')
+        let rolePos = html.indexOf('name="role"')
         assert.ok(rolePos !== -1, 'edit panel should render with the submitted values')
         let panel = html.slice(html.lastIndexOf('<form', rolePos), html.indexOf('</form>', rolePos))
         assert.ok(panel.includes('value="bad-email"'), 'the submitted email is preserved')
