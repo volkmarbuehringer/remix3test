@@ -6,6 +6,10 @@ import { frames, routes } from '../routes.ts'
 import {
   ADMIN_LISTS_TRANSITION_NAME,
   ADMIN_LISTS_TRANSITION_SELECTOR,
+  FRAME_PAGE_TRANSITION_CONTENT_SELECTOR,
+  FRAME_PAGE_TRANSITION_DOCUMENT_SELECTOR,
+  FRAME_PAGE_TRANSITION_NAME,
+  FRAME_PAGE_TRANSITION_SELECTOR,
 } from '../utils/frame-transition.ts'
 import { prefersReducedMotion } from '../utils/motion.ts'
 
@@ -84,15 +88,17 @@ export function createAdminListsPanelCommit(
 }
 
 /**
- * Runs the frame commit inside a scoped same-document transition.
+ * Runs a scoped frame commit inside its own View Transition.
  *
- * Falls back to a plain commit on every platform guard (no API, reduced motion,
- * aborted update, missing/ambiguous region) and when the platform refuses to start.
- * The commit runs exactly once in each path.
+ * Used for the admin-lists region swap, the client-edit type morph, and the
+ * page-level sequential fade (target-specific naming happens in each caller).
+ * Falls back to a plain commit on every platform guard and when the platform
+ * refuses to start. The commit runs exactly once in each path.
  */
-export async function commitFrameWithViewTransition(
+async function commitFrameWithNamedRegion(
   commitFrame: () => Promise<void>,
   signal: AbortSignal,
+  applyName: () => boolean,
 ): Promise<void> {
   let viewTransitionDocument = document as ViewTransitionDocument
 
@@ -100,7 +106,7 @@ export async function commitFrameWithViewTransition(
     typeof viewTransitionDocument.startViewTransition !== 'function' ||
     prefersReducedMotion() ||
     signal.aborted ||
-    !nameRegion()
+    !applyName()
   ) {
     await commitFrame()
     return
@@ -118,7 +124,7 @@ export async function commitFrameWithViewTransition(
       await commitFrame()
       // A new snapshot may contain re-created nodes (the panel replaces the grid
       // root), so the name has to be re-applied before the new capture.
-      if (!signal.aborted) nameRegion()
+      if (!signal.aborted) applyName()
     })
   } catch {
     // The platform refused to start before running the update callback (hidden
@@ -139,6 +145,132 @@ export async function commitFrameWithViewTransition(
   } finally {
     signal.removeEventListener('abort', skip)
     clearTransitionState(token)
+  }
+}
+
+/**
+ * Runs the frame commit inside a scoped same-document transition.
+ */
+export async function commitFrameWithViewTransition(
+  commitFrame: () => Promise<void>,
+  signal: AbortSignal,
+): Promise<void> {
+  await commitFrameWithNamedRegion(commitFrame, signal, nameRegion)
+}
+
+/**
+ * Runs the frame commit inside a page-level sequential fade.
+ */
+export async function commitFrameWithPageTransition(
+  commitFrame: () => Promise<void>,
+  signal: AbortSignal,
+  target?: string,
+): Promise<void> {
+  await commitFrameWithNamedRegion(commitFrame, signal, () => namePageRegion(target))
+}
+
+const PAGE_CONTENT_TARGETS: ReadonlySet<string> = new Set([
+  frames.adminContent,
+  frames.listsContent,
+])
+
+type PageTransitionOptions = Pick<
+  ResolveFrameOptions,
+  'target' | 'navigationType' | 'from' | 'formData' | 'method'
+>
+
+function isPageTransitionTarget(target: string | undefined): boolean {
+  return target === undefined || PAGE_CONTENT_TARGETS.has(target)
+}
+
+function isSameOriginUrl(value: string): URL | undefined {
+  try {
+    let url = new URL(value, window.location.href)
+    return url.origin === window.location.origin ? url : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function isPageTransitionCandidate(
+  options: PageTransitionOptions | undefined,
+): options is PageTransitionOptions {
+  return Boolean(
+    options?.navigationType &&
+    options.navigationType !== 'reload' &&
+    options.formData === undefined &&
+    (!options.method || options.method.toUpperCase() === 'GET') &&
+    isPageTransitionTarget(options.target) &&
+    options.from?.url,
+  )
+}
+
+/**
+ * True when a frame navigation swaps from one page path to another inside a
+ * page-level content region. Query-only updates (pagination, filters, panel
+ * toggles), form submissions, reloads, and nested subframes keep their
+ * instant commit.
+ */
+export function shouldAnimatePageTransition(
+  options: PageTransitionOptions | undefined,
+  to: string,
+): boolean {
+  if (!isPageTransitionCandidate(options)) return false
+  let fromUrl = isSameOriginUrl(options.from?.url ?? '')
+  let toUrl = isSameOriginUrl(to)
+  return fromUrl !== undefined && toUrl !== undefined && fromUrl.pathname !== toUrl.pathname
+}
+
+function isRedirectResponse(response: Response): boolean {
+  return response.redirected || response.headers?.get('X-Remix-Redirect-To') != null
+}
+
+/**
+ * Builds the commit override for a page-level frame navigation. The named
+ * page marker is selected by target (`document` for the top-level shell,
+ * `content` for the admin/lists frame shells) so the sidebar and header stay
+ * live while only the page content fades sequentially.
+ */
+export function createPageTransitionCommit(options?: ResolveFrameOptions): FrameCommit | undefined {
+  if (!isPageTransitionCandidate(options)) return undefined
+  return async (commitFrame, { to, response, signal }) => {
+    if (isRedirectResponse(response) || !shouldAnimatePageTransition(options, to)) {
+      await commitFrame()
+      return
+    }
+    await commitFrameWithPageTransition(commitFrame, signal, options.target)
+  }
+}
+
+/**
+ * Single commit policy for frame responses: specific transitions win, and
+ * every other page-level navigation falls back to the sequential fade.
+ */
+export function createFrameCommit(options?: ResolveFrameOptions): FrameCommit | undefined {
+  let panelCommit = createAdminListsPanelCommit(options)
+  let clientCommit = createClientEditCommit(options)
+  let pageCommit = createPageTransitionCommit(options)
+  if (!panelCommit && !clientCommit && !pageCommit) return undefined
+
+  return async (commitFrame, context) => {
+    let { to, response, signal } = context
+    if (panelCommit && shouldAnimateAdminListsPanel(options, to)) {
+      await commitFrameWithViewTransition(commitFrame, signal)
+      return
+    }
+    let from = options?.from?.url
+    if (clientCommit && from) {
+      let id = clientEditTransitionId(from, to)
+      if (id !== undefined) {
+        await commitFrameWithTypeTransition(commitFrame, signal, clientEditTransitionType(id))
+        return
+      }
+    }
+    if (pageCommit && !isRedirectResponse(response) && shouldAnimatePageTransition(options, to)) {
+      await commitFrameWithPageTransition(commitFrame, signal, options?.target)
+      return
+    }
+    await commitFrame()
   }
 }
 
@@ -303,6 +435,23 @@ function nameRegion(): boolean {
   return true
 }
 
+/**
+ * Names the page content region for the active target. Multiple nested markers
+ * can exist (document shell + frame content); the innermost marker for unit
+ * tests and the target-specific marker in production is selected.
+ */
+function namePageRegion(target: string | undefined): boolean {
+  let selector =
+    target === undefined
+      ? FRAME_PAGE_TRANSITION_DOCUMENT_SELECTOR
+      : FRAME_PAGE_TRANSITION_CONTENT_SELECTOR
+  let regions = document.querySelectorAll<HTMLElement>(selector)
+  let region = regions[regions.length - 1]
+  if (!region) return false
+  region.style.setProperty('view-transition-name', FRAME_PAGE_TRANSITION_NAME)
+  return true
+}
+
 // The newest transition owns the region name. A rapid second navigation skips the
 // previous transition; its `finished` handler must not clear the newer transition's
 // name while that one still needs it for its snapshots.
@@ -312,6 +461,9 @@ function clearTransitionState(token: object): void {
   if (activeTransition !== token) return
   activeTransition = undefined
   for (let region of document.querySelectorAll<HTMLElement>(ADMIN_LISTS_TRANSITION_SELECTOR)) {
+    region.style.removeProperty('view-transition-name')
+  }
+  for (let region of document.querySelectorAll<HTMLElement>(FRAME_PAGE_TRANSITION_SELECTOR)) {
     region.style.removeProperty('view-transition-name')
   }
   document.documentElement.removeAttribute('data-frame-transition')

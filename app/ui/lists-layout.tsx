@@ -1,6 +1,7 @@
 import { type RemixNode, type Handle, css } from 'remix/component'
 import { getContext } from 'remix/middleware/async-context'
 import { currentRequestTargetsFrame } from '../utils/frame-target.ts'
+import { FRAME_PAGE_TRANSITION_CONTENT } from '../utils/frame-transition.ts'
 import { theme } from '../ui/theme/theme.ts'
 
 import { Layout } from './layout.tsx'
@@ -808,7 +809,7 @@ function ListsLayout(
             </div>
           )}
         </aside>
-        <section mix={contentStyle}>
+        <section mix={contentStyle} data-frame-transition-page={FRAME_PAGE_TRANSITION_CONTENT}>
           <button
             id="sidebar-shell-toggle"
             type="button"

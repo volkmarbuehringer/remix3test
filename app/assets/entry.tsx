@@ -16,6 +16,7 @@ import {
 } from './frame-prefetch.browser.ts'
 import {
   abortFrameRequests,
+  attachFrameCommitToCachedResponse,
   invalidateFrameRequests,
   resolveFrameResponse,
 } from './frame-response.browser.tsx'
@@ -58,7 +59,7 @@ app = run({
         // The warmed response already rendered (and so already consumed) any agent prefill.
         agentPrefillMap.delete(url.pathname + url.search)
         reconcileFrameRedirect(cached, options?.target)
-        return cached
+        return attachFrameCommitToCachedResponse(cached, url, options)
       }
       // An uncached navigation may change the data other warmed pages were built on.
       clearPrefetchedFrames()

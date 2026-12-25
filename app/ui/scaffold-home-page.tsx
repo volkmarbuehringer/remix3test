@@ -5,6 +5,7 @@ import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 import { routes } from '../routes.ts'
 import { AppFooter } from './app-footer.tsx'
 import { MainNav } from './main-nav.tsx'
+import { FRAME_PAGE_TRANSITION_DOCUMENT } from '../utils/frame-transition.ts'
 import { accentText, amber, emerald, rose } from './home-colors.ts'
 import { media } from './theme/breakpoints.ts'
 import { motion } from './theme/motion.ts'
@@ -13,7 +14,7 @@ export function HomePage() {
   return () => (
     <div mix={rootCss}>
       <MainNav />
-      <main mix={mainCss}>
+      <main mix={mainCss} data-frame-transition-page={FRAME_PAGE_TRANSITION_DOCUMENT}>
         <HeroSection />
         <AiSection />
         <ValueStrip />

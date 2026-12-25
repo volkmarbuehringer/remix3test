@@ -2,6 +2,7 @@ import type { RemixNode, Handle } from 'remix/component'
 import { css } from 'remix/component'
 import { getContext } from 'remix/middleware/async-context'
 import { currentFrameTarget, currentRequestTargetsFrame } from '../utils/frame-target.ts'
+import { FRAME_PAGE_TRANSITION_CONTENT } from '../utils/frame-transition.ts'
 import { theme } from '../ui/theme/theme.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 
@@ -178,7 +179,10 @@ export function createSidebarLayout<ID extends string>(config: SidebarLayoutConf
               </>
             )}
           </aside>
-          <section mix={[contentStyle, fullHeight && contentFullHeightStyle].filter(Boolean)}>
+          <section
+            mix={[contentStyle, fullHeight && contentFullHeightStyle].filter(Boolean)}
+            data-frame-transition-page={FRAME_PAGE_TRANSITION_CONTENT}
+          >
             <button
               id="sidebar-shell-toggle"
               type="button"

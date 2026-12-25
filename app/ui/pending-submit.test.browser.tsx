@@ -9,6 +9,7 @@ import type { GlyphName } from './theme/glyph/glyph.tsx'
 type PendingProps = {
   children: string
   pendingLabel?: string
+  failedLabel?: string
   icon?: GlyphName
   stretch?: boolean
 }
@@ -131,7 +132,7 @@ describe('PendingSubmitButton', () => {
     assert.equal(btn.textContent?.trim(), 'Speichern', 'label returns to the resting text')
   })
 
-  it('clears pending state when the submission fails', async () => {
+  it('shows a failed state briefly when the submission fails, then returns to the resting label', async () => {
     let result = mountEntry({ children: 'Speichern' })
     let btn = submitButton(result)
     let submission = pendingSubmission()
@@ -141,7 +142,29 @@ describe('PendingSubmitButton', () => {
     await flush()
 
     assert.equal(btn.disabled, false, 'a failed submission must not leave the button stuck')
-    assert.equal(btn.textContent?.trim(), 'Speichern')
+    assert.equal(btn.textContent?.trim(), 'Fehlgeschlagen!')
+    assert.equal(btn.getAttribute('data-submit-failed'), 'true')
+
+    await new Promise((resolve) => setTimeout(resolve, 2050))
+    await flush()
+
+    assert.equal(btn.textContent?.trim(), 'Speichern', 'the failure feedback is transient')
+    assert.equal(btn.getAttribute('data-submit-failed'), null)
+  })
+
+  it('accepts a custom failedLabel', async () => {
+    let result = mountEntry({ children: 'Senden', failedLabel: 'Nicht gesendet' })
+    let btn = submitButton(result)
+    let submission = pendingSubmission()
+
+    dispatchSubmission(btn, submission.promise)
+    submission.reject(new Error('network'))
+    await flush()
+
+    assert.equal(btn.textContent?.trim(), 'Nicht gesendet')
+
+    dispatchSubmission(btn, pendingSubmission().promise)
+    assert.equal(btn.textContent?.trim(), 'Senden…', 'a retry replaces the failure feedback')
   })
 
   it('uses the explicit pendingLabel when provided', () => {
@@ -181,6 +204,49 @@ describe('PendingSubmitButton', () => {
     )
 
     second.resolve(new AbortController().signal)
+    await flush()
+    assert.equal(btn.textContent?.trim(), 'Senden')
+  })
+
+  it('ignores a failure from a superseded submission', async () => {
+    let result = mountEntry({ children: 'Senden' })
+    let btn = submitButton(result)
+    let first = pendingSubmission()
+    let second = pendingSubmission()
+
+    dispatchSubmission(btn, first.promise)
+    dispatchSubmission(btn, second.promise)
+    first.reject(new Error('first failed'))
+    await flush()
+
+    assert.equal(
+      btn.textContent?.trim(),
+      'Senden…',
+      'only the current submission may report failure feedback',
+    )
+    assert.equal(btn.getAttribute('data-submit-failed'), null)
+
+    second.resolve(new AbortController().signal)
+    await flush()
+    assert.equal(btn.textContent?.trim(), 'Senden')
+  })
+
+  it('clears failure feedback when a retry starts before it expires', async () => {
+    let result = mountEntry({ children: 'Senden' })
+    let btn = submitButton(result)
+    let first = pendingSubmission()
+
+    dispatchSubmission(btn, first.promise)
+    first.reject(new Error('network'))
+    await flush()
+    assert.equal(btn.textContent?.trim(), 'Fehlgeschlagen!')
+
+    let retry = pendingSubmission()
+    dispatchSubmission(btn, retry.promise)
+    assert.equal(btn.textContent?.trim(), 'Senden…')
+    assert.equal(btn.getAttribute('data-submit-failed'), null)
+
+    retry.resolve(new AbortController().signal)
     await flush()
     assert.equal(btn.textContent?.trim(), 'Senden')
   })

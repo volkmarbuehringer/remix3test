@@ -1,6 +1,7 @@
 import type { Handle, RemixNode } from 'remix/component'
 import { css } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
+import { FRAME_PAGE_TRANSITION_DOCUMENT } from '../utils/frame-transition.ts'
 import { getContext } from 'remix/middleware/async-context'
 
 import { AppFooter } from './app-footer.tsx'
@@ -32,7 +33,7 @@ export function Layout(handle: Handle<LayoutProps>) {
         <div mix={shellCss}>
           <MainNav surface="app" />
           <FlashBanner />
-          <main mix={mainStyle}>
+          <main mix={mainStyle} data-frame-transition-page={FRAME_PAGE_TRANSITION_DOCUMENT}>
             <div mix={pageStyle} data-page-scroller="true">
               {currentPath.startsWith('/admin') ||
               currentPath.startsWith('/ai') ||

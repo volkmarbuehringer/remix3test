@@ -117,4 +117,94 @@ describe('document view transitions', () => {
     let frameProbe = await page.evaluate(() => sessionStorage.getItem('vt-pagereveal'))
     assert.equal(frameProbe, null, 'a frame/client navigation must not start a document transition')
   })
+
+  it('fades a prefetched page navigation through the named page region', async (t) => {
+    let server = await createTestServer((request) => router.fetch(request))
+    let page = await t.serve(server)
+
+    await page.addInitScript(() => {
+      let proto = Document.prototype as unknown as {
+        startViewTransition?: (update: () => void | Promise<void>) => {
+          finished: Promise<void>
+        }
+      }
+      let original = proto.startViewTransition
+      let probe = {
+        supported: typeof original === 'function',
+        started: 0,
+        finished: 0,
+        names: [] as string[],
+      }
+      ;(window as unknown as { __pageTransitionProbe?: typeof probe }).__pageTransitionProbe = probe
+      if (typeof original !== 'function') return
+      let start = original
+      proto.startViewTransition = function (update) {
+        probe.started++
+        probe.names.push(
+          Array.from(document.querySelectorAll<HTMLElement>('[data-frame-transition-page]'))
+            .map((region) => region.style.viewTransitionName)
+            .filter(Boolean)
+            .join(' '),
+        )
+        let transition = start.call(document, update)
+        let settle = () => {
+          probe.finished++
+        }
+        transition.finished.then(settle, settle)
+        return transition
+      }
+    })
+
+    await page.goto(routes.auth.login.index.href())
+    let registerLink = page.getByRole('link', { name: 'Hier registrieren' })
+    await page.evaluate((href) => {
+      let link = document.querySelector<HTMLAnchorElement>(`a[href="${href}"]`)
+      link?.setAttribute('data-rmx-prefetch', 'intent')
+    }, routes.auth.register.index.href())
+    let prefetched = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === routes.auth.register.index.href() &&
+        response.request().headers()['x-remix-prefetch'] === 'true',
+    )
+    await registerLink.hover()
+    await prefetched
+    await registerLink.click()
+    await page.waitForURL('**/auth/register', { timeout: 15_000 })
+
+    let supported = await page.evaluate(
+      () =>
+        (window as unknown as { __pageTransitionProbe?: { supported: boolean } })
+          .__pageTransitionProbe?.supported === true,
+    )
+    if (!supported) return
+
+    await page.waitForFunction(
+      () =>
+        ((window as unknown as { __pageTransitionProbe?: { finished: number } })
+          .__pageTransitionProbe?.finished ?? 0) >= 1,
+      { timeout: 15_000 },
+    )
+    let probe = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __pageTransitionProbe: { started: number; finished: number; names: string[] }
+          }
+        ).__pageTransitionProbe,
+    )
+    assert.equal(probe.started, 1, 'the prefetched navigation must start one page transition')
+    assert.match(probe.names[0] ?? '', /app-page-content/, 'the page region is named for the fade')
+
+    await page.waitForFunction(
+      () => !document.documentElement.hasAttribute('data-frame-transition'),
+      undefined,
+      { timeout: 15_000 },
+    )
+    let cleaned = await page.evaluate(() => ({
+      named: Array.from(document.querySelectorAll<HTMLElement>('[data-frame-transition-page]'))
+        .map((region) => region.style.viewTransitionName)
+        .filter(Boolean),
+    }))
+    assert.deepEqual(cleaned.named, [], 'the page transition name must be removed after settling')
+  })
 })

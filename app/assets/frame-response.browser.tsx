@@ -5,7 +5,7 @@ import { routes } from '../routes.ts'
 import { agentPrefillMap } from '../ui/agent-prefill-store.browser.ts'
 import { ErrorCard, actionLinkCss } from './error-card.browser.tsx'
 import { createFrameRequestManager } from './frame-request-manager.browser.ts'
-import { createAdminListsPanelCommit, createClientEditCommit } from './frame-transition.browser.ts'
+import { createFrameCommit } from './frame-transition.browser.ts'
 
 const frameRequestController = new AbortController()
 const frameRequestManager = createFrameRequestManager(frameRequestController.signal)
@@ -155,7 +155,7 @@ async function fetchFrameResponse(
   let response: Response
   // The commit override is keyed by the returned response identity; it must be
   // attached before classification returns that same object.
-  let commit = createAdminListsPanelCommit(options) ?? createClientEditCommit(options)
+  let commit = createFrameCommit(options)
   try {
     response = await defaultResolveFrame(url.href, options, {
       async fetch(fetchUrl, init) {
@@ -282,6 +282,24 @@ export async function resolveFrameResponse(
   if (result.kind === 'response') return result.response
   if (result.kind === 'error-card') return result.content
   return new Promise<never>(() => {})
+}
+
+/**
+ * Attaches the navigation's frame commit to a cached prefetch response without
+ * fetching it again. `defaultResolveFrame` returns the cached body unconsumed
+ * when its fetch override resolves it, so streaming and rendering stay intact.
+ */
+export async function attachFrameCommitToCachedResponse(
+  response: Response,
+  url: URL,
+  options?: ResolveFrameOptions,
+): Promise<Response> {
+  let commit = createFrameCommit(options)
+  if (!commit) return response
+  return defaultResolveFrame(url.href, options, {
+    fetch: () => Promise.resolve(response),
+    commit,
+  })
 }
 
 /**

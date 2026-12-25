@@ -44,6 +44,10 @@ describe('Document shell — head resources', () => {
 
     assert.ok(/<style\b[^>]*data-rmx-style/.test(head), 'generated css() rules belong in <head>')
     assert.ok(!/<style\b/.test(body), 'generated css() rules must not leak into <body>')
+    assert.ok(
+      html.includes('data-frame-transition-page="document"'),
+      'the top-level page shell must mark its content region for page transitions',
+    )
   })
 
   it('wraps SSR css() rules in the shared @layer rmx block', async () => {

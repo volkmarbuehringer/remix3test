@@ -6,11 +6,18 @@ import { frames, routes } from '../routes.ts'
 import {
   ADMIN_LISTS_TRANSITION_NAME,
   ADMIN_LISTS_TRANSITION_SELECTOR,
+  FRAME_PAGE_TRANSITION_CONTENT_SELECTOR,
+  FRAME_PAGE_TRANSITION_NAME,
+  FRAME_PAGE_TRANSITION_SELECTOR,
 } from '../utils/frame-transition.ts'
 import {
+  commitFrameWithPageTransition,
   commitFrameWithViewTransition,
   createAdminListsPanelCommit,
+  createFrameCommit,
+  createPageTransitionCommit,
   shouldAnimateAdminListsPanel,
+  shouldAnimatePageTransition,
 } from './frame-transition.browser.ts'
 
 // ---------------------------------------------------------------------------
@@ -90,6 +97,14 @@ function mountRegion(value = 'admin-lists'): HTMLElement {
   return region
 }
 
+function mountPageRegion(kind: 'document' | 'content' = 'document'): HTMLElement {
+  let region = document.createElement('main')
+  region.setAttribute('data-frame-transition-page', kind)
+  document.body.append(region)
+  regions.push(region)
+  return region
+}
+
 function listsUrl(query = ''): string {
   return new URL(routes.admin.lists.index.href() + query, window.location.origin).href
 }
@@ -107,7 +122,7 @@ function commitContext(to: string, signal = new AbortController().signal): Frame
 }
 
 /** A fake platform transition whose snapshot callbacks run asynchronously. */
-function installManualTransition() {
+function installManualTransition(selector = ADMIN_LISTS_TRANSITION_SELECTOR) {
   let started = 0
   let skipped = 0
   let namesAtStart: string[] = []
@@ -118,10 +133,7 @@ function installManualTransition() {
 
   installViewTransition((update) => {
     started++
-    namesAtStart.push(
-      document.querySelector<HTMLElement>(ADMIN_LISTS_TRANSITION_SELECTOR)?.style
-        .viewTransitionName ?? '',
-    )
+    namesAtStart.push(document.querySelector<HTMLElement>(selector)?.style.viewTransitionName ?? '')
     // The real platform runs the update callback after the old snapshot.
     queueMicrotask(() => void update())
     return {
@@ -399,5 +411,245 @@ describe('commitFrameWithViewTransition', () => {
 
     assert.equal(fake.started, 0, 'two regions would create duplicate transition names')
     assert.equal(commits, 2)
+  })
+})
+
+function absoluteUrl(path: string): string {
+  return new URL(path, window.location.origin).href
+}
+
+function pageOptions(
+  from: string,
+  navigationType: ResolveFrameOptions['navigationType'] = 'push',
+  target?: string,
+  extra: Pick<ResolveFrameOptions, 'formData' | 'method'> = {},
+): ResolveFrameOptions {
+  return {
+    ...(target === undefined ? {} : { target }),
+    ...frameTransition(from, navigationType),
+    ...extra,
+  }
+}
+
+describe('shouldAnimatePageTransition', () => {
+  let login = absoluteUrl(routes.auth.login.index.href())
+  let register = absoluteUrl(routes.auth.register.index.href())
+  let lists = absoluteUrl(routes.admin.lists.index.href())
+  let users = absoluteUrl(routes.admin.users.index.href())
+
+  it('animates page-to-page navigations in the top-level and content frames', () => {
+    assert.equal(shouldAnimatePageTransition(pageOptions(login), register), true)
+    assert.equal(
+      shouldAnimatePageTransition(pageOptions(lists, 'push', frames.adminContent), users),
+      true,
+      'the admin content target fades between admin pages',
+    )
+    assert.equal(
+      shouldAnimatePageTransition(
+        pageOptions(absoluteUrl(routes.lists.index.href()), 'push', frames.listsContent),
+        absoluteUrl(routes.lists.index.href() + '?offset=15'),
+      ),
+      false,
+      'query-only list navigation stays instant',
+    )
+  })
+
+  it('keeps query-only updates, reloads, form submits, and nested targets instant', () => {
+    assert.equal(
+      shouldAnimatePageTransition(
+        pageOptions(lists, 'push', frames.adminContent),
+        lists + '?offset=15',
+      ),
+      false,
+      'same-pathname pagination must not fade',
+    )
+    assert.equal(shouldAnimatePageTransition(pageOptions(lists, 'reload'), users), false)
+    assert.equal(
+      shouldAnimatePageTransition(
+        { from: { url: lists } } as unknown as ResolveFrameOptions,
+        users,
+      ),
+      false,
+    )
+    assert.equal(
+      shouldAnimatePageTransition(
+        pageOptions(lists, 'push', frames.adminContent, { formData: new FormData() }),
+        users,
+      ),
+      false,
+      'form submissions keep their validation state instant',
+    )
+    assert.equal(
+      shouldAnimatePageTransition(
+        pageOptions(lists, 'push', frames.adminContent, { method: 'POST' }),
+        users,
+      ),
+      false,
+    )
+    assert.equal(
+      shouldAnimatePageTransition(pageOptions(login, 'push', frames.settingsPanel), register),
+      false,
+      'panel frames are not page content regions',
+    )
+    assert.equal(
+      shouldAnimatePageTransition(
+        {
+          navigationType: 'push',
+          from: { url: login },
+          target: undefined,
+        } as unknown as ResolveFrameOptions,
+        'https://other.example/auth/register',
+      ),
+      false,
+      'cross-origin destinations never animate',
+    )
+  })
+})
+
+describe('page transition commit', () => {
+  it('names the document marker for top-level navigation and re-applies it after a swap', async () => {
+    let fake = installManualTransition(FRAME_PAGE_TRANSITION_SELECTOR)
+    let oldRegion = mountPageRegion('document')
+    let newRegion: HTMLElement | undefined
+    let commits = 0
+
+    let running = commitFrameWithPageTransition(
+      async () => {
+        commits++
+        oldRegion.remove()
+        newRegion = mountPageRegion('document')
+      },
+      new AbortController().signal,
+      undefined,
+    )
+
+    await flush()
+    assert.equal(fake.started, 1)
+    assert.equal(commits, 1, 'rendering starts before the animation finishes')
+    assert.equal(fake.namesAtStart[0], FRAME_PAGE_TRANSITION_NAME)
+    assert.equal(oldRegion.style.viewTransitionName, FRAME_PAGE_TRANSITION_NAME)
+    assert.equal(newRegion?.style.viewTransitionName, FRAME_PAGE_TRANSITION_NAME)
+    assert.equal(document.documentElement.hasAttribute('data-frame-transition'), true)
+
+    fake.finish()
+    await running
+
+    assert.equal(newRegion?.style.viewTransitionName, '')
+    assert.equal(document.documentElement.hasAttribute('data-frame-transition'), false)
+  })
+
+  it('names only the content marker for a content frame target', async () => {
+    let fake = installManualTransition(FRAME_PAGE_TRANSITION_CONTENT_SELECTOR)
+    let documentMarker = mountPageRegion('document')
+    let contentMarker = mountPageRegion('content')
+    let commit = createPageTransitionCommit(
+      pageOptions(absoluteUrl(routes.admin.lists.index.href()), 'push', frames.adminContent),
+    )
+    assert.ok(commit)
+    let commits = 0
+
+    let running = commit(
+      async () => {
+        commits++
+      },
+      commitContext(absoluteUrl(routes.admin.users.index.href())),
+    )
+
+    await flush()
+    assert.equal(fake.started, 1)
+    assert.equal(fake.namesAtStart[0], FRAME_PAGE_TRANSITION_NAME)
+    assert.equal(documentMarker.style.viewTransitionName, '')
+    assert.equal(contentMarker.style.viewTransitionName, FRAME_PAGE_TRANSITION_NAME)
+
+    fake.finish()
+    await running
+    assert.equal(commits, 1)
+    assert.equal(contentMarker.style.viewTransitionName, '')
+  })
+
+  it('commits normally for redirects, same-path updates, or missing markers', async () => {
+    let fake = installManualTransition(FRAME_PAGE_TRANSITION_SELECTOR)
+    let commit = createPageTransitionCommit(pageOptions('/impressum'))
+    assert.ok(commit)
+    let commits = 0
+
+    await commit(
+      async () => {
+        commits++
+      },
+      {
+        to: absoluteUrl('/datenschutz'),
+        response: new Response('<main>redirected</main>', {
+          headers: { 'X-Remix-Redirect-To': '/datenschutz' },
+        }),
+        signal: new AbortController().signal,
+      },
+    )
+    assert.equal(fake.started, 0)
+
+    await commit(
+      async () => {
+        commits++
+      },
+      commitContext(absoluteUrl('/impressum?tab=2')),
+    )
+    assert.equal(fake.started, 0)
+
+    await commit(
+      async () => {
+        commits++
+      },
+      commitContext(absoluteUrl('/datenschutz')),
+    )
+    assert.equal(fake.started, 0, 'no page marker means a plain commit')
+    assert.equal(commits, 3)
+  })
+
+  it('falls back under reduced motion without starting a transition', async () => {
+    let fake = installManualTransition(FRAME_PAGE_TRANSITION_SELECTOR)
+    stubReducedMotion(true)
+    mountPageRegion('document')
+    let commits = 0
+
+    await commitFrameWithPageTransition(async () => {
+      commits++
+    }, new AbortController().signal)
+
+    assert.equal(fake.started, 0)
+    assert.equal(commits, 1)
+  })
+
+  it('keeps the specific admin-lists and client-edit transitions ahead of the page fade', async () => {
+    let fake = installManualTransition(FRAME_PAGE_TRANSITION_SELECTOR)
+    let content = mountPageRegion('content')
+    let commit = createFrameCommit(
+      pageOptions(absoluteUrl(routes.admin.clients.index.href()), 'push', frames.adminContent),
+    )
+    assert.ok(commit)
+
+    let running = commit(
+      async () => {},
+      commitContext(absoluteUrl(routes.admin.users.index.href())),
+    )
+    await flush()
+
+    assert.equal(fake.started, 1, 'leaving a client list page still falls back to the page fade')
+    assert.equal(fake.namesAtStart[0], FRAME_PAGE_TRANSITION_NAME)
+    assert.equal(content.style.viewTransitionName, FRAME_PAGE_TRANSITION_NAME)
+    fake.finish()
+    await running
+  })
+
+  it('does not animate unrelated targets in the composite commit', () => {
+    assert.equal(
+      createFrameCommit(
+        pageOptions(
+          absoluteUrl(routes.appointment.index.href()),
+          'push',
+          frames.appointmentContent,
+        ),
+      ),
+      undefined,
+    )
   })
 })

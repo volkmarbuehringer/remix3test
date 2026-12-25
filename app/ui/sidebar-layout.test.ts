@@ -267,6 +267,17 @@ describe('Admin sidebar shell — flash messages', () => {
         /html\[data-frame-transition\]::view-transition-new\(root\)/.test(html),
       'the scoped frame transition must hide the root snapshots only while its gate is set',
     )
+    assert.ok(
+      html.includes('data-frame-transition-page="content"'),
+      'the admin page content section must be nameable for page-level transitions',
+    )
+    assert.ok(
+      /@keyframes app-frame-page-fade-out/.test(html) &&
+        /@keyframes app-frame-page-fade-in/.test(html) &&
+        /::view-transition-old\(app-page-content\)/.test(html) &&
+        /::view-transition-new\(app-page-content\)/.test(html),
+      'the page-level frame transition must use the sequential fade keyframes',
+    )
   })
 })
 

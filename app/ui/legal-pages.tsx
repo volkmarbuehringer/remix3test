@@ -5,6 +5,7 @@ import { AppFooter } from './app-footer.tsx'
 import { Document } from './document.tsx'
 import { MainNav } from './main-nav.tsx'
 import { theme } from './theme/theme.ts'
+import { FRAME_PAGE_TRANSITION_DOCUMENT } from '../utils/frame-transition.ts'
 
 // NOTE: These are structural templates. Replace every [bracketed] placeholder
 // with the operator's real details before the site is publicly reachable — an
@@ -22,7 +23,7 @@ function LegalShell(handle: Handle<LegalShellProps>) {
     return (
       <Document title={`${title} – newapp`} description={description}>
         <MainNav />
-        <main mix={mainCss}>
+        <main mix={mainCss} data-frame-transition-page={FRAME_PAGE_TRANSITION_DOCUMENT}>
           <h1 mix={h1Css}>{title}</h1>
           {children}
         </main>

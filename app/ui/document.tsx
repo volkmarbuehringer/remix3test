@@ -156,6 +156,36 @@ export function Document(handle: Handle<DocumentProps>) {
             html[data-frame-transition]::view-transition-group(admin-lists-content) {
               animation-duration: ${motion.duration.emphasis};
             }
+            /* Page-level sequential fade for frame navigations between pages.
+               Only the named page content region fades; the shell stays live.
+               The explicit keyframes replace the UA cross-fade/plus-lighter blend
+               so the old page reaches zero opacity before the new page appears. */
+            @keyframes app-frame-page-fade-out {
+              from { opacity: 1; }
+              to { opacity: 0; }
+            }
+            @keyframes app-frame-page-fade-in {
+              from { opacity: 0; }
+              to { opacity: 1; }
+            }
+            html[data-frame-transition]::view-transition-group(app-page-content) {
+              animation: none;
+            }
+            html[data-frame-transition]::view-transition-old(app-page-content) {
+              animation-name: app-frame-page-fade-out;
+              animation-duration: ${motion.duration.fast};
+              animation-timing-function: linear;
+              animation-fill-mode: both;
+              mix-blend-mode: normal;
+            }
+            html[data-frame-transition]::view-transition-new(app-page-content) {
+              animation-name: app-frame-page-fade-in;
+              animation-duration: ${motion.duration.emphasis};
+              animation-delay: ${motion.duration.fast};
+              animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
+              animation-fill-mode: both;
+              mix-blend-mode: normal;
+            }
             /* Global reduced-motion guard: component-level CSS transitions
                (hover lifts, nav fades) have no local prefers-reduced-motion
                rule of their own, so kill movement in the shell. */
@@ -164,6 +194,10 @@ export function Document(handle: Handle<DocumentProps>) {
               *, *::before, *::after {
                 transition: none !important;
                 animation-duration: 0.01ms !important;
+              }
+              html[data-frame-transition]::view-transition-old(app-page-content),
+              html[data-frame-transition]::view-transition-new(app-page-content) {
+                animation: none;
               }
             }
           `}</style>
