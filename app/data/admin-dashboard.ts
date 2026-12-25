@@ -38,7 +38,8 @@ export async function countDashboardStats(db: Database): Promise<DashboardStats>
     sql`SELECT
        COUNT(*) FILTER (WHERE date >= ${todayMidnight}) AS pending,
        COUNT(*) FILTER (WHERE date < ${todayMidnight}) AS expired
-     FROM appointments`,
+     FROM appointments
+     WHERE deleted_at IS NULL`,
     z.object({ pending: int8Aggregate, expired: int8Aggregate }),
   )
   let apptRow = apptRows[0]
@@ -46,9 +47,9 @@ export async function countDashboardStats(db: Database): Promise<DashboardStats>
   // The four cardinality reads are independent; run them together instead of
   // serially so the dashboard's TTFB is one query round-trip, not four.
   let [offerings, resources, offeringConfigs, offeringsPast] = await Promise.all([
-    toCount(db, 'SELECT COUNT(*) AS count FROM appointoffering'),
+    toCount(db, 'SELECT COUNT(*) AS count FROM appointoffering WHERE deleted_at IS NULL'),
     toCount(db, 'SELECT COUNT(*) AS count FROM resources'),
-    toCount(db, 'SELECT COUNT(*) AS count FROM offering_configs'),
+    toCount(db, 'SELECT COUNT(*) AS count FROM offering_configs WHERE deleted_at IS NULL'),
     countPastOfferings(db),
   ])
 

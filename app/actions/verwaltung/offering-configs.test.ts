@@ -478,7 +478,7 @@ describe('Admin Offering Configs Controller', () => {
   })
 
   describe('destroy (DELETE /verwaltung/offering-configs/:id)', () => {
-    it('deletes an offering config', async () => {
+    it('soft-deletes, renders the one-shot undo notice, and restores idempotently', async () => {
       let now = Date.now()
       let resResult = await pool.query(
         'INSERT INTO resources (description, created_at, updated_at) VALUES ($1, $2, $3) RETURNING id',
@@ -509,6 +509,54 @@ describe('Admin Offering Configs Controller', () => {
         body: body.toString(),
       })
       assert.equal(response.status, 303)
+
+      let stored = await pool.query('SELECT deleted_at FROM offering_configs WHERE id = $1', [id])
+      assert.notEqual(stored.rows[0]?.deleted_at, null, 'the row is soft-deleted immediately')
+
+      let grid = await router.fetch(CONFIGS_URL, { headers: { Cookie: adminCookie } })
+      let html = await grid.text()
+      assert.ok(html.includes(`data-undo-id="${id}"`), 'the grid renders the undo notice')
+      assert.ok(
+        html.includes(`action="/verwaltung/offering-configs/${id}/restore`),
+        'the notice carries the restore form',
+      )
+      assert.ok(html.includes('data-undo-action'), 'the notice carries the Undo button')
+
+      let secondGrid = await router.fetch(CONFIGS_URL, { headers: { Cookie: adminCookie } })
+      let secondHtml = await secondGrid.text()
+      assert.ok(
+        !secondHtml.includes(`data-undo-id="${id}"`),
+        'the undo state is consumed by the first grid render',
+      )
+
+      let resolve = await router.fetch(`${BASE}/verwaltung/offering-configs/${id}/restore`, {
+        headers: { Cookie: adminCookie },
+      })
+      assert.equal(resolve.status, 200, 'GET restoreResolve must render the grid')
+
+      let restore = await router.fetch(`${BASE}/verwaltung/offering-configs/${id}/restore`, {
+        method: 'POST',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': adminCsrfToken,
+        },
+        body: body.toString(),
+      })
+      assert.equal(restore.status, 303)
+      stored = await pool.query('SELECT deleted_at FROM offering_configs WHERE id = $1', [id])
+      assert.equal(stored.rows[0]?.deleted_at, null, 'restore clears the tombstone')
+
+      let retry = await router.fetch(`${BASE}/verwaltung/offering-configs/${id}/restore`, {
+        method: 'POST',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': adminCsrfToken,
+        },
+        body: body.toString(),
+      })
+      assert.equal(retry.status, 303, 'retrying restore is an idempotent success')
     })
 
     it('redirects for non-existent config', async () => {

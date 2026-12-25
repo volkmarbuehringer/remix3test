@@ -324,6 +324,10 @@ export const routes = route({
       weekGenerate: post('/week'),
       weekResolve: get('/week'),
       deletePast: post('/delete-past'),
+      // Server-confirmed undo: the delete soft-deletes immediately, then the
+      // grid's inline notice posts here to clear the tombstone.
+      restore: post('/:id/restore'),
+      restoreResolve: get('/:id/restore'),
     }),
 
     appointments: route('appointments', {
@@ -335,6 +339,10 @@ export const routes = route({
       create: post('/'),
       update: put('/:id'),
       destroy: del('/:id'),
+      // Server-confirmed undo: the delete soft-deletes immediately, then the
+      // grid's inline notice posts here to clear the tombstone.
+      restore: post('/:id/restore'),
+      restoreResolve: get('/:id/restore'),
       events: get('/events'),
       // ICS calendar export of the currently filtered appointment grid. The
       // page links here with `data-rmx-document` so the browser performs a
@@ -345,8 +353,16 @@ export const routes = route({
 
     resources: resources('resources', { exclude: ['new', 'edit'] }),
 
-    offeringConfigs: resources('offering-configs', {
-      exclude: ['new', 'edit'],
+    offeringConfigs: route('offering-configs', {
+      index: get('/'),
+      show: get('/:id'),
+      create: post('/'),
+      update: put('/:id'),
+      destroy: del('/:id'),
+      // Server-confirmed undo: the delete soft-deletes immediately, then the
+      // grid's inline notice posts here to clear the tombstone.
+      restore: post('/:id/restore'),
+      restoreResolve: get('/:id/restore'),
     }),
 
     report1: route('report1', {

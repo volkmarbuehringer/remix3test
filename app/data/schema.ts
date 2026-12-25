@@ -337,6 +337,8 @@ export const appointments = table({
     during: c.text(),
     start_min: c.integer().computed('lower(during)', { stored: true }),
     end_min: c.integer().computed('upper(during)', { stored: true }),
+    /** Soft-delete tombstone; a deleted row can be restored from its undo window. */
+    deleted_at: bigintNullable(),
   },
   validate({ operation, value }) {
     let issues: Array<{ message: string; path?: Array<string | number> }> = []
@@ -382,7 +384,14 @@ export const appointments = table({
     return { value: next }
   },
   afterRead({ value }) {
-    let next = decodeInt8Fields(value, 'created_at', 'updated_at', 'date', 'resource_id')
+    let next = decodeInt8Fields(
+      value,
+      'created_at',
+      'updated_at',
+      'date',
+      'resource_id',
+      'deleted_at',
+    )
     let during = formatDuringRange(next.during)
     if (during !== undefined) next.during = during
     return { value: next }
@@ -453,6 +462,8 @@ export const appointofferings = table({
     during: c.text(),
     created_at: bigint(),
     updated_at: bigint(),
+    /** Soft-delete tombstone; a deleted row can be restored from its undo window. */
+    deleted_at: bigintNullable(),
   },
   validate({ operation, value }) {
     let issues: Array<{ message: string; path?: Array<string | number> }> = []
@@ -481,7 +492,14 @@ export const appointofferings = table({
     return { value: next }
   },
   afterRead({ value }) {
-    let next = decodeInt8Fields(value, 'created_at', 'updated_at', 'day', 'resource_id')
+    let next = decodeInt8Fields(
+      value,
+      'created_at',
+      'updated_at',
+      'day',
+      'resource_id',
+      'deleted_at',
+    )
     let during = formatDuringRange(next.during)
     if (during !== undefined) next.during = during
     return { value: next }
@@ -497,6 +515,8 @@ export const offeringConfigs = table({
     rules: c.json(),
     created_at: bigint(),
     updated_at: bigint(),
+    /** Soft-delete tombstone; a deleted row can be restored from its undo window. */
+    deleted_at: bigintNullable(),
   },
   beforeWrite({ operation, value }) {
     let next = { ...value }
@@ -506,7 +526,7 @@ export const offeringConfigs = table({
     return { value: next }
   },
   afterRead({ value }) {
-    let next = decodeInt8Fields(value, 'created_at', 'updated_at', 'resource_id')
+    let next = decodeInt8Fields(value, 'created_at', 'updated_at', 'resource_id', 'deleted_at')
     // `select(...)` projections may omit `rules`; leave them untouched.
     if ('rules' in next) {
       // Same nested-unwrap rule as `lists.list`: the rules object may have been

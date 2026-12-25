@@ -8,6 +8,7 @@ import {
   getOfferingConfig,
   listOfferingConfigResources,
 } from './offering-configs-queries.ts'
+import { getConfig, upsertConfig } from './offering-configs.ts'
 
 describe('offering-configs-queries', () => {
   let testResourceId: number
@@ -82,5 +83,56 @@ describe('offering-configs-queries', () => {
       filter: 'NONEXISTENT_RESOURCE_NAME_ZZZZ',
     })
     assert.equal(rows.length, 0)
+  })
+
+  it('hides tombstones from the grid, lookups, and resource options while allowing a replacement', async () => {
+    let suffix = `tombstone-${Date.now()}`
+    let now = Date.now()
+    let resource = await pool.query(
+      'INSERT INTO resources (name, description, created_at, updated_at) VALUES ($1, $2, $3, $3) RETURNING id',
+      [`OC ${suffix}`, `Beschreibung ${suffix}`, now],
+    )
+    let resourceId = resource.rows[0].id as number
+    let tombstone = await pool.query(
+      `INSERT INTO offering_configs (resource_id, rules, created_at, updated_at, deleted_at)
+       VALUES ($1, $2::jsonb, $3, $3, $3) RETURNING id`,
+      [resourceId, JSON.stringify({ monday: [480, 1020] }), now],
+    )
+    let tombstoneId = tombstone.rows[0].id as number
+
+    try {
+      let row = await getOfferingConfig(db, tombstoneId)
+      assert.equal(row, undefined, 'the edit lookup hides the tombstone')
+      let rows = await listOfferingConfigs(db, {
+        offset: 0,
+        pageSize: 100,
+        column: 'id',
+        direction: 'asc',
+        filter: suffix,
+      })
+      assert.equal(rows.length, 0, 'the grid hides the tombstone')
+      let count = await countOfferingConfigs(db, { filter: suffix })
+      assert.equal(count, 0, 'the count hides the tombstone')
+      let options = await listOfferingConfigResources(db)
+      let option = options.find((o) => o.id === resourceId)
+      assert.equal(option?.has_config, false, 'a tombstone does not mark the resource configured')
+
+      await upsertConfig(db, resourceId, { tuesday: [540, 1020] })
+      let activeRow = await getConfig(db, resourceId)
+      assert.ok(activeRow, 'a replacement config may be created while the tombstone exists')
+      assert.notEqual(Number(activeRow!.id), tombstoneId, 'the replacement is a new row')
+      let activeRows = await listOfferingConfigs(db, {
+        offset: 0,
+        pageSize: 100,
+        column: 'id',
+        direction: 'asc',
+        filter: suffix,
+      })
+      assert.equal(activeRows.length, 1, 'only the active replacement is listed')
+      assert.equal(activeRows[0]!.resource_id, resourceId)
+    } finally {
+      await pool.query('DELETE FROM offering_configs WHERE resource_id = $1', [resourceId])
+      await pool.query('DELETE FROM resources WHERE id = $1', [resourceId])
+    }
   })
 })

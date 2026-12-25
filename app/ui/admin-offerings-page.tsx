@@ -35,6 +35,8 @@ import { GridStateScript } from './grid-state-script.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { AdminOfferingsContextMenu } from '../actions/admin/public/admin-offerings-context-menu.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
+import { AdminRowDeleteUndo } from './admin-row-delete-undo.browser.tsx'
+import { AdminRowDeleteUndoNotice } from './admin-row-delete-undo-notice.tsx'
 import { FilterAutocomplete } from './filter-autocomplete.browser.tsx'
 import { dedupeFilterSuggestions } from './filter-suggestions.ts'
 import { DeletePastButton } from '../actions/admin/public/admin-delete-past-button.tsx'
@@ -43,6 +45,7 @@ import { formatDuring } from '../utils/during.ts'
 import { GridPagination } from './grid-pagination.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
 import { media } from './theme/breakpoints.ts'
+import { VERWALTUNG_UNDO_WINDOW_MS, type PendingRowUndo } from '../utils/verwaltung-undo.ts'
 
 interface AdminOfferingsPageProps {
   rows: OfferingRow[]
@@ -68,11 +71,17 @@ interface AdminOfferingsPageProps {
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
+  pendingUndo?: PendingRowUndo | undefined
+  restoredRowId?: number | undefined
 }
 
 // ── Helpers ──
 
 const ADMIN_BASE = routes.verwaltung.offerings.index.href()
+
+const gridRootStyle = css({
+  '&:focus': { outline: 'none' },
+})
 
 // One-line affordance for the right-click shortcut (power users can still
 // reach it without the visible action group). Hidden where there is no hover.
@@ -236,9 +245,29 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
       formValues,
       fieldErrors,
       formError,
+      pendingUndo,
+      restoredRowId,
     } = handle.props
     let pageStart = rows.length > 0 ? offset + 1 : 0
     let pageEnd = offset + rows.length
+    let showTable = rows.length > 0 || pendingUndo !== undefined
+    let gridState = {
+      offset: String(offset),
+      sort: sortColumn,
+      order: sortDirection,
+      filter: filter ?? '',
+      period: period ?? '',
+      status: status ?? '',
+    }
+    let rowActionParams = new URLSearchParams()
+    if (offset > 0) rowActionParams.set('offset', String(offset))
+    rowActionParams.set('sort', sortColumn)
+    rowActionParams.set('order', sortDirection)
+    if (filter) rowActionParams.set('filter', filter)
+    if (period) rowActionParams.set('period', period)
+    if (status) rowActionParams.set('status', status)
+    let rowActionQuery = rowActionParams.toString()
+    let rowActionSuffix = rowActionQuery ? '?' + rowActionQuery : ''
     // Suggestions stay scoped to the rows/resources already rendered here.
     let filterSuggestions = dedupeFilterSuggestions([
       ...rows.flatMap((row) => [row.resource_name, row.resource_description]),
@@ -275,8 +304,40 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
       emptyMessage = 'Keine ausstehenden Angebote vorhanden.'
     }
 
+    let emptyState = (
+      <GridEmptyState message={emptyMessage}>
+        {!hasFormPanel ? (
+          <a
+            href={buildCreateUrl(
+              ADMIN_BASE,
+              offset,
+              sortColumn,
+              sortDirection,
+              filter,
+              period,
+              status,
+            )}
+            data-rmx-target={getSelfFrameTarget()}
+            mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
+          >
+            <Glyph name="add" width={14} height={14} /> Neu anlegen
+          </a>
+        ) : null}
+      </GridEmptyState>
+    )
+
     let gridSection = (
-      <div mix={[table.minWidth0, hasSidePanel ? table.twoColumnGrid : verwaltungGridFill]}>
+      <div
+        mix={[
+          table.minWidth0,
+          hasSidePanel ? table.twoColumnGrid : verwaltungGridFill,
+          gridRootStyle,
+        ]}
+        id="offerings-grid-content"
+        tabIndex={-1}
+        data-undo-focus-region="true"
+        data-undo-restored-row={restoredRowId !== undefined ? String(restoredRowId) : undefined}
+      >
         {!hasFormPanel && formError ? <div mix={table.errorBanner}>{formError}</div> : null}
         {!hasFormPanel && error ? <div mix={table.errorBanner}>{error}</div> : null}
         {/* Toolbar + Filter combined */}
@@ -455,26 +516,8 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
           data-grid-scroll="true"
           data-offerings-table="true"
         >
-          {rows.length === 0 ? (
-            <GridEmptyState message={emptyMessage}>
-              {!hasFormPanel ? (
-                <a
-                  href={buildCreateUrl(
-                    ADMIN_BASE,
-                    offset,
-                    sortColumn,
-                    sortDirection,
-                    filter,
-                    period,
-                    status,
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
-                >
-                  <Glyph name="add" width={14} height={14} /> Neu anlegen
-                </a>
-              ) : null}
-            </GridEmptyState>
+          {!showTable ? (
+            emptyState
           ) : (
             <GridTable
               caption="Angebotsliste"
@@ -526,6 +569,24 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
                 </>
               }
             >
+              {pendingUndo ? (
+                <AdminRowDeleteUndoNotice
+                  id={pendingUndo.id}
+                  message={`Angebot „${pendingUndo.label}“ entfernt.`}
+                  restoreHref={
+                    routes.verwaltung.offerings.restore.href({ id: pendingUndo.id }) +
+                    rowActionSuffix
+                  }
+                  timeoutMs={VERWALTUNG_UNDO_WINDOW_MS}
+                  gridState={gridState}
+                  columnCount={5}
+                />
+              ) : null}
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={5}>{emptyState}</td>
+                </tr>
+              ) : null}
               {rows.map((row) => (
                 <tr
                   key={row.id}
@@ -638,20 +699,11 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
                         method="DELETE"
                         action={routes.verwaltung.offerings.destroy.href({ id: row.id })}
                         data-delete-form={row.id}
-                        data-confirm="Wirklich löschen?"
+                        data-undo-delete
                         data-rmx-target={getSelfFrameTarget()}
                         mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                       >
-                        <GridStateHiddenInputs
-                          state={{
-                            offset: String(offset),
-                            sort: sortColumn,
-                            order: sortDirection,
-                            filter: filter ?? '',
-                            period: period ?? '',
-                            status: status ?? '',
-                          }}
-                        />
+                        <GridStateHiddenInputs state={gridState} />
                         <button
                           type="submit"
                           mix={[table.actionSeg, table.actionSegDanger, table.actionSegLabeled]}
@@ -736,6 +788,7 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
         />
         <AdminOfferingsContextMenu />
         <AdminRowActionsOverlay />
+        <AdminRowDeleteUndo />
       </div>
     )
 

@@ -167,7 +167,7 @@ async function seedRows(db: Database, demoData: boolean): Promise<void> {
     console.log('ℹ️ Skipping resource seed, resources already present')
   }
 
-  let configsCount = Number(await db.count(offeringConfigs))
+  let configsCount = Number(await db.count(offeringConfigs, { where: isNull('deleted_at') }))
   if (configsCount === 0) {
     let allResources = await db.query(resources).orderBy('id', 'asc').all()
     for (let res of allResources) {
@@ -186,7 +186,7 @@ async function seedRows(db: Database, demoData: boolean): Promise<void> {
     console.log('ℹ️ Skipping offering config seed, configs already present')
   }
 
-  let offeringsCount = Number(await db.count(appointofferings))
+  let offeringsCount = Number(await db.count(appointofferings, { where: isNull('deleted_at') }))
   if (offeringsCount === 0) {
     let firstResource = (await db.query(resources).orderBy('id', 'asc').all())[0]
     if (firstResource) {

@@ -1,4 +1,4 @@
-import { gte, lt, sql, type Database } from 'remix/data-table'
+import { gte, isNull, lt, sql, type Database } from 'remix/data-table'
 import { z } from 'zod/v4'
 
 import { appointofferings, type AppointOffering } from './schema.ts'
@@ -11,7 +11,11 @@ export async function listOfferingsByWeek(
   weekEnd: number,
   resourceId?: number,
 ): Promise<AppointOffering[]> {
-  let query = db.query(appointofferings).where(gte('day', weekStart)).where(lt('day', weekEnd))
+  let query = db
+    .query(appointofferings)
+    .where(isNull('deleted_at'))
+    .where(gte('day', weekStart))
+    .where(lt('day', weekEnd))
 
   if (resourceId !== undefined) {
     query = query.where({ resource_id: resourceId })
@@ -32,6 +36,7 @@ export async function listOfferingsByDayRange(
 ): Promise<AppointOffering[]> {
   return await db
     .query(appointofferings)
+    .where(isNull('deleted_at'))
     .where(gte('day', startDate))
     .where(lt('day', endDate))
     .where({ resource_id: resourceId })
@@ -55,7 +60,8 @@ export async function listDaysWithOfferings(
     sql`
     SELECT day, during::text AS during
     FROM appointoffering
-    WHERE resource_id = ${resourceId}
+    WHERE deleted_at IS NULL
+      AND resource_id = ${resourceId}
       AND day >= ${startDate}
       AND day < ${endDate}
     ORDER BY day ASC, during ASC
@@ -111,7 +117,8 @@ export async function getBookedRangesForWeek(
     sql`
     SELECT date, start_min, end_min
     FROM appointments
-    WHERE resource_id = ${resourceId}
+    WHERE deleted_at IS NULL
+      AND resource_id = ${resourceId}
       AND date >= ${weekStart}
       AND date < ${weekEnd}
     ORDER BY date ASC, start_min ASC
@@ -157,7 +164,8 @@ export async function isSlotBookable(
 ): Promise<boolean> {
   let result = await db.exec(sql`
     SELECT 1 FROM appointoffering
-    WHERE day = ${date} AND resource_id = ${resourceId}
+    WHERE deleted_at IS NULL
+    AND day = ${date} AND resource_id = ${resourceId}
     AND lower(during) <= ${startMin} AND upper(during) >= ${endMin}
     LIMIT 1
   `)

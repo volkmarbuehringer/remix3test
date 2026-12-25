@@ -2,7 +2,7 @@ import { createTool } from '@mastra/core/tools'
 import { z } from 'zod/v4'
 import Holidays from 'date-holidays'
 import { db } from '../../../db.ts'
-import { sql } from 'remix/data-table'
+import { and, isNull, sql } from 'remix/data-table'
 import {
   users,
   appointments,
@@ -185,7 +185,8 @@ export const supportTools = {
         db,
         sql`SELECT a.id, a.title, a.date, a.during::text AS during, a.user_id, u.name as user_name
           FROM appointments a LEFT JOIN users u ON a.user_id = u.id
-          ${userId !== undefined ? sql`WHERE a.user_id = ${userId}` : sql``}
+          WHERE a.deleted_at IS NULL
+          ${userId !== undefined ? sql`AND a.user_id = ${userId}` : sql``}
           ORDER BY a.created_at DESC LIMIT ${limit}`,
         appointmentWithUserWire,
       )
@@ -425,7 +426,7 @@ export const supportTools = {
                r.name AS resource_name, r.description AS resource_description
         FROM appointoffering ao
         LEFT JOIN resources r ON r.id = ao.resource_id
-        WHERE ao.day = ${timestamp}
+        WHERE ao.day = ${timestamp} AND ao.deleted_at IS NULL
         ORDER BY ao.during ASC`,
         offeringWire,
       )
@@ -486,7 +487,7 @@ export const supportTools = {
         FROM appointments a
         LEFT JOIN users u ON a.user_id = u.id
         LEFT JOIN resources r ON r.id = a.resource_id
-        WHERE a.date >= ${startTs} AND a.date <= ${endTs}
+        WHERE a.deleted_at IS NULL AND a.date >= ${startTs} AND a.date <= ${endTs}
         ORDER BY a.date ASC
         LIMIT 50`,
         appointmentWithUserAndResourceWire,
@@ -532,7 +533,7 @@ export const supportTools = {
         sql`SELECT a.id, a.title, a.date, a.during::text AS during, r.name AS resource_name
         FROM appointments a
         LEFT JOIN resources r ON r.id = a.resource_id
-        WHERE a.user_id = ${userId}
+        WHERE a.deleted_at IS NULL AND a.user_id = ${userId}
         ORDER BY a.date DESC
         LIMIT 50`,
         appointmentWithResourceWire,
@@ -586,7 +587,7 @@ export const supportTools = {
         FROM appointments a
         LEFT JOIN users u ON a.user_id = u.id
         LEFT JOIN resources r ON r.id = a.resource_id
-        WHERE a.id = ${id}
+        WHERE a.id = ${id} AND a.deleted_at IS NULL
         LIMIT 1`,
         appointmentDetailWire,
       )
@@ -632,7 +633,9 @@ export const supportTools = {
       })
       .describe('Get offering config result'),
     execute: async ({ resourceId }) => {
-      let r = await db.findOne(offeringConfigs, { where: { resource_id: resourceId } })
+      let r = await db.findOne(offeringConfigs, {
+        where: and({ resource_id: resourceId }, isNull('deleted_at')),
+      })
       if (!r) return { found: false, message: 'No offering config found for that resource' }
       return {
         found: true,
@@ -773,12 +776,13 @@ export const supportTools = {
         let endTs = endDayMs + 86_399_000 // preserve the old T23:59:59Z upper bound
         let apptResult = await queryRow(
           db,
-          sql`SELECT count(*)::int AS count FROM appointments WHERE date >= ${startTs} AND date <= ${endTs}`,
+          sql`SELECT count(*)::int AS count FROM appointments
+              WHERE deleted_at IS NULL AND date >= ${startTs} AND date <= ${endTs}`,
           countWire,
         )
         apptCount = apptResult?.count ?? 0
       } else {
-        apptCount = await db.count(appointments)
+        apptCount = await db.count(appointments, { where: isNull('deleted_at') })
       }
 
       let resourceCount = await db.count(resources)
@@ -855,7 +859,7 @@ export const supportTools = {
           FROM appointments a
           LEFT JOIN users u ON a.user_id = u.id
           LEFT JOIN resources r ON r.id = a.resource_id
-          WHERE a.date >= ${startTs} AND a.date <= ${endTs}
+          WHERE a.deleted_at IS NULL AND a.date >= ${startTs} AND a.date <= ${endTs}
           ORDER BY a.date ASC
           LIMIT 500`,
           reportAppointmentWire,

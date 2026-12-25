@@ -4,9 +4,10 @@ import { createController } from 'remix/router'
 
 import { redirect } from 'remix/response/redirect'
 
+import { and, isNull, notNull } from 'remix/data-table'
 import { parseId } from '../../../utils/ids.ts'
 import { parseOffsetParam } from '../../../utils/query-params.ts'
-import { isConstraintViolation } from '../../../utils/db-errors.ts'
+import { isConstraintViolation, isUniqueViolation } from '../../../utils/db-errors.ts'
 import { logAdminActionStrict } from '../../../data/audit-log.ts'
 import { offeringConfigs, resources } from '../../../data/schema.ts'
 import type { AppContext } from '../../../types/context.ts'
@@ -46,7 +47,14 @@ import {
   toOfferingConfigRow,
   OFFERING_CONFIGS_SORTABLE_FIELDS,
 } from '../../../data/offering-configs-queries.ts'
-import { flashError } from '../../../utils/flash.ts'
+import { flashError, flashSuccess } from '../../../utils/flash.ts'
+import {
+  OFFERING_CONFIGS_UNDO_KEY,
+  VERWALTUNG_RESTORE_FOCUS_KEY,
+  parsePendingRestoreFocus,
+  parsePendingRowUndo,
+  type PendingRowUndo,
+} from '../../../utils/verwaltung-undo.ts'
 
 const OFFERING_CONFIGS_PAGE_SIZE = 15
 
@@ -93,6 +101,8 @@ interface OfferingConfigPageData {
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
+  pendingUndo?: PendingRowUndo | undefined
+  restoredRowId?: number | undefined
 }
 
 async function loadOfferingConfigPageData(
@@ -107,6 +117,8 @@ async function loadOfferingConfigPageData(
     sortColumn?: string | undefined
     sortDirection?: 'asc' | 'desc' | undefined
     filter?: string | undefined
+    pendingUndo?: PendingRowUndo | undefined
+    restoredRowId?: number | undefined
   },
 ): Promise<OfferingConfigPageData> {
   let pageKey = PAGE_SIZE_KEYS.verwaltungOfferingConfigs
@@ -170,6 +182,8 @@ async function loadOfferingConfigPageData(
     formValues: overrides?.formValues,
     fieldErrors: overrides?.fieldErrors,
     formError: overrides?.formError,
+    pendingUndo: overrides?.pendingUndo,
+    restoredRowId: overrides?.restoredRowId,
   }
 }
 
@@ -198,6 +212,8 @@ function renderOfferingConfigPage(
       formValues={data.formValues}
       fieldErrors={data.fieldErrors}
       formError={data.formError}
+      pendingUndo={data.pendingUndo}
+      restoredRowId={data.restoredRowId}
     />,
     {
       init,
@@ -387,7 +403,9 @@ async function validateOfferingConfig(
     }
   }
 
-  let existing = await db.findOne(offeringConfigs, { where: { resource_id: resourceId } })
+  let existing = await db.findOne(offeringConfigs, {
+    where: and({ resource_id: resourceId }, isNull('deleted_at')),
+  })
   if (existing && Number(existing.id) !== opts.excludeId) {
     let message = 'Diese Ressource hat bereits eine Konfiguration'
     return {
@@ -428,8 +446,25 @@ export default createController(routes.verwaltung.offeringConfigs, {
   actions: {
     async index(context) {
       let prefill = readAgentPrefill(context.request)
-      let overrides = prefill ? { formValues: prefill, creating: true } : undefined
+      let pendingUndo = parsePendingRowUndo(context.flashUntilRead.get(OFFERING_CONFIGS_UNDO_KEY))
+      let restoredRowId = parsePendingRestoreFocus(
+        context.flashUntilRead.get(VERWALTUNG_RESTORE_FOCUS_KEY),
+      )
+      let overrides: {
+        formValues?: Record<string, string>
+        creating?: boolean
+        pendingUndo?: PendingRowUndo
+        restoredRowId?: number
+      } = prefill ? { formValues: prefill, creating: true } : {}
+      if (pendingUndo) overrides.pendingUndo = pendingUndo
+      if (restoredRowId) overrides.restoredRowId = restoredRowId
       let data = await loadOfferingConfigPageData(context, overrides)
+      return renderOfferingConfigPage(context, data)
+    },
+
+    // GET twin for the restore frame action path.
+    async restoreResolve(context) {
+      let data = await loadOfferingConfigPageData(context)
       return renderOfferingConfigPage(context, data)
     },
 
@@ -594,7 +629,9 @@ export default createController(routes.verwaltung.offeringConfigs, {
         return redirect(offeringConfigsGridUrl(formData), 303)
       }
 
-      let target = await db.findOne(offeringConfigs, { where: { id } })
+      let target = await db.findOne(offeringConfigs, {
+        where: and({ id }, isNull('deleted_at')),
+      })
       if (!target) {
         flashError(context.session, 'Eintrag nicht gefunden.')
         return redirect(offeringConfigsGridUrl(formData), 303)
@@ -627,7 +664,7 @@ export default createController(routes.verwaltung.offeringConfigs, {
           await tx.updateMany(
             offeringConfigs,
             { resource_id: resourceId, rules },
-            { where: { id } },
+            { where: and({ id }, isNull('deleted_at')) },
           )
           if (authIdentity) {
             await logAdminActionStrict(tx, {
@@ -675,16 +712,25 @@ export default createController(routes.verwaltung.offeringConfigs, {
         return redirect(offeringConfigsGridUrl(formData), 303)
       }
 
-      let existing = await db.findOne(offeringConfigs, { where: { id } })
+      let existing = await getOfferingConfig(db, id)
       if (!existing) {
         flashError(context.session, 'Eintrag nicht gefunden.')
         return redirect(offeringConfigsGridUrl(formData), 303)
       }
+      let label =
+        existing.resource_name?.trim() ||
+        existing.resource_description?.trim() ||
+        `Ressource #${existing.resource_id}`
 
       try {
         let authIdentity = getAdminIdentity(context.auth)
-        await db.transaction(async (tx) => {
-          await tx.deleteMany(offeringConfigs, { where: { id } })
+        let deleted = await db.transaction(async (tx) => {
+          let removed = await tx.updateMany(
+            offeringConfigs,
+            { deleted_at: Date.now() },
+            { where: and({ id }, isNull('deleted_at')) },
+          )
+          if (removed.affectedRows === 0) return false
           if (authIdentity) {
             await logAdminActionStrict(tx, {
               admin_user_id: authIdentity.id,
@@ -694,7 +740,12 @@ export default createController(routes.verwaltung.offeringConfigs, {
               target_id: id,
             })
           }
+          return true
         })
+        if (!deleted) {
+          flashError(context.session, 'Eintrag nicht gefunden.')
+          return redirect(offeringConfigsGridUrl(formData), 303)
+        }
       } catch (error: unknown) {
         if (isConstraintViolation(error)) {
           if (process.env.NODE_ENV !== 'test')
@@ -711,11 +762,74 @@ export default createController(routes.verwaltung.offeringConfigs, {
         throw error
       }
 
-      let redirectState = gridStateFromFormData(formData)
-      let params = gridStateToParams(redirectState)
-      let qs = params.toString()
-      let baseUrl = routes.verwaltung.offeringConfigs.index.href()
-      return redirect(baseUrl + (qs ? '?' + qs : ''), 303)
+      context.flashUntilRead.set(OFFERING_CONFIGS_UNDO_KEY, {
+        id,
+        label,
+      } satisfies PendingRowUndo)
+      flashSuccess(context.session, 'Konfiguration gelöscht.')
+
+      return redirect(offeringConfigsGridUrl(formData), 303)
+    },
+
+    // -- POST /verwaltung/offering-configs/:id/restore -- Undo a soft-delete --
+    async restore(context) {
+      let db = context.db
+      let formData = context.formData
+      let redirectToGrid = (): Response => redirect(offeringConfigsGridUrl(formData), 303)
+
+      let id = parseId(context.params.id)
+      if (id === undefined || id < 1) {
+        flashError(context.session, 'Ungültige ID.')
+        return redirectToGrid()
+      }
+
+      let existing = await db.findOne(offeringConfigs, { where: { id } })
+      if (!existing) {
+        flashError(context.session, 'Eintrag nicht gefunden.')
+        return redirectToGrid()
+      }
+
+      // Retrying a restore whose response was lost is a no-op success rather
+      // than an error or a second audit entry.
+      if (existing.deleted_at == null) {
+        context.flashUntilRead.set(VERWALTUNG_RESTORE_FOCUS_KEY, id)
+        flashSuccess(context.session, 'Konfiguration wiederhergestellt.')
+        return redirectToGrid()
+      }
+
+      try {
+        let authIdentity = getAdminIdentity(context.auth)
+        await db.transaction(async (tx) => {
+          let restored = await tx.updateMany(
+            offeringConfigs,
+            { deleted_at: null },
+            { where: and({ id }, notNull('deleted_at')) },
+          )
+          if (restored.affectedRows === 0) return
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'restore',
+              target_type: 'offering_configs',
+              target_id: id,
+            })
+          }
+        })
+      } catch (error: unknown) {
+        if (isUniqueViolation(error) || isConstraintViolation(error)) {
+          flashError(
+            context.session,
+            'Konfiguration kann nicht wiederhergestellt werden, da für diese Ressource bereits eine Konfiguration existiert.',
+          )
+          return redirectToGrid()
+        }
+        throw error
+      }
+
+      context.flashUntilRead.set(VERWALTUNG_RESTORE_FOCUS_KEY, id)
+      flashSuccess(context.session, 'Konfiguration wiederhergestellt.')
+      return redirectToGrid()
     },
   },
 })

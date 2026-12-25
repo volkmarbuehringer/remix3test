@@ -59,7 +59,7 @@ function offeringsWhereStatement(opts: {
   period?: string | undefined
   status?: string | undefined
 }): SqlStatement {
-  let conditions: string[] = []
+  let conditions: string[] = ['ao.deleted_at IS NULL']
   let values: unknown[] = []
 
   let searchPattern = likePattern(opts.filter)
@@ -126,7 +126,7 @@ export async function fetchOfferingEditRow(db: Database, id: string): Promise<Of
             ao.during, ao.created_at, ao.updated_at
      FROM appointoffering ao
      LEFT JOIN resources r ON r.id = ao.resource_id
-     WHERE ao.id = ${id}`,
+     WHERE ao.id = ${id} AND ao.deleted_at IS NULL`,
       offeringRowSchema,
     )) ?? null
   )
@@ -165,35 +165,50 @@ export async function updateOffering(
   let result = await db.exec(
     `UPDATE appointoffering
      SET day = $1, resource_id = $2, during = $3, updated_at = $4
-     WHERE id = $5`,
+     WHERE id = $5 AND deleted_at IS NULL`,
     [data.dayMs, data.resourceId, data.during, now, id],
   )
   return (result.affectedRows ?? 0) > 0
 }
 
+/** Soft-delete an offering so the grid can render its inline undo notice. */
 export async function deleteOffering(db: Database, id: string): Promise<boolean> {
-  let result = await db.exec('DELETE FROM appointoffering WHERE id = $1', [id])
+  let result = await db.exec(
+    'UPDATE appointoffering SET deleted_at = $2 WHERE id = $1 AND deleted_at IS NULL',
+    [id, Date.now()],
+  )
+  return (result.affectedRows ?? 0) > 0
+}
+
+export async function restoreOffering(db: Database, id: string): Promise<boolean> {
+  let result = await db.exec(
+    'UPDATE appointoffering SET deleted_at = NULL WHERE id = $1 AND deleted_at IS NOT NULL',
+    [id],
+  )
   return (result.affectedRows ?? 0) > 0
 }
 
 export async function listResourceIdsWithConfigs(db: Database): Promise<number[]> {
   let rows = await queryRows(
     db,
-    sql`SELECT resource_id FROM offering_configs`,
+    sql`SELECT resource_id FROM offering_configs WHERE deleted_at IS NULL`,
     z.object({ resource_id: z.number() }),
   )
   return rows.map((r) => r.resource_id)
 }
 
 export async function deletePastOfferings(db: Database): Promise<number> {
-  let result = await db.exec('DELETE FROM appointoffering WHERE day < $1', [getTodayUtcMidnight()])
+  let result = await db.exec('DELETE FROM appointoffering WHERE day < $1 AND deleted_at IS NULL', [
+    getTodayUtcMidnight(),
+  ])
   return result.affectedRows ?? 0
 }
 
 export async function countPastOfferings(db: Database): Promise<number> {
   let rows = await queryRows(
     db,
-    sql`SELECT COUNT(*) AS count FROM appointoffering WHERE day < ${getTodayUtcMidnight()}`,
+    sql`SELECT COUNT(*) AS count FROM appointoffering
+        WHERE day < ${getTodayUtcMidnight()} AND deleted_at IS NULL`,
     z.object({ count: int8Aggregate }),
   )
   return rows.length > 0 ? rows[0]!.count : 0

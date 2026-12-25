@@ -62,7 +62,8 @@ const preflightStep = createStep({
       db,
       sql`SELECT a.date, a.start_min, a.end_min
         FROM appointments a
-        WHERE a.user_id = ${inputData.targetUserId} AND a.resource_id = ${inputData.resourceId} AND a.date >= ${todayMidnight}
+        WHERE a.deleted_at IS NULL AND a.user_id = ${inputData.targetUserId}
+          AND a.resource_id = ${inputData.resourceId} AND a.date >= ${todayMidnight}
         ORDER BY a.date ASC`,
       z.object({ date: int8, start_min: z.number(), end_min: z.number() }),
     )

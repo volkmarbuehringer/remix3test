@@ -8,7 +8,7 @@ metadata:
 # Server-Confirmed Inline Undo for Admin Table Row Deletes (Remix 3)
 
 **Extracted:** 2026-12-25
-**Context:** Remix 3 admin grids (`/admin/clients`, `/admin/lists`, UI gallery demo `/ui/demo/undo-row-remove.demo.tsx`). The delete is confirmed by the server immediately as a soft delete; the redirect's grid response renders a one-shot undo notice and restore form; a `clientEntry` only adds countdown and focus behavior.
+**Context:** Remix 3 admin grids (`/admin/clients`, `/admin/lists`, `/verwaltung/offering-configs`, `/verwaltung/offerings`, `/verwaltung/appointments`, UI gallery demo `/ui/demo/undo-row-remove.demo.tsx`). The delete is confirmed by the server immediately as a soft delete; the redirect's grid response renders a one-shot undo notice and restore form; a `clientEntry` only adds countdown and focus behavior.
 
 ## Problem
 
@@ -152,9 +152,13 @@ The grid response owns the notice, so the menu only initiates the same server-co
 - Starting the countdown before the notice is inserted into the `notices` map makes `startCountdown` bail on its own map check; add the map entry before starting the timer.
 - Reading `flashUntilRead` in a mutation response or stale resolver consumes the notice too early. Read it only in the grid GET; use a frame-specific key if the same row can render in multiple frames.
 - Calling `restore` on an already-active row must be a no-op success for lost-response retries.
-- Soft-deleted rows need a retention/purge policy in production; this app leaves that out for the demo-sized `clients` and `lists` tables.
+- Soft-deleted rows need a retention/purge policy in production; this app leaves that out for the demo-sized `clients`, `lists`, and verwaltung tables.
 - When soft-deleting the `lists` table, filter `deleted_at IS NULL` everywhere list rows are read or mutated (`app/data/admin-lists.ts` and the user-facing `/lists` helpers in `app/data/lists.ts`, not just the admin grid) so a tombstone cannot reappear in other screens or API responses.
-- `rowIdForDeleteForm()` falls back to parsing the action path; keep it accepting every grid that mounts `AdminRowDeleteUndo` (`/admin/clients` and `/admin/lists`).
+- Filter tombstones in **every** reader and writer, not just the grid: public booking/availability queries (`app/data/appointofferings.ts`), offering config upserts/week generation (`app/data/offering-configs.ts`), appointment tools/workflows/reports/PDF/users export, and dashboard counts. A tombstoned offering must not remain bookable and a tombstoned appointment must not keep blocking a slot.
+- Partial constraints: soft-deleting `appointoffering` / `appointments` requires rebuilding the GiST exclusion constraints with `WHERE deleted_at IS NULL`, otherwise a tombstone blocks recreating/rebooking the same slot. `offering_configs.resource_id` needs a partial unique index (`WHERE deleted_at IS NULL`) and `ON CONFLICT (resource_id) WHERE deleted_at IS NULL`. A restore that collides with a newly created/rebooked row must catch the unique/exclusion error and flash a message instead of 500ing.
+- `rowIdForDeleteForm()` falls back to parsing the action path; keep it accepting every grid that mounts `AdminRowDeleteUndo` (`/admin/clients`, `/admin/lists`, `/verwaltung/offering-configs`, `/verwaltung/offerings`, `/verwaltung/appointments`).
+- The `AdminRowDeleteUndo` entry can survive a DOM swap in the same document or be recreated on a full-document POST redirect. Focus moves are overwritten by the browser/frame commit cleanup if done synchronously; retry on the next tick after `reloadComplete` and after `load`/`requestAnimationFrame` for full-document redirects. For restored-row focus across a full-document reload, carry a one-shot server marker (`data-undo-restored-row`, read from `flashUntilRead` in the grid GET) and consume it after focusing.
+- A live SSE `ConnectionIndicator` on the grid (for example `/verwaltung/appointments`) must ignore `invalidate` while an inline-undo notice is rendered or a delete/restore navigation is settling; otherwise the self-broadcast reload consumes the one-shot notice/flash and drops focus. `AdminRowDeleteUndo` marks the document with `data-undo-navigation` during those navigations.
 - If the row has dependent records or cannot be restored safely, do not use inline undo as shown; keep the confirm dialog or a delayed-commit prototype with its navigation caveat.
 
 ## When to Use

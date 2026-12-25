@@ -1,7 +1,7 @@
 import { clientEntry, css } from 'remix/component'
 
 import {
-  confirmAndSubmitRowForm,
+  submitRowForm,
   createRowContextMenu,
   navigateGridParam,
   type GridNavigation,
@@ -39,7 +39,7 @@ export const AdminOfferingConfigsContextMenu = clientEntry(
       if (name === 'edit') {
         navigateGridParam(handle, navigation, 'editing', target.rowId)
       } else if (name === 'delete') {
-        confirmAndSubmitRowForm(target.rowId, 'Wirklich löschen?')
+        submitRowForm(target.rowId, 'data-delete-form')
       }
     },
   }),

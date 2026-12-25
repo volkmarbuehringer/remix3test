@@ -33,7 +33,7 @@ const checkLockedUsersPendingAppointments = createStep({
       db,
       sql`SELECT u.id, u.name, u.email, count(a.id)::int AS "pendingCount"
        FROM users u
-       LEFT JOIN appointments a ON a.user_id = u.id AND a.date >= ${todayMidnight}
+       LEFT JOIN appointments a ON a.user_id = u.id AND a.date >= ${todayMidnight} AND a.deleted_at IS NULL
        WHERE u.disabled_at IS NOT NULL
        GROUP BY u.id, u.name, u.email
        ORDER BY u.name`,
@@ -66,7 +66,7 @@ const checkActiveUsersPendingAppointments = createStep({
       db,
       sql`SELECT u.id, u.name, u.email, count(a.id)::int AS "pendingCount"
        FROM users u
-       LEFT JOIN appointments a ON a.user_id = u.id AND a.date >= ${todayMidnight}
+       LEFT JOIN appointments a ON a.user_id = u.id AND a.date >= ${todayMidnight} AND a.deleted_at IS NULL
        WHERE u.disabled_at IS NULL
        GROUP BY u.id, u.name, u.email
        ORDER BY u.name`,

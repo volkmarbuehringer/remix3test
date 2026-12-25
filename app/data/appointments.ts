@@ -1,4 +1,4 @@
-import { gte, lt, rawSql, sql, type Database } from 'remix/data-table'
+import { and, gte, isNull, lt, rawSql, sql, type Database } from 'remix/data-table'
 import { z } from 'zod/v4'
 
 import { appointments, type Appointment } from './schema.ts'
@@ -139,6 +139,7 @@ export async function listAppointmentsByWeek(
   let query = db
     .query(appointments)
     .select(...APPOINTMENTS_WEEK_COLUMNS)
+    .where(isNull('deleted_at'))
     .where(gte('date', weekStart))
     .where(lt('date', weekEnd))
 
@@ -199,11 +200,13 @@ export async function updateAppointment(
   input: AppointmentUpdate,
   options?: UpdateAppointmentOptions,
 ): Promise<Appointment> {
-  let query: Record<string, unknown> = { id: appointmentId }
+  let query: { id: number; user_id?: number } = { id: appointmentId }
   if (!options?.adminBypass) {
     query.user_id = userId
   }
-  let existing = await db.findOne(appointments, { where: query })
+  let existing = await db.findOne(appointments, {
+    where: and(query, isNull('deleted_at')),
+  })
   if (!existing) {
     throw new AppointmentError('Appointment not found.', 404)
   }
@@ -231,9 +234,12 @@ export async function updateAppointment(
   if (input.resource_id !== undefined) update.resource_id = input.resource_id
 
   try {
-    let result = (await db.query(appointments).where(query).update(update, {
-      returning: '*',
-    })) as { rows: Appointment[] }
+    let result = (await db
+      .query(appointments)
+      .where(and(query, isNull('deleted_at')))
+      .update(update, {
+        returning: '*',
+      })) as { rows: Appointment[] }
     if (!result.rows[0]) {
       throw new AppointmentError('Appointment not found.', 404)
     }
@@ -252,11 +258,13 @@ export async function deleteAppointment(
   appointmentId: number,
   options?: DeleteAppointmentOptions,
 ): Promise<void> {
-  let query: Record<string, unknown> = { id: appointmentId }
+  let query: { id: number; user_id?: number } = { id: appointmentId }
   if (!options?.adminBypass) {
     query.user_id = userId
   }
-  let existing = await db.findOne(appointments, { where: query })
+  let existing = await db.findOne(appointments, {
+    where: and(query, isNull('deleted_at')),
+  })
   if (!existing) {
     throw new AppointmentError('Appointment not found.', 404)
   }
@@ -270,11 +278,14 @@ export async function deleteAppointment(
     }
   }
 
-  let deleteQuery: Record<string, unknown> = { id: appointmentId }
+  let deleteQuery: { id: number; user_id?: number } = { id: appointmentId }
   if (!options?.adminBypass) {
     deleteQuery.user_id = userId
   }
-  await db.query(appointments).where(deleteQuery).delete()
+  await db
+    .query(appointments)
+    .where(and(deleteQuery, isNull('deleted_at')))
+    .delete()
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -328,7 +339,7 @@ export async function fetchAppointmentEditRow(
      FROM appointments a
      INNER JOIN users u ON u.id = a.user_id
      LEFT JOIN resources r ON r.id = a.resource_id
-     WHERE a.id = ${id}`,
+     WHERE a.id = ${id} AND a.deleted_at IS NULL`,
     appointmentRowSchema,
   )
 }
@@ -384,6 +395,8 @@ export async function listAppointments(
       hasWhere = true
     }
   }
+
+  addWhere('a.deleted_at IS NULL')
 
   let searchPattern = likePattern(filter)
   if (searchPattern) {
@@ -471,7 +484,7 @@ export async function listAppointmentTitleSuggestions(
           db,
           sql`SELECT DISTINCT title
               FROM appointments
-              WHERE btrim(title) <> ''
+              WHERE deleted_at IS NULL AND btrim(title) <> ''
               ORDER BY title ASC
               LIMIT ${safeLimit}`,
           z.object({ title: z.string() }),
@@ -480,7 +493,7 @@ export async function listAppointmentTitleSuggestions(
           db,
           sql`SELECT DISTINCT title
               FROM appointments
-              WHERE user_id = ${options.userId} AND btrim(title) <> ''
+              WHERE deleted_at IS NULL AND user_id = ${options.userId} AND btrim(title) <> ''
               ORDER BY title ASC
               LIMIT ${safeLimit}`,
           z.object({ title: z.string() }),
@@ -525,14 +538,27 @@ export async function adminUpdateAppointment(
   let result = await db.exec(
     `UPDATE appointments
      SET user_id = $1, resource_id = $2, title = $3, date = $4, during = $5, updated_at = $6
-     WHERE id = $7`,
+     WHERE id = $7 AND deleted_at IS NULL`,
     [data.userId, data.resourceId, data.title, data.date, data.during, now, id],
   )
   return (result.affectedRows ?? 0) > 0
 }
 
+/** Soft-delete an appointment so the grid can render its inline undo notice. */
 export async function adminDeleteAppointment(db: Database, id: string): Promise<boolean> {
-  let result = await db.exec('DELETE FROM appointments WHERE id = $1', [id])
+  let result = await db.exec(
+    'UPDATE appointments SET deleted_at = $2 WHERE id = $1 AND deleted_at IS NULL',
+    [id, Date.now()],
+  )
+  return (result.affectedRows ?? 0) > 0
+}
+
+/** Restore a soft-deleted appointment (returns false when it was already active). */
+export async function restoreAppointment(db: Database, id: string): Promise<boolean> {
+  let result = await db.exec(
+    'UPDATE appointments SET deleted_at = NULL WHERE id = $1 AND deleted_at IS NOT NULL',
+    [id],
+  )
   return (result.affectedRows ?? 0) > 0
 }
 
@@ -546,7 +572,7 @@ export async function deleteAppointmentsForUser(
   options: { userId: number; resourceId?: number; fromDate?: number },
 ): Promise<number> {
   let params: unknown[] = [options.userId]
-  let query = 'DELETE FROM appointments WHERE user_id = $1'
+  let query = 'DELETE FROM appointments WHERE user_id = $1 AND deleted_at IS NULL'
 
   if (options.resourceId !== undefined) {
     params.push(options.resourceId)
@@ -638,7 +664,7 @@ export async function listAppointmentsNew(
            a.date, during::text AS during, a.start_min, a.end_min, a.created_at
     FROM appointments a
     LEFT JOIN resources r ON r.id = a.resource_id
-    WHERE a.user_id = $1
+    WHERE a.user_id = $1 AND a.deleted_at IS NULL
   `
   let params: unknown[] = [userId]
   let paramIndex = 1
@@ -700,7 +726,7 @@ export async function getAppointmentForDelete(
             a.date, during::text AS during, a.start_min, a.end_min, a.created_at
      FROM appointments a
      LEFT JOIN resources r ON r.id = a.resource_id
-     WHERE a.id = ${id} AND a.user_id = ${userId}`,
+     WHERE a.id = ${id} AND a.user_id = ${userId} AND a.deleted_at IS NULL`,
     appointmentsNewRowSchema,
   )
 }
@@ -740,7 +766,8 @@ export async function getAppointmentRow(
 ): Promise<z.output<typeof appointmentStartRowSchema> | undefined> {
   return await queryRow(
     db,
-    sql`SELECT date, start_min, created_at FROM appointments WHERE id = ${id} AND user_id = ${userId}`,
+    sql`SELECT date, start_min, created_at FROM appointments
+        WHERE id = ${id} AND user_id = ${userId} AND deleted_at IS NULL`,
     appointmentStartRowSchema,
   )
 }
@@ -750,9 +777,9 @@ export async function deleteAppointmentRecord(
   id: string,
   userId: number,
 ): Promise<boolean> {
-  let result = await db.exec('DELETE FROM appointments WHERE id = $1 AND user_id = $2', [
-    id,
-    userId,
-  ])
+  let result = await db.exec(
+    'DELETE FROM appointments WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL',
+    [id, userId],
+  )
   return (result.affectedRows ?? 0) > 0
 }

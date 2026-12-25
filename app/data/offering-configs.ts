@@ -1,5 +1,5 @@
 import Holidays from 'date-holidays'
-import { sql, type Database } from 'remix/data-table'
+import { and, isNull, sql, type Database } from 'remix/data-table'
 import { z } from 'zod/v4'
 
 import { offeringConfigs, type OfferingConfig as SchemaOfferingConfig } from './schema.ts'
@@ -47,7 +47,7 @@ export function mondayOfWeek(year: number, week: number): number {
  */
 export async function getConfig(db: Database, resourceId: number): Promise<OfferingConfig | null> {
   let config = await db.findOne(offeringConfigs, {
-    where: { resource_id: resourceId },
+    where: and({ resource_id: resourceId }, isNull('deleted_at')),
   })
   return (config as OfferingConfig | null) ?? null
 }
@@ -65,7 +65,7 @@ export async function upsertConfig(
   await db.exec(
     `INSERT INTO offering_configs (resource_id, rules, created_at, updated_at)
      VALUES ($1, $2::jsonb, $3, $3)
-     ON CONFLICT (resource_id)
+     ON CONFLICT (resource_id) WHERE deleted_at IS NULL
      DO UPDATE SET rules = $2::jsonb, updated_at = $3`,
     [resourceId, JSON.stringify(rules), now],
   )
@@ -85,7 +85,8 @@ async function listExistingOfferingKeys(
     db,
     sql`SELECT day, lower(during) AS start_min, upper(during) AS end_min
      FROM appointoffering
-     WHERE resource_id = ${resourceId} AND day >= ${mondayMs} AND day < ${sundayMs}`,
+     WHERE resource_id = ${resourceId} AND day >= ${mondayMs} AND day < ${sundayMs}
+       AND deleted_at IS NULL`,
     z.object({ day: int8, start_min: z.number(), end_min: z.number() }),
   )
   let keys = new Set<string>()
@@ -109,7 +110,7 @@ export async function generateWeek(
   // Read config via raw SQL to get the JSONB
   let configRow = await queryRow(
     db,
-    sql`SELECT rules FROM offering_configs WHERE resource_id = ${resourceId}`,
+    sql`SELECT rules FROM offering_configs WHERE resource_id = ${resourceId} AND deleted_at IS NULL`,
     z.object({ rules: z.record(z.string(), z.unknown()) }),
   )
   if (!configRow) {

@@ -12,6 +12,7 @@ import {
   adminCreateAppointment as createAppointment,
   adminUpdateAppointment as updateAppointment,
   adminDeleteAppointment as deleteAppointment,
+  restoreAppointment,
   deleteAppointmentsForUser,
 } from './appointments.ts'
 
@@ -101,7 +102,7 @@ describe('appointments-queries', () => {
     assert.equal(updated, false)
   })
 
-  it('deleteAppointment deletes an existing appointment', async () => {
+  it('deleteAppointment soft-deletes and restoreAppointment restores the same row', async () => {
     let id = await createAppointment(db, {
       title: '[AQ] Q Delete',
       userId: testUserId,
@@ -114,6 +115,42 @@ describe('appointments-queries', () => {
 
     let row = await fetchAppointmentEditRow(db, String(id))
     assert.equal(row, undefined)
+    let stored = await pool.query('SELECT deleted_at FROM appointments WHERE id = $1', [id])
+    assert.notEqual(stored.rows[0]?.deleted_at, null, 'the tombstone is stored')
+
+    let restored = await restoreAppointment(db, String(id))
+    assert.equal(restored, true)
+    row = await fetchAppointmentEditRow(db, String(id))
+    assert.notEqual(row, undefined, 'restored row is active again')
+
+    let retry = await restoreAppointment(db, String(id))
+    assert.equal(retry, false, 'restoring an active row is a no-op')
+  })
+
+  it('admin list and title suggestions omit soft-deleted appointments', async () => {
+    let id = await createAppointment(db, {
+      title: '[AQ] Tombstone Title',
+      userId: testUserId,
+      resourceId: testResourceId,
+      date: apptDate + 2 * 86_400_000,
+      during: '[480,540)',
+    })
+    await deleteAppointment(db, String(id))
+
+    let list = await listAppointments(db, {
+      offset: 0,
+      pageSize: 100,
+      column: 'a.id',
+      direction: 'asc',
+      filter: '[AQ] Tombstone Title',
+      status: 'all',
+    })
+    assert.equal(list.rows.length, 0, 'the admin grid omits the tombstone')
+    let suggestions = await listAppointmentTitleSuggestions(db, { limit: 100 })
+    assert.ok(
+      !suggestions.includes('[AQ] Tombstone Title'),
+      'the title autocomplete omits the tombstone',
+    )
   })
 
   it('deleteAppointment returns false for nonexistent id', async () => {

@@ -21,7 +21,7 @@ const verifyOwnershipStep = createStep({
   execute: async ({ inputData }) => {
     let rows = await queryRows(
       db,
-      sql`SELECT id, user_id FROM appointments WHERE id = ${inputData.appointmentId}`,
+      sql`SELECT id, user_id FROM appointments WHERE id = ${inputData.appointmentId} AND deleted_at IS NULL`,
       z.object({ id: z.number(), user_id: z.number() }),
     )
 

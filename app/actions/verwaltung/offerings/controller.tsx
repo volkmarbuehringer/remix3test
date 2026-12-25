@@ -28,7 +28,7 @@ import {
 import { getAdminIdentity } from '../../../utils/context.ts'
 
 import { AdminOfferingsPage } from '../../../ui/admin-offerings-page.tsx'
-import { resources } from '../../../data/schema.ts'
+import { appointofferings, resources } from '../../../data/schema.ts'
 import { getConfig, upsertConfig, generateWeek } from '../../../data/offering-configs.ts'
 import type { OfferingConfig } from '../../../data/offering-configs.ts'
 import { getPageSize, getPageSizeOverride, PAGE_SIZE_KEYS } from '../../../utils/get-page-size.ts'
@@ -41,12 +41,20 @@ import {
   createOffering,
   updateOffering,
   deleteOffering,
+  restoreOffering,
   listResourceIdsWithConfigs,
   deletePastOfferings,
   countPastOfferings,
 } from '../../../data/offerings-queries.ts'
 import type { OfferingRow, OfferingsResourceOption } from '../../../data/offerings-queries.ts'
 import { flashError, flashSuccess } from '../../../utils/flash.ts'
+import {
+  OFFERINGS_UNDO_KEY,
+  VERWALTUNG_RESTORE_FOCUS_KEY,
+  parsePendingRestoreFocus,
+  parsePendingRowUndo,
+  type PendingRowUndo,
+} from '../../../utils/verwaltung-undo.ts'
 
 const hd = new Holidays('DE', 'rp')
 
@@ -105,6 +113,8 @@ interface OfferingPageData {
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
+  pendingUndo?: PendingRowUndo | undefined
+  restoredRowId?: number | undefined
 }
 
 type Undefinable<T> = { [K in keyof T]: T[K] | undefined }
@@ -129,6 +139,8 @@ async function loadOfferingPageData(
         | 'status'
         | 'configResourceId'
         | 'addWeek'
+        | 'pendingUndo'
+        | 'restoredRowId'
       >
     >
   >,
@@ -212,6 +224,8 @@ async function loadOfferingPageData(
     formValues,
     fieldErrors,
     formError,
+    pendingUndo: overrides?.pendingUndo,
+    restoredRowId: overrides?.restoredRowId,
   }
 }
 
@@ -234,8 +248,27 @@ function renderOfferingsPage(
  */
 async function renderOfferingsIndex(
   context: Pick<AppContext, 'db' | 'render' | 'session' | 'url'>,
+  overrides?: { pendingUndo?: PendingRowUndo | undefined; restoredRowId?: number | undefined },
 ): Promise<Response> {
-  return renderOfferingsPage(context, await loadOfferingPageData(context))
+  return renderOfferingsPage(
+    context,
+    await loadOfferingPageData(
+      context,
+      overrides
+        ? { pendingUndo: overrides.pendingUndo, restoredRowId: overrides.restoredRowId }
+        : undefined,
+    ),
+  )
+}
+
+function offeringUndoLabel(row: OfferingRow): string {
+  let name = row.resource_name?.trim() || row.resource_description?.trim() || 'Angebot'
+  let date = new Date(Number(row.day)).toLocaleDateString('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+  return `${name} am ${date}`
 }
 
 /** Builds the offerings grid index URL from the submitted grid-state form fields. */
@@ -355,6 +388,15 @@ export default createController(routes.verwaltung.offerings, {
 
   actions: {
     async index(context) {
+      let pendingUndo = parsePendingRowUndo(context.flashUntilRead.get(OFFERINGS_UNDO_KEY))
+      let restoredRowId = parsePendingRestoreFocus(
+        context.flashUntilRead.get(VERWALTUNG_RESTORE_FOCUS_KEY),
+      )
+      return renderOfferingsIndex(context, { pendingUndo, restoredRowId })
+    },
+
+    // GET twin for the restore frame action path.
+    async restoreResolve(context) {
       return renderOfferingsIndex(context)
     },
 
@@ -504,20 +546,27 @@ export default createController(routes.verwaltung.offerings, {
     async destroy(context) {
       let id = context.params.id
       let formData = context.formData
-      if (id === undefined || parseId(id) === undefined) {
+      let numericId = parseId(id)
+      if (numericId === undefined || numericId < 1) {
         flashError(context.session, 'Ungültige ID.')
+        return redirect(offeringsGridUrl(formData), 303)
+      }
+
+      let existing = await fetchOfferingEditRow(context.db, String(numericId))
+      if (!existing) {
+        flashError(context.session, 'Eintrag nicht gefunden.')
         return redirect(offeringsGridUrl(formData), 303)
       }
 
       try {
         let deleted = await context.db.transaction(async (tx) => {
-          let removed = await deleteOffering(tx, id)
+          let removed = await deleteOffering(tx, String(numericId))
           if (!removed) return false
 
           await logOfferingAction(tx, context, {
             action_type: 'destroy',
             target_type: 'appointoffering',
-            target_id: id,
+            target_id: numericId,
           })
           return true
         })
@@ -537,7 +586,69 @@ export default createController(routes.verwaltung.offerings, {
         throw error
       }
 
+      context.flashUntilRead.set(OFFERINGS_UNDO_KEY, {
+        id: numericId,
+        label: offeringUndoLabel(existing),
+      } satisfies PendingRowUndo)
+      flashSuccess(context.session, 'Angebot gelöscht.')
       return redirect(offeringsGridUrl(formData), 303)
+    },
+
+    // -- POST /verwaltung/offerings/:id/restore -- Undo a soft-delete --
+    async restore(context) {
+      let db = context.db
+      let formData = context.formData
+      let redirectToGrid = (): Response => redirect(offeringsGridUrl(formData), 303)
+
+      let id = parseId(context.params.id)
+      if (id === undefined || id < 1) {
+        flashError(context.session, 'Ungültige ID.')
+        return redirectToGrid()
+      }
+
+      let existing = await db.findOne(appointofferings, { where: { id } })
+      if (!existing) {
+        flashError(context.session, 'Eintrag nicht gefunden.')
+        return redirectToGrid()
+      }
+
+      // Retrying a restore whose response was lost is a no-op success rather
+      // than an error or a second audit entry.
+      if (existing.deleted_at == null) {
+        context.flashUntilRead.set(VERWALTUNG_RESTORE_FOCUS_KEY, id)
+        flashSuccess(context.session, 'Angebot wiederhergestellt.')
+        return redirectToGrid()
+      }
+
+      try {
+        let restored = await db.transaction(async (tx) => {
+          let changed = await restoreOffering(tx, String(id))
+          if (!changed) return false
+          await logOfferingAction(tx, context, {
+            action_type: 'restore',
+            target_type: 'appointoffering',
+            target_id: id,
+          })
+          return true
+        })
+        if (!restored) {
+          flashSuccess(context.session, 'Angebot wiederhergestellt.')
+          return redirectToGrid()
+        }
+      } catch (error: unknown) {
+        if (isExclusionConstraintError(error) || isConstraintViolation(error)) {
+          flashError(
+            context.session,
+            'Angebot kann nicht wiederhergestellt werden, da der Zeitraum inzwischen existiert.',
+          )
+          return redirectToGrid()
+        }
+        throw error
+      }
+
+      context.flashUntilRead.set(VERWALTUNG_RESTORE_FOCUS_KEY, id)
+      flashSuccess(context.session, 'Angebot wiederhergestellt.')
+      return redirectToGrid()
     },
 
     async configSave(context) {

@@ -41,7 +41,7 @@ describe('Admin Appointments Controller', () => {
   // =========================================================================
 
   describe('Delete', () => {
-    it('deletes an existing appointment and redirects to grid', async () => {
+    it('soft-deletes an appointment, shows the undo notice, and restores it', async () => {
       // Arrange: create a dedicated appointment to delete
       let dayMs = new Date('2026-08-01T00:00:00Z').getTime()
       let result = await pool.query(
@@ -73,9 +73,60 @@ describe('Admin Appointments Controller', () => {
         'should redirect to /verwaltung/appointments',
       )
 
-      // Verify deletion from database
-      let checkResult = await pool.query('SELECT id FROM appointments WHERE id = $1', [deleteId])
-      assert.equal(checkResult.rows.length, 0, 'appointment should be deleted from database')
+      // Verify the soft-delete tombstone and the one-shot undo notice.
+      let checkResult = await pool.query('SELECT deleted_at FROM appointments WHERE id = $1', [
+        deleteId,
+      ])
+      assert.equal(checkResult.rows.length, 1, 'the row stays in the table as a tombstone')
+      assert.notEqual(checkResult.rows[0]?.deleted_at, null, 'deleted_at is set immediately')
+
+      let grid = await router.fetch(`${ADMIN_APPT_URL}?status=all`, {
+        headers: { Cookie: adminCookie },
+      })
+      let html = await grid.text()
+      assert.ok(html.includes(`data-undo-id="${deleteId}"`), 'the grid renders the undo notice')
+      assert.ok(
+        html.includes('Termin „Zu löschender Termin“ entfernt.'),
+        'the notice names the row',
+      )
+      assert.ok(
+        html.includes(`action="/verwaltung/appointments/${deleteId}/restore`),
+        'the notice carries the restore form',
+      )
+
+      let secondGrid = await router.fetch(`${ADMIN_APPT_URL}?status=all`, {
+        headers: { Cookie: adminCookie },
+      })
+      assert.ok(
+        !(await secondGrid.text()).includes(`data-undo-id="${deleteId}"`),
+        'the undo state is consumed once',
+      )
+
+      let restore = await router.fetch(`${ADMIN_APPT_URL}/${deleteId}/restore`, {
+        method: 'POST',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': adminCsrfToken,
+        },
+        body: new URLSearchParams({ _csrf: adminCsrfToken }).toString(),
+      })
+      assert.equal(restore.status, 303)
+      let restored = await pool.query('SELECT deleted_at FROM appointments WHERE id = $1', [
+        deleteId,
+      ])
+      assert.equal(restored.rows[0]?.deleted_at, null, 'restore clears the tombstone')
+
+      let retry = await router.fetch(`${ADMIN_APPT_URL}/${deleteId}/restore`, {
+        method: 'POST',
+        headers: {
+          Cookie: adminCookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': adminCsrfToken,
+        },
+        body: new URLSearchParams({ _csrf: adminCsrfToken }).toString(),
+      })
+      assert.equal(retry.status, 303, 'retrying restore is idempotent')
     })
 
     it('returns error redirect for non-existent appointment ID on delete', async () => {

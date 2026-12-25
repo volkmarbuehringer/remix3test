@@ -18,7 +18,7 @@ export async function listUserSummariesByDateRange(
             MIN(a.date) AS first_date,
             MAX(a.date) AS last_date
      FROM users u
-     INNER JOIN appointments a ON a.user_id = u.id
+     INNER JOIN appointments a ON a.user_id = u.id AND a.deleted_at IS NULL
      WHERE a.date >= $1 AND a.date < $2
      GROUP BY u.id, u.name, u.email
      ORDER BY u.name ASC

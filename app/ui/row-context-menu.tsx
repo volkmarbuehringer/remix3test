@@ -210,7 +210,9 @@ export function navigateGridParam(
 /** Submit the row's server-rendered form identified by `data-<attribute>=<rowId>`. */
 export function submitRowForm(rowId: string, attribute: string): void {
   let form = document.querySelector<HTMLFormElement>(`form[${attribute}="${rowId}"]`)
-  if (form) form.requestSubmit()
+  if (!form) return
+  let submitter = form.querySelector<HTMLButtonElement>('button[type="submit"]')
+  form.requestSubmit(submitter ?? undefined)
 }
 
 /** Confirm with `message`, then submit the row's form. */

@@ -190,7 +190,8 @@ export const customerTools = {
         db,
         sql`SELECT day, during::text AS during
         FROM appointoffering
-        WHERE resource_id = ${resourceId} AND day >= ${startDate} AND day < ${endDate}
+        WHERE deleted_at IS NULL AND resource_id = ${resourceId}
+          AND day >= ${startDate} AND day < ${endDate}
         ORDER BY day ASC, during ASC`,
         z.object({ day: int8, during: z.string() }),
       )
@@ -210,7 +211,8 @@ export const customerTools = {
         db,
         sql`SELECT date, start_min, end_min
         FROM appointments
-        WHERE resource_id = ${resourceId} AND date >= ${startDate} AND date < ${endDate}
+        WHERE deleted_at IS NULL AND resource_id = ${resourceId}
+          AND date >= ${startDate} AND date < ${endDate}
         ORDER BY date ASC, start_min ASC`,
         z.object({ date: int8, start_min: z.number(), end_min: z.number() }),
       )
@@ -392,7 +394,7 @@ export const customerTools = {
         sql`SELECT a.id, a.date, a.during::text AS during, a.title, r.name AS resource_name
         FROM appointments a
         JOIN resources r ON r.id = a.resource_id
-        WHERE a.user_id = ${userId} AND a.date >= ${todayMidnight}
+        WHERE a.deleted_at IS NULL AND a.user_id = ${userId} AND a.date >= ${todayMidnight}
         ORDER BY a.date ASC`,
         z.object({
           id: z.number(),
@@ -449,7 +451,7 @@ export const customerTools = {
         sql`SELECT a.id, a.date, a.during::text AS during, a.title, r.name AS resource_name
         FROM appointments a
         JOIN resources r ON r.id = a.resource_id
-        WHERE a.user_id = ${userId} AND a.date >= ${todayMidnight}
+        WHERE a.deleted_at IS NULL AND a.user_id = ${userId} AND a.date >= ${todayMidnight}
         ORDER BY a.date ASC`,
         z.object({
           id: z.number(),

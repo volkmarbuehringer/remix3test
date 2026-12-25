@@ -16,8 +16,9 @@ const navigation: GridNavigation = {
 }
 
 interface FakeForm {
-  requestSubmit: () => void
+  requestSubmit: (submitter?: unknown) => void
   getAttribute: (name: string) => string | null
+  querySelector: (selector: string) => null
 }
 
 interface Fixture {
@@ -90,6 +91,9 @@ function form(selector: string, dataConfirm: string | null = null): Record<strin
       },
       getAttribute(name: string) {
         return name === 'data-confirm' ? dataConfirm : null
+      },
+      querySelector() {
+        return null
       },
     },
   }

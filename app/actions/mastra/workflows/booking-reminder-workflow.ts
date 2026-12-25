@@ -33,7 +33,7 @@ const queryUpcomingAppointmentsStep = createStep({
       sql`SELECT a.id, a.user_id, COALESCE(r.name, 'Unknown') AS resource_name, a.date, a.title
         FROM appointments a
         LEFT JOIN resources r ON r.id = a.resource_id
-        WHERE a.date >= ${now} AND a.date <= ${end}
+        WHERE a.deleted_at IS NULL AND a.date >= ${now} AND a.date <= ${end}
         ORDER BY a.date ASC`,
       z.object({
         id: z.number(),
@@ -79,7 +79,9 @@ const sendRemindersStep = createStep({
     let skipped = 0
 
     for (let appt of inputData.appointments) {
-      let check = await db.exec(sql`SELECT 1 FROM appointments WHERE id = ${appt.id}`)
+      let check = await db.exec(
+        sql`SELECT 1 FROM appointments WHERE id = ${appt.id} AND deleted_at IS NULL`,
+      )
       if ((check.rows ?? []).length === 0) {
         skipped++
         continue

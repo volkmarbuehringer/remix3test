@@ -9,6 +9,7 @@ import {
   createOffering,
   updateOffering,
   deleteOffering,
+  restoreOffering,
   listResourceIdsWithConfigs,
   deletePastOfferings,
 } from './offerings-queries.ts'
@@ -95,7 +96,7 @@ describe('offerings-queries', () => {
     assert.equal(updated, false)
   })
 
-  it('deleteOffering deletes an existing offering', async () => {
+  it('deleteOffering soft-deletes and restoreOffering restores the same row', async () => {
     let id = await createOffering(db, {
       dayMs: offeringDate,
       resourceId: testResourceId,
@@ -106,6 +107,37 @@ describe('offerings-queries', () => {
 
     let row = await fetchOfferingEditRow(db, String(id))
     assert.equal(row, null)
+    let stored = await pool.query('SELECT deleted_at FROM appointoffering WHERE id = $1', [id])
+    assert.notEqual(stored.rows[0]?.deleted_at, null, 'the tombstone is stored')
+
+    let restored = await restoreOffering(db, String(id))
+    assert.equal(restored, true)
+    row = await fetchOfferingEditRow(db, String(id))
+    assert.notEqual(row, null, 'restored row is active again')
+
+    let retry = await restoreOffering(db, String(id))
+    assert.equal(retry, false, 'restoring an active row is a no-op')
+  })
+
+  it('listOfferings omits soft-deleted rows', async () => {
+    let id = await createOffering(db, {
+      dayMs: offeringDate,
+      resourceId: testResourceId,
+      during: '[480,1080)',
+    })
+    await deleteOffering(db, String(id))
+
+    let result = await listOfferings(db, {
+      offset: 0,
+      pageSize: 100,
+      column: 'ao.id',
+      direction: 'asc',
+      status: 'all',
+    })
+    assert.ok(
+      !result.rows.some((row) => Number(row.id) === id),
+      'a tombstoned offering must not appear in the grid',
+    )
   })
 
   it('deleteOffering returns false for nonexistent id', async () => {

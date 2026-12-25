@@ -130,7 +130,7 @@ function resourceFilterClause(filter: string | undefined): {
 } {
   let pattern = likePattern(filter)
   if (!pattern) return { where: '', params: [] }
-  return { where: ' WHERE (r.name ILIKE $1 OR r.description ILIKE $1)', params: [pattern] }
+  return { where: ' AND (r.name ILIKE $1 OR r.description ILIKE $1)', params: [pattern] }
 }
 
 export async function countOfferingConfigs(
@@ -140,7 +140,8 @@ export async function countOfferingConfigs(
   let { where, params } = resourceFilterClause(opts.filter)
   let query = `
     SELECT COUNT(*) AS count FROM offering_configs oc
-    JOIN resources r ON r.id = oc.resource_id${where}
+    JOIN resources r ON r.id = oc.resource_id
+    WHERE oc.deleted_at IS NULL${where}
   `
   let rows = await queryRows(db, rawSql(query, params), z.object({ count: int8Aggregate }))
   return rows[0]?.count ?? 0
@@ -157,7 +158,8 @@ export async function listOfferingConfigs(
     SELECT oc.id, oc.resource_id, r.name AS resource_name, r.description AS resource_description,
            oc.rules, oc.created_at, oc.updated_at
     FROM offering_configs oc
-    JOIN resources r ON r.id = oc.resource_id${where}
+    JOIN resources r ON r.id = oc.resource_id
+    WHERE oc.deleted_at IS NULL${where}
   `
 
   let orderCol = orderByExpression(OFFERING_CONFIGS_ORDER_BY_COLUMNS, column) ?? 'oc.id'
@@ -181,7 +183,7 @@ export async function getOfferingConfig(
       with: { resource: offeringConfigResource },
     },
   )
-  if (!row) return undefined
+  if (!row || row.deleted_at != null) return undefined
   return toOfferingConfigRow({
     id: row.id,
     resource_id: row.resource_id,
@@ -206,7 +208,7 @@ export async function listOfferingConfigResources(
     db,
     sql`SELECT r.id, r.name, r.description, (oc.id IS NOT NULL) AS has_config
         FROM resources r
-        LEFT JOIN offering_configs oc ON oc.resource_id = r.id
+        LEFT JOIN offering_configs oc ON oc.resource_id = r.id AND oc.deleted_at IS NULL
         ORDER BY r.name ASC, r.id ASC`,
     z.object({
       id: z.number(),

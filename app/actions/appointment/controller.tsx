@@ -1,4 +1,5 @@
 import { createController } from 'remix/router'
+import { and, isNull } from 'remix/data-table'
 import * as s from 'remix/data-schema'
 import { max, maxLength, min, minLength } from 'remix/data-schema/checks'
 import { getCsrfToken } from 'remix/middleware/csrf'
@@ -365,9 +366,11 @@ export const appointment = createController(routes.appointment, {
         parsed.value.end_min !== undefined ||
         parsed.value.resource_id !== undefined
       if (hasSlotChange) {
-        let apptQuery: Record<string, unknown> = { id: appointmentId }
+        let apptQuery: { id: number; user_id?: number } = { id: appointmentId }
         if (!isAdmin) apptQuery.user_id = userId
-        let current = await context.db.findOne(appointments, { where: apptQuery })
+        let current = await context.db.findOne(appointments, {
+          where: and(apptQuery, isNull('deleted_at')),
+        })
         if (!current) {
           return context.json({ error: 'Appointment not found.' }, { status: 404 })
         }

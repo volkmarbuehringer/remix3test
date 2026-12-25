@@ -111,11 +111,34 @@ describe('AdminOfferingConfigsPage markup', () => {
       html.includes('aria-label="Werkraum bearbeiten"'),
       'the edit control must name its row',
     )
+    assert.ok(html.includes('data-undo-delete'), 'the delete form must opt into inline undo')
     assert.ok(
-      html.includes('Konfiguration für „Werkraum“ wirklich löschen?'),
-      'the delete confirmation must name the resource',
+      !html.includes('data-confirm='),
+      'the delete form must not open the legacy confirmation dialog',
     )
     assert.ok(html.includes('data-offering-configs-filter'), 'the toolbar form must stay marked')
+  })
+
+  it('renders the server-owned inline undo notice with a restore form', async () => {
+    let html = await renderToString(
+      <AdminOfferingConfigsPage
+        {...BASE_PROPS}
+        rows={[]}
+        total={1}
+        pendingUndo={{ id: 7, label: 'Werkraum' }}
+      />,
+    )
+
+    assert.ok(html.includes('data-undo-notice'), 'the notice row must be rendered')
+    assert.ok(
+      html.includes('Konfiguration für „Werkraum“ entfernt.'),
+      'the notice must name the removed configuration',
+    )
+    assert.ok(
+      html.includes('action="/verwaltung/offering-configs/7/restore'),
+      'the restore form must post to the restore route',
+    )
+    assert.ok(html.includes('data-undo-action'), 'the restore button must be marked for focus')
   })
 
   it('replaces the create form with a notice when every resource is configured', async () => {

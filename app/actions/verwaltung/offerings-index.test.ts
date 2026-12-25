@@ -548,6 +548,91 @@ describe('Admin Offerings Controller', () => {
       )
     })
 
+    it('soft-deletes an offering, renders the undo notice, and restores idempotently', async () => {
+      let fresh = await createAuthCookieWithCsrfForUser('admin@newapp.com')
+      assert.ok(fresh?.cookie, 'fresh admin session must be created')
+
+      let dayMs = Date.UTC(2030, 5, 3)
+      let now = Date.now()
+      let inserted = await pool.query(
+        `INSERT INTO appointoffering (day, resource_id, during, created_at, updated_at)
+         VALUES ($1::bigint, $2, '[480,540)', $3, $3) RETURNING id`,
+        [dayMs, resourceId, now],
+      )
+      let id = inserted.rows[0].id as number
+      createdOfferingIds.push(id)
+
+      let body = new URLSearchParams({
+        _csrf: fresh.csrfToken,
+        _offset: '',
+        _sort: '',
+        _order: '',
+        _filter: '',
+      })
+      let response = await router.fetch(`${ADMIN_OFFERINGS_URL}/${id}`, {
+        method: 'DELETE',
+        headers: {
+          Cookie: fresh.cookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': fresh.csrfToken,
+        },
+        body: body.toString(),
+      })
+      assert.equal(response.status, 303)
+
+      let stored = await pool.query('SELECT deleted_at FROM appointoffering WHERE id = $1', [id])
+      assert.notEqual(stored.rows[0]?.deleted_at, null, 'the offering is soft-deleted immediately')
+
+      let grid = await router.fetch(`${ADMIN_OFFERINGS_URL}?status=all`, {
+        headers: { Cookie: fresh.cookie },
+      })
+      let html = await grid.text()
+      assert.ok(html.includes(`data-undo-id="${id}"`), 'the grid renders the undo notice')
+      assert.ok(html.includes('Angebot „'), 'the notice names the offering')
+      assert.ok(html.includes('entfernt.'), 'the notice reports the removal')
+      assert.ok(
+        html.includes(`action="/verwaltung/offerings/${id}/restore`),
+        'the notice carries the restore form',
+      )
+
+      let secondGrid = await router.fetch(`${ADMIN_OFFERINGS_URL}?status=all`, {
+        headers: { Cookie: fresh.cookie },
+      })
+      assert.ok(
+        !(await secondGrid.text()).includes(`data-undo-id="${id}"`),
+        'the undo state is consumed once',
+      )
+
+      let resolve = await router.fetch(`${ADMIN_OFFERINGS_URL}/${id}/restore`, {
+        headers: { Cookie: fresh.cookie },
+      })
+      assert.equal(resolve.status, 200, 'GET restoreResolve must render the grid')
+
+      let restore = await router.fetch(`${ADMIN_OFFERINGS_URL}/${id}/restore`, {
+        method: 'POST',
+        headers: {
+          Cookie: fresh.cookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': fresh.csrfToken,
+        },
+        body: body.toString(),
+      })
+      assert.equal(restore.status, 303)
+      stored = await pool.query('SELECT deleted_at FROM appointoffering WHERE id = $1', [id])
+      assert.equal(stored.rows[0]?.deleted_at, null, 'restore clears the tombstone')
+
+      let retry = await router.fetch(`${ADMIN_OFFERINGS_URL}/${id}/restore`, {
+        method: 'POST',
+        headers: {
+          Cookie: fresh.cookie,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Csrf-Token': fresh.csrfToken,
+        },
+        body: body.toString(),
+      })
+      assert.equal(retry.status, 303, 'retrying restore is idempotent')
+    })
+
     it('redirects (PRG) with a flash error for a missing offer on destroy (no JSON 404)', async () => {
       let fresh = await createAuthCookieWithCsrfForUser('admin@newapp.com')
       assert.ok(fresh?.cookie, 'fresh admin session must be created')

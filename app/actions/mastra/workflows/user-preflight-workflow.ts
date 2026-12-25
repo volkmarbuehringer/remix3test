@@ -43,7 +43,8 @@ const lookupUserAndCountStep = createStep({
     let todayMidnight = getTodayUtcMidnight()
     let countRow = await queryRow(
       db,
-      sql`SELECT count(*)::int AS count FROM appointments WHERE user_id = ${inputData.targetUserId} AND date >= ${todayMidnight}`,
+      sql`SELECT count(*)::int AS count FROM appointments
+          WHERE deleted_at IS NULL AND user_id = ${inputData.targetUserId} AND date >= ${todayMidnight}`,
       z.object({ count: z.number() }),
     )
 

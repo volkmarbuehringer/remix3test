@@ -43,9 +43,12 @@ import { DirtyFormGuard } from './dirty-form-guard.browser.tsx'
 import { WeekRulePresets } from './week-rule-presets.browser.tsx'
 import { AdminOfferingConfigsContextMenu } from '../actions/admin/public/admin-offering-configs-context-menu.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
+import { AdminRowDeleteUndo } from './admin-row-delete-undo.browser.tsx'
+import { AdminRowDeleteUndoNotice } from './admin-row-delete-undo-notice.tsx'
 import { GridPagination } from './grid-pagination.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
 import { media } from './theme/breakpoints.ts'
+import { VERWALTUNG_UNDO_WINDOW_MS, type PendingRowUndo } from '../utils/verwaltung-undo.ts'
 
 interface AdminOfferingConfigsPageProps {
   rows: OfferingConfigRow[]
@@ -65,6 +68,8 @@ interface AdminOfferingConfigsPageProps {
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
+  pendingUndo?: PendingRowUndo | undefined
+  restoredRowId?: number | undefined
 }
 
 /**
@@ -197,6 +202,10 @@ function rowResourceName(row: OfferingConfigRow): string {
 const ADMIN_BASE = routes.verwaltung.offeringConfigs.index.href()
 
 // ── Styles ──
+
+const gridRootStyle = css({
+  '&:focus': { outline: 'none' },
+})
 
 const colActionsWidth = css({ width: '96px' })
 
@@ -456,12 +465,28 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
       formValues,
       fieldErrors,
       formError,
+      pendingUndo,
+      restoredRowId,
     } = handle.props
     let pageSize = Math.max(1, nextOffset - offset)
     let pageStart = rows.length > 0 ? offset + 1 : 0
     let pageEnd = offset + rows.length
     let currentPage = Math.floor(offset / pageSize) + 1
     let hasFormPanel = !!(editRow || creating)
+    let showTable = rows.length > 0 || pendingUndo !== undefined
+    let gridState = {
+      offset: String(offset),
+      sort: sortColumn,
+      order: sortDirection,
+      filter: filter ?? '',
+    }
+    let rowActionParams = new URLSearchParams()
+    if (offset > 0) rowActionParams.set('offset', String(offset))
+    rowActionParams.set('sort', sortColumn)
+    rowActionParams.set('order', sortDirection)
+    if (filter) rowActionParams.set('filter', filter)
+    let rowActionQuery = rowActionParams.toString()
+    let rowActionSuffix = rowActionQuery ? '?' + rowActionQuery : ''
     // Suggestions come from the configuration rows and resource options this
     // page already received; no additional query or global cache is involved.
     let filterSuggestions = dedupeFilterSuggestions([
@@ -477,8 +502,50 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
         ? `Keine Konfigurationen gefunden für „${filter}“.`
         : 'Noch keine Konfigurationen vorhanden. Legen Sie die erste an.'
 
+    let emptyState = (
+      <GridEmptyState message={emptyMessage} mix={configsEmptyMinHeightStyle}>
+        {stalePage ? (
+          <a
+            href={buildPaginationUrl(ADMIN_BASE, 0, sortColumn, sortDirection, filter)}
+            data-rmx-target={getSelfFrameTarget()}
+            mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
+          >
+            Zur ersten Seite
+          </a>
+        ) : null}
+        {filter ? (
+          <a
+            href={routes.verwaltung.offeringConfigs.index.href()}
+            data-rmx-target={getSelfFrameTarget()}
+            mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
+          >
+            Filter zurücksetzen
+          </a>
+        ) : null}
+        {!hasFormPanel ? (
+          <a
+            href={buildCreateUrl(ADMIN_BASE, offset, sortColumn, sortDirection, filter)}
+            data-rmx-target={getSelfFrameTarget()}
+            mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
+          >
+            <Glyph name="add" width={14} height={14} /> Neu anlegen
+          </a>
+        ) : null}
+      </GridEmptyState>
+    )
+
     let gridSection = (
-      <div mix={[table.minWidth0, hasFormPanel ? table.twoColumnGrid : verwaltungGridFill]}>
+      <div
+        mix={[
+          table.minWidth0,
+          hasFormPanel ? table.twoColumnGrid : verwaltungGridFill,
+          gridRootStyle,
+        ]}
+        id="offering-configs-grid-content"
+        tabIndex={-1}
+        data-undo-focus-region="true"
+        data-undo-restored-row={restoredRowId !== undefined ? String(restoredRowId) : undefined}
+      >
         {!hasFormPanel && formError ? (
           <div mix={table.errorBanner} role="alert">
             {formError}
@@ -539,36 +606,8 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
           data-grid-scroll="true"
           data-offering-configs-table="true"
         >
-          {rows.length === 0 ? (
-            <GridEmptyState message={emptyMessage} mix={configsEmptyMinHeightStyle}>
-              {stalePage ? (
-                <a
-                  href={buildPaginationUrl(ADMIN_BASE, 0, sortColumn, sortDirection, filter)}
-                  data-rmx-target={getSelfFrameTarget()}
-                  mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
-                >
-                  Zur ersten Seite
-                </a>
-              ) : null}
-              {filter ? (
-                <a
-                  href={routes.verwaltung.offeringConfigs.index.href()}
-                  data-rmx-target={getSelfFrameTarget()}
-                  mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
-                >
-                  Filter zurücksetzen
-                </a>
-              ) : null}
-              {!hasFormPanel ? (
-                <a
-                  href={buildCreateUrl(ADMIN_BASE, offset, sortColumn, sortDirection, filter)}
-                  data-rmx-target={getSelfFrameTarget()}
-                  mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
-                >
-                  <Glyph name="add" width={14} height={14} /> Neu anlegen
-                </a>
-              ) : null}
-            </GridEmptyState>
+          {!showTable ? (
+            emptyState
           ) : (
             <GridTable
               caption="Angebotskonfigurationen"
@@ -629,6 +668,24 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
                 </>
               }
             >
+              {pendingUndo ? (
+                <AdminRowDeleteUndoNotice
+                  id={pendingUndo.id}
+                  message={`Konfiguration für „${pendingUndo.label}“ entfernt.`}
+                  restoreHref={
+                    routes.verwaltung.offeringConfigs.restore.href({ id: pendingUndo.id }) +
+                    rowActionSuffix
+                  }
+                  timeoutMs={VERWALTUNG_UNDO_WINDOW_MS}
+                  gridState={gridState}
+                  columnCount={5}
+                />
+              ) : null}
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={5}>{emptyState}</td>
+                </tr>
+              ) : null}
               {rows.map((row) => {
                 let summary = summarizeWeek(row.rules)
                 let label = rowResourceName(row)
@@ -729,18 +786,11 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
                           method="DELETE"
                           action={routes.verwaltung.offeringConfigs.destroy.href({ id: row.id })}
                           data-delete-form={row.id}
-                          data-confirm={`Konfiguration für „${label}“ wirklich löschen?`}
+                          data-undo-delete
                           data-rmx-target={getSelfFrameTarget()}
                           mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                         >
-                          <GridStateHiddenInputs
-                            state={{
-                              offset: String(offset),
-                              sort: sortColumn,
-                              order: sortDirection,
-                              filter: filter ?? '',
-                            }}
-                          />
+                          <GridStateHiddenInputs state={gridState} />
                           <button
                             type="submit"
                             mix={[table.actionSeg, table.actionSegDanger, table.actionSegLabeled]}
@@ -772,6 +822,7 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
           />
           <AdminOfferingConfigsContextMenu />
           <AdminRowActionsOverlay />
+          <AdminRowDeleteUndo />
         </div>
 
         {(rows.length > 0 || offset > 0) && (

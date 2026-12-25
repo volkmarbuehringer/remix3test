@@ -16,7 +16,7 @@ import * as s from 'remix/data-schema'
 import { createRateLimiter } from '../../../utils/rate-limiter.ts'
 import { envPositiveNumber } from '../../../config.ts'
 import { appointmentChannel } from '../../../utils/appointments-sse.ts'
-import { resources, users } from '../../../data/schema.ts'
+import { appointments, resources, users } from '../../../data/schema.ts'
 import { appointmentSaveSchema, APPOINTMENT_FORM_KEYS } from '../../../utils/appointment-schema.ts'
 import { issuesToFieldErrors, readFormFieldValues } from '../../../utils/schema-utils.ts'
 import { parseSort } from '../../../utils/sort-params.ts'
@@ -39,6 +39,7 @@ import {
   adminCreateAppointment,
   adminUpdateAppointment,
   adminDeleteAppointment,
+  restoreAppointment,
 } from '../../../data/appointments.ts'
 import type {
   AppointmentRow,
@@ -46,7 +47,14 @@ import type {
   AppointmentUserOption,
 } from '../../../data/appointments.ts'
 import { createAppointmentsIcs, icsAttachmentResponse } from '../../../utils/appointments-ics.ts'
-import { flashError } from '../../../utils/flash.ts'
+import { flashError, flashSuccess } from '../../../utils/flash.ts'
+import {
+  APPOINTMENTS_UNDO_KEY,
+  VERWALTUNG_RESTORE_FOCUS_KEY,
+  parsePendingRestoreFocus,
+  parsePendingRowUndo,
+  type PendingRowUndo,
+} from '../../../utils/verwaltung-undo.ts'
 
 // ═══════════════════════════════════════════════════════════════════
 // Appointments
@@ -114,6 +122,8 @@ interface AppointmentPageData {
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
+  pendingUndo?: PendingRowUndo | undefined
+  restoredRowId?: number | undefined
 }
 
 /** Builds the appointments grid index URL from the submitted grid-state form fields. */
@@ -151,6 +161,8 @@ async function loadAppointmentPageData(
     filter?: string | undefined
     period?: string | undefined
     status?: string | undefined
+    pendingUndo?: PendingRowUndo | undefined
+    restoredRowId?: number | undefined
   },
 ): Promise<AppointmentPageData> {
   let pageKey = PAGE_SIZE_KEYS.verwaltungAppointments
@@ -274,6 +286,8 @@ async function loadAppointmentPageData(
     formValues,
     fieldErrors,
     formError,
+    pendingUndo: overrides?.pendingUndo,
+    restoredRowId: overrides?.restoredRowId,
   }
 }
 
@@ -308,6 +322,8 @@ function renderAppointmentsPage(
       formValues={data.formValues}
       fieldErrors={data.fieldErrors}
       formError={data.formError}
+      pendingUndo={data.pendingUndo}
+      restoredRowId={data.restoredRowId}
     />,
     { init, title: 'Termine – Verwaltung', fullHeight: !data.editRow && !data.creating },
   )
@@ -318,6 +334,16 @@ export default createController(routes.verwaltung.appointments, {
 
   actions: {
     async index(context) {
+      let pendingUndo = parsePendingRowUndo(context.flashUntilRead.get(APPOINTMENTS_UNDO_KEY))
+      let restoredRowId = parsePendingRestoreFocus(
+        context.flashUntilRead.get(VERWALTUNG_RESTORE_FOCUS_KEY),
+      )
+      let data = await loadAppointmentPageData(context, { pendingUndo, restoredRowId })
+      return renderAppointmentsPage(context, data)
+    },
+
+    // GET twin for the restore frame action path.
+    async restoreResolve(context) {
       let data = await loadAppointmentPageData(context)
       return renderAppointmentsPage(context, data)
     },
@@ -688,7 +714,6 @@ export default createController(routes.verwaltung.appointments, {
     },
 
     async destroy(context) {
-      let id = context.params.id
       let formData = context.formData
 
       let auth = context.auth
@@ -700,14 +725,21 @@ export default createController(routes.verwaltung.appointments, {
         }
       }
 
-      if (id === undefined || parseId(id) === undefined) {
+      let id = parseId(context.params.id)
+      if (id === undefined || id < 1) {
         flashError(context.session, 'Ungültige ID.')
+        return redirect(appointmentsGridUrl(formData), 303)
+      }
+
+      let existing = await fetchAppointmentEditRow(context.db, String(id))
+      if (!existing) {
+        flashError(context.session, 'Eintrag nicht gefunden.')
         return redirect(appointmentsGridUrl(formData), 303)
       }
 
       try {
         let deleted = await context.db.transaction(async (tx) => {
-          let removed = await adminDeleteAppointment(tx, id)
+          let removed = await adminDeleteAppointment(tx, String(id))
           appointmentsTitleSuggestionsCache = null
           if (!removed) return false
 
@@ -739,11 +771,80 @@ export default createController(routes.verwaltung.appointments, {
         throw error
       }
 
+      context.flashUntilRead.set(APPOINTMENTS_UNDO_KEY, {
+        id,
+        label: existing.title,
+      } satisfies PendingRowUndo)
+      flashSuccess(context.session, 'Termin gelöscht.')
       appointmentChannel.broadcast('invalidate')
 
       let params = gridStateToParams(gridStateFromFormData(formData))
       let qs = params.toString()
       return redirect(routes.verwaltung.appointments.index.href() + (qs ? '?' + qs : ''), 303)
+    },
+
+    // -- POST /verwaltung/appointments/:id/restore -- Undo a soft-delete --
+    async restore(context) {
+      let db = context.db
+      let formData = context.formData
+      let redirectToGrid = (): Response => redirect(appointmentsGridUrl(formData), 303)
+
+      let id = parseId(context.params.id)
+      if (id === undefined || id < 1) {
+        flashError(context.session, 'Ungültige ID.')
+        return redirectToGrid()
+      }
+
+      let existing = await db.findOne(appointments, { where: { id } })
+      if (!existing) {
+        flashError(context.session, 'Eintrag nicht gefunden.')
+        return redirectToGrid()
+      }
+
+      // Retrying a restore whose response was lost is a no-op success rather
+      // than an error or a second audit entry.
+      if (existing.deleted_at == null) {
+        context.flashUntilRead.set(VERWALTUNG_RESTORE_FOCUS_KEY, id)
+        flashSuccess(context.session, 'Termin wiederhergestellt.')
+        return redirectToGrid()
+      }
+
+      try {
+        let authIdentity = getAdminIdentity(context.auth)
+        let restored = await db.transaction(async (tx) => {
+          let changed = await restoreAppointment(tx, String(id))
+          if (!changed) return false
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'restore',
+              target_type: 'appointment',
+              target_id: id,
+            })
+          }
+          return true
+        })
+        appointmentsTitleSuggestionsCache = null
+        if (!restored) {
+          flashSuccess(context.session, 'Termin wiederhergestellt.')
+          return redirectToGrid()
+        }
+      } catch (error: unknown) {
+        if (isExclusionConstraintError(error) || isConstraintViolation(error)) {
+          flashError(
+            context.session,
+            'Termin kann nicht wiederhergestellt werden, da der Zeitraum inzwischen belegt ist.',
+          )
+          return redirectToGrid()
+        }
+        throw error
+      }
+
+      context.flashUntilRead.set(VERWALTUNG_RESTORE_FOCUS_KEY, id)
+      flashSuccess(context.session, 'Termin wiederhergestellt.')
+      appointmentChannel.broadcast('invalidate')
+      return redirectToGrid()
     },
 
     async events(context) {

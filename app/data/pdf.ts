@@ -40,6 +40,7 @@ export async function listAllAppointments(
      FROM appointments a
      LEFT JOIN users u ON u.id = a.user_id
      LEFT JOIN resources r ON r.id = a.resource_id
+     WHERE a.deleted_at IS NULL
      ORDER BY a.date ASC, a.start_min ASC
      LIMIT ${limit + 1}`,
       appointmentRowSchema,

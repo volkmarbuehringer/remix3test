@@ -55,7 +55,8 @@ const findAvailableSlotsStep = createStep({
     let offeringResult = await db.exec(sql`
       SELECT day, during::text AS during
       FROM appointoffering
-      WHERE resource_id = ${resourceId} AND day >= ${startDate} AND day < ${endDate}
+      WHERE deleted_at IS NULL AND resource_id = ${resourceId}
+        AND day >= ${startDate} AND day < ${endDate}
       ORDER BY day ASC, during ASC
     `)
 

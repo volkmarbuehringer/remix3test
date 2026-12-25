@@ -178,6 +178,27 @@ describe('isSlotBookable', () => {
     assert.equal(result, false, '1080-1140 should not be bookable (1080 is exclusive upper bound)')
   })
 
+  it('ignores soft-deleted offerings and lets a new active slot reuse the range', async () => {
+    // Arrange: a tombstoned offering must neither be bookable nor block the
+    // partial exclusion constraint from accepting a new active offering.
+    await pool.query(
+      `INSERT INTO appointoffering (day, resource_id, during, created_at, updated_at, deleted_at)
+       VALUES ($1::bigint, 1, int4range(480, 1080, '[)'), $2, $2, $2)`,
+      [testDate, Date.now()],
+    )
+
+    let deletedBookable = await isSlotBookable(db, testDate, 1, 480, 540)
+    assert.equal(deletedBookable, false, 'a tombstoned offering is not bookable')
+
+    await pool.query(
+      `INSERT INTO appointoffering (day, resource_id, during, created_at, updated_at)
+       VALUES ($1::bigint, 1, int4range(480, 1080, '[)'), $2, $2)`,
+      [testDate, Date.now()],
+    )
+    let activeBookable = await isSlotBookable(db, testDate, 1, 480, 540)
+    assert.equal(activeBookable, true, 'the active replacement offering is bookable')
+  })
+
   it('returns false when no offerings exist for the date', async () => {
     // Arrange: no seeding — date has no offerings at all
 

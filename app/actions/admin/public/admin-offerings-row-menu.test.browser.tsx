@@ -185,22 +185,22 @@ describe('AdminOfferingsRowMenu', () => {
     await t.waitFor(() => trigger.getAttribute('aria-expanded') === 'false')
   })
 
-  it('deletes the row after confirmation', () => {
+  it('submits the row delete form immediately without a confirmation dialog', () => {
     setup()
 
     selectItem('delete')
 
-    assert.equal(confirmMessage, 'Wirklich löschen?')
+    assert.equal(confirmMessage, '')
     assert.equal(deleteSubmits, 1, 'the row delete form should be submitted')
   })
 
-  it('does not delete when the confirmation is declined', () => {
+  it('does not open a confirmation dialog even when window.confirm would decline', () => {
     setup()
     confirmResult = false
 
     selectItem('delete')
 
-    assert.equal(confirmMessage, 'Wirklich löschen?')
-    assert.equal(deleteSubmits, 0)
+    assert.equal(confirmMessage, '')
+    assert.equal(deleteSubmits, 1)
   })
 })

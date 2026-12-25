@@ -6,7 +6,7 @@ import * as tooltip from '@remix-run/ui/tooltip'
 import { table } from '../../../ui/mixins/admin-table.ts'
 import { Tooltip } from '../../../ui/theme/tooltip.tsx'
 import {
-  confirmAndSubmitRowForm,
+  submitRowForm,
   navigateGridParam,
   type GridNavigation,
 } from '../../../ui/row-context-menu.tsx'
@@ -77,7 +77,7 @@ export const AdminOfferingsRowMenu = clientEntry(
               if (event.item.name === 'config') {
                 navigateGridParam(handle, navigation, 'config', resourceId)
               } else if (event.item.name === 'delete') {
-                confirmAndSubmitRowForm(rowId, 'Wirklich löschen?')
+                submitRowForm(rowId, 'data-delete-form')
               }
             })}
           >

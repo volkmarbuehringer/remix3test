@@ -71,7 +71,10 @@ function rowIdForDeleteForm(form: HTMLFormElement): string {
   let rowId = form.closest<HTMLElement>('tr[data-row-id]')?.getAttribute('data-row-id')
   if (rowId) return rowId
   let action = form.getAttribute('action') ?? ''
-  let match = /\/admin\/(?:clients|lists)\/(\d+)/.exec(action)
+  let match =
+    /\/(?:admin\/(?:clients|lists)|verwaltung\/(?:offering-configs|offerings|appointments))\/(\d+)/.exec(
+      action,
+    )
   return match?.[1] ?? ''
 }
 
@@ -93,6 +96,17 @@ export const AdminRowDeleteUndo = clientEntry(
     let pendingRestoreId: string | undefined
     let scheduledSync = false
     let observer: MutationObserver | undefined
+    let undoNavigationTimer: ReturnType<typeof setTimeout> | undefined
+
+    function markUndoNavigation(): void {
+      if (typeof document === 'undefined') return
+      document.documentElement.setAttribute('data-undo-navigation', '')
+      if (undoNavigationTimer !== undefined) clearTimeout(undoNavigationTimer)
+      undoNavigationTimer = setTimeout(() => {
+        undoNavigationTimer = undefined
+        document.documentElement.removeAttribute('data-undo-navigation')
+      }, 1500)
+    }
 
     function timeoutFor(notice: HTMLTableRowElement): number {
       let override = handle.props.timeoutMs
@@ -150,6 +164,16 @@ export const AdminRowDeleteUndo = clientEntry(
         return true
       }
       return false
+    }
+
+    function focusRestoredRow(consume: boolean): void {
+      if (handle.signal.aborted) return
+      let marker = document.querySelector<HTMLElement>('[data-undo-restored-row]')
+      let id = marker?.getAttribute('data-undo-restored-row')
+      if (!id) return
+      let focused = focusRowDelete(id)
+      if (!focused) focusGridRegion()
+      if (consume) marker?.removeAttribute('data-undo-restored-row')
     }
 
     function expireNotice(active: NoticeState): void {
@@ -301,9 +325,11 @@ export const AdminRowDeleteUndo = clientEntry(
       if (deleteId !== undefined) {
         pendingDeleteId = deleteId
         pendingRestoreId = undefined
+        markUndoNavigation()
       } else if (restoreId !== undefined) {
         pendingRestoreId = restoreId
         pendingDeleteId = undefined
+        markUndoNavigation()
       } else {
         return
       }
@@ -325,6 +351,11 @@ export const AdminRowDeleteUndo = clientEntry(
         notices.clear()
         pendingDeleteId = undefined
         pendingRestoreId = undefined
+        if (undoNavigationTimer !== undefined) {
+          clearTimeout(undoNavigationTimer)
+          undoNavigationTimer = undefined
+        }
+        document.documentElement.removeAttribute('data-undo-navigation')
       },
       { once: true },
     )
@@ -346,9 +377,29 @@ export const AdminRowDeleteUndo = clientEntry(
         },
         { capture: true, signal: handle.signal },
       )
-      handle.frame.addEventListener('reloadComplete', () => syncNotices('reload'), {
-        signal: handle.signal,
-      })
+      handle.frame.addEventListener(
+        'reloadComplete',
+        () => {
+          syncNotices('reload')
+          // The frame runtime finishes its commit/focus cleanup after
+          // dispatching reloadComplete; focus on the next tick so the
+          // restored-row / undo intent is not overwritten by that cleanup.
+          setTimeout(() => {
+            if (handle.signal.aborted) return
+            if (document.querySelector('[data-undo-restored-row]')) {
+              focusRestoredRow(true)
+              return
+            }
+            let activeElement = document.activeElement
+            if (activeElement != null && activeElement !== document.body) return
+            let firstNotice = document.querySelector<HTMLTableRowElement>(NOTICE_SELECTOR)
+            if (!firstNotice) return
+            let active = notices.get(firstNotice)
+            if (active) focusUndo(active)
+          }, 0)
+        },
+        { signal: handle.signal },
+      )
 
       let target = document.querySelector<HTMLElement>('[data-page-scroller]') ?? document.body
       observer = new MutationObserver((mutations) => {
@@ -374,6 +425,33 @@ export const AdminRowDeleteUndo = clientEntry(
       // Server-rendered notice (for example after a no-JS redirect) is present
       // before this entry hydrates; focus its Undo button and start its timer.
       syncNotices('initial')
+      // A restore POST that did a full-document redirect marks the restored
+      // row server-side so its delete button regains focus after the reload.
+      focusRestoredRow(false)
+      // On a full-document POST redirect, hydration can run while the browser
+      // is still settling focus to <body>; retry after the load event (or on
+      // the next frame if the document is already complete) as long as the
+      // user has not focused something else in the meantime.
+      let retryInitialFocus = () => {
+        if (handle.signal.aborted) return
+        if (document.querySelector('[data-undo-restored-row]')) {
+          focusRestoredRow(true)
+          return
+        }
+        let activeElement = document.activeElement
+        if (activeElement != null && activeElement !== document.body) return
+        let firstNotice = document.querySelector<HTMLTableRowElement>(NOTICE_SELECTOR)
+        if (!firstNotice) return
+        let active = notices.get(firstNotice)
+        if (active) focusUndo(active)
+      }
+      window.addEventListener('load', retryInitialFocus, {
+        once: true,
+        signal: handle.signal,
+      })
+      if (document.readyState === 'complete') {
+        requestAnimationFrame(retryInitialFocus)
+      }
       ready = true
       void handle.update()
     })

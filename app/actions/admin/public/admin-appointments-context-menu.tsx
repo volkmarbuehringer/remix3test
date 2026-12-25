@@ -1,7 +1,7 @@
 import { clientEntry, css } from 'remix/component'
 
 import {
-  confirmFromFormAndSubmit,
+  submitRowForm,
   createRowContextMenu,
   navigateGridParam,
   type GridNavigation,
@@ -19,8 +19,8 @@ const navigation: GridNavigation = {
 }
 
 /**
- * Right-click menu for admin appointment rows. The delete confirmation message
- * comes from the row form's own `data-confirm`.
+ * Right-click menu for admin appointment rows. Delete submits the row form
+ * directly; the server-confirmed inline undo flow owns the feedback.
  */
 export const AdminAppointmentsContextMenu = clientEntry(
   import.meta.url + '#AdminAppointmentsContextMenu',
@@ -42,7 +42,7 @@ export const AdminAppointmentsContextMenu = clientEntry(
       if (name === 'edit') {
         navigateGridParam(handle, navigation, 'editing', target.rowId)
       } else if (name === 'delete') {
-        confirmFromFormAndSubmit(target.rowId, 'Wirklich löschen?')
+        submitRowForm(target.rowId, 'data-delete-form')
       }
     },
   }),

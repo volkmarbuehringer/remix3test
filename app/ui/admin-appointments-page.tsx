@@ -33,6 +33,8 @@ import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { getTodayUtcMidnight } from '../utils/date-utils.ts'
 import { AdminAppointmentsContextMenu } from '../actions/admin/public/admin-appointments-context-menu.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
+import { AdminRowDeleteUndo } from './admin-row-delete-undo.browser.tsx'
+import { AdminRowDeleteUndoNotice } from './admin-row-delete-undo-notice.tsx'
 import { GridStateScript } from './grid-state-script.tsx'
 import { ConnectionIndicator } from '../ui/connection-indicator.browser.tsx'
 import type {
@@ -43,6 +45,7 @@ import type {
 import { formatDuring } from '../utils/during.ts'
 import { GridPagination } from './grid-pagination.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
+import { VERWALTUNG_UNDO_WINDOW_MS, type PendingRowUndo } from '../utils/verwaltung-undo.ts'
 
 const ADMIN_BASE = routes.verwaltung.appointments.index.href()
 
@@ -103,6 +106,8 @@ interface AdminAppointmentsPageProps {
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
+  pendingUndo?: PendingRowUndo | undefined
+  restoredRowId?: number | undefined
 }
 
 function formatDate(day: number): string {
@@ -114,6 +119,10 @@ function formatDate(day: number): string {
 }
 
 // ── Styles ──
+
+const gridRootStyle = css({
+  '&:focus': { outline: 'none' },
+})
 
 const headerBarStyle = css({
   display: 'flex',
@@ -165,9 +174,29 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
       formValues,
       fieldErrors,
       formError,
+      pendingUndo,
+      restoredRowId,
     } = handle.props
     let pageStart = rows.length > 0 ? offset + 1 : 0
     let pageEnd = offset + rows.length
+    let showTable = rows.length > 0 || pendingUndo !== undefined
+    let gridState = {
+      offset: String(offset),
+      sort: sortColumn,
+      order: sortDirection,
+      filter: filter ?? '',
+      period: period ?? '',
+      status: status ?? '',
+    }
+    let rowActionParams = new URLSearchParams()
+    if (offset > 0) rowActionParams.set('offset', String(offset))
+    rowActionParams.set('sort', sortColumn)
+    rowActionParams.set('order', sortDirection)
+    if (filter) rowActionParams.set('filter', filter)
+    if (period) rowActionParams.set('period', period)
+    if (status) rowActionParams.set('status', status)
+    let rowActionQuery = rowActionParams.toString()
+    let rowActionSuffix = rowActionQuery ? '?' + rowActionQuery : ''
 
     let todayMidnight = getTodayUtcMidnight()
 
@@ -178,8 +207,50 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
     ]
 
     let hasFormPanel = !!(editRow || creating)
+    let emptyState = (
+      <GridEmptyState
+        message={filter ? 'Keine Termine gefunden für diese Suche.' : 'Keine Termine vorhanden.'}
+      >
+        {!filter && status !== 'all' ? (
+          <a
+            href={ADMIN_BASE + '?status=all'}
+            data-rmx-target={getSelfFrameTarget()}
+            mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
+          >
+            Alle Termine anzeigen
+          </a>
+        ) : null}
+        {!hasFormPanel ? (
+          <a
+            href={buildCreateUrl(
+              ADMIN_BASE,
+              offset,
+              sortColumn,
+              sortDirection,
+              filter,
+              period,
+              status,
+            )}
+            data-rmx-target={getSelfFrameTarget()}
+            mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
+          >
+            <Glyph name="add" width={14} height={14} /> Neu anlegen
+          </a>
+        ) : null}
+      </GridEmptyState>
+    )
     let gridSection = (
-      <div mix={[table.minWidth0, hasFormPanel ? table.twoColumnGrid : verwaltungGridFill]}>
+      <div
+        mix={[
+          table.minWidth0,
+          hasFormPanel ? table.twoColumnGrid : verwaltungGridFill,
+          gridRootStyle,
+        ]}
+        id="appointments-grid-content"
+        tabIndex={-1}
+        data-undo-focus-region="true"
+        data-undo-restored-row={restoredRowId !== undefined ? String(restoredRowId) : undefined}
+      >
         {!hasFormPanel && formError ? (
           <div mix={table.errorBanner} role="alert">
             {formError}
@@ -338,39 +409,8 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
           data-grid-scroll="true"
           data-appointments-table="true"
         >
-          {rows.length === 0 ? (
-            <GridEmptyState
-              message={
-                filter ? 'Keine Termine gefunden für diese Suche.' : 'Keine Termine vorhanden.'
-              }
-            >
-              {!filter && status !== 'all' ? (
-                <a
-                  href={ADMIN_BASE + '?status=all'}
-                  data-rmx-target={getSelfFrameTarget()}
-                  mix={[table.linkPlain, buttonLink({ tone: 'secondary' })]}
-                >
-                  Alle Termine anzeigen
-                </a>
-              ) : null}
-              {!hasFormPanel ? (
-                <a
-                  href={buildCreateUrl(
-                    ADMIN_BASE,
-                    offset,
-                    sortColumn,
-                    sortDirection,
-                    filter,
-                    period,
-                    status,
-                  )}
-                  data-rmx-target={getSelfFrameTarget()}
-                  mix={[table.linkPlain, buttonLink({ tone: 'primary' })]}
-                >
-                  <Glyph name="add" width={14} height={14} /> Neu anlegen
-                </a>
-              ) : null}
-            </GridEmptyState>
+          {!showTable ? (
+            emptyState
           ) : (
             <GridTable
               caption="Terminliste"
@@ -425,6 +465,24 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
                 </>
               }
             >
+              {pendingUndo ? (
+                <AdminRowDeleteUndoNotice
+                  id={pendingUndo.id}
+                  message={`Termin „${pendingUndo.label}“ entfernt.`}
+                  restoreHref={
+                    routes.verwaltung.appointments.restore.href({ id: pendingUndo.id }) +
+                    rowActionSuffix
+                  }
+                  timeoutMs={VERWALTUNG_UNDO_WINDOW_MS}
+                  gridState={gridState}
+                  columnCount={7}
+                />
+              ) : null}
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={7}>{emptyState}</td>
+                </tr>
+              ) : null}
               {rows.map((row) => (
                 <tr
                   key={row.id}
@@ -528,20 +586,11 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
                         method="DELETE"
                         action={routes.verwaltung.appointments.destroy.href({ id: row.id })}
                         data-delete-form={row.id}
-                        data-confirm={`Termin "${row.title}" wirklich löschen?`}
+                        data-undo-delete
                         data-rmx-target={getSelfFrameTarget()}
                         mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                       >
-                        <GridStateHiddenInputs
-                          state={{
-                            offset: String(offset),
-                            sort: sortColumn,
-                            order: sortDirection,
-                            filter: filter ?? '',
-                            period: period ?? '',
-                            status: status ?? '',
-                          }}
-                        />
+                        <GridStateHiddenInputs state={gridState} />
                         <button
                           type="submit"
                           mix={[table.actionSeg, table.actionSegDanger, table.actionSegLabeled]}
@@ -624,6 +673,7 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
         />
         <AdminAppointmentsContextMenu />
         <AdminRowActionsOverlay />
+        <AdminRowDeleteUndo />
       </div>
     )
 

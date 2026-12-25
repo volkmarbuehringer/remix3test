@@ -20,6 +20,7 @@ interface MenuCase {
   label: string
   tableAttr: string
   deleteMessage: string
+  inlineUndo?: boolean
   rowAttrs?: string
   hasDownload?: boolean
   mount: () => ReturnType<typeof render>
@@ -36,18 +37,21 @@ const CASES: MenuCase[] = [
     label: 'offering configs',
     tableAttr: 'data-offering-configs-table',
     deleteMessage: 'Wirklich löschen?',
+    inlineUndo: true,
     mount: () => render(<AdminOfferingConfigsContextMenu />),
   },
   {
     label: 'offerings',
     tableAttr: 'data-offerings-table',
     deleteMessage: 'Wirklich löschen?',
+    inlineUndo: true,
     mount: () => render(<AdminOfferingsContextMenu />),
   },
   {
     label: 'appointments',
     tableAttr: 'data-appointments-table',
     deleteMessage: 'Wirklich löschen?',
+    inlineUndo: true,
     mount: () => render(<AdminAppointmentsContextMenu />),
   },
   {
@@ -177,26 +181,38 @@ describe('admin row context menus', () => {
         assert.equal(positionedTrigger(container), null, 'no row -> no trigger positioning')
       })
 
-      it('deletes the captured row after confirmation', () => {
-        let { host, submits } = setup(c)
+      if (c.inlineUndo) {
+        it('submits the captured row delete form without a confirmation dialog', () => {
+          let { host, submits } = setup(c)
 
-        rightClick(rowOf(host))
-        selectItem('delete')
+          rightClick(rowOf(host))
+          selectItem('delete')
 
-        assert.equal(confirmMessage, c.deleteMessage)
-        assert.equal(submits(), 1, 'the row delete form should be submitted')
-      })
+          assert.equal(confirmMessage, '', 'inline undo must not open a confirm prompt')
+          assert.equal(submits(), 1, 'the row delete form should be submitted immediately')
+        })
+      } else {
+        it('deletes the captured row after confirmation', () => {
+          let { host, submits } = setup(c)
 
-      it('does not delete when the confirmation is declined', () => {
-        let { host, submits } = setup(c)
-        confirmResult = false
+          rightClick(rowOf(host))
+          selectItem('delete')
 
-        rightClick(rowOf(host))
-        selectItem('delete')
+          assert.equal(confirmMessage, c.deleteMessage)
+          assert.equal(submits(), 1, 'the row delete form should be submitted')
+        })
 
-        assert.equal(confirmMessage, c.deleteMessage)
-        assert.equal(submits(), 0)
-      })
+        it('does not delete when the confirmation is declined', () => {
+          let { host, submits } = setup(c)
+          confirmResult = false
+
+          rightClick(rowOf(host))
+          selectItem('delete')
+
+          assert.equal(confirmMessage, c.deleteMessage)
+          assert.equal(submits(), 0)
+        })
+      }
 
       if (c.hasDownload) {
         it('clicks the row download link', () => {

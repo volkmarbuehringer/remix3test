@@ -71,6 +71,16 @@ export const ConnectionIndicator = clientEntry(
         () => {
           let reloadMode = handle.props.reloadMode ?? 'frame'
           let skipReloadParams = handle.props.skipReloadParams ?? []
+          // An inline undo notice is one-shot server state tied to the current
+          // grid render; reloading here would drop the notice and its focus.
+          // The submit itself also broadcasts invalidation, so skip while that
+          // delete/restore navigation is settling.
+          if (
+            document.querySelector('tr[data-undo-notice]') ||
+            document.documentElement.hasAttribute('data-undo-navigation')
+          ) {
+            return
+          }
           // Skip reload if any guard params are present (e.g., editing, creating)
           if (skipReloadParams.length > 0) {
             let params = new URLSearchParams(window.location.search)

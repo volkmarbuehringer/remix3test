@@ -81,7 +81,7 @@ export async function runReport1(
 
   let params: unknown[] = []
   let paramIndex = 0
-  let conditions: string[] = []
+  let conditions: string[] = ['a.deleted_at IS NULL']
 
   paramIndex++
   conditions.push(`a.date >= $${paramIndex}`)

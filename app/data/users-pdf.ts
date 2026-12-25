@@ -16,7 +16,7 @@ export async function listUserSummaries(
             MIN(a.date) AS first_date,
             MAX(a.date) AS last_date
      FROM users u
-     LEFT JOIN appointments a ON a.user_id = u.id
+     LEFT JOIN appointments a ON a.user_id = u.id AND a.deleted_at IS NULL
      GROUP BY u.id, u.name, u.email
      ORDER BY u.name ASC
      LIMIT $1`,
