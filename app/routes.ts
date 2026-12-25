@@ -181,6 +181,10 @@ export const routes = route({
       // The action path must therefore also resolve as a GET (form action ==
       // frame src); this resolver renders the messages list.
       destroyResolve: get('/:id/delete'),
+      // Server-confirmed undo: the delete soft-deletes immediately, then the
+      // grid's inline notice posts here to clear the tombstone.
+      restore: post('/:id/restore'),
+      restoreResolve: get('/:id/restore'),
       subscribe: get('/subscribe'),
     }),
 

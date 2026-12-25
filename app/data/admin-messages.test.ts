@@ -148,4 +148,44 @@ describe('admin-messages', () => {
     assert.equal(await countMessages(db, '100%'), 1, 'the percent sign must not match everything')
     assert.equal(await countMessages(db, '100_'), 0, 'the underscore must not match one character')
   })
+
+  it('hides soft-deleted messages from both the grid rows and totals', async () => {
+    now = Date.now()
+    let user = await pool.query(
+      `INSERT INTO users (email, password_hash, name, role, created_at, updated_at)
+       VALUES ('test-soft-deleted@example.com', 'hash', 'Soft Delete Sender', 'customer', $1, $1)
+       RETURNING id`,
+      [now],
+    )
+    testUserId = user.rows[0].id
+    await pool.query(
+      `INSERT INTO messages (sender_id, content, created_at)
+       VALUES ($1, 'SOFT_DELETE_ACTIVE_TOKEN', $2)`,
+      [testUserId, now],
+    )
+    await pool.query(
+      `INSERT INTO messages (sender_id, content, created_at, deleted_at)
+       VALUES ($1, 'SOFT_DELETE_TOMBSTONE_TOKEN', $2, $3)`,
+      [testUserId, now + 1, now + 2],
+    )
+
+    let tombstoneRows = await listMessages(db, 10, 0, 'SOFT_DELETE_TOMBSTONE_TOKEN')
+    assert.equal(tombstoneRows.length, 0, 'a tombstoned message must not be listed')
+    assert.equal(
+      await countMessages(db, 'SOFT_DELETE_TOMBSTONE_TOKEN'),
+      0,
+      'a tombstoned message must not be counted',
+    )
+
+    let activeRows = await listMessages(db, 10, 0, 'SOFT_DELETE_ACTIVE_TOKEN')
+    assert.ok(
+      activeRows.some((row) => row.content === 'SOFT_DELETE_ACTIVE_TOKEN'),
+      'active messages still list',
+    )
+    assert.equal(
+      await countMessages(db, 'SOFT_DELETE_ACTIVE_TOKEN'),
+      1,
+      'active messages still count',
+    )
+  })
 })

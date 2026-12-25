@@ -310,6 +310,26 @@ describe('AdminRowDeleteUndo', () => {
     assert.equal(document.activeElement, undoButtonOf(host), 'focus lands on the Undo button')
   })
 
+  it('falls back to the row id in an /admin/messages delete action', async () => {
+    let mountedValue = mount({ timeoutMs: 80, rows: [] })
+    let host = mountedValue.host
+    let form = document.createElement('form')
+    form.setAttribute('method', 'post')
+    form.setAttribute('action', '/admin/messages/7/delete')
+    form.setAttribute('data-undo-delete', '')
+    form.innerHTML = '<button type="submit" aria-label="Löschen">Löschen</button>'
+    host.append(form)
+
+    dispatchNavigation(form)
+    serverNoticeResponse(mountedValue, {
+      id: 7,
+      message: 'Nachricht „Row 7“ von Admin User entfernt.',
+    })
+    mountedValue.frame.dispatchEvent(new Event('reloadComplete'))
+
+    assert.equal(document.activeElement, undoButtonOf(host), 'focus lands on the Undo button')
+  })
+
   it('returns focus to the delete button when delete fails and the row survives', async () => {
     let mountedValue = mount({ timeoutMs: 80, rows: [{ id: 1, name: 'Row one' }] })
     let host = mountedValue.host

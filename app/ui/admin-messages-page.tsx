@@ -22,9 +22,17 @@ import { MessageCompose } from './message-compose.browser.tsx'
 import { FilterAutoSubmit } from './filter-autosubmit.browser.tsx'
 import { GridPagination } from './grid-pagination.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
+import { AdminRowDeleteUndo } from './admin-row-delete-undo.browser.tsx'
+import { AdminRowDeleteUndoNotice } from './admin-row-delete-undo-notice.tsx'
 import { PendingSubmitButton } from './pending-submit.browser.tsx'
 import { dataGridFill, dataGridWrap } from './mixins/data-grid.ts'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
+import {
+  MESSAGES_UNDO_WINDOW_MS,
+  messagePreview,
+  messageSenderLabel,
+  type PendingMessageUndo,
+} from '../utils/admin-messages-undo.ts'
 import { media } from './theme/breakpoints.ts'
 
 const SORT_OPTIONS = [
@@ -54,9 +62,6 @@ interface MessageRow {
   created_at: number
 }
 
-/** Shown in place of the sender name for a message whose account was deleted. */
-const DELETED_SENDER_LABEL = 'Gelöschter Nutzer'
-
 interface AdminMessagesPageProps {
   messages: MessageRow[]
   offset: number
@@ -72,6 +77,7 @@ interface AdminMessagesPageProps {
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
+  pendingUndo?: PendingMessageUndo | undefined
 }
 
 // ── Helpers ──
@@ -310,6 +316,10 @@ const messagesGridWrapStyle = css({
   },
 })
 
+const gridFocusRegionStyle = css({
+  '&:focus': { outline: 'none' },
+})
+
 /** Keeps the shared empty state filling the messages grid's fill shell. */
 const messagesEmptyFillStyle = css({
   flex: '1 1 auto',
@@ -374,8 +384,8 @@ interface MessageRowItemProps {
 function MessageRowItem(handle: Handle<MessageRowItemProps>) {
   return () => {
     let { message: msg, offset, sortColumn, sortDirection, filter } = handle.props
-    let senderLabel = msg.sender_name ?? DELETED_SENDER_LABEL
-    let preview = msg.content.length > 60 ? `${msg.content.slice(0, 60)}\u2026` : msg.content
+    let senderLabel = messageSenderLabel(msg.sender_name)
+    let preview = messagePreview(msg.content)
     return (
       <tr
         mix={[table.row, table.floatingRowReveal, table.floatingTrailingFade]}
@@ -451,7 +461,7 @@ function MessageRowItem(handle: Handle<MessageRowItemProps>) {
               method="POST"
               action={routes.admin.messages.destroy.href({ id: msg.id })}
               data-delete-form={msg.id}
-              data-confirm={`Nachricht „${preview}“ von ${senderLabel} löschen?`}
+              data-undo-delete
               data-rmx-target={getSelfFrameTarget()}
               mix={deleteFormStyle}
             >
@@ -665,6 +675,7 @@ interface MessagesGridProps {
   emptyMessage: string
   emptyHref?: string | undefined
   emptyActionLabel: string
+  pendingUndo?: PendingMessageUndo | undefined
 }
 
 function MessagesGrid(handle: Handle<MessagesGridProps>) {
@@ -678,15 +689,38 @@ function MessagesGrid(handle: Handle<MessagesGridProps>) {
       emptyMessage,
       emptyHref,
       emptyActionLabel,
+      pendingUndo,
     } = handle.props
+    let showTable = messages.length > 0 || pendingUndo !== undefined
+    let gridState = {
+      offset: String(offset),
+      sort: sortColumn,
+      order: sortDirection,
+      filter: filter ?? '',
+    }
+    let rowActionParams = new URLSearchParams()
+    if (offset > 0) rowActionParams.set('offset', String(offset))
+    rowActionParams.set('sort', sortColumn)
+    rowActionParams.set('order', sortDirection)
+    if (filter) rowActionParams.set('filter', filter)
+    let rowActionQuery = rowActionParams.toString()
+    let rowActionSuffix = rowActionQuery ? '?' + rowActionQuery : ''
 
     return (
       <div
-        mix={[table.wrap, dataGridWrap, table.mobileCards, messagesGridWrapStyle]}
+        mix={[
+          table.wrap,
+          dataGridWrap,
+          table.mobileCards,
+          messagesGridWrapStyle,
+          gridFocusRegionStyle,
+        ]}
         data-grid-scroll="true"
         data-messages-table="true"
+        tabIndex={-1}
+        data-undo-focus-region="true"
       >
-        {messages.length === 0 ? (
+        {!showTable ? (
           <GridEmptyState
             mix={messagesEmptyFillStyle}
             icon={
@@ -753,6 +787,18 @@ function MessagesGrid(handle: Handle<MessagesGridProps>) {
               </>
             }
           >
+            {pendingUndo ? (
+              <AdminRowDeleteUndoNotice
+                id={pendingUndo.id}
+                message={`Nachricht „${pendingUndo.preview}“ von ${pendingUndo.senderLabel} entfernt.`}
+                restoreHref={
+                  routes.admin.messages.restore.href({ id: pendingUndo.id }) + rowActionSuffix
+                }
+                timeoutMs={MESSAGES_UNDO_WINDOW_MS}
+                gridState={gridState}
+                columnCount={4}
+              />
+            ) : null}
             {messages.map((msg) => (
               <MessageRowItem
                 key={msg.id}
@@ -849,6 +895,7 @@ export function AdminMessagesPage(handle: Handle<AdminMessagesPageProps>) {
       formError,
       pageKey,
       pageSizeOverride,
+      pendingUndo,
     } = handle.props
     let contentValue = formValues?.content ?? ''
     let searchValue = filter ?? ''
@@ -885,6 +932,7 @@ export function AdminMessagesPage(handle: Handle<AdminMessagesPageProps>) {
     return (
       <div mix={[table.page, dataGridFill]}>
         <AdminRowActionsOverlay />
+        <AdminRowDeleteUndo />
         <MessageExpand />
         <div mix={headerRowStyle}>
           <h1 mix={table.title}>Nachrichten</h1>
@@ -918,6 +966,7 @@ export function AdminMessagesPage(handle: Handle<AdminMessagesPageProps>) {
           emptyMessage={emptyMessage}
           emptyHref={emptyHref}
           emptyActionLabel={emptyActionLabel}
+          pendingUndo={pendingUndo}
         />
 
         {/* Pagination */}

@@ -186,6 +186,8 @@ export const messages = table({
     sender_id: c.integer().nullable(),
     content: c.text(),
     created_at: bigint(),
+    /** Soft-delete tombstone; a deleted row can be restored from its undo window. */
+    deleted_at: bigintNullable(),
   },
   beforeWrite({ operation, value }) {
     let next = { ...value }
@@ -195,7 +197,7 @@ export const messages = table({
     return { value: next }
   },
   afterRead({ value }) {
-    return { value: decodeInt8Fields(value, 'created_at') }
+    return { value: decodeInt8Fields(value, 'created_at', 'deleted_at') }
   },
 })
 

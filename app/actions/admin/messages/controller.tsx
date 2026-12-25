@@ -2,10 +2,10 @@ import * as s from 'remix/data-schema'
 import * as f from 'remix/data-schema/form-data'
 import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
-import type { Database } from 'remix/data-table'
+import { and, isNull, notNull, type Database } from 'remix/data-table'
 
 import { logAdminActionStrict } from '../../../data/audit-log.ts'
-import { messages } from '../../../data/schema.ts'
+import { messages, users } from '../../../data/schema.ts'
 import { listMessages, countMessages, type AdminMessageRow } from '../../../data/admin-messages.ts'
 import {
   adminChannel,
@@ -16,7 +16,7 @@ import { requireAuth } from '../../../middleware/auth.ts'
 import { requireAdmin } from '../../../middleware/admin.ts'
 import { routes } from '../../../routes.ts'
 import type { AppContext } from '../../../types/context.ts'
-import { getCurrentUser } from '../../../utils/context.ts'
+import { getAdminIdentity, getCurrentUser } from '../../../utils/context.ts'
 
 import { renderAdminPage } from '../../../ui/admin-layout.tsx'
 import { AdminMessagesPage } from '../../../ui/admin-messages-page.tsx'
@@ -34,7 +34,14 @@ import { gridStateFromFormData } from '../../../utils/grid-state.ts'
 import { messagesGridHref } from '../../../utils/messages-grid-url.ts'
 import { parseSort } from '../../../utils/sort-params.ts'
 import { issuesToFieldErrors, readFormFieldValues } from '../../../utils/schema-utils.ts'
-import { flashSuccess } from '../../../utils/flash.ts'
+import { flashError, flashSuccess } from '../../../utils/flash.ts'
+import {
+  MESSAGES_UNDO_KEY,
+  messagePreview,
+  messageSenderLabel,
+  parsePendingMessageUndo,
+  type PendingMessageUndo,
+} from '../../../utils/admin-messages-undo.ts'
 
 // The compose form carries the grid state as hidden inputs so a rejected
 // submission can re-render the exact view the admin was looking at.
@@ -107,7 +114,13 @@ async function loadMessagesGrid(
 
 async function renderMessagesPage(
   context: Pick<AppContext, 'db' | 'render' | 'session' | 'url'>,
-  opts: { offset: number; filter?: string | undefined; column: string; direction: 'asc' | 'desc' },
+  opts: {
+    offset: number
+    filter?: string | undefined
+    column: string
+    direction: 'asc' | 'desc'
+    pendingUndo?: PendingMessageUndo | undefined
+  },
 ): Promise<Response> {
   let pageKey = PAGE_SIZE_KEYS.adminMessages
   let effectivePageSize = getPageSize(context.session, MESSAGES_PAGE_LIMIT, pageKey)
@@ -135,6 +148,7 @@ async function renderMessagesPage(
       filter={opts.filter}
       sortColumn={opts.column}
       sortDirection={opts.direction}
+      pendingUndo={opts.pendingUndo}
     />,
     { fullHeight: true },
   )
@@ -224,6 +238,7 @@ async function renderMessagesError(
  */
 async function renderMessagesIndex(
   context: Pick<AppContext, 'db' | 'render' | 'session' | 'url'>,
+  overrides: { pendingUndo?: PendingMessageUndo | undefined } = {},
 ): Promise<Response> {
   let offset = parseOffsetParam(context.url.searchParams.get('offset'))
   let filter = parseFilter(context.url.searchParams.get('filter'))
@@ -232,7 +247,13 @@ async function renderMessagesIndex(
     defaultColumn: 'created_at',
     defaultDirection: 'desc',
   })
-  return renderMessagesPage(context, { offset, filter, column, direction })
+  return renderMessagesPage(context, {
+    offset,
+    filter,
+    column,
+    direction,
+    pendingUndo: overrides.pendingUndo,
+  })
 }
 
 export default createController(routes.admin.messages, {
@@ -240,7 +261,8 @@ export default createController(routes.admin.messages, {
 
   actions: {
     async index(context) {
-      return renderMessagesIndex(context)
+      let pendingUndo = parsePendingMessageUndo(context.flashUntilRead.get(MESSAGES_UNDO_KEY))
+      return renderMessagesIndex(context, { pendingUndo })
     },
 
     // The frame commits the POST delete form action path (form action == frame
@@ -248,6 +270,11 @@ export default createController(routes.admin.messages, {
     // reloads it on invalidate. Render the list so that GET of the action path
     // resolves instead of falling to a 404 (POST-only route).
     async destroyResolve(context) {
+      return renderMessagesIndex(context)
+    },
+
+    // GET twin for the restore frame action path (`/admin/messages/:id/restore`).
+    async restoreResolve(context) {
       return renderMessagesIndex(context)
     },
 
@@ -332,24 +359,67 @@ export default createController(routes.admin.messages, {
     async destroy(context) {
       let db = context.db
       let { params } = context
+      let formData = context.formData
       let messageId = parseId(params.id)
 
       if (messageId === undefined || messageId < 1) {
         return new Response('Invalid message ID', { status: 400 })
       }
 
-      let user = getCurrentUser()
-      await db.transaction(async (tx) => {
-        await tx.delete(messages, { id: messageId })
-        await logAdminActionStrict(tx, {
-          admin_user_id: user.id,
-          admin_email: user.email,
-          action_type: 'destroy',
-          target_type: 'messages',
-          target_id: messageId,
-        })
+      let existing = await db.findOne(messages, {
+        where: and({ id: messageId }, isNull('deleted_at')),
       })
+      if (!existing) {
+        flashError(context.session, 'Nachricht nicht gefunden.')
+        return redirect(messagesGridUrl(formData), 303)
+      }
 
+      let senderName: string | null = null
+      if (existing.sender_id != null) {
+        let sender = await db.findOne(users, { where: { id: existing.sender_id } })
+        senderName = sender?.name ?? null
+      }
+
+      let authIdentity = getAdminIdentity(context.auth)
+      try {
+        let deleted = await db.transaction(async (tx) => {
+          // The row stays in the table until the undo window expires, so a
+          // retried delete or a later restore can use the same row identity.
+          let removed = await tx.updateMany(
+            messages,
+            { deleted_at: Date.now() },
+            { where: and({ id: messageId }, isNull('deleted_at')) },
+          )
+          if (removed.affectedRows === 0) return false
+          if (authIdentity) {
+            await logAdminActionStrict(tx, {
+              admin_user_id: authIdentity.id,
+              admin_email: authIdentity.email,
+              action_type: 'destroy',
+              target_type: 'messages',
+              target_id: messageId,
+            })
+          }
+          return true
+        })
+        if (!deleted) {
+          flashError(context.session, 'Nachricht nicht gefunden.')
+          return redirect(messagesGridUrl(formData), 303)
+        }
+      } catch (error) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.error('[Admin Messages] destroy failed for ' + messageId + ': ' + String(error))
+        }
+        flashError(context.session, 'Löschen fehlgeschlagen. Bitte erneut versuchen.')
+        return redirect(messagesGridUrl(formData), 303)
+      }
+
+      // One-shot addressed state for the grid render the redirect lands on.
+      context.flashUntilRead.set(MESSAGES_UNDO_KEY, {
+        id: messageId,
+        preview: messagePreview(existing.content),
+        senderLabel: messageSenderLabel(senderName),
+      } satisfies PendingMessageUndo)
       flashSuccess(context.session, 'Nachricht gelöscht.')
       broadcastInvalidate()
 
@@ -357,7 +427,7 @@ export default createController(routes.admin.messages, {
       // post-delete redirect lands back on the same view. If the delete emptied
       // the last page, step back to the new last page instead of landing on an
       // empty stale offset.
-      let state = gridStateFromFormData(context.formData)
+      let state = gridStateFromFormData(formData)
       let filter = parseFilter(state.filter)
       let pageSize = getPageSize(context.session, MESSAGES_PAGE_LIMIT, PAGE_SIZE_KEYS.adminMessages)
       let offset = parseOffsetParam(state.offset)
@@ -367,7 +437,55 @@ export default createController(routes.admin.messages, {
           offset = Math.max(0, Math.floor(Math.max(0, remaining - 1) / pageSize) * pageSize)
         }
       }
-      return redirect(messagesGridUrl(context.formData, offset), 303)
+      return redirect(messagesGridUrl(formData, offset), 303)
+    },
+
+    // -- POST /admin/messages/:id/restore -- Undo a soft-delete within the window --
+    async restore(context) {
+      let db = context.db
+      let formData = context.formData
+      let redirectToGrid = (): Response => redirect(messagesGridUrl(formData), 303)
+
+      let id = parseId(context.params.id)
+      if (id === undefined || id < 1) {
+        flashError(context.session, 'Ungültige Nachrichten-ID.')
+        return redirectToGrid()
+      }
+
+      let existing = await db.findOne(messages, { where: { id } })
+      if (!existing) {
+        flashError(context.session, 'Nachricht nicht gefunden.')
+        return redirectToGrid()
+      }
+
+      // Retrying a restore whose response was lost is a no-op success rather
+      // than an error or a second audit entry.
+      if (existing.deleted_at == null) {
+        flashSuccess(context.session, 'Nachricht wiederhergestellt.')
+        return redirectToGrid()
+      }
+
+      let authIdentity = getAdminIdentity(context.auth)
+      await db.transaction(async (tx) => {
+        let restored = await tx.updateMany(
+          messages,
+          { deleted_at: null },
+          { where: and({ id }, notNull('deleted_at')) },
+        )
+        if (restored.affectedRows === 0) return
+        if (authIdentity) {
+          await logAdminActionStrict(tx, {
+            admin_user_id: authIdentity.id,
+            admin_email: authIdentity.email,
+            action_type: 'restore',
+            target_type: 'messages',
+            target_id: id,
+          })
+        }
+      })
+
+      flashSuccess(context.session, 'Nachricht wiederhergestellt.')
+      return redirectToGrid()
     },
 
     subscribe(context) {

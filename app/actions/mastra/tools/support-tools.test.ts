@@ -2,6 +2,7 @@ import { describe, it, before } from 'remix/test'
 import * as assert from 'remix/assert'
 
 import { initializeAppDatabase } from '../../../db.ts'
+import { pool } from '../../../../test/pool.ts'
 import { supportTools } from './support-tools.ts'
 // Side-effect: registers the Mastra instance so tools can execute
 import '../index.ts'
@@ -58,5 +59,23 @@ describe('getOfferingsForDate', () => {
     let byTimestamp = await execTool(supportTools.getOfferingsForDate, { date: timestamp })
     assert.equal(byTimestamp.error, undefined)
     assert.equal(typeof byTimestamp.count, 'number')
+  })
+
+  it('excludes soft-deleted messages from searchMessages results', async () => {
+    let token = `SOFT_DELETE_TOOL_${Date.now()}`
+    let inserted = await pool.query(
+      `INSERT INTO messages (sender_id, content, created_at, deleted_at)
+       VALUES ((SELECT id FROM users WHERE email = 'admin@newapp.com'), $1, $2, $2)
+       RETURNING id`,
+      [token, Date.now()],
+    )
+    let messageId = inserted.rows[0].id as number
+
+    try {
+      let result = await execTool(supportTools.searchMessages, { query: token })
+      assert.equal(result.count, 0, 'a tombstoned message must not be searchable')
+    } finally {
+      await pool.query('DELETE FROM messages WHERE id = $1', [messageId])
+    }
   })
 })

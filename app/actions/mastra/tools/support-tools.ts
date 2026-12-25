@@ -702,11 +702,11 @@ export const supportTools = {
         senderId !== undefined
           ? sql`SELECT m.id, m.sender_id, u.name AS sender_name, m.content, m.created_at
                FROM messages m LEFT JOIN users u ON m.sender_id = u.id
-               WHERE m.content ILIKE ${pattern} AND m.sender_id = ${senderId}
+               WHERE m.deleted_at IS NULL AND m.content ILIKE ${pattern} AND m.sender_id = ${senderId}
                ORDER BY m.created_at DESC LIMIT 50`
           : sql`SELECT m.id, m.sender_id, u.name AS sender_name, m.content, m.created_at
                FROM messages m LEFT JOIN users u ON m.sender_id = u.id
-               WHERE m.content ILIKE ${pattern}
+               WHERE m.deleted_at IS NULL AND m.content ILIKE ${pattern}
                ORDER BY m.created_at DESC LIMIT 50`,
         messageWire,
       )
@@ -786,7 +786,7 @@ export const supportTools = {
       }
 
       let resourceCount = await db.count(resources)
-      let messageCount = await db.count(messages)
+      let messageCount = await db.count(messages, { where: isNull('deleted_at') })
 
       return {
         users: { total: totalUsers, byRole },

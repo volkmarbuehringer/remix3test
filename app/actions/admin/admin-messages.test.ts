@@ -249,7 +249,7 @@ describe('Admin Messages controller', () => {
     assert.match(response.headers.get('Location') ?? '', /\/admin\/messages$/)
   })
 
-  it('POST /admin/messages/:id/delete removes a message', async () => {
+  it('POST /admin/messages/:id/delete soft-deletes a message', async () => {
     let session = await createAuthCookieWithCsrf()
     if (!session) throw new Error('Failed to create auth session')
 
@@ -261,22 +261,30 @@ describe('Admin Messages controller', () => {
     )
     let messageId = createResult.rows[0].id as number
 
-    // Delete it
-    let formData = new FormData()
-    formData.set('_csrf', session.csrfToken)
-    let response = await router.fetch(`${ADMIN_MESSAGES_URL}/${messageId}/delete`, {
-      method: 'POST',
-      headers: { Cookie: session.cookie },
-      body: formData,
-      redirect: 'manual',
-    })
+    try {
+      // Delete it
+      let formData = new FormData()
+      formData.set('_csrf', session.csrfToken)
+      let response = await router.fetch(`${ADMIN_MESSAGES_URL}/${messageId}/delete`, {
+        method: 'POST',
+        headers: { Cookie: session.cookie },
+        body: formData,
+        redirect: 'manual',
+      })
 
-    assert.equal(response.status, 303)
-    assert.equal(response.headers.get('Location'), '/admin/messages')
+      assert.equal(response.status, 303)
+      assert.equal(response.headers.get('Location'), '/admin/messages')
 
-    // Verify deleted
-    let check = await pool.query(`SELECT id FROM messages WHERE id = $1`, [messageId])
-    assert.equal(check.rows.length, 0, 'message should be deleted')
+      // Verify soft-deleted immediately as a tombstone for undo
+      let check = await pool.query(`SELECT deleted_at FROM messages WHERE id = $1`, [messageId])
+      assert.equal(check.rows.length, 1, 'message row stays as a tombstone')
+      assert.ok(check.rows[0]?.deleted_at != null, 'deleted_at is set immediately')
+    } finally {
+      await pool.query('DELETE FROM messages WHERE id = $1', [messageId])
+      await pool.query(`DELETE FROM audit_logs WHERE target_type = 'messages' AND target_id = $1`, [
+        String(messageId),
+      ])
+    }
   })
 
   it('POST /admin/messages/0/delete returns 400 for invalid ID', async () => {
@@ -556,6 +564,12 @@ describe('Admin Messages controller', () => {
         /aria-label="Nachricht von [^"]+ löschen/.test(text),
         'delete buttons need a per-row accessible name',
       )
+      assert.ok(text.includes('data-undo-delete'), 'delete forms opt into inline undo')
+      assert.ok(!text.includes('data-confirm='), 'delete forms must not open the confirm dialog')
+      assert.ok(
+        text.includes('data-undo-focus-region="true"'),
+        'the grid needs a focusable undo expiry region',
+      )
     } finally {
       await pool.query('DELETE FROM messages WHERE id = $1', [id])
     }
@@ -701,18 +715,25 @@ describe('Admin Messages controller', () => {
     )
     let messageId = createResult.rows[0].id as number
 
-    let formData = new FormData()
-    formData.set('_csrf', session.csrfToken)
-    formData.set('_filter', 'filtered term')
-    let response = await router.fetch(`${ADMIN_MESSAGES_URL}/${messageId}/delete`, {
-      method: 'POST',
-      headers: { Cookie: session.cookie },
-      body: formData,
-      redirect: 'manual',
-    })
+    try {
+      let formData = new FormData()
+      formData.set('_csrf', session.csrfToken)
+      formData.set('_filter', 'filtered term')
+      let response = await router.fetch(`${ADMIN_MESSAGES_URL}/${messageId}/delete`, {
+        method: 'POST',
+        headers: { Cookie: session.cookie },
+        body: formData,
+        redirect: 'manual',
+      })
 
-    assert.equal(response.status, 303)
-    assert.equal(response.headers.get('Location'), '/admin/messages?filter=filtered+term')
+      assert.equal(response.status, 303)
+      assert.equal(response.headers.get('Location'), '/admin/messages?filter=filtered+term')
+    } finally {
+      await pool.query('DELETE FROM messages WHERE id = $1', [messageId])
+      await pool.query(`DELETE FROM audit_logs WHERE target_type = 'messages' AND target_id = $1`, [
+        String(messageId),
+      ])
+    }
   })
 
   it('POST /admin/messages/:id/delete preserves the current sort in the redirect', async () => {
@@ -768,5 +789,163 @@ describe('Admin Messages controller', () => {
     let text = await response.text()
     assert.ok(text.includes('Nachrichten'), 'should render the messages list')
     assert.ok(text.includes('data-messages-table'), 'should render the data grid')
+  })
+
+  // -----------------------------------------------------------------------
+  // Server-confirmed inline undo — soft-delete, one-shot notice, restore
+  // -----------------------------------------------------------------------
+
+  it('shows the one-shot undo notice and restores a soft-deleted message idempotently', async () => {
+    let session = await createAuthCookieWithCsrf()
+    if (!session) throw new Error('Failed to create auth session')
+
+    let token = `UNDO_MSG_${Date.now()}`
+    let content = `${token} undo target`
+    let inserted = await pool.query(
+      `INSERT INTO messages (sender_id, content, created_at)
+       VALUES ((SELECT id FROM users WHERE email = 'admin@newapp.com'), $1, $2)
+       RETURNING id`,
+      [content, Date.now()],
+    )
+    let messageId = inserted.rows[0].id as number
+
+    try {
+      let deleteForm = new FormData()
+      deleteForm.set('_csrf', session.csrfToken)
+      deleteForm.set('_offset', '0')
+      deleteForm.set('_sort', 'created_at')
+      deleteForm.set('_order', 'desc')
+      deleteForm.set('_filter', token)
+      let deleted = await router.fetch(`${ADMIN_MESSAGES_URL}/${messageId}/delete`, {
+        method: 'POST',
+        headers: { Cookie: session.cookie },
+        body: deleteForm,
+        redirect: 'manual',
+      })
+      assert.equal(deleted.status, 303)
+      let gridLocation = deleted.headers.get('Location') || ''
+      assert.equal(gridLocation, `/admin/messages?filter=${token}`, 'delete redirects to the grid')
+
+      let state = await pool.query('SELECT deleted_at FROM messages WHERE id = $1', [messageId])
+      assert.ok(state.rows[0]?.deleted_at != null, 'the row should be soft-deleted immediately')
+
+      let grid = await router.fetch(BASE + gridLocation, { headers: { Cookie: session.cookie } })
+      let gridHtml = await grid.text()
+      assert.ok(gridHtml.includes('data-undo-notice'), 'the grid redirect renders the undo notice')
+      assert.ok(
+        gridHtml.includes(`data-undo-id="${messageId}"`),
+        'the notice identifies the deleted row',
+      )
+      assert.ok(
+        gridHtml.includes(`Nachricht „${content}“ von Admin User entfernt.`),
+        'the notice names the removed message and sender',
+      )
+      assert.ok(
+        gridHtml.includes(`action="/admin/messages/${messageId}/restore?`),
+        'the notice posts to the restore route with grid state',
+      )
+      assert.ok(gridHtml.includes('Rückgängig'), 'the notice offers an Undo button')
+      assert.ok(
+        !gridHtml.includes(`data-row-id="${messageId}"`),
+        'the soft-deleted row is omitted from the grid',
+      )
+
+      let secondGrid = await router.fetch(BASE + gridLocation, {
+        headers: { Cookie: session.cookie },
+      })
+      assert.ok(
+        !(await secondGrid.text()).includes('data-undo-notice'),
+        'the undo notice is one-shot and gone on the next grid render',
+      )
+
+      let restoreForm = new FormData()
+      restoreForm.set('_csrf', session.csrfToken)
+      restoreForm.set('_offset', '0')
+      restoreForm.set('_sort', 'created_at')
+      restoreForm.set('_order', 'desc')
+      restoreForm.set('_filter', token)
+      let restored = await router.fetch(`${ADMIN_MESSAGES_URL}/${messageId}/restore`, {
+        method: 'POST',
+        headers: { Cookie: session.cookie },
+        body: restoreForm,
+        redirect: 'manual',
+      })
+      assert.equal(restored.status, 303)
+      assert.equal(
+        restored.headers.get('Location'),
+        `/admin/messages?filter=${token}`,
+        'restore redirects to the grid with state',
+      )
+
+      let afterRestore = await router.fetch(BASE + (restored.headers.get('Location') || ''), {
+        headers: { Cookie: session.cookie },
+      })
+      let afterRestoreHtml = await afterRestore.text()
+      assert.ok(
+        afterRestoreHtml.includes('Nachricht wiederhergestellt.'),
+        'restore surfaces a success flash',
+      )
+      assert.ok(
+        afterRestoreHtml.includes(`data-row-id="${messageId}"`),
+        'the restored row returns to the grid',
+      )
+      assert.ok(
+        !afterRestoreHtml.includes('data-undo-notice'),
+        'restore leaves no undo notice behind',
+      )
+      let restoredState = await pool.query('SELECT deleted_at FROM messages WHERE id = $1', [
+        messageId,
+      ])
+      assert.equal(restoredState.rows[0]?.deleted_at, null, 'restore clears the tombstone')
+
+      let audit = await pool.query(
+        `SELECT action_type FROM audit_logs
+          WHERE target_type = 'messages' AND target_id = $1
+          ORDER BY id`,
+        [String(messageId)],
+      )
+      assert.deepEqual(
+        audit.rows.map((row) => row.action_type),
+        ['destroy', 'restore'],
+        'soft-delete and restore each write one audit entry',
+      )
+
+      // Retrying restore after a lost response is a no-op success, not a
+      // second audit write or a missing-row error.
+      let retried = await router.fetch(`${ADMIN_MESSAGES_URL}/${messageId}/restore`, {
+        method: 'POST',
+        headers: { Cookie: session.cookie },
+        body: restoreForm,
+        redirect: 'manual',
+      })
+      assert.equal(retried.status, 303)
+      let retriedFollow = await router.fetch(BASE + (retried.headers.get('Location') || ''), {
+        headers: { Cookie: session.cookie },
+      })
+      assert.ok(
+        (await retriedFollow.text()).includes('Nachricht wiederhergestellt.'),
+        'a retried restore still reports success',
+      )
+      let retryAudit = await pool.query(
+        `SELECT COUNT(*)::int AS total FROM audit_logs
+          WHERE target_type = 'messages' AND target_id = $1 AND action_type = 'restore'`,
+        [String(messageId)],
+      )
+      assert.equal(
+        Number(retryAudit.rows[0]?.total),
+        1,
+        'a retried restore must not write a second audit entry',
+      )
+
+      let restoreResolve = await router.fetch(`${ADMIN_MESSAGES_URL}/${messageId}/restore`, {
+        headers: { Cookie: session.cookie },
+      })
+      assert.equal(restoreResolve.status, 200, 'GET restore resolves the frame action path')
+    } finally {
+      await pool.query('DELETE FROM messages WHERE id = $1', [messageId])
+      await pool.query(`DELETE FROM audit_logs WHERE target_type = 'messages' AND target_id = $1`, [
+        String(messageId),
+      ])
+    }
   })
 })

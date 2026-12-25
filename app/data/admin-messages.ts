@@ -33,7 +33,7 @@ const adminMessageWireSchema = z.object({
 })
 
 const messagesFilterWhere = (placeholder: string): string =>
-  `WHERE (m.content ILIKE ${placeholder} OR u.name ILIKE ${placeholder})`
+  `AND (m.content ILIKE ${placeholder} OR u.name ILIKE ${placeholder})`
 
 export async function listMessages(
   db: Database,
@@ -46,11 +46,11 @@ export async function listMessages(
   let orderCol = orderByExpression(SORT_EXPRS, sortColumn) ?? SORT_EXPRS.created_at
   let orderDir = toSqlOrderDirection(direction ?? 'desc')
   let pattern = likePattern(filter)
-  let where = ''
+  let where = 'WHERE m.deleted_at IS NULL'
   let params: unknown[] = [limit, offset]
   if (pattern) {
     params.push(pattern)
-    where = messagesFilterWhere('$3')
+    where += ' ' + messagesFilterWhere('$3')
   }
   let rows = await queryRows(
     db,
@@ -85,13 +85,15 @@ export async function listMessages(
  */
 export async function countMessages(db: Database, filter?: string): Promise<number> {
   let pattern = likePattern(filter)
+  let where = 'WHERE m.deleted_at IS NULL'
+  if (pattern) where += ' ' + messagesFilterWhere('$1')
   let row = await queryRow(
     db,
     rawSql(
       `SELECT COUNT(*) AS total
        FROM messages m
        LEFT JOIN users u ON m.sender_id = u.id
-       ${pattern ? messagesFilterWhere('$1') : ''}`,
+       ${where}`,
       pattern ? [pattern] : [],
     ),
     z.object({ total: int8Aggregate }),

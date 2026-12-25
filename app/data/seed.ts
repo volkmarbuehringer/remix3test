@@ -90,7 +90,7 @@ async function seedRows(db: Database, demoData: boolean): Promise<void> {
     return
   }
 
-  let messagesCount = Number(await db.count(messages))
+  let messagesCount = Number(await db.count(messages, { where: isNull('deleted_at') }))
   if (messagesCount === 0) {
     let adminUser = await db.findOne(users, { where: { email: 'admin@newapp.com' } })
     if (adminUser) {
