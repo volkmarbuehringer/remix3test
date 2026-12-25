@@ -26,6 +26,7 @@ import { dataGridFill, dataGridWrap } from '../../ui/mixins/data-grid.ts'
 import { PAGE_SIZE_KEYS, type PageSizeKey } from '../../utils/get-page-size.ts'
 import { formatUtcDateDE } from '../../utils/date-utils.ts'
 import { ClientsContextMenu } from './public/clients-context-menu.tsx'
+import { AdminRowDeleteUndo } from '../../ui/admin-row-delete-undo.browser.tsx'
 import { clientStatusIsActive, clientStatusLabel } from './client-status.ts'
 import { AdminRowActionsOverlay } from '../../ui/admin-row-actions-overlay.browser.tsx'
 import { FilterAutocomplete } from '../../ui/filter-autocomplete.browser.tsx'
@@ -449,7 +450,8 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                         method="DELETE"
                         action={routes.admin.clients.destroy.href({ id: row.id }) + rowActionSuffix}
                         data-delete-form={row.id}
-                        data-confirm={`Kunde "${row.name}" wirklich löschen?`}
+                        data-undo-delete
+                        data-undo-message={`Kunde „${row.name}“ entfernt.`}
                         data-rmx-target={getSelfFrameTarget()}
                         mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                       >
@@ -544,6 +546,7 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
         />
         <ClientsContextMenu />
         <AdminRowActionsOverlay />
+        <AdminRowDeleteUndo />
       </div>
     )
   }

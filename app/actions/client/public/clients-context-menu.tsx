@@ -1,7 +1,6 @@
 import { clientEntry, css } from 'remix/component'
 
 import {
-  confirmAndSubmitRowForm,
   createRowContextMenu,
   navigateGridParam,
   submitRowForm,
@@ -60,9 +59,13 @@ export const ClientsContextMenu = clientEntry(
           submitRowForm(target.rowId, 'data-toggle-form')
           break
         case 'delete': {
+          // Trigger the same submit path as the row's delete button; the page's
+          // AdminRowDeleteUndo entry stages the inline undo window instead of
+          // submitting immediately.
           let deleteForm = target.row.querySelector<HTMLFormElement>('form[data-delete-form]')
-          let message = deleteForm?.dataset.confirm ?? 'Wirklich löschen?'
-          confirmAndSubmitRowForm(target.rowId, message)
+          if (!deleteForm) break
+          let submitter = deleteForm.querySelector<HTMLButtonElement>('button[type="submit"]')
+          deleteForm.requestSubmit(submitter ?? undefined)
           break
         }
       }

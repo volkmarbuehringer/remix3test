@@ -3,35 +3,40 @@ import * as assert from 'remix/assert'
 import { render } from 'remix/component/test'
 import { MenuSelectEvent } from '@remix-run/ui/menu'
 
+import { AdminRowDeleteUndo } from '../../../ui/admin-row-delete-undo.browser.tsx'
 import { ClientsContextMenu } from './clients-context-menu.tsx'
 
 // Client-grid row menu. Same right-click harness as the admin menus, plus the
 // status-dependent Activate/Deactivate item (the entry re-renders on right-click
-// from the row's data-status, so the right-click is wrapped in act()).
-
-const originalConfirm = window.confirm
+// from the row's data-status, so the right-click is wrapped in act()). Delete
+// goes through the page's AdminRowDeleteUndo entry instead of a confirm dialog.
 
 let fixture: HTMLElement | null = null
 let cleanups: Array<() => void> = []
-let confirmResult = true
-let confirmMessage = ''
 let deleteSubmits = 0
 let toggleSubmits = 0
 
-function setup(status = 'Pending') {
+function setup(status = 'Pending', undoTimeoutMs = 80) {
   let host = document.createElement('div')
   host.innerHTML = `
-    <div data-clients-table>
-      <div data-row-id="5" data-status="${status}">
-        <span>Row</span>
-        <form
-          data-delete-form="5"
-          action="/admin/clients/5/delete"
-          data-confirm="Kunde &quot;Row&quot; wirklich löschen?"
-        ></form>
-        <form data-toggle-form="5" action="/admin/clients/5/toggle"></form>
-      </div>
-    </div>
+    <table data-clients-table>
+      <tbody>
+        <tr data-row-id="5" data-status="${status}">
+          <td>Row</td>
+          <td>
+            <form
+              data-delete-form="5"
+              data-undo-delete
+              data-undo-message="Kunde &quot;Row&quot; entfernt."
+              action="/admin/clients/5"
+            >
+              <button type="submit">Löschen</button>
+            </form>
+            <form data-toggle-form="5" action="/admin/clients/5/toggle"></form>
+          </td>
+        </tr>
+      </tbody>
+    </table>
   `
   document.body.appendChild(host)
   fixture = host
@@ -41,8 +46,8 @@ function setup(status = 'Pending') {
   ;(host.querySelector('form[data-delete-form="5"]') as HTMLFormElement).addEventListener(
     'submit',
     (event) => {
+      if (!event.defaultPrevented) deleteSubmits++
       event.preventDefault()
-      deleteSubmits++
     },
   )
   ;(host.querySelector('form[data-toggle-form="5"]') as HTMLFormElement).addEventListener(
@@ -53,7 +58,12 @@ function setup(status = 'Pending') {
     },
   )
 
-  let result = render(<ClientsContextMenu />)
+  let result = render(
+    <div>
+      <ClientsContextMenu />
+      <AdminRowDeleteUndo timeoutMs={undoTimeoutMs} />
+    </div>,
+  )
   cleanups.push(result.cleanup)
   return { host, container: result.container, act: result.act }
 }
@@ -94,16 +104,11 @@ function selectItem(name: string) {
 }
 
 beforeEach(() => {
-  confirmResult = true
-  confirmMessage = ''
-  window.confirm = ((message?: string) => {
-    confirmMessage = message ?? ''
-    return confirmResult
-  }) as typeof window.confirm
+  deleteSubmits = 0
+  toggleSubmits = 0
 })
 
 afterEach(() => {
-  window.confirm = originalConfirm
   for (let cleanup of cleanups) cleanup()
   cleanups = []
   fixture?.remove()
@@ -132,7 +137,7 @@ describe('ClientsContextMenu', () => {
 
     let event = rightClick(table, 5, 6)
 
-    assert.equal(event.defaultPrevented, true)
+    assert.equal(event.defaultPrevented, true, 'the browser menu is suppressed')
     assert.equal(positionedTrigger(container), null, 'no row -> no trigger positioning')
   })
 
@@ -164,21 +169,34 @@ describe('ClientsContextMenu', () => {
     assert.equal(toggleSubmits, 1)
   })
 
-  it('deletes the captured row after confirmation', async () => {
+  it('stages a row delete through the context menu and restores it on undo', async () => {
     let { host, act } = setup()
+    await act(() => undefined)
 
     await act(() => {
       rightClick(rowOf(host))
     })
     selectItem('delete')
 
-    assert.equal(confirmMessage, 'Kunde "Row" wirklich löschen?')
-    assert.equal(deleteSubmits, 1)
+    let row = rowOf(host)
+    assert.equal(deleteSubmits, 0, 'nothing submits while undo is offered')
+    assert.equal(row.hidden, true, 'the row hides immediately')
+    let notice = document.querySelector<HTMLTableRowElement>('tr[data-undo-notice]')
+    assert.ok(notice, 'an inline undo notice replaces the row')
+    assert.ok(notice!.textContent?.includes('Kunde "Row" entfernt.'))
+    let undo = notice!.querySelector<HTMLButtonElement>('[data-undo-action]')
+    assert.ok(undo, 'the notice offers Undo')
+    assert.equal(document.activeElement, undo, 'focus moves to Undo')
+
+    await act(() => undo!.click())
+    assert.equal(row.hidden, false, 'undo restores the row')
+    assert.equal(document.querySelector('tr[data-undo-notice]'), null)
+    assert.equal(deleteSubmits, 0, 'undo never submits the delete form')
   })
 
-  it('does not delete when the confirmation is declined', async () => {
-    let { host, act } = setup()
-    confirmResult = false
+  it('commits the staged delete after the undo window expires', async () => {
+    let { host, act } = setup('Pending', 60)
+    await act(() => undefined)
 
     await act(() => {
       rightClick(rowOf(host))
@@ -186,5 +204,10 @@ describe('ClientsContextMenu', () => {
     selectItem('delete')
 
     assert.equal(deleteSubmits, 0)
+    let deadline = Date.now() + 3000
+    while (deleteSubmits === 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    assert.equal(deleteSubmits, 1, 'the delete form submits once the undo window expires')
   })
 })

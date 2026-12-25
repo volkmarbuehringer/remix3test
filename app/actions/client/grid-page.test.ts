@@ -303,6 +303,34 @@ describe('ClientGridPage', () => {
     )
   })
 
+  it('marks row delete actions for inline undo instead of confirmation', async () => {
+    let tree = await renderInAdminFrame(() => {
+      let renderFn = ClientGridPage(
+        makeHandle({ rows: sampleRows, offset: 0, hasPrev: false, hasNext: true }),
+      )
+      return renderFn()
+    })
+
+    let deleteForms = findElementsWithProp(tree, 'data-undo-delete')
+    assert.ok(
+      deleteForms.length >= sampleRows.length,
+      'each row delete form should opt into inline undo',
+    )
+    assert.ok(
+      deleteForms.some(
+        (form) =>
+          typeof form.props['data-undo-message'] === 'string' &&
+          form.props['data-undo-message'].includes('Kunde „User 1“ entfernt.'),
+      ),
+      'delete forms should carry the row-scoped notice message',
+    )
+    assert.equal(
+      findElementsWithProp(tree, 'data-confirm').length,
+      0,
+      'undoable deletes must not open the confirmation dialog',
+    )
+  })
+
   it('shows empty state when no rows', () => {
     let renderFn = ClientGridPage(
       makeHandle({ rows: [], offset: 0, hasPrev: false, hasNext: false }),
