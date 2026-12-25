@@ -564,7 +564,9 @@ function renderNestedListItems(
     <div mix={nestedListBlockStyle} data-nested-list="">
       <ul mix={nestedListItemsStyle}>
         {items.map((child, index) => {
-          let key = `${child.id || 'nested'}-${index}`
+          // Key by the stable item id so reordering (move up/down) keeps each
+          // row's DOM node and focus/state instead of remounting by index.
+          let key = child.id || `nested-${index}`
           let menuOpen = child.id ? view.openItemMenuId === child.id : false
           if (isNestedListItem(child)) {
             return (

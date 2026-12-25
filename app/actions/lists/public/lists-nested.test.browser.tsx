@@ -646,12 +646,25 @@ describe('nested list snapshots', () => {
       null,
     )
 
+    let c1RowBeforeMove = container.querySelector('[data-nested-item="c1"]')
+    let c2RowBeforeMove = container.querySelector('[data-nested-item="c2"]')
+    assert.ok(c1RowBeforeMove && c2RowBeforeMove)
     await result.act(() =>
       menu!.querySelector<HTMLButtonElement>('[data-nested-row-action="down"]')!.click(),
     )
     assert.ok(
       await waitFor(() => innerLabels().join(',') === 'Brot,Milch'),
       'down swaps the inner rows inside the nested list',
+    )
+    assert.equal(
+      container.querySelector('[data-nested-item="c2"]'),
+      c2RowBeforeMove,
+      'reordering keeps the moved row DOM node mounted (stable item key)',
+    )
+    assert.equal(
+      container.querySelector('[data-nested-item="c1"]'),
+      c1RowBeforeMove,
+      'reordering keeps the sibling row DOM node mounted (no index in the key)',
     )
     assert.equal(
       container.querySelector('[data-nested-item-menu="c1"]'),
