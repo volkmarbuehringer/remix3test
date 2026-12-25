@@ -2075,7 +2075,7 @@ describe('Lists controller', () => {
   // POST /lists/:id/delete — destroy a list
   // -----------------------------------------------------------------------
 
-  it('POST /lists/:id/delete deletes own list and redirects to /lists', async () => {
+  it('POST /lists/:id/delete soft-deletes own list and renders the undo notice', async () => {
     let saveResponse = await router.fetch(LISTS_URL, {
       method: 'POST',
       headers: {
@@ -2084,26 +2084,54 @@ describe('Lists controller', () => {
         Cookie: userCookie,
       },
       body: JSON.stringify({
+        title: 'Delete Undo List',
         description: 'List to delete',
         items: [{ label: 'Item' }],
       }),
     })
     assert.equal(saveResponse.status, 200)
     let { id } = await saveResponse.json()
+    try {
+      let deleteResponse = await router.fetch(`${LISTS_URL}/${id}/delete`, {
+        method: 'POST',
+        headers: {
+          'X-Csrf-Token': userCsrfToken,
+          Cookie: userCookie,
+        },
+      })
+      assert.equal(deleteResponse.status, 303)
+      let location = deleteResponse.headers.get('Location')
+      assert.equal(location, '/lists')
 
-    let deleteResponse = await router.fetch(`${LISTS_URL}/${id}/delete`, {
-      method: 'POST',
-      headers: {
-        'X-Csrf-Token': userCsrfToken,
-        Cookie: userCookie,
-      },
-    })
-    assert.equal(deleteResponse.status, 303)
-    let location = deleteResponse.headers.get('Location')
-    assert.equal(location, '/lists')
+      let row = await db.findOne(lists, { where: { id } })
+      assert.ok(row, 'list row stays as a tombstone for undo')
+      assert.ok(row.deleted_at != null, 'the list is soft-deleted immediately')
 
-    let row = await db.findOne(lists, { where: { id } })
-    assert.equal(row, null, 'list should be deleted')
+      let follow = await router.fetch(BASE + location, { headers: { Cookie: userCookie } })
+      let html = await follow.text()
+      assert.ok(html.includes('data-undo-notice'), 'the redirect renders the sidebar undo notice')
+      assert.ok(html.includes('Liste „Delete Undo List“ entfernt.'), 'the notice names the list')
+      assert.ok(
+        html.includes(`action="/lists/${id}/restore`),
+        'the notice posts to the restore route',
+      )
+      assert.ok(html.includes('Rückgängig'), 'the notice offers an Undo button')
+      assert.ok(html.includes('Liste gelöscht.'), 'the delete flashes success')
+      assert.ok(
+        !html.includes(`data-list-id="${id}"`),
+        'the deleted list is omitted from the sidebar',
+      )
+
+      let second = await router.fetch(BASE + location, { headers: { Cookie: userCookie } })
+      let secondHtml = await second.text()
+      assert.ok(
+        !secondHtml.includes('data-undo-notice'),
+        'the undo notice is one-shot and gone on the next render',
+      )
+      assert.ok(!secondHtml.includes('Liste gelöscht.'), 'the flash is consumed once')
+    } finally {
+      await db.delete(lists, { id })
+    }
   })
 
   it('POST /lists/9999999/delete returns 404 for non-existent list', async () => {
@@ -2189,7 +2217,150 @@ describe('Lists controller', () => {
     assert.equal(deleteResponse.status, 303)
 
     let row = await db.findOne(lists, { where: { id } })
-    assert.equal(row, null, 'list should be deleted')
+    assert.ok(row, 'admin delete keeps the row as a tombstone for undo')
+    assert.ok(row.deleted_at != null, 'admin delete soft-deletes immediately')
+
+    // Consume the admin's pending notice so it cannot leak into later renders.
+    let follow = await router.fetch(BASE + (deleteResponse.headers.get('Location') || ''), {
+      headers: { Cookie: adminCookie },
+    })
+    assert.ok((await follow.text()).includes('data-undo-notice'))
+    await db.delete(lists, { id })
+  })
+
+  it('POST /lists/:id/restore restores a soft-deleted list idempotently', async () => {
+    let marker = 'restore-undo-' + Date.now()
+    let saveResponse = await router.fetch(LISTS_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Csrf-Token': userCsrfToken,
+        Cookie: userCookie,
+      },
+      body: JSON.stringify({
+        title: 'Restore Undo List',
+        description: marker,
+        items: [{ label: 'Item' }],
+      }),
+    })
+    assert.equal(saveResponse.status, 200)
+    let { id } = await saveResponse.json()
+    try {
+      let state = `filter=${marker}&sort=name&size=30`
+      let deleteResponse = await router.fetch(`${LISTS_URL}/${id}/delete?${state}`, {
+        method: 'POST',
+        headers: {
+          'X-Csrf-Token': userCsrfToken,
+          Cookie: userCookie,
+        },
+      })
+      assert.equal(deleteResponse.status, 303)
+      assert.equal(deleteResponse.headers.get('Location'), `/lists?${state}`)
+
+      let notice = await router.fetch(BASE + (deleteResponse.headers.get('Location') || ''), {
+        headers: { Cookie: userCookie },
+      })
+      let noticeHtml = await notice.text()
+      assert.ok(
+        new RegExp(
+          `action="/lists/${id}/restore\\?[^"]*filter=${marker}[^"]*sort=name[^"]*size=30`,
+        ).test(noticeHtml),
+        'the restore form carries the current sidebar state',
+      )
+
+      let restoreResponse = await router.fetch(`${LISTS_URL}/${id}/restore?${state}`, {
+        method: 'POST',
+        headers: {
+          'X-Csrf-Token': userCsrfToken,
+          Cookie: userCookie,
+        },
+      })
+      assert.equal(restoreResponse.status, 303)
+      assert.equal(restoreResponse.headers.get('Location'), `/lists?${state}`)
+
+      let follow = await router.fetch(BASE + (restoreResponse.headers.get('Location') || ''), {
+        headers: { Cookie: userCookie },
+      })
+      let followHtml = await follow.text()
+      assert.ok(followHtml.includes('Liste wiederhergestellt.'), 'restore flashes success')
+      assert.ok(followHtml.includes(`data-list-id="${id}"`), 'the restored list returns')
+      assert.ok(!followHtml.includes('data-undo-notice'), 'restore consumes the notice')
+
+      let restoredRow = await db.findOne(lists, { where: { id } })
+      assert.equal(restoredRow?.deleted_at, null, 'restore clears the tombstone')
+
+      // Retrying a restore after a lost response is a no-op success.
+      let retried = await router.fetch(`${LISTS_URL}/${id}/restore?${state}`, {
+        method: 'POST',
+        headers: {
+          'X-Csrf-Token': userCsrfToken,
+          Cookie: userCookie,
+        },
+      })
+      assert.equal(retried.status, 303)
+      let retriedFollow = await router.fetch(BASE + (retried.headers.get('Location') || ''), {
+        headers: { Cookie: userCookie },
+      })
+      assert.ok(
+        (await retriedFollow.text()).includes('Liste wiederhergestellt.'),
+        'a retried restore still reports success',
+      )
+      assert.equal((await db.findOne(lists, { where: { id } }))?.deleted_at, null)
+    } finally {
+      await db.delete(lists, { id })
+    }
+  })
+
+  it('POST /lists/:id/restore refuses another users tombstoned list', async () => {
+    let marker = 'foreign-restore-' + Date.now()
+    let saveResponse = await router.fetch(LISTS_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Csrf-Token': adminCsrfToken,
+        Cookie: adminCookie,
+      },
+      body: JSON.stringify({ title: 'Admin Restore Target', description: marker }),
+    })
+    assert.equal(saveResponse.status, 200)
+    let { id } = await saveResponse.json()
+    try {
+      let deleted = await router.fetch(`${LISTS_URL}/${id}/delete`, {
+        method: 'POST',
+        headers: { 'X-Csrf-Token': adminCsrfToken, Cookie: adminCookie },
+      })
+      assert.equal(deleted.status, 303)
+      await router.fetch(BASE + (deleted.headers.get('Location') || ''), {
+        headers: { Cookie: adminCookie },
+      })
+
+      let restore = await router.fetch(`${LISTS_URL}/${id}/restore`, {
+        method: 'POST',
+        headers: { 'X-Csrf-Token': userCsrfToken, Cookie: userCookie },
+      })
+      assert.equal(restore.status, 303)
+      let follow = await router.fetch(BASE + (restore.headers.get('Location') || ''), {
+        headers: { Cookie: userCookie },
+      })
+      assert.ok((await follow.text()).includes('Liste nicht gefunden.'))
+      assert.ok(
+        (await db.findOne(lists, { where: { id } }))?.deleted_at != null,
+        'another user cannot restore the tombstone',
+      )
+    } finally {
+      await db.delete(lists, { id })
+    }
+  })
+
+  it('POST /lists/invalid/restore redirects with an error flash', async () => {
+    let response = await router.fetch(`${LISTS_URL}/invalid/restore`, {
+      method: 'POST',
+      headers: { 'X-Csrf-Token': userCsrfToken, Cookie: userCookie },
+    })
+    assert.equal(response.status, 303)
+    assert.equal(response.headers.get('Location'), '/lists')
+    let follow = await router.fetch(LISTS_URL, { headers: { Cookie: userCookie } })
+    assert.ok((await follow.text()).includes('Ungültige Listen-ID.'))
   })
 
   // -----------------------------------------------------------------------
@@ -2831,5 +3002,13 @@ describe('Lists controller', () => {
     })
     assert.equal(response.status, 303)
     assert.equal(response.headers.get('Location'), '/lists?sort=name')
+  })
+
+  it('GET /lists/:id/restore resolves to the grid with the sidebar state', async () => {
+    let response = await router.fetch(LISTS_URL + '/1/restore?offset=15&sort=name', {
+      headers: { Cookie: userCookie },
+    })
+    assert.equal(response.status, 303)
+    assert.equal(response.headers.get('Location'), '/lists?offset=15&sort=name')
   })
 })

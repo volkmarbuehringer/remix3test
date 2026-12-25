@@ -8,8 +8,8 @@ const ROW_HTML = `
     <a href="/lists?load=7" title="Alt">
       <span data-list-name>Alt</span>
     </a>
-    <form data-confirm='"Alt" löschen?'>
-      <button type="button" aria-label='Liste "Alt" löschen'>×</button>
+    <form data-undo-delete="">
+      <button type="submit" aria-label='Liste "Alt" löschen'>×</button>
     </form>
     <span data-list-count aria-label="1/3 erledigt">1/3</span>
   </div>
@@ -35,7 +35,7 @@ afterEach(() => {
 })
 
 describe('syncSidebarRow', () => {
-  it('updates the name, link title, delete confirm, badge and updated-at in place', () => {
+  it('updates the name, link title, delete aria-label, badge and updated-at in place', () => {
     let host = mountRows(ROW_HTML)
 
     syncSidebarRow(7, { label: 'Neu', untitled: true, count: 5, doneCount: 2, updatedAt: 999 })
@@ -44,11 +44,7 @@ describe('syncSidebarRow', () => {
     assert.equal(row.querySelector('[data-list-name]')?.textContent, 'Neu')
     assert.equal(row.querySelector('a[href]')?.getAttribute('title'), 'Neu')
     assert.equal(
-      row.querySelector('form[data-confirm]')?.getAttribute('data-confirm'),
-      '"Neu" löschen?',
-    )
-    assert.equal(
-      row.querySelector('button[aria-label]')?.getAttribute('aria-label'),
+      row.querySelector('form[data-undo-delete] button[aria-label]')?.getAttribute('aria-label'),
       'Liste "Neu" löschen',
     )
     assert.equal(row.querySelector('[data-list-count]')?.textContent, '2/5')

@@ -1,4 +1,11 @@
-import { and, isNull, rawSql, type Database, type SingleTableWhere } from 'remix/data-table'
+import {
+  and,
+  isNull,
+  notNull,
+  rawSql,
+  type Database,
+  type SingleTableWhere,
+} from 'remix/data-table'
 import { z } from 'zod/v4'
 
 import {
@@ -509,14 +516,69 @@ export async function patchList(
   })
 }
 
-export async function deleteList(db: Database, id: number, userId?: number): Promise<boolean> {
+export interface SoftDeletedList {
+  id: number
+  title: string
+  description: string
+}
+
+/**
+ * Soft-delete a list and return the summary the `/lists` sidebar needs for its
+ * inline undo notice. Tombstoned rows stay in the table for the undo window
+ * and are hidden from every read and write path via `deleted_at IS NULL`.
+ */
+export async function softDeleteList(
+  db: Database,
+  id: number,
+  userId?: number,
+): Promise<SoftDeletedList | null> {
   return await db.transaction(async (tx) => {
     let where = activeListWhere(userId != null ? { id, user_id: userId } : { id })
     let existing = await tx.findOne(lists, { where })
-    if (!existing) return false
+    if (!existing) return null
 
-    await tx.delete(lists, { id: existing.id })
-    return true
+    let removed = await tx.updateMany(lists, { deleted_at: Date.now() }, { where })
+    if (removed.affectedRows === 0) return null
+    return {
+      id: Number(existing.id),
+      title: String(existing.title ?? ''),
+      description: String(existing.description ?? ''),
+    }
+  })
+}
+
+/**
+ * Delete a list through the JSON API. Soft-deletes the row so the same tombstone
+ * rules apply everywhere; every `/lists` and API read filters tombstones.
+ */
+export async function deleteList(db: Database, id: number, userId?: number): Promise<boolean> {
+  return (await softDeleteList(db, id, userId)) !== null
+}
+
+export type RestoreListResult = 'restored' | 'already_active' | 'not_found'
+
+/**
+ * Restore a soft-deleted list (owner-scoped for non-admins). Restoring an
+ * already-active list is an idempotent success so a retried restore after a
+ * lost response does not fail.
+ */
+export async function restoreList(
+  db: Database,
+  id: number,
+  userId?: number,
+): Promise<RestoreListResult> {
+  return await db.transaction(async (tx) => {
+    let where = userId != null ? { id, user_id: userId } : { id }
+    let existing = await tx.findOne(lists, { where })
+    if (!existing) return 'not_found'
+    if (existing.deleted_at == null) return 'already_active'
+
+    let restored = await tx.updateMany(
+      lists,
+      { deleted_at: null },
+      { where: and(where, notNull('deleted_at')) },
+    )
+    return restored.affectedRows > 0 ? 'restored' : 'already_active'
   })
 }
 

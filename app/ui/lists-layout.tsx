@@ -16,7 +16,9 @@ import { ListsSearch } from '../actions/lists/public/lists-search.tsx'
 import { ListsSidebarKeyboard } from '../actions/lists/public/lists-sidebar-keyboard.tsx'
 import { FilterAutocomplete } from './filter-autocomplete.browser.tsx'
 import { ListsRowActions } from '../actions/lists/public/lists-row-actions.tsx'
+import { ListsSidebarUndo } from '../actions/lists/public/lists-sidebar-undo.browser.tsx'
 import { UNTITLED_LIST_LABEL } from '../actions/lists/public/sidebar-sync.ts'
+import { LISTS_SIDEBAR_UNDO_WINDOW_MS, type PendingSidebarListUndo } from '../utils/lists-undo.ts'
 import {
   shellStyle,
   sidebarStyle,
@@ -150,6 +152,61 @@ const sidebarResultCountStyle = css({
   color: theme.colors.text.muted,
 })
 
+const navUndoFocusStyle = css({
+  '&:focus': { outline: 'none' },
+})
+
+const sidebarUndoNoticeStyle = css({
+  margin: `${theme.space.xs} 0`,
+  padding: theme.space.sm,
+  borderRadius: theme.radius.md,
+  border: `1px solid ${theme.colors.border.default}`,
+  backgroundColor: theme.surface.lvl2,
+  fontSize: theme.fontSize.xs,
+  lineHeight: theme.lineHeight.normal,
+})
+
+const sidebarUndoContentStyle = css({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: theme.space.xs,
+})
+
+const sidebarUndoTextStyle = css({
+  color: theme.colors.text.secondary,
+  overflowWrap: 'anywhere',
+})
+
+const sidebarUndoFormStyle = css({
+  margin: 0,
+  padding: 0,
+})
+
+const sidebarUndoButtonStyle = css({
+  font: 'inherit',
+  fontWeight: theme.fontWeight.semibold,
+  color: theme.colors.text.link,
+  background: 'none',
+  border: 'none',
+  padding: `${theme.space.xs} 0`,
+  minHeight: '32px',
+  cursor: 'pointer',
+  textDecoration: 'underline',
+  '&:focus-visible': {
+    outline: `2px solid ${theme.colors.focus.ring}`,
+    outlineOffset: '2px',
+  },
+})
+
+const sidebarUndoProgressStyle = css({
+  display: 'block',
+  height: '2px',
+  marginTop: theme.space.xs,
+  backgroundColor: theme.colors.focus.ring,
+  transformOrigin: 'left center',
+})
+
 const emptyStateStyle = css({
   display: 'flex',
   flexDirection: 'column',
@@ -218,6 +275,7 @@ export function renderListsPage(
   sidebarEntries: ListSidebarEntry[],
   content: RemixNode,
   pagination?: PaginationState,
+  pendingUndo?: PendingSidebarListUndo,
   init?: ResponseInit,
 ) {
   return render(
@@ -225,6 +283,7 @@ export function renderListsPage(
       activeItem={activeItem}
       sidebarEntries={sidebarEntries}
       pagination={pagination}
+      pendingUndo={pendingUndo}
     >
       {content}
     </ShellOrFragment>,
@@ -237,17 +296,19 @@ function ShellOrFragment(
     activeItem: ListsNavItem
     sidebarEntries: ListSidebarEntry[]
     pagination?: PaginationState | undefined
+    pendingUndo?: PendingSidebarListUndo | undefined
     children?: RemixNode
   }>,
 ) {
   return () => {
-    let { activeItem, sidebarEntries, pagination, children } = handle.props
+    let { activeItem, sidebarEntries, pagination, pendingUndo, children } = handle.props
     if (isFrameRequest()) {
       return (
         <ListsLayout
           activeItem={activeItem}
           sidebarEntries={sidebarEntries}
           pagination={pagination}
+          pendingUndo={pendingUndo}
         >
           {/* The lists editor is its own frame shell, so a PRG that follows
               in-frame has to surface the flash here; the document path renders
@@ -263,6 +324,7 @@ function ShellOrFragment(
             activeItem={activeItem}
             sidebarEntries={sidebarEntries}
             pagination={pagination}
+            pendingUndo={pendingUndo}
           >
             {children}
           </ListsLayout>
@@ -348,6 +410,14 @@ function buildClearSearchHref(activeId: number | null): string {
   return routes.lists.index.href() + (query ? '?' + query : '')
 }
 
+function sidebarUndoLabel(undo: PendingSidebarListUndo): string {
+  let title = undo.title.trim()
+  if (title) return title
+  let description = undo.description.trim()
+  if (description) return description
+  return UNTITLED_LIST_LABEL
+}
+
 function buildPageHref(
   offset: number,
   _pagination: PaginationState,
@@ -373,11 +443,12 @@ function ListsLayout(
     activeItem: ListsNavItem
     sidebarEntries: ListSidebarEntry[]
     pagination?: PaginationState | undefined
+    pendingUndo?: PendingSidebarListUndo | undefined
     children?: RemixNode
   }>,
 ) {
   return () => {
-    let { activeItem, sidebarEntries, pagination, children } = handle.props
+    let { activeItem, sidebarEntries, pagination, pendingUndo, children } = handle.props
     let activeListId =
       typeof activeItem === 'string' && activeItem.startsWith('list:')
         ? Number(activeItem.slice(5))
@@ -418,7 +489,11 @@ function ListsLayout(
             listsSidebarResponsiveStyle,
           ]}
         >
-          <nav mix={[navStyle, navScrollStyle]}>
+          <nav
+            mix={[navStyle, navScrollStyle, navUndoFocusStyle]}
+            tabIndex={-1}
+            data-undo-focus-region="true"
+          >
             {/*
               A real GET form (not a JS-driven URL builder): the browser
               serializes `filter` and the hidden `load` id into /lists, so search
@@ -534,6 +609,34 @@ function ListsLayout(
               </span>
               Neue Liste
             </NavLink>
+            {pendingUndo ? (
+              <div
+                key={`undo-${pendingUndo.id}`}
+                data-undo-notice=""
+                data-undo-id={String(pendingUndo.id)}
+                data-undo-timeout={String(LISTS_SIDEBAR_UNDO_WINDOW_MS)}
+                mix={sidebarUndoNoticeStyle}
+              >
+                <div mix={sidebarUndoContentStyle}>
+                  <span role="status" mix={sidebarUndoTextStyle}>
+                    Liste „{sidebarUndoLabel(pendingUndo)}“ entfernt.
+                  </span>
+                  <form
+                    method="POST"
+                    action={withSidebarState(routes.lists.restore.href({ id: pendingUndo.id }))}
+                    data-rmx-target={frameTarget}
+                    data-undo-restore={String(pendingUndo.id)}
+                    mix={sidebarUndoFormStyle}
+                  >
+                    <CsrfTokenInput />
+                    <button type="submit" data-undo-action="" mix={sidebarUndoButtonStyle}>
+                      Rückgängig
+                    </button>
+                  </form>
+                </div>
+                <span aria-hidden="true" data-undo-progress="" mix={sidebarUndoProgressStyle} />
+              </div>
+            ) : null}
             {sidebarEntries.map((entry) => {
               let listId =
                 typeof entry.id === 'string' && entry.id.startsWith('list:')
@@ -705,7 +808,7 @@ function ListsLayout(
                           method="POST"
                           action={withSidebarState(routes.lists.destroy.href({ id: listId }))}
                           data-rmx-target={frameTarget}
-                          data-confirm={`"${displayName}" löschen?`}
+                          data-undo-delete=""
                           mix={listMenuFormStyle}
                         >
                           <CsrfTokenInput />
@@ -732,6 +835,7 @@ function ListsLayout(
             <ListNameEdit />
             <ListsSidebarKeyboard />
             <ListsRowActions />
+            <ListsSidebarUndo />
             {sidebarEntries.length === 0 && (
               <div mix={emptyStateStyle} data-lists-empty-state>
                 <p mix={emptyHintStyle}>

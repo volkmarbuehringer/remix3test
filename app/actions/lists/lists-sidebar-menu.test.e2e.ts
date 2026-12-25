@@ -356,16 +356,23 @@ describe('lists sidebar row action menu', () => {
         'both open-list items must be copied into the target',
       )
 
-      // Delete must open the shared styled confirm dialog.
+      // Delete now soft-deletes immediately and renders the server-confirmed
+      // inline undo notice in the sidebar instead of a confirmation dialog.
       await revealOverlay(page, openId)
       await page.locator(`[data-list-id="${openId}"] [data-list-delete-btn]`).click()
-      await page.locator('[data-confirm-dialog]').waitFor({ timeout: 5_000 })
+      let undoNotice = page.locator('[data-undo-notice]')
+      await undoNotice.waitFor({ timeout: 5_000 })
       assert.ok(
-        (await page.locator('[data-confirm-dialog]').innerText()).includes('Löschen bestätigen'),
-        'the delete action must open the styled confirmation dialog',
+        (await undoNotice.innerText()).includes('Sidebar menu open list'),
+        'the undo notice must name the deleted list',
       )
-      await page.locator('[data-confirm-cancel]').click()
-      await page.locator('[data-confirm-dialog]').waitFor({ state: 'detached', timeout: 5_000 })
+      await page.locator('[data-list-id]', { hasText: 'Sidebar menu open list' }).waitFor({
+        state: 'detached',
+        timeout: 5_000,
+      })
+      await undoNotice.locator('[data-undo-action]').click()
+      await undoNotice.waitFor({ state: 'detached', timeout: 5_000 })
+      await page.locator(`[data-list-id="${openId}"]`).waitFor({ state: 'visible', timeout: 5_000 })
 
       // Duplicate submits the overlay's form; the frame navigates to the copy
       // and reloads the filtered sidebar with its row. The filter isolates this

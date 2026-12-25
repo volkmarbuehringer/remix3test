@@ -12,6 +12,8 @@ import {
   createList,
   patchList,
   deleteList,
+  softDeleteList,
+  restoreList,
   moveItemBetweenLists,
   moveItemsBetweenLists,
   copyList,
@@ -293,6 +295,64 @@ describe('lists-api lib', () => {
 
     let row = await getListById(db, created.id)
     assert.equal(row, null)
+
+    try {
+      let deletedRow = await db.findOne(lists, { where: { id: created.id } })
+      assert.ok(deletedRow?.deleted_at != null, 'the row stays as a tombstone for undo')
+      assert.equal(await deleteList(db, created.id), false, 'an already deleted list is not found')
+    } finally {
+      await db.delete(lists, { id: created.id })
+    }
+  })
+
+  it('softDeleteList returns the notice summary and restoreList restores idempotently', async () => {
+    let created = await createList(db, {
+      title: 'Restore me',
+      description: 'Soft delete summary',
+      items: [{ id: 'a', label: 'Item' }],
+    })
+    try {
+      assert.equal(await restoreList(db, created.id), 'already_active')
+
+      let deleted = await softDeleteList(db, created.id)
+      assert.deepEqual(deleted, {
+        id: created.id,
+        title: 'Restore me',
+        description: 'Soft delete summary',
+      })
+      assert.equal(
+        await softDeleteList(db, created.id),
+        null,
+        'a second delete finds no active row',
+      )
+      assert.equal(await getListById(db, created.id), null, 'reads hide the tombstone')
+
+      assert.equal(await restoreList(db, created.id, created.user_id ?? undefined), 'restored')
+      assert.equal((await getListById(db, created.id))?.title, 'Restore me')
+      assert.equal(await restoreList(db, created.id), 'already_active', 'retry is idempotent')
+      assert.equal(await restoreList(db, 999999999), 'not_found')
+    } finally {
+      await db.delete(lists, { id: created.id })
+    }
+  })
+
+  it('softDeleteList and restoreList respect owner scope', async () => {
+    let created = await createList(
+      db,
+      { title: 'Owned restore list', description: 'owner scope', items: [] },
+      1,
+    )
+    try {
+      assert.equal(await softDeleteList(db, created.id, 2), null, 'another user cannot delete')
+      assert.equal(await restoreList(db, created.id, 2), 'not_found', 'another user cannot restore')
+      assert.ok(await softDeleteList(db, created.id, 1))
+      assert.equal(await restoreList(db, created.id, 2), 'not_found', 'another user cannot restore')
+      assert.equal((await getListById(db, created.id))?.title ?? null, null)
+      assert.equal(await restoreList(db, created.id, 1), 'restored')
+      assert.equal((await getListById(db, created.id, 1))?.title, 'Owned restore list')
+    } finally {
+      await db.delete(lists, { id: created.id })
+    }
   })
 
   it('moveItemBetweenLists moves an item and bumps both updated_at', async () => {

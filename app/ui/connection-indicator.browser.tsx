@@ -76,7 +76,7 @@ export const ConnectionIndicator = clientEntry(
           // The submit itself also broadcasts invalidation, so skip while that
           // delete/restore navigation is settling.
           if (
-            document.querySelector('tr[data-undo-notice]') ||
+            document.querySelector('[data-undo-notice]') ||
             document.documentElement.hasAttribute('data-undo-navigation')
           ) {
             return

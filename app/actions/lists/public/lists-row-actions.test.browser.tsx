@@ -22,7 +22,7 @@ const ROWS_HTML = `
     <div id="list-row-menu-1" data-list-menu role="group" aria-label="Aktionen für Alpha" draggable="false">
       <button type="button" data-list-rename-btn draggable="false">Umbenennen</button>
       <form method="POST" action="/lists/1/copy"><button type="submit" data-list-copy-btn draggable="false">Duplizieren</button></form>
-      <form method="POST" action="/lists/1/delete" data-confirm="&quot;Alpha&quot; löschen?"><button type="submit" data-list-delete-btn draggable="false">Löschen</button></form>
+      <form method="POST" action="/lists/1/delete" data-undo-delete=""><button type="submit" data-list-delete-btn draggable="false">Löschen</button></form>
     </div>
   </div>
   <div data-list-id="2">
@@ -34,7 +34,7 @@ const ROWS_HTML = `
     <div id="list-row-menu-2" data-list-menu role="group" aria-label="Aktionen für Beta" draggable="false">
       <button type="button" data-list-rename-btn draggable="false">Umbenennen</button>
       <form method="POST" action="/lists/2/copy"><button type="submit" data-list-copy-btn draggable="false">Duplizieren</button></form>
-      <form method="POST" action="/lists/2/delete" data-confirm="&quot;Beta&quot; löschen?"><button type="submit" data-list-delete-btn draggable="false">Löschen</button></form>
+      <form method="POST" action="/lists/2/delete" data-undo-delete=""><button type="submit" data-list-delete-btn draggable="false">Löschen</button></form>
     </div>
   </div>
 `

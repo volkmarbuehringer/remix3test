@@ -53,6 +53,10 @@ export const routes = route({
     // the POST redirects to) instead of leaving the path unresolved.
     copyResolve: get('/:id/copy'),
     destroyResolve: get('/:id/delete'),
+    // Server-confirmed undo: the list is soft-deleted immediately, then the
+    // sidebar's inline notice posts here to clear the tombstone.
+    restore: post('/:id/restore'),
+    restoreResolve: get('/:id/restore'),
   }),
 
   auth: route('auth', {

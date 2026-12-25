@@ -16,7 +16,8 @@ import {
   getListSummariesByIds,
   createList,
   patchList,
-  deleteList,
+  restoreList,
+  softDeleteList,
   moveItemBetweenLists,
   moveItemsBetweenLists,
   copyList,
@@ -41,6 +42,12 @@ import { parseId } from '../../utils/ids.ts'
 import { buildListPdf } from '../../utils/list-pdf.ts'
 import { pdfAttachmentResponse } from '../../utils/pdf-utils.ts'
 import { logEvent } from '../../utils/log-event.ts'
+import { flashError, flashSuccess } from '../../utils/flash.ts'
+import {
+  LISTS_SIDEBAR_UNDO_KEY,
+  parsePendingSidebarListUndo,
+  type PendingSidebarListUndo,
+} from '../../utils/lists-undo.ts'
 import { listPdfViewLabel, parseListPdfView, selectListPdfItems } from './list-pdf-view.ts'
 
 const FRAME_DOWNLOAD_PARAM = 'frameDownload'
@@ -242,12 +249,17 @@ export default createController(routes.lists, {
         }
       }
 
+      let pendingUndo = parsePendingSidebarListUndo(
+        context.flashUntilRead.get(LISTS_SIDEBAR_UNDO_KEY),
+      )
+
       return renderListsPage(
         context.render,
         activeItem,
         sidebarEntries,
         <ListsIndexPage initialState={initialState} />,
         listResult,
+        pendingUndo,
       )
     },
 
@@ -833,6 +845,10 @@ export default createController(routes.lists, {
       return redirect(listsIndexReturnHref(context.url), 303)
     },
 
+    async restoreResolve(context) {
+      return redirect(listsIndexReturnHref(context.url), 303)
+    },
+
     async destroy(context) {
       let user = getCurrentUser()
       let listUserId = user.role === 'admin' ? undefined : user.id
@@ -842,11 +858,38 @@ export default createController(routes.lists, {
         return context.json({ error: 'Invalid list ID' }, { status: 400 })
       }
 
-      let deleted = await deleteList(context.db, listId, listUserId)
+      let deleted = await softDeleteList(context.db, listId, listUserId)
       if (!deleted) {
         return context.json({ error: 'List not found' }, { status: 404 })
       }
 
+      // One-shot addressed state for the sidebar render the redirect lands on.
+      context.flashUntilRead.set(LISTS_SIDEBAR_UNDO_KEY, {
+        id: deleted.id,
+        title: deleted.title,
+        description: deleted.description,
+      } satisfies PendingSidebarListUndo)
+      flashSuccess(context.session, 'Liste gelöscht.')
+      return redirect(listsIndexReturnHref(context.url), 303)
+    },
+
+    async restore(context) {
+      let user = getCurrentUser()
+      let listUserId = user.role === 'admin' ? undefined : user.id
+
+      let listId = parseId(context.params.id)
+      if (listId === undefined || listId < 1) {
+        flashError(context.session, 'Ungültige Listen-ID.')
+        return redirect(listsIndexReturnHref(context.url), 303)
+      }
+
+      let result = await restoreList(context.db, listId, listUserId)
+      if (result === 'not_found') {
+        flashError(context.session, 'Liste nicht gefunden.')
+        return redirect(listsIndexReturnHref(context.url), 303)
+      }
+
+      flashSuccess(context.session, 'Liste wiederhergestellt.')
       return redirect(listsIndexReturnHref(context.url), 303)
     },
 

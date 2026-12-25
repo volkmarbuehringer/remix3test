@@ -40,9 +40,8 @@ export function syncSidebarRow(
   let link = row.querySelector<HTMLElement>('a[href]')
   if (link) link.setAttribute('title', opts.label)
 
-  let deleteForm = row.querySelector<HTMLFormElement>('form[data-confirm]')
+  let deleteForm = row.querySelector<HTMLFormElement>('form[data-undo-delete]')
   if (deleteForm) {
-    deleteForm.setAttribute('data-confirm', `"${opts.label}" löschen?`)
     let deleteBtn = deleteForm.querySelector<HTMLElement>('button[aria-label]')
     if (deleteBtn) deleteBtn.setAttribute('aria-label', `Liste "${opts.label}" löschen`)
   }

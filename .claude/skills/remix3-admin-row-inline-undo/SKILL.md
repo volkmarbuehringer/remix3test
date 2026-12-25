@@ -8,7 +8,7 @@ metadata:
 # Server-Confirmed Inline Undo for Admin Table Row Deletes (Remix 3)
 
 **Extracted:** 2026-12-25
-**Context:** Remix 3 admin grids (`/admin/clients`, `/admin/lists`, `/admin/messages`, `/verwaltung/offering-configs`, `/verwaltung/offerings`, `/verwaltung/appointments`, UI gallery demo `/ui/demo/undo-row-remove.demo.tsx`). The delete is confirmed by the server immediately as a soft delete; the redirect's grid response renders a one-shot undo notice and restore form; a `clientEntry` only adds countdown and focus behavior.
+**Context:** Remix 3 admin grids (`/admin/clients`, `/admin/lists`, `/admin/messages`, `/verwaltung/offering-configs`, `/verwaltung/offerings`, `/verwaltung/appointments`, UI gallery demo `/ui/demo/undo-row-remove.demo.tsx`) and the `/lists` sidebar list delete (div notice in the sticky sidebar, row link focus, non-admin owner scoping). The delete is confirmed by the server immediately as a soft delete; the redirect's grid/sidebar response renders a one-shot undo notice and restore form; a `clientEntry` only adds countdown and focus behavior.
 
 ## Problem
 
