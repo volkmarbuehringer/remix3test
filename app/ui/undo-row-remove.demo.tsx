@@ -7,7 +7,7 @@ import { theme } from './theme/theme.ts'
 
 /**
  * @name Zeilen-Löschen mit Undo
- * @description Prototyp: Admin-Zeile ausblenden, „Rückgängig“ im Countdown-Fenster, danach POST auslösen.
+ * @description Serverbestätigt: Zeile löschen, servergerenderte Undo-Zeile mit Countdown, Restore per Formular.
  * @order 45
  */
 
@@ -17,33 +17,92 @@ const DEMO_ROWS = [
   { id: 3, sender: 'Clara', content: 'Die Bestätigung ist angekommen, danke!' },
 ] as const
 
+interface RemovedDemoRow {
+  clone: HTMLTableRowElement
+}
+
 export const UndoRowDemo = clientEntry(
   import.meta.url + '#UndoRowDemo',
   function UndoRowDemo(handle: Handle) {
     let ready = false
     handle.queueTask(() => {
       if (handle.signal.aborted || typeof document === 'undefined') return
+
+      let removedRows = new Map<number, RemovedDemoRow>()
+
+      function setStatus(message: string): void {
+        let status = document.querySelector<HTMLElement>('[data-undo-demo-status]')
+        if (status) status.textContent = message
+      }
+
+      function buildNotice(id: number, message: string): HTMLTableRowElement {
+        let notice = document.createElement('tr')
+        notice.setAttribute('data-undo-notice', '')
+        notice.setAttribute('data-undo-id', String(id))
+
+        let cell = document.createElement('td')
+        cell.colSpan = 3
+
+        let content = document.createElement('div')
+        let text = document.createElement('span')
+        text.setAttribute('role', 'status')
+        text.textContent = message
+
+        let undo = document.createElement('button')
+        undo.type = 'button'
+        undo.setAttribute('data-undo-action', '')
+        undo.textContent = 'Rückgängig'
+        undo.addEventListener('click', () => {
+          let removed = removedRows.get(id)
+          let parent = notice.parentNode
+          if (removed && parent) {
+            parent.insertBefore(removed.clone, notice)
+            removedRows.delete(id)
+            notice.remove()
+            let restored = parent.querySelector<HTMLElement>(`tr[data-row-id="${id}"]`)
+            restored?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus()
+            setStatus('Server-Antwort simuliert: Zeile wiederhergestellt.')
+          }
+        })
+
+        content.append(text, undo)
+        let progress = document.createElement('span')
+        progress.setAttribute('aria-hidden', 'true')
+        progress.setAttribute('data-undo-progress', '')
+        cell.append(content, progress)
+        notice.append(cell)
+        return notice
+      }
+
       document.addEventListener(
         'submit',
         (event) => {
           let form = event.target
           if (!(form instanceof HTMLFormElement)) return
-          if (form.getAttribute('data-undo-committing') !== 'true') return
-          // The undo component commits by calling requestSubmit; this prototype
-          // simulates the server response by removing the row instead of navigating.
+          if (!form.matches('[data-undo-demo-table] form[data-undo-delete]')) return
+          let row = form.closest<HTMLTableRowElement>('tr[data-row-id]')
+          let tbody = row?.parentElement
+          if (!row || !tbody) return
           event.preventDefault()
-          form.closest('tr')?.remove()
-          let status = document.querySelector<HTMLElement>('[data-undo-demo-status]')
-          if (status) status.textContent = 'POST simuliert: Zeile wurde gelöscht.'
+
+          let id = Number(row.getAttribute('data-row-id'))
+          let message =
+            form.getAttribute('data-undo-message') ?? `Nachricht von Zeile ${id} entfernt.`
+          removedRows.set(id, { clone: row.cloneNode(true) as HTMLTableRowElement })
+          let notice = buildNotice(id, message)
+          tbody.insertBefore(notice, row)
+          row.remove()
+          setStatus('Server-Antwort simuliert: Zeile gelöscht; Undo bleibt kurz verfügbar.')
         },
         { capture: true, signal: handle.signal },
       )
+
       ready = true
       void handle.update()
     })
 
     return () => (
-      <div mix={demoWrapCss}>
+      <div mix={demoWrapCss} tabIndex={-1} data-undo-focus-region="true">
         <table
           mix={tableCss}
           data-undo-demo-table="true"
@@ -99,16 +158,16 @@ export default function UndoRowRemoveDemo(_handle: Handle) {
       <header mix={headerCss}>
         <h2 mix={headingCss}>Zeilen-Löschen mit Undo</h2>
         <p mix={bodyCss}>
-          Ein Klick auf <strong>Löschen</strong> blendet die Zeile sofort aus und zeigt an ihrer
-          Stelle einen Hinweis mit <strong>Rückgängig</strong> und einem Countdown. Innerhalb des
-          Fensters stellt „Rückgängig“ die Zeile wieder her und setzt den Fokus zurück auf die
-          Löschen-Schaltfläche. Danach löst der Prototyp den POST der Zeilenform aus.
+          Ein Klick auf <strong>Löschen</strong> entfernt die Zeile sofort und zeigt an ihrer Stelle
+          eine servergerenderte Hinweiszeile mit <strong>Rückgängig</strong> und einem Countdown.
+          Der Löschvorgang wäre hier bereits auf dem Server bestätigt; „Rückgängig“ stellt die Zeile
+          über das Restore-Formular wieder her und setzt den Fokus zurück auf die
+          Löschen-Schaltfläche.
         </p>
         <p mix={bodyCss}>
           Hover oder Tastaturfokus im Hinweis pausieren den Countdown und starten beim Verlassen
-          wieder das volle Fenster. Die Demo simuliert die Serverantwort und entfernt die Zeile nach
-          Ablauf lokal; eine echte Grid-Anbindung folgt dem normalen Frame-POST mit anschließendem
-          Grid-Rerender.
+          wieder das volle Fenster. Läuft das Fenster ab, verschwindet der Hinweis; hatte er den
+          Fokus, wandert er in die Grid-Region. Die Demo simuliert Serverantwort und Restore lokal.
         </p>
       </header>
 
@@ -116,7 +175,7 @@ export default function UndoRowRemoveDemo(_handle: Handle) {
       <AdminRowDeleteUndo timeoutMs={4000} />
 
       <p mix={footnoteCss}>
-        Prototyp der record-store-Cart-Undo-Idee für Admin-Zeilen.{' '}
+        Serverbestätigte Undo-Zeile nach dem record-store-Cart-Muster.{' '}
         <a href={routes.ui.demo.href({ filename: 'undo-row-remove.demo.tsx' })} data-rmx-document>
           Demo zurücksetzen
         </a>
@@ -154,6 +213,7 @@ const bodyCss = css({
 const demoWrapCss = css({
   display: 'grid',
   gap: theme.space.sm,
+  '&:focus': { outline: 'none' },
 })
 
 const tableCss = css({
@@ -163,6 +223,42 @@ const tableCss = css({
   borderRadius: theme.radius.lg,
   overflow: 'hidden',
   background: theme.surface.lvl0,
+  '& [data-undo-notice] td': {
+    padding: `${theme.space.sm} ${theme.space.md}`,
+    backgroundColor: theme.surface.lvl1,
+    borderBottom: `1px solid ${theme.colors.border.subtle}`,
+    color: theme.colors.text.secondary,
+    fontSize: theme.fontSize.sm,
+    lineHeight: theme.lineHeight.normal,
+    textAlign: 'left',
+  },
+  '& [data-undo-notice] div': {
+    display: 'flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.space.sm,
+  },
+  '& [data-undo-notice] [data-undo-action]': {
+    font: 'inherit',
+    fontWeight: theme.fontWeight.semibold,
+    color: theme.colors.text.link,
+    background: 'none',
+    border: 'none',
+    padding: `${theme.space.xs} ${theme.space.sm}`,
+    cursor: 'pointer',
+    textDecoration: 'underline',
+    '&:focus-visible': {
+      outline: `2px solid ${theme.colors.focus.ring}`,
+      outlineOffset: '2px',
+    },
+  },
+  '& [data-undo-notice] [data-undo-progress]': {
+    display: 'block',
+    height: '2px',
+    marginTop: theme.space.xs,
+    backgroundColor: theme.colors.focus.ring,
+    transformOrigin: 'left center',
+  },
 })
 
 const captionCss = css({

@@ -30,6 +30,7 @@ import { AdminRowDeleteUndo } from '../../ui/admin-row-delete-undo.browser.tsx'
 import { clientStatusIsActive, clientStatusLabel } from './client-status.ts'
 import { AdminRowActionsOverlay } from '../../ui/admin-row-actions-overlay.browser.tsx'
 import { FilterAutocomplete } from '../../ui/filter-autocomplete.browser.tsx'
+import { CLIENT_UNDO_WINDOW_MS, type PendingClientUndo } from './undo-state.ts'
 import { clientEditItemTransition } from './public/client-edit-transition.ts'
 import { theme } from '../../ui/theme/theme.ts'
 
@@ -50,6 +51,7 @@ interface ClientGridPageProps {
   pageSizeOverride?: number | null
   editingId?: number | null
   creating?: boolean
+  pendingUndo?: PendingClientUndo | undefined
 }
 
 const ADMIN_BASE = routes.admin.clients.index.href()
@@ -80,6 +82,64 @@ const focusedTableStyle = css({
   minWidth: '480px !important',
 })
 
+// Server-rendered inline undo notice. The client entry only owns its
+// countdown/focus behavior; the restore form is already in the HTML, so undo
+// also works without JavaScript until the next navigation.
+const undoNoticeCellStyle = css({
+  padding: `${theme.space.sm} ${theme.space.md}`,
+  backgroundColor: theme.surface.lvl1,
+  borderBottom: `1px solid ${theme.colors.border.subtle}`,
+  color: theme.colors.text.secondary,
+  fontSize: theme.fontSize.sm,
+  lineHeight: theme.lineHeight.normal,
+  whiteSpace: 'normal',
+  textAlign: 'left',
+})
+
+const undoNoticeContentStyle = css({
+  display: 'flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  gap: theme.space.sm,
+})
+
+const undoNoticeTextStyle = css({
+  color: theme.colors.text.secondary,
+})
+
+const undoNoticeFormStyle = css({
+  display: 'inline-flex',
+  margin: 0,
+  padding: 0,
+})
+
+const undoNoticeButtonStyle = css({
+  font: 'inherit',
+  fontWeight: theme.fontWeight.semibold,
+  color: theme.colors.text.link,
+  background: 'none',
+  border: 'none',
+  padding: `${theme.space.xs} ${theme.space.sm}`,
+  cursor: 'pointer',
+  textDecoration: 'underline',
+  '&:focus-visible': {
+    outline: `2px solid ${theme.colors.focus.ring}`,
+    outlineOffset: '2px',
+  },
+})
+
+const undoProgressStyle = css({
+  display: 'block',
+  height: '2px',
+  marginTop: theme.space.xs,
+  backgroundColor: theme.colors.focus.ring,
+  transformOrigin: 'left center',
+})
+
+const gridRootStyle = css({
+  '&:focus': { outline: 'none' },
+})
+
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -101,6 +161,7 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
       pageSizeOverride = null,
       editingId,
       creating = false,
+      pendingUndo,
     } = handle.props
     let sortCol = sortField ?? 'registered'
     let pageStart = rows.length > 0 ? offset + 1 : 0
@@ -110,6 +171,8 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
     let statusFilter = status ?? ''
     let isStatusFilter = statusFilter === 'active' || statusFilter === 'inactive'
     let hasPanel = Boolean(editingId || creating)
+    let columnCount = hasPanel ? 5 : 7
+    let showTable = rows.length > 0 || pendingUndo !== undefined
     let preservePanel = (href: string) => withPanelState(href, editingId, creating)
     let statusTabHref = (nextStatus?: 'active' | 'inactive') =>
       preservePanel(
@@ -163,7 +226,12 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
     let rowActionSuffix = rowActionQuery ? '?' + rowActionQuery : ''
 
     return (
-      <div mix={dataGridFill} id="client-grid-content">
+      <div
+        mix={[dataGridFill, gridRootStyle]}
+        id="client-grid-content"
+        tabIndex={-1}
+        data-undo-focus-region="true"
+      >
         {/* Toolbar + Filter bar (single GET form → frame navigation) */}
         <form
           method="GET"
@@ -247,7 +315,7 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
         </form>
 
         {/* Table */}
-        {rows.length === 0 ? (
+        {!showTable ? (
           <div mix={table.wrap}>
             <GridEmptyState
               message={
@@ -320,6 +388,51 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                 </>
               }
             >
+              {pendingUndo ? (
+                <tr
+                  key={`undo-${pendingUndo.id}`}
+                  data-undo-notice=""
+                  data-undo-id={String(pendingUndo.id)}
+                  data-undo-timeout={String(CLIENT_UNDO_WINDOW_MS)}
+                >
+                  <td colSpan={columnCount} mix={undoNoticeCellStyle}>
+                    <div mix={undoNoticeContentStyle}>
+                      <span role="status" mix={undoNoticeTextStyle}>
+                        Kunde „{pendingUndo.name}“ entfernt.
+                      </span>
+                      <RestfulForm
+                        method="POST"
+                        action={
+                          routes.admin.clients.restore.href({ id: pendingUndo.id }) +
+                          rowActionSuffix
+                        }
+                        data-undo-restore={String(pendingUndo.id)}
+                        data-rmx-target={getSelfFrameTarget()}
+                        mix={undoNoticeFormStyle}
+                      >
+                        <GridStateHiddenInputs state={gridState} />
+                        <button type="submit" data-undo-action="" mix={undoNoticeButtonStyle}>
+                          Rückgängig
+                        </button>
+                      </RestfulForm>
+                    </div>
+                    <span aria-hidden="true" data-undo-progress="" mix={undoProgressStyle} />
+                  </td>
+                </tr>
+              ) : null}
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={columnCount}>
+                    <GridEmptyState
+                      message={
+                        filter
+                          ? 'Keine Kunden für diese Suche gefunden.'
+                          : 'Keine Kunden vorhanden.'
+                      }
+                    />
+                  </td>
+                </tr>
+              ) : null}
               {rows.map((row) => (
                 <tr
                   key={row.id}
@@ -451,7 +564,6 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                         action={routes.admin.clients.destroy.href({ id: row.id }) + rowActionSuffix}
                         data-delete-form={row.id}
                         data-undo-delete
-                        data-undo-message={`Kunde „${row.name}“ entfernt.`}
                         data-rmx-target={getSelfFrameTarget()}
                         mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                       >

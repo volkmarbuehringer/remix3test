@@ -3,20 +3,20 @@ import * as assert from 'remix/assert'
 import { render } from 'remix/component/test'
 import { MenuSelectEvent } from '@remix-run/ui/menu'
 
-import { AdminRowDeleteUndo } from '../../../ui/admin-row-delete-undo.browser.tsx'
 import { ClientsContextMenu } from './clients-context-menu.tsx'
 
 // Client-grid row menu. Same right-click harness as the admin menus, plus the
 // status-dependent Activate/Deactivate item (the entry re-renders on right-click
 // from the row's data-status, so the right-click is wrapped in act()). Delete
-// goes through the page's AdminRowDeleteUndo entry instead of a confirm dialog.
+// submits the server-rendered delete form immediately; the grid response owns
+// the inline undo notice.
 
 let fixture: HTMLElement | null = null
 let cleanups: Array<() => void> = []
 let deleteSubmits = 0
 let toggleSubmits = 0
 
-function setup(status = 'Pending', undoTimeoutMs = 80) {
+function setup(status = 'Pending') {
   let host = document.createElement('div')
   host.innerHTML = `
     <table data-clients-table>
@@ -61,7 +61,6 @@ function setup(status = 'Pending', undoTimeoutMs = 80) {
   let result = render(
     <div>
       <ClientsContextMenu />
-      <AdminRowDeleteUndo timeoutMs={undoTimeoutMs} />
     </div>,
   )
   cleanups.push(result.cleanup)
@@ -169,7 +168,7 @@ describe('ClientsContextMenu', () => {
     assert.equal(toggleSubmits, 1)
   })
 
-  it('stages a row delete through the context menu and restores it on undo', async () => {
+  it('submits the row delete immediately through the context menu', async () => {
     let { host, act } = setup()
     await act(() => undefined)
 
@@ -178,36 +177,11 @@ describe('ClientsContextMenu', () => {
     })
     selectItem('delete')
 
-    let row = rowOf(host)
-    assert.equal(deleteSubmits, 0, 'nothing submits while undo is offered')
-    assert.equal(row.hidden, true, 'the row hides immediately')
-    let notice = document.querySelector<HTMLTableRowElement>('tr[data-undo-notice]')
-    assert.ok(notice, 'an inline undo notice replaces the row')
-    assert.ok(notice!.textContent?.includes('Kunde "Row" entfernt.'))
-    let undo = notice!.querySelector<HTMLButtonElement>('[data-undo-action]')
-    assert.ok(undo, 'the notice offers Undo')
-    assert.equal(document.activeElement, undo, 'focus moves to Undo')
-
-    await act(() => undo!.click())
-    assert.equal(row.hidden, false, 'undo restores the row')
-    assert.equal(document.querySelector('tr[data-undo-notice]'), null)
-    assert.equal(deleteSubmits, 0, 'undo never submits the delete form')
-  })
-
-  it('commits the staged delete after the undo window expires', async () => {
-    let { host, act } = setup('Pending', 60)
-    await act(() => undefined)
-
-    await act(() => {
-      rightClick(rowOf(host))
-    })
-    selectItem('delete')
-
-    assert.equal(deleteSubmits, 0)
-    let deadline = Date.now() + 3000
-    while (deleteSubmits === 0 && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    }
-    assert.equal(deleteSubmits, 1, 'the delete form submits once the undo window expires')
+    assert.equal(deleteSubmits, 1, 'the server-confirmed delete submits immediately')
+    assert.equal(
+      document.querySelector('tr[data-undo-notice]'),
+      null,
+      'the grid response owns the inline undo notice, not the menu',
+    )
   })
 })

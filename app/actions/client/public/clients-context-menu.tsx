@@ -59,9 +59,9 @@ export const ClientsContextMenu = clientEntry(
           submitRowForm(target.rowId, 'data-toggle-form')
           break
         case 'delete': {
-          // Trigger the same submit path as the row's delete button; the page's
-          // AdminRowDeleteUndo entry stages the inline undo window instead of
-          // submitting immediately.
+          // Trigger the same submit path as the row's delete button. The server
+          // confirms the soft-delete immediately and renders the inline undo
+          // notice in the grid response.
           let deleteForm = target.row.querySelector<HTMLFormElement>('form[data-delete-form]')
           if (!deleteForm) break
           let submitter = deleteForm.querySelector<HTMLButtonElement>('button[type="submit"]')

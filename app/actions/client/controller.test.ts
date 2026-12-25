@@ -631,29 +631,173 @@ describe('Client lab controller', () => {
   // DELETE /admin/clients/:id — delete a row (via methodOverride with _method=DELETE)
   // -----------------------------------------------------------------------
   it('DELETE /admin/clients/10 deletes valid row and redirects', async () => {
-    let response = await router.fetch(`${CLIENTS_URL}/10`, {
-      method: 'POST',
-      body: new URLSearchParams({
-        _method: 'DELETE',
-        _offset: '0',
-        _sort: 'name',
-        _order: 'asc',
-        _filter: '',
-        _csrf: csrfToken!,
-      }),
-      redirect: 'manual',
-      headers: authHeaders(),
-    })
+    try {
+      let response = await router.fetch(`${CLIENTS_URL}/10`, {
+        method: 'POST',
+        body: new URLSearchParams({
+          _method: 'DELETE',
+          _offset: '0',
+          _sort: 'name',
+          _order: 'asc',
+          _filter: '',
+          _csrf: csrfToken!,
+        }),
+        redirect: 'manual',
+        headers: authHeaders(),
+      })
 
-    assert.equal(response.status, 303)
-    let location = response.headers.get('Location') || ''
-    assert.ok(location.startsWith('/admin/clients'), 'should redirect to /admin/clients')
-    assert.ok(location.includes('offset=0'), 'should preserve grid offset')
-    assert.ok(location.includes('sort=name'), 'should preserve grid sort')
+      assert.equal(response.status, 303)
+      let location = response.headers.get('Location') || ''
+      assert.ok(location.startsWith('/admin/clients'), 'should redirect to /admin/clients')
+      assert.ok(location.includes('offset=0'), 'should preserve grid offset')
+      assert.ok(location.includes('sort=name'), 'should preserve grid sort')
 
-    let follow = await router.fetch(`${BASE}${location}`, { headers: authHeaders() })
-    let html = await follow.text()
-    assert.ok(html.includes('Kunde gelöscht.'), 'should surface a success flash')
+      let follow = await router.fetch(`${BASE}${location}`, { headers: authHeaders() })
+      let html = await follow.text()
+      assert.ok(html.includes('Kunde gelöscht.'), 'should surface a success flash')
+      assert.ok(html.includes('data-undo-notice'), 'should render the undo notice')
+      assert.ok(!html.includes('data-row-id="10"'), 'the deleted row should be gone from the grid')
+    } finally {
+      await pool.query('DELETE FROM clients WHERE id = 10')
+    }
+  })
+
+  it('restores a soft-deleted client idempotently and consumes the undo notice once', async () => {
+    let email = `undo-controller-${Date.now()}@example.com`
+    let inserted = await pool.query(
+      `INSERT INTO clients (name, email, role, status, registered)
+       VALUES ($1, $2, 'Viewer', 'Active', $3)
+       RETURNING id`,
+      ['Undo Controller', email, Date.now()],
+    )
+    let id = Number(inserted.rows[0]!.id)
+    try {
+      let deleted = await router.fetch(`${CLIENTS_URL}/${id}`, {
+        method: 'POST',
+        body: new URLSearchParams({
+          _method: 'DELETE',
+          _offset: '0',
+          _sort: 'name',
+          _order: 'asc',
+          _filter: '',
+          _csrf: csrfToken!,
+        }),
+        redirect: 'manual',
+        headers: authHeaders(),
+      })
+      assert.equal(deleted.status, 303)
+      let gridLocation = deleted.headers.get('Location') || ''
+      assert.ok(gridLocation.startsWith('/admin/clients'), 'delete redirects to the grid')
+
+      let state = await pool.query('SELECT deleted_at FROM clients WHERE id = $1', [id])
+      assert.ok(state.rows[0]?.deleted_at != null, 'the row should be soft-deleted immediately')
+
+      let grid = await router.fetch(`${BASE}${gridLocation}`, { headers: authHeaders() })
+      let gridHtml = await grid.text()
+      assert.ok(gridHtml.includes('data-undo-notice'), 'the grid redirect renders the undo notice')
+      assert.ok(
+        gridHtml.includes('Kunde „Undo Controller“ entfernt.'),
+        'the notice names the deleted row',
+      )
+      assert.ok(
+        gridHtml.includes(`action="/admin/clients/${id}/restore`),
+        'the notice posts to the restore route',
+      )
+      assert.ok(gridHtml.includes('Rückgängig'), 'the notice offers an Undo button')
+      assert.ok(!gridHtml.includes(`data-row-id="${id}"`), 'the deleted row is omitted')
+
+      let secondGrid = await router.fetch(`${BASE}${gridLocation}`, { headers: authHeaders() })
+      assert.ok(
+        !(await secondGrid.text()).includes('data-undo-notice'),
+        'the undo notice is one-shot and gone on the next grid render',
+      )
+
+      let restored = await router.fetch(`${CLIENTS_URL}/${id}/restore`, {
+        method: 'POST',
+        body: new URLSearchParams({
+          _offset: '0',
+          _sort: 'name',
+          _order: 'asc',
+          _filter: '',
+          _csrf: csrfToken!,
+        }),
+        redirect: 'manual',
+        headers: authHeaders(),
+      })
+      assert.equal(restored.status, 303)
+      let restoredLocation = restored.headers.get('Location') || ''
+      assert.ok(restoredLocation.startsWith('/admin/clients'), 'restore redirects to the grid')
+      let afterRestore = await router.fetch(`${BASE}${restoredLocation}`, {
+        headers: authHeaders(),
+      })
+      let afterRestoreHtml = await afterRestore.text()
+      assert.ok(
+        afterRestoreHtml.includes('Kunde wiederhergestellt.'),
+        'restore surfaces a success flash',
+      )
+      assert.ok(
+        afterRestoreHtml.includes(`data-row-id="${id}"`),
+        'the restored row returns to the grid',
+      )
+      assert.ok(!afterRestoreHtml.includes('data-undo-notice'), 'restore consumes the notice')
+      let restoredState = await pool.query('SELECT deleted_at FROM clients WHERE id = $1', [id])
+      assert.equal(restoredState.rows[0]?.deleted_at, null, 'the tombstone is cleared')
+
+      let audit = await pool.query(
+        `SELECT action_type FROM audit_logs
+          WHERE target_type = 'clients' AND target_id = $1
+          ORDER BY id`,
+        [String(id)],
+      )
+      assert.deepEqual(
+        audit.rows.map((row) => row.action_type),
+        ['destroy', 'restore'],
+        'soft-delete and restore each write one audit entry',
+      )
+
+      // Retrying restore after a lost response is a no-op success, not a
+      // second audit write or a missing-row error.
+      let retried = await router.fetch(`${CLIENTS_URL}/${id}/restore`, {
+        method: 'POST',
+        body: new URLSearchParams({
+          _offset: '0',
+          _sort: 'name',
+          _order: 'asc',
+          _filter: '',
+          _csrf: csrfToken!,
+        }),
+        redirect: 'manual',
+        headers: authHeaders(),
+      })
+      assert.equal(retried.status, 303)
+      let retriedFollow = await router.fetch(`${BASE}${retried.headers.get('Location') || ''}`, {
+        headers: authHeaders(),
+      })
+      assert.ok(
+        (await retriedFollow.text()).includes('Kunde wiederhergestellt.'),
+        'a retried restore still reports success',
+      )
+      let retryAudit = await pool.query(
+        `SELECT COUNT(*)::int AS total FROM audit_logs
+          WHERE target_type = 'clients' AND target_id = $1 AND action_type = 'restore'`,
+        [String(id)],
+      )
+      assert.equal(
+        Number(retryAudit.rows[0]?.total),
+        1,
+        'a retried restore must not write a second audit entry',
+      )
+
+      let restoreResolve = await router.fetch(`${CLIENTS_URL}/${id}/restore`, {
+        headers: authHeaders(),
+      })
+      assert.equal(restoreResolve.status, 200, 'GET restore resolves the frame action path')
+    } finally {
+      await pool.query('DELETE FROM clients WHERE id = $1', [id])
+      await pool.query(`DELETE FROM audit_logs WHERE target_type = 'clients' AND target_id = $1`, [
+        String(id),
+      ])
+    }
   })
 
   it('DELETE /admin/clients/99999 reports a missing row instead of silently succeeding', async () => {

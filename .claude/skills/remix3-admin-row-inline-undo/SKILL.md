@@ -1,150 +1,163 @@
 ---
 name: remix3-admin-row-inline-undo
-description: "Use when adding or debugging inline undo for destructive admin table row deletes (form[data-undo-delete], AdminRowDeleteUndo, expiry POST commit) in Remix 3 — stage the row, offer timed Undo with focus and keyboard handling, then submit the frame form"
+description: "Use when adding or fixing server-confirmed inline undo for destructive admin table row deletes (form[data-undo-delete], form[data-undo-restore], tr[data-undo-notice], AdminRowDeleteUndo) in Remix 3 — soft-delete the row immediately, render a one-shot restore form in the grid response, and preserve Undo/row/region focus across frame reloads"
 metadata:
   origin: auto-extracted
 ---
 
-# Inline Undo for Admin Table Row Deletes (Remix 3)
+# Server-Confirmed Inline Undo for Admin Table Row Deletes (Remix 3)
 
 **Extracted:** 2026-12-25
-**Context:** Remix 3 admin grids (`/admin/clients`, UI gallery demo `/ui/demo/undo-row-remove.demo.tsx`) using a `clientEntry` to stage reversible row-delete forms before the frame POST fires. Adapted from the record-store cart undo pattern.
+**Context:** Remix 3 admin grids (`/admin/clients`, UI gallery demo `/ui/demo/undo-row-remove.demo.tsx`). The delete is confirmed by the server immediately as a soft delete; the redirect's grid response renders a one-shot undo notice and restore form; a `clientEntry` only adds countdown and focus behavior.
 
 ## Problem
 
-Admin grids normally wrap destructive row actions in a confirmation dialog followed by an immediate frame POST. For frequent, reversible row deletes, an inline undo window is faster: hide the row immediately, offer **Rückgängig** for a few seconds, and only submit the existing form when the window expires.
+For frequent, reversible row deletes, an inline undo window is faster than a confirmation dialog. A **delayed client-side POST** is the wrong shape: navigating away before expiry cancels the pending delete, a frame swap destroys the local notice, and there is no server restore path.
 
-The tricky parts are not the timer itself:
+The server-confirmed shape has different traps:
 
-- Hiding a row loses focus if the action button was focused; focus must move to Undo and return to the delete button on restore.
-- Hovering or keyboard-focusing the notice should pause/reset the countdown, but programmatic focus moved after a **mouse** click must not pause it, or the delete never commits.
-- A repurposed context-menu delete must go through the same submit interception with the row submitter intact.
-- `[hidden]` / `display: none` can be overridden by table/card CSS; stale timers and WAAPI progress animations must be cleaned up on disposal.
-- Navigation during the delayed window cancels a delayed POST; document this caveat or use commit-immediately + server restore for stronger semantics.
+- The delete must be reversible server-side (tombstone), and restore must be idempotent for retries after a lost response.
+- The notice and restore form should be server-rendered so Undo works without JavaScript; the grid response must consume one-shot undo state exactly once.
+- A restore POST without `data-rmx-target` escapes the frame as a document navigation, so the client entry never sees it as a frame navigation and cannot restore focus.
+- Focus must move to Undo after delete, back to the restored row's delete button after Undo (or failed delete), and to the grid region when the notice expires.
+- Programmatic focus after a pointer click must not pause the countdown; keyboard focus should.
 
 ## Solution
 
-### 1. Mark the delete form and mount one page-level entry
+### 1. Soft-delete + one-shot notice state
 
-In the server-rendered grid row, opt the delete form into undo instead of confirmation:
+Add a nullable `deleted_at` tombstone and filter active rows everywhere (`isNull('deleted_at')` in grid reads, edit lookup, update/toggle, and seed counts):
+
+```sql
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS deleted_at BIGINT;
+```
+
+On `DELETE /admin/clients/:id`, soft-delete inside the existing transaction and write the audit row; do not delay the request:
+
+```ts
+let existing = await db.findOne(clients, { where: and({ id }, isNull('deleted_at')) })
+if (!existing) return flashMissing()
+
+await db.transaction(async (tx) => {
+  let removed = await tx.updateMany(
+    clients,
+    { deleted_at: Date.now() },
+    { where: and({ id }, isNull('deleted_at')) },
+  )
+  if (removed.affectedRows === 0) return
+  await logAdminActionStrict(tx, { /* destroy */ })
+})
+
+context.flashUntilRead.set(CLIENT_UNDO_KEY, { id, name: existing.name })
+```
+
+Read the mailbox only in the grid GET render path (`index`), validate it, and pass it as a prop:
+
+```ts
+let pendingUndo = parsePendingClientUndo(context.flashUntilRead.get(CLIENT_UNDO_KEY))
+return renderClientsIndex(context, { pendingUndo })
+```
+
+Add `POST /admin/clients/:id/restore` plus a same-path GET twin (`restoreResolve`) for the frame route contract. Restore clears `deleted_at` and logs `restore` only if it changed state; an already-active row (retry after a lost response) is a no-op success, not a second audit entry.
+
+### 2. Render the notice and restore form on the server
+
+In the grid `<tbody>`, render a `tr[data-undo-notice]` with a real restore form. Keep the table wrapper when `rows.length === 0` and `pendingUndo` exists, otherwise the notice disappears with the last row. Mark a focusable grid wrapper `data-undo-focus-region` / `tabindex="-1"`.
 
 ```tsx
-<RestfulForm
-  method="DELETE"
-  action={routes.admin.clients.destroy.href({ id: row.id }) + rowActionSuffix}
-  data-delete-form={row.id}
-  data-undo-delete
-  data-undo-message={`Kunde „${row.name}“ entfernt.`}
-  data-rmx-target={getSelfFrameTarget()}
->
-  <GridStateHiddenInputs state={gridState} />
-  <button type="submit" aria-label="Löschen" title="Löschen">…</button>
-</RestfulForm>
+<tr data-undo-notice data-undo-id={String(pendingUndo.id)}
+    data-undo-timeout={String(CLIENT_UNDO_WINDOW_MS)}>
+  <td colSpan={columnCount}>
+    <div>
+      <span role="status">Kunde „{pendingUndo.name}“ entfernt.</span>
+      <RestfulForm
+        method="POST"
+        action={routes.admin.clients.restore.href({ id: pendingUndo.id }) + rowActionSuffix}
+        data-undo-restore={String(pendingUndo.id)}
+        data-rmx-target={getSelfFrameTarget()}
+      >
+        <GridStateHiddenInputs state={gridState} />
+        <button type="submit" data-undo-action="">Rückgängig</button>
+      </RestfulForm>
+    </div>
+    <span aria-hidden="true" data-undo-progress="" />
+  </td>
+</tr>
 ```
 
-Render one `<AdminRowDeleteUndo />` client entry in the grid page. Remove `data-confirm`; otherwise `ConfirmDelete` intercepts the click before the submit event reaches the undo entry.
+`RestfulForm` adds the CSRF token; hidden grid-state fields keep sort/filter/offset on the redirect. The delete form only needs `data-undo-delete` (remove `data-confirm`).
 
-### 2. Intercept submit in capture phase and bypass only during commit
+### 3. Enhance server markup in one `clientEntry`
+
+`AdminRowDeleteUndo` must not create or delay the notice. Sync existing `tr[data-undo-notice]` rows from the DOM:
+
+- On initial hydration (queued task, no-op during SSR) and on `handle.frame` `reloadComplete`.
+- Use a `MutationObserver` scoped to `[data-page-scroller] ?? document.body` for notice insertions/removals (also lets the gallery demo simulate the server swap). Filter mutations to nodes matching or containing `data-undo-notice`; disconnect on `handle.signal` abort.
+- Own a per-notice state map keyed by the notice element: timer, WAAPI progress animation, `AbortController`, hover/focus flags. Clean up state without removing server-owned notices on disposal.
+
+Track delete/restore intent with a document `rmx:navigation` listener (`NavigationEvent.element` is the initiating form):
 
 ```ts
-document.addEventListener(
-  'submit',
-  (event) => {
-    let form = event.target
-    if (!(form instanceof HTMLFormElement) || !form.matches('form[data-undo-delete]')) return
-    if (form.getAttribute('data-undo-committing') === 'true') return
-    if (event.defaultPrevented) return
-    stage(form, event.submitter)
-  },
-  { capture: true, signal: handle.signal },
-)
-
-// On expiry:
-form.setAttribute('data-undo-committing', 'true')
-try {
-  form.requestSubmit(submitter && submitter.isConnected ? submitter : undefined)
-} finally {
-  form.removeAttribute('data-undo-committing')
-}
+if (form.matches('form[data-undo-delete]')) pendingDeleteId = rowIdForDeleteForm(form)
+else if (form.matches('form[data-undo-restore]'))
+  pendingRestoreId = form.getAttribute('data-undo-restore') ?? ''
 ```
 
-The attribute is only present during the synchronous `requestSubmit()` call. Pass the original submitter so the frame runtime and focus restore keep the right button.
+Clear pending intent on `navigation.finished` rejection/aborted signal. Resolve focus only when the response renders (`reloadComplete` or a matching new notice via observer), never on an unrelated mutation before the response lands.
 
-### 3. Stage one row: hide it, insert a notice row, move focus
+Focus rules:
 
-- Use `row.hidden = true` **and** `row.style.display = 'none'`; remember the previous display/hidden state for restore.
-- Insert a `<tr data-undo-notice>` after the row with `<td colSpan={row.cells.length}>` containing a `role="status"` message, a `button[data-undo-action]`, and a progress bar.
-- Move focus to Undo with `focus({ preventScroll: true })` whether the delete came from the row button, keyboard submit, or context menu.
-- On Undo: remove the notice, restore the row display/hidden state, and focus the delete button.
-- On disposal (`handle.signal` abort): clear the timer, cancel the progress animation, abort notice listeners, remove the notice, and restore the row.
-- Stage only one row at a time: a second delete restores the first before staging the second.
+- New notice matching `pendingDeleteId`, or initial page hydration with active element `body`: focus `[data-undo-action]` (`preventScroll`).
+- Delete failed/row survives: focus that row's delete button.
+- Restore succeeded (row with `data-row-id` exists): focus its delete submit.
+- Notice expiry: if focus was inside the notice, focus the grid region before removing the notice locally (the server row is already soft-deleted).
+- Hover pause ignores `pointerType === 'touch'`; keyboard focus pauses only when `keyboardFocus` was set by `keydown` (reset on `pointerdown`); pointer-generated focus does not pause. Leaving hover/focus restarts the full window.
 
-### 4. Pause with hover or keyboard focus — not pointer-generated focus
+Skip WAAPI progress animation under `prefersReducedMotion()`, and clear timers/animations/listeners on abort.
 
-Track input modality globally:
+### 4. Route context menus through the real submit
 
-```ts
-let keyboardFocus = false
-document.addEventListener('keydown', () => { keyboardFocus = true }, { capture: true, signal })
-document.addEventListener('pointerdown', () => { keyboardFocus = false }, { capture: true, signal })
-```
-
-On the notice:
-
-- `pointerenter` → `hovered = true`, stop timer/animation.
-- `pointerleave` → `hovered = false`; restart a full window unless `focused`.
-- `focusin` → pause only if `keyboardFocus`; set `focused = true`.
-- `focusout` → if `focused`, clear it and restart when `!hovered`.
-
-Resuming starts a fresh full window. Skip the WAAPI progress animation under `prefersReducedMotion()`.
-
-### 5. Route context-menu deletes through the same form submit
-
-In a row context menu, do not call the confirm dialog; submit the row’s delete form with its button so `event.submitter` exists:
+Context menus must submit the row delete form immediately with its submitter; do not stage locally and do not open the confirm dialog:
 
 ```ts
 let deleteForm = target.row.querySelector<HTMLFormElement>('form[data-delete-form]')
-if (!deleteForm) break
-let submitter = deleteForm.querySelector<HTMLButtonElement>('button[type="submit"]')
-deleteForm.requestSubmit(submitter ?? undefined)
+if (deleteForm) {
+  let submitter = deleteForm.querySelector<HTMLButtonElement>('button[type="submit"]')
+  deleteForm.requestSubmit(submitter ?? undefined)
+}
 ```
 
-The same document capture listener stages the undo notice.
+The grid response owns the notice, so the menu only initiates the same server-confirmed delete.
 
-### 6. Test at both boundaries
+### 5. Test boundaries
 
-**Component browser test** (`render(<AdminRowDeleteUndo timeoutMs={60} />)` + fixture table):
+**Server/controller:** soft-delete updates `deleted_at` immediately; redirect follow renders the notice and restore form once; a second grid GET has no notice; restore clears the tombstone, returns the row, logs one `restore`, and retrying restore is an idempotent success with one audit row; GET `restoreResolve` returns 200; soft-deleted rows are omitted from grid/update/toggle.
 
-- Count only submits with `!event.defaultPrevented` as commits; the form listener runs after the capture interception.
-- Assert staging hides the row, inserts the notice, moves focus to Undo, and does not commit.
-- Assert Undo restores row/focus and never commits.
-- Assert expiry commits exactly once, and disposal cleans up without committing.
-- Simulate hover with `pointerenter`/`pointerleave`; simulate keyboard focus with a document `keydown` then focus movement, and verify pointer focus does not pause.
+**Browser component test** with a synthetic frame `EventTarget` + `handle.signal`:
 
-**Real e2e** (`/admin/clients`):
+- Mount a server-rendered notice: focus moves to Undo, expiry removes the notice and focuses the grid region; hover/keyboard pause and restart; touch hover and programmatic pointer focus do not pause.
+- Dispatch `rmx:navigation` for delete/restore forms, then `reloadComplete` or insert the response notice: focus lands on the right control; failed delete focuses the surviving row's delete button; disposal keeps the server notice connected but clears its timer.
+- Verify `MutationObserver` notice swapping and multiple notices if supported.
 
-- Wait for hidden hydration markers with `waitFor({ state: 'attached' })`, not default visible.
-- Hover `[data-row-actions-trigger]` before clicking a floating row action; the floating cluster is hidden until the kebab or cluster is hovered.
-- After clicking a row delete, move the mouse away (`page.mouse.move(5, 5)`) so the stationery pointer over the replacement notice does not pause the countdown.
-- Assert DB state: row still exists while staged and after Undo; row gone after expiry.
-- Assert the frame POST lands and the success flash (`[data-flash-banner]`) appears. Use a specific locator because success text can exist in both the flash banner and the persistent live region.
-- Wait for a `data-*-ready` marker after entry setup to catch hydration races.
+**Real e2e (`/admin/clients`):**
 
-### Hydration gotcha
+- Wait for the hidden hydration marker (`state: 'attached'`), hover the row-actions trigger before clicking the floating delete button.
+- After delete, assert the notice appears, the row is detached, DB `deleted_at` is non-null immediately, and focus is on `[data-undo-action]`.
+- Click Undo: notice detaches, row returns, `deleted_at` becomes null, flash says `Kunde wiederhergestellt.`, focus returns to the row delete button.
+- Delete again, move the mouse away (`page.mouse.move(5, 5)`) so the stationary pointer does not pause the notice, wait for notice detach at ~5s, assert the row remains soft-deleted, and focus is on the grid region.
 
-Every nested `clientEntry` symbol resolved by `import.meta.url + '#Name'` must be exported:
+### Pitfalls
 
-```ts
-export const UndoRowDemo = clientEntry(import.meta.url + '#UndoRowDemo', …)
-```
-
-An unexported `const` still server-renders (so static checks look fine), but browser hydration imports the module and looks up `#UndoRowDemo` as an export; it silently never runs the entry. A `data-*-ready` marker checked in e2e exposes this immediately.
+- Missing `data-rmx-target` on the restore form turns Undo into a full document load; `rmx:navigation` never fires and focus restoration silently fails.
+- Starting the countdown before the notice is inserted into the `notices` map makes `startCountdown` bail on its own map check; add the map entry before starting the timer.
+- Reading `flashUntilRead` in a mutation response or stale resolver consumes the notice too early. Read it only in the grid GET; use a frame-specific key if the same row can render in multiple frames.
+- Calling `restore` on an already-active row must be a no-op success for lost-response retries.
+- Soft-deleted rows need a retention/purge policy in production; this app leaves that out for the demo-sized `clients` table.
+- If the row has dependent records or cannot be restored safely, do not use inline undo as shown; keep the confirm dialog or a delayed-commit prototype with its navigation caveat.
 
 ## When to Use
 
-- Adding inline Undo to a destructive row action in a Remix 3 admin table.
-- Debugging an undo notice whose countdown never expires after a mouse click (pointer-generated focus is pausing it).
-- A context-menu delete skips the undo notice or opens the confirm dialog instead.
-- A hidden hydration marker times out under Playwright (`waitFor({ state: 'attached' })` needed).
-- A row delete in an e2e test never commits because the mouse remains over the replacement notice.
-- Reviewing a delayed-POST undo prototype: remember navigating away before expiry cancels the pending delete; prefer immediate commit + a server restore endpoint if that is unacceptable.
+- Adding inline Undo to a destructive row action that has a safe server restore path.
+- Debugging an undo notice whose countdown fails to start, never expires after a click, or loses focus after a frame swap.
+- Restore POST works but becomes a full page load or never returns focus to the restored row.
+- Reviewing an older delayed-commit undo prototype: replace it with immediate soft-delete + restore when navigation must not cancel the destructive action.

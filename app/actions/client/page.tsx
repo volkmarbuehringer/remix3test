@@ -7,6 +7,7 @@ import { ClientCreatePage } from './create-page.tsx'
 import { table } from '../../ui/mixins/admin-table.ts'
 import { dataGridFill } from '../../ui/mixins/data-grid.ts'
 import type { PageSizeKey } from '../../utils/get-page-size.ts'
+import type { PendingClientUndo } from './undo-state.ts'
 
 interface ClientPageProps {
   rows: Client[]
@@ -26,6 +27,7 @@ interface ClientPageProps {
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
   submission?: FormSubmission | undefined
+  pendingUndo?: PendingClientUndo | undefined
 }
 
 function ClientPage(handle: Handle<ClientPageProps>) {
@@ -48,6 +50,7 @@ function ClientPage(handle: Handle<ClientPageProps>) {
       fieldErrors,
       formError,
       submission,
+      pendingUndo,
     } = handle.props
     let hasSidebar = editRow || creating
 
@@ -68,6 +71,7 @@ function ClientPage(handle: Handle<ClientPageProps>) {
           pageSizeOverride={pageSizeOverride}
           editingId={editRow?.id ?? null}
           creating={creating}
+          pendingUndo={pendingUndo}
         />
       </div>
     )

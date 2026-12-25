@@ -1,4 +1,4 @@
-import { sql } from 'remix/data-table'
+import { isNull, sql } from 'remix/data-table'
 import type { Database } from 'remix/data-table'
 
 import { appointofferings, clients, messages, offeringConfigs, resources, users } from './schema.ts'
@@ -117,7 +117,7 @@ async function seedRows(db: Database, demoData: boolean): Promise<void> {
     console.log('ℹ️ Skipping messages seed, messages already present')
   }
 
-  let clientsCount = Number(await db.count(clients))
+  let clientsCount = Number(await db.count(clients, { where: isNull('deleted_at') }))
   if (clientsCount === 0) {
     // The controller only accepts 2026 registration dates. Spread the 200
     // rows from 1 Jan 2026 up to today (clamped to the 2026 calendar) so the

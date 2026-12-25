@@ -209,6 +209,8 @@ export const clients = table({
     role: c.text(),
     status: c.text(),
     registered: bigint(),
+    /** Soft-delete tombstone; a deleted row can be restored from its undo window. */
+    deleted_at: bigintNullable(),
   },
   beforeWrite({ operation, value }) {
     let next = { ...value }

@@ -114,6 +114,7 @@ const sampleRows = [
     role: 'Admin' as const,
     status: 'Active' as const,
     registered: Date.parse('2026-05-01'),
+    deleted_at: null,
   },
   {
     id: 2,
@@ -122,6 +123,7 @@ const sampleRows = [
     role: 'Editor' as const,
     status: 'Active' as const,
     registered: Date.parse('2026-04-28'),
+    deleted_at: null,
   },
   {
     id: 3,
@@ -130,6 +132,7 @@ const sampleRows = [
     role: 'Viewer' as const,
     status: 'Inactive' as const,
     registered: Date.parse('2026-04-25'),
+    deleted_at: null,
   },
 ]
 
@@ -303,7 +306,7 @@ describe('ClientGridPage', () => {
     )
   })
 
-  it('marks row delete actions for inline undo instead of confirmation', async () => {
+  it('marks row delete actions for server-confirmed inline undo', async () => {
     let tree = await renderInAdminFrame(() => {
       let renderFn = ClientGridPage(
         makeHandle({ rows: sampleRows, offset: 0, hasPrev: false, hasNext: true }),
@@ -316,19 +319,39 @@ describe('ClientGridPage', () => {
       deleteForms.length >= sampleRows.length,
       'each row delete form should opt into inline undo',
     )
-    assert.ok(
-      deleteForms.some(
-        (form) =>
-          typeof form.props['data-undo-message'] === 'string' &&
-          form.props['data-undo-message'].includes('Kunde „User 1“ entfernt.'),
-      ),
-      'delete forms should carry the row-scoped notice message',
-    )
     assert.equal(
       findElementsWithProp(tree, 'data-confirm').length,
       0,
       'undoable deletes must not open the confirmation dialog',
     )
+  })
+
+  it('renders the server-confirmed undo notice with its restore form', async () => {
+    let tree = await renderInAdminFrame(() => {
+      let renderFn = ClientGridPage(
+        makeHandle({
+          rows: sampleRows,
+          offset: 0,
+          hasPrev: false,
+          hasNext: true,
+          pendingUndo: { id: 1, name: 'User 1' },
+        }),
+      )
+      return renderFn()
+    })
+
+    let notices = findElementsWithProp(tree, 'data-undo-notice')
+    assert.equal(notices.length, 1, 'the deleted row should be replaced by one undo notice')
+    assert.ok(treeContainsText(tree, 'Kunde „'), 'the notice starts with the deleted-row copy')
+    assert.ok(treeContainsText(tree, 'User 1'), 'the notice names the deleted row')
+    assert.ok(treeContainsText(tree, '“ entfernt.'), 'the notice completes the removed message')
+    let forms = findElementsWithProp(tree, 'data-undo-restore')
+    assert.equal(forms.length, 1, 'the notice owns a restore form')
+    assert.ok(
+      String(forms[0]!.props.action).startsWith('/admin/clients/1/restore'),
+      'the restore form posts to the restore route',
+    )
+    assert.equal(findElementsWithProp(tree, 'data-undo-action').length, 1, 'Undo is a button')
   })
 
   it('shows empty state when no rows', () => {

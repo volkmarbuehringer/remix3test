@@ -56,7 +56,7 @@ describe('UI gallery hydration', () => {
     assert.ok(await updated.isVisible(), 'the hydrated counter should update after a click')
   })
 
-  it('hydrates the undo row prototype demo', async (t) => {
+  it('hydrates the server-confirmed undo row demo', async (t) => {
     let server = await createTestServer((request) => router.fetch(request))
     let page = await t.serve(server)
 
@@ -70,21 +70,31 @@ describe('UI gallery hydration', () => {
 
     await deleteButton.click()
     await notice.waitFor()
-    assert.ok(await row.isHidden(), 'the row hides while undo is offered')
+    await row.waitFor({ state: 'detached' })
+    assert.ok(
+      (await notice.textContent())?.includes('Nachricht von Anna entfernt.'),
+      'the simulated server notice names the removed row',
+    )
+    await page.waitForFunction(() => {
+      let undo = document.querySelector('[data-undo-action]')
+      return !!undo && document.activeElement === undo
+    })
 
     await notice.locator('[data-undo-action]').click()
-    assert.ok(await row.isVisible(), 'undo restores the staged row')
+    await row.waitFor()
+    assert.ok(await row.isVisible(), 'undo restores the server-removed row')
     assert.equal(await notice.count(), 0, 'undo removes the notice')
 
     await deleteButton.click()
+    await page.locator('tr[data-undo-notice]').waitFor()
     // Move the pointer off the notice row that replaces the delete button;
     // hovering it pauses the countdown by design.
     await page.mouse.move(5, 5)
-    await page.locator('[data-undo-demo-table] tr[data-row-id="1"]').waitFor({
+    await page.locator('tr[data-undo-notice]').waitFor({
       state: 'detached',
       timeout: 10_000,
     })
     let status = await page.locator('[data-undo-demo-status]').textContent()
-    assert.ok(status?.includes('POST simuliert'), 'the simulated commit reports completion')
+    assert.ok(status?.includes('gelöscht'), 'the simulated server delete reports completion')
   })
 })

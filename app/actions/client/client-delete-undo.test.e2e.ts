@@ -8,18 +8,20 @@ import { initializeAppDatabase } from '../../db.ts'
 import { pool } from '../../../test/pool.ts'
 import { createAuthCookieWithCsrfForUser } from '../../../test/utils.ts'
 
-// End-to-end coverage for the /admin/clients inline undo flow: stage a row
-// delete without touching the database, restore it with Undo, and after the
-// second delete let the window expire so the frame POST/DELETE commits.
+// End-to-end coverage for the /admin/clients server-confirmed inline undo
+// flow: delete soft-deletes immediately and renders the undo notice; Undo
+// posts to the restore route and returns focus to the restored row; letting
+// the notice countdown expire dismisses it and moves focus to the grid region.
 
 const PREFIX = `client-undo-${Date.now()}`
 
-async function countClient(id: number): Promise<number> {
-  let result = await pool.query('SELECT COUNT(*)::int AS total FROM clients WHERE id = $1', [id])
-  return Number(result.rows[0]!.total)
+async function clientDeletedAt(id: number): Promise<number | null> {
+  let result = await pool.query('SELECT deleted_at FROM clients WHERE id = $1', [id])
+  let value = result.rows[0]?.deleted_at
+  return value == null ? null : Number(value)
 }
 
-describe('admin clients: inline delete undo', () => {
+describe('admin clients: server-confirmed inline undo', () => {
   before(async () => {
     await initializeAppDatabase()
   })
@@ -28,7 +30,7 @@ describe('admin clients: inline delete undo', () => {
     await pool.query('DELETE FROM clients WHERE email LIKE $1', [`${PREFIX}%`])
   })
 
-  it('stages, restores on undo, and commits the frame delete after expiry', async (t) => {
+  it('soft-deletes immediately, restores on undo with focus return, and expires on timeout', async (t) => {
     let email = `${PREFIX}@example.com`
     let inserted = await pool.query(
       `INSERT INTO clients (name, email, role, status, registered)
@@ -63,35 +65,55 @@ describe('admin clients: inline delete undo', () => {
 
     await rowTrigger.hover()
     await deleteButton.click()
-    await row.waitFor({ state: 'hidden' })
     await notice.waitFor({ timeout: 5_000 })
+    await row.waitFor({ state: 'detached' })
     assert.ok(
       (await notice.textContent())?.includes('Kunde „Inline Undo Client“ entfernt.'),
-      'the notice names the staged client',
+      'the notice names the removed client',
     )
-    assert.equal(await countClient(clientId), 1, 'the staged delete is not sent yet')
-
-    await notice.locator('[data-undo-action]').click()
-    await notice.waitFor({ state: 'detached' })
-    assert.ok(await row.isVisible(), 'undo restores the row')
-    assert.equal(await countClient(clientId), 1, 'undo never deletes the client')
-
-    await rowTrigger.hover()
-    await deleteButton.click()
-    // Move the pointer off the notice row that replaces the delete button;
-    // hovering it pauses the countdown by design.
-    await page.mouse.move(5, 5)
-
-    await page.waitForFunction(
-      (id) => !document.querySelector(`[data-clients-table] tbody tr[data-row-id="${id}"]`),
-      clientId,
-      { timeout: 15_000 },
+    assert.notEqual(
+      await clientDeletedAt(clientId),
+      null,
+      'the delete is server-confirmed immediately',
     )
-    assert.equal(await countClient(clientId), 0, 'the frame DELETE commits after expiry')
+    await page.waitForFunction(() => document.activeElement?.matches('[data-undo-action]') === true)
     await page
       .locator('[data-flash-banner]')
       .filter({ hasText: 'Kunde gelöscht.' })
       .waitFor({ timeout: 5_000 })
+
+    await notice.locator('[data-undo-action]').click()
+    await notice.waitFor({ state: 'detached' })
+    await row.waitFor({ state: 'visible' })
+    assert.equal(await clientDeletedAt(clientId), null, 'Undo restores the soft-deleted row')
+    await page
+      .locator('[data-flash-banner]')
+      .filter({ hasText: 'Kunde wiederhergestellt.' })
+      .waitFor({ timeout: 5_000 })
+    await page.waitForFunction(
+      (id) =>
+        document.activeElement?.matches(
+          `tr[data-row-id="${id}"] form[data-undo-delete] button[type="submit"]`,
+        ) === true,
+      clientId,
+    )
+
+    await rowTrigger.hover()
+    await deleteButton.click()
+    await notice.waitFor({ timeout: 5_000 })
+    await row.waitFor({ state: 'detached' })
+    // Move the pointer off the notice row so the countdown is not paused.
+    await page.mouse.move(5, 5)
+
+    await notice.waitFor({ state: 'detached', timeout: 10_000 })
+    assert.notEqual(
+      await clientDeletedAt(clientId),
+      null,
+      'the soft-deleted row stays removed after the undo window expires',
+    )
+    await page.waitForFunction(
+      () => document.activeElement?.matches('[data-undo-focus-region]') === true,
+    )
     assert.deepEqual(pageErrors, [])
   })
 })

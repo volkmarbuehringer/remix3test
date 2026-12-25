@@ -1,111 +1,145 @@
 import { afterEach, describe, it } from 'remix/test'
 import * as assert from 'remix/assert'
-import { render } from 'remix/component/test'
+import { render, type RenderResult } from 'remix/component/test'
+import type { Handle, RemixNode } from 'remix/component'
 
 import { AdminRowDeleteUndo } from './admin-row-delete-undo.browser.tsx'
 
-interface RecordedSubmit {
-  form: HTMLFormElement
-  blocked: boolean
+// ---------------------------------------------------------------------------
+// AdminRowDeleteUndo — post-render enhancement of server-confirmed undo rows.
+//
+// The grid submits DELETE immediately and the server renders `tr[data-undo-notice]`
+// with its restore form. This entry only owns countdown, pause, focus, and
+// cleanup. The test mounts a synthetic handle with a controllable frame
+// EventTarget so reloadComplete can be simulated deterministically.
+// ---------------------------------------------------------------------------
+
+const NOTICE_SELECTOR = 'tr[data-undo-notice]'
+
+interface RowFixture {
+  id: number
+  name?: string
 }
 
-let result: ReturnType<typeof render> | null = null
-let host: HTMLElement | null = null
-let submissions: RecordedSubmit[] = []
+function rowHtml({ id, name = `Row ${id}` }: RowFixture): string {
+  return `
+    <tr data-row-id="${id}">
+      <td>${name}</td>
+      <td>
+        <form method="post" action="/admin/clients/${id}" data-delete-form="${id}" data-undo-delete>
+          <button type="submit" aria-label="Löschen">Löschen</button>
+        </form>
+      </td>
+    </tr>
+  `
+}
 
-const ROWS_HTML = `
-  <table>
-    <tbody>
-      <tr data-row-id="1">
-        <td>Row one</td>
-        <td>
-          <form method="post" action="/delete/1" data-undo-delete data-undo-message="Row one removed.">
-            <button type="submit">Löschen</button>
+function noticeHtml(id: number, message: string, timeoutMs: number): string {
+  return `
+    <tr data-undo-notice data-undo-id="${id}" data-undo-timeout="${timeoutMs}">
+      <td>
+        <div>
+          <span role="status">${message}</span>
+          <form method="post" action="/admin/clients/${id}/restore" data-undo-restore="${id}">
+            <button type="submit" data-undo-action="">Rückgängig</button>
           </form>
-        </td>
-      </tr>
-      <tr data-row-id="2">
-        <td>Row two</td>
-        <td>
-          <form method="post" action="/delete/2" data-undo-delete data-undo-message="Row two removed.">
-            <button type="submit">Löschen</button>
-          </form>
-        </td>
-      </tr>
-    </tbody>
-  </table>
-  <button type="button" data-outside>Outside</button>
-`
+        </div>
+        <span aria-hidden="true" data-undo-progress=""></span>
+      </td>
+    </tr>
+  `
+}
 
-function mountFixture() {
-  host = document.createElement('div')
-  host.innerHTML = ROWS_HTML
+function fixtureHtml(options: {
+  rows?: RowFixture[]
+  notice?: { id: number; message: string; timeoutMs: number } | undefined
+}): string {
+  let { rows = [{ id: 1 }, { id: 2 }], notice } = options
+  return `
+    <div id="fixture-region" data-undo-focus-region="true" tabindex="-1">
+      <table>
+        <tbody>
+          ${notice ? noticeHtml(notice.id, notice.message, notice.timeoutMs) : ''}
+          ${rows.map((row) => rowHtml(row)).join('')}
+        </tbody>
+      </table>
+    </div>
+    <button type="button" data-outside>Outside</button>
+  `
+}
+
+interface Mounted {
+  host: HTMLElement
+  frame: EventTarget
+  result: RenderResult
+  stop: () => void
+  dispose: () => void
+}
+
+let mounted: Mounted | null = null
+
+function mount(
+  options: {
+    timeoutMs?: number
+    rows?: RowFixture[]
+    notice?: { id: number; message: string; timeoutMs: number } | undefined
+  } = {},
+): Mounted {
+  let host = document.createElement('div')
+  host.innerHTML = fixtureHtml(options)
   document.body.append(host)
-  for (let form of host.querySelectorAll<HTMLFormElement>('form')) {
-    form.addEventListener('submit', (event) => {
-      submissions.push({ form, blocked: event.defaultPrevented })
-      // Never navigate in the test; the component's own interception runs first.
-      event.preventDefault()
-    })
+
+  let frame = new EventTarget()
+  let controller = new AbortController()
+  let props: { timeoutMs?: number } =
+    options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }
+  let delayUpdate = false
+  let resultRef: RenderResult | null = null
+  let inner: (() => RemixNode) | null = null
+
+  let handle = {
+    frame,
+    props,
+    signal: controller.signal,
+    queueTask(task: () => void) {
+      task()
+    },
+    update() {
+      if (!resultRef) {
+        delayUpdate = true
+        return
+      }
+      resultRef.root.render(<div>{inner!()}</div>)
+    },
+  } as unknown as Handle<{ timeoutMs?: number }>
+
+  inner = AdminRowDeleteUndo(handle) as unknown as () => RemixNode
+  let result = render(<div>{inner()}</div>)
+  resultRef = result
+  if (delayUpdate) result.root.render(<div>{inner()}</div>)
+
+  let mountedValue: Mounted = {
+    host,
+    frame,
+    result,
+    stop: () => {
+      controller.abort()
+      result.cleanup()
+    },
+    dispose: () => {
+      controller.abort()
+      result.cleanup()
+      host.remove()
+    },
   }
+  mounted = mountedValue
+  return mountedValue
 }
 
-async function mountEntry(timeoutMs = 200) {
-  result = render(<AdminRowDeleteUndo timeoutMs={timeoutMs} />)
-  await result.act(() => undefined)
-  assert.ok(document.querySelector('[data-row-delete-undo-ready="true"]'), 'entry hydrated')
-}
-
-function rowOf(id: number): HTMLTableRowElement {
-  let row = host?.querySelector<HTMLTableRowElement>(`tr[data-row-id="${id}"]`)
-  assert.ok(row)
-  return row
-}
-
-function formOf(row: HTMLTableRowElement): HTMLFormElement {
-  let form = row.querySelector<HTMLFormElement>('form[data-undo-delete]')
-  assert.ok(form)
-  return form
-}
-
-function deleteButtonOf(row: HTMLTableRowElement): HTMLButtonElement {
-  let button = row.querySelector<HTMLButtonElement>('button[type="submit"]')
-  assert.ok(button)
-  return button
-}
-
-function noticeRow(): HTMLTableRowElement | null {
-  return document.querySelector<HTMLTableRowElement>('tr[data-undo-notice]')
-}
-
-function noticeFor(id: number): HTMLTableRowElement {
-  let notice = noticeRow()
-  assert.ok(notice)
-  let text = notice.textContent ?? ''
-  assert.ok(
-    text.includes(`Row ${id === 1 ? 'one' : 'two'} removed.`),
-    `unexpected notice text: ${text}`,
-  )
-  return notice
-}
-
-function undoButton(notice: HTMLTableRowElement): HTMLButtonElement {
-  let button = notice.querySelector<HTMLButtonElement>('[data-undo-action]')
-  assert.ok(button)
-  return button
-}
-
-function commits(): RecordedSubmit[] {
-  return submissions.filter((submission) => !submission.blocked)
-}
-
-function triggerDelete(id: number): void {
-  let row = rowOf(id)
-  let button = deleteButtonOf(row)
-  let form = formOf(row)
-  button.focus()
-  form.requestSubmit(button)
-}
+afterEach(() => {
+  mounted?.dispose()
+  mounted = null
+})
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -120,130 +154,199 @@ async function waitFor(predicate: () => boolean, label: string, timeoutMs = 3000
   assert.fail(`${label} timed out`)
 }
 
-afterEach(() => {
-  result?.cleanup()
-  result = null
-  host?.remove()
-  host = null
-  submissions = []
-})
+function noticeOf(host: HTMLElement): HTMLTableRowElement | null {
+  return host.querySelector<HTMLTableRowElement>(NOTICE_SELECTOR)
+}
+
+function undoButtonOf(host: HTMLElement): HTMLButtonElement {
+  let button = host.querySelector<HTMLButtonElement>('[data-undo-action]')
+  assert.ok(button)
+  return button
+}
+
+function deleteButtonOf(host: HTMLElement, id: number): HTMLButtonElement {
+  let button = host.querySelector<HTMLButtonElement>(
+    `tr[data-row-id="${id}"] form[data-undo-delete] button[type="submit"]`,
+  )
+  assert.ok(button)
+  return button
+}
+
+function regionOf(host: HTMLElement): HTMLElement {
+  let region = host.querySelector<HTMLElement>('[data-undo-focus-region]')
+  assert.ok(region)
+  return region
+}
+
+function dispatchNavigation(form: HTMLFormElement): void {
+  form.dispatchEvent(
+    Object.assign(new Event('rmx:navigation', { bubbles: true }), {
+      element: form,
+      finished: Promise.resolve(new AbortController().signal),
+    }),
+  )
+}
+
+function serverNoticeResponse(
+  mountedValue: Mounted,
+  options: { id: number; message: string; timeoutMs?: number },
+): HTMLTableRowElement {
+  let host = mountedValue.host
+  host.querySelector(`tr[data-row-id="${options.id}"]`)?.remove()
+  let tbody = host.querySelector('tbody')!
+  let template = document.createElement('template')
+  template.innerHTML = noticeHtml(options.id, options.message, options.timeoutMs ?? 80)
+  let notice = template.content.firstElementChild as HTMLTableRowElement
+  tbody.prepend(notice)
+  return notice
+}
 
 describe('AdminRowDeleteUndo', () => {
-  it('hides the row, shows an undo notice, and moves focus to Undo', async () => {
-    mountFixture()
-    await mountEntry()
-
-    await result!.act(() => triggerDelete(1))
-
-    let row = rowOf(1)
-    assert.equal(row.hidden, true)
-    assert.equal(row.style.display, 'none')
-    let notice = noticeFor(1)
-    assert.equal(document.activeElement, undoButton(notice))
-    assert.equal(commits().length, 0, 'the delete must wait for the undo window')
-    assert.equal(submissions.length, 1)
-    assert.equal(submissions[0]!.blocked, true, 'the user submit was intercepted')
+  it('hydrates the hidden host and marks itself ready', () => {
+    let mountedValue = mount()
+    let marker = mountedValue.result.container.querySelector('[data-row-delete-undo-ready]')
+    assert.ok(marker, 'the entry should mount its hidden host')
+    assert.equal(marker!.getAttribute('data-row-delete-undo-ready'), 'true')
   })
 
-  it('restores the row and focus on Undo without ever submitting', async () => {
-    mountFixture()
-    await mountEntry(80)
-
-    await result!.act(() => triggerDelete(1))
-    let button = deleteButtonOf(rowOf(1))
-    let undo = undoButton(noticeFor(1))
-    await result!.act(() => undo.click())
-
-    let row = rowOf(1)
-    assert.equal(row.hidden, false)
-    assert.equal(row.style.display, '')
-    assert.equal(noticeRow(), null)
-    assert.equal(document.activeElement, button, 'focus returns to the row delete button')
-
-    await wait(160)
-    assert.equal(commits().length, 0, 'undo cancels the pending delete')
-  })
-
-  it('commits exactly once when the undo window expires', async () => {
-    mountFixture()
-    await mountEntry(60)
-
-    await result!.act(() => triggerDelete(1))
-    await waitFor(() => commits().length === 1, 'delete commit')
-    assert.equal(new URL(commits()[0]!.form.action).pathname, '/delete/1')
-    assert.equal(rowOf(1).hidden, true, 'the committed row stays hidden until the response swaps')
-    assert.equal(noticeRow(), null)
-
-    await wait(120)
-    assert.equal(commits().length, 1, 'expiry must not submit twice')
-  })
-
-  it('pauses the countdown while hovered and restarts a full window on leave', async () => {
-    mountFixture()
-    await mountEntry(60)
-
-    await result!.act(() => triggerDelete(1))
-    let notice = noticeFor(1)
-    await result!.act(() => notice.dispatchEvent(new Event('pointerenter')))
-
-    await wait(140)
-    assert.equal(commits().length, 0, 'hover pauses the delete')
-    assert.ok(noticeRow(), 'the notice remains while hovered')
-
-    await result!.act(() => notice.dispatchEvent(new Event('pointerleave')))
-    await waitFor(() => commits().length === 1, 'commit after pointer leave')
-  })
-
-  it('pauses while keyboard focus is inside the notice and resumes on focus out', async () => {
-    mountFixture()
-    await mountEntry(60)
-    await result!.act(() => triggerDelete(1))
-
-    let notice = noticeFor(1)
-    let undo = undoButton(notice)
-    let outside = host!.querySelector<HTMLButtonElement>('[data-outside]')!
-    await result!.act(() => {
-      outside.focus()
-      document.body.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }),
-      )
-      undo.focus()
+  it('focuses a server-rendered notice on hydration and moves focus to the grid region on expiry', async () => {
+    let mountedValue = mount({
+      timeoutMs: 80,
+      rows: [{ id: 2 }],
+      notice: { id: 1, message: 'Kunde „Row 1“ entfernt.', timeoutMs: 80 },
     })
+    let host = mountedValue.host
+    assert.equal(document.activeElement, undoButtonOf(host), 'focus moves to Undo')
+    assert.ok(noticeOf(host), 'the server-rendered notice stays present')
 
-    await wait(140)
-    assert.equal(commits().length, 0, 'keyboard focus pauses the delete')
-
-    await result!.act(() => outside.focus())
-    await waitFor(() => commits().length === 1, 'commit after keyboard focus leaves')
+    await waitFor(() => noticeOf(host) === null, 'notice expiry')
+    assert.equal(
+      document.activeElement,
+      regionOf(host),
+      'expiry moves focus to the grid region when it was inside the notice',
+    )
   })
 
-  it('restores the previous row when another delete is staged', async () => {
-    mountFixture()
-    await mountEntry(60)
+  it('pauses the countdown while hovered and restarts the full window on leave', async () => {
+    let mountedValue = mount({
+      timeoutMs: 80,
+      rows: [{ id: 2 }],
+      notice: { id: 1, message: 'Kunde „Row 1“ entfernt.', timeoutMs: 80 },
+    })
+    let host = mountedValue.host
+    let notice = noticeOf(host)!
+    let undo = undoButtonOf(host)
 
-    await result!.act(() => triggerDelete(1))
-    await result!.act(() => triggerDelete(2))
+    notice.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    assert.equal(document.activeElement, undo)
+    await wait(150)
+    assert.ok(noticeOf(host), 'hover pauses the countdown')
 
-    assert.equal(rowOf(1).hidden, false)
-    assert.ok(noticeFor(2), 'the notice now belongs to the second row')
-    assert.equal(rowOf(2).hidden, true)
-    assert.equal(document.activeElement, undoButton(noticeRow()!))
-
-    await waitFor(() => commits().length === 1, 'second delete commit')
-    assert.equal(new URL(commits()[0]!.form.action).pathname, '/delete/2')
+    notice.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+    await waitFor(() => noticeOf(host) === null, 'notice expiry after pointer leave')
   })
 
-  it('cleans up a staged row on disposal without committing', async () => {
-    mountFixture()
-    await mountEntry(60)
+  it('pauses for keyboard focus and keeps it paused until focus leaves', async () => {
+    let mountedValue = mount({ timeoutMs: 80, rows: [{ id: 1 }] })
+    let host = mountedValue.host
 
-    await result!.act(() => triggerDelete(1))
-    result!.cleanup()
-    result = null
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    let notice = serverNoticeResponse(mountedValue, {
+      id: 1,
+      message: 'Kunde „Row 1“ entfernt.',
+      timeoutMs: 80,
+    })
+    await waitFor(() => document.activeElement === undoButtonOf(host), 'focus to Undo')
+    assert.ok(notice.isConnected)
 
-    assert.equal(rowOf(1).hidden, false)
-    assert.equal(noticeRow(), null)
+    await wait(150)
+    assert.ok(noticeOf(host), 'keyboard focus inside the notice pauses the countdown')
+
+    let outside = host.querySelector<HTMLButtonElement>('[data-outside]')!
+    outside.focus()
+    await waitFor(() => noticeOf(host) === null, 'notice expiry after focus leaves')
+    assert.equal(document.activeElement, outside, 'unrelated focus is not stolen on expiry')
+  })
+
+  it('does not pause on touch hover or programmatic pointer focus', async () => {
+    let mountedValue = mount({
+      timeoutMs: 80,
+      rows: [{ id: 2 }],
+      notice: { id: 1, message: 'Kunde „Row 1“ entfernt.', timeoutMs: 80 },
+    })
+    let host = mountedValue.host
+    let notice = noticeOf(host)!
+    notice.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }))
+    assert.equal(document.activeElement, undoButtonOf(host))
+    await waitFor(() => noticeOf(host) === null, 'notice expiry with pointer focus')
+  })
+
+  it('focuses Undo once the delete response renders the server notice', async () => {
+    let mountedValue = mount({ timeoutMs: 80, rows: [{ id: 1, name: 'Row one' }] })
+    let host = mountedValue.host
+    let deleteForm = host.querySelector<HTMLFormElement>('form[data-undo-delete]')!
+
+    dispatchNavigation(deleteForm)
+    serverNoticeResponse(mountedValue, { id: 1, message: 'Kunde „Row one“ entfernt.' })
+    mountedValue.frame.dispatchEvent(new Event('reloadComplete'))
+
+    assert.equal(document.activeElement, undoButtonOf(host), 'focus lands on the Undo button')
+  })
+
+  it('returns focus to the delete button when delete fails and the row survives', async () => {
+    let mountedValue = mount({ timeoutMs: 80, rows: [{ id: 1, name: 'Row one' }] })
+    let host = mountedValue.host
+    let deleteForm = host.querySelector<HTMLFormElement>('form[data-undo-delete]')!
+
+    dispatchNavigation(deleteForm)
+    mountedValue.frame.dispatchEvent(new Event('reloadComplete'))
+
+    assert.equal(
+      document.activeElement,
+      deleteButtonOf(host, 1),
+      'a failed delete restores focus to the row delete button',
+    )
+  })
+
+  it('returns focus to the restored row delete button after undo', async () => {
+    let mountedValue = mount({
+      timeoutMs: 80,
+      rows: [],
+      notice: { id: 1, message: 'Kunde „Row 1“ entfernt.', timeoutMs: 80 },
+    })
+    let host = mountedValue.host
+    let restoreForm = host.querySelector<HTMLFormElement>('form[data-undo-restore]')!
+
+    dispatchNavigation(restoreForm)
+    noticeOf(host)?.remove()
+    let tbody = host.querySelector('tbody')!
+    let template = document.createElement('template')
+    template.innerHTML = rowHtml({ id: 1, name: 'Row 1' })
+    tbody.append(template.content.firstElementChild!)
+    mountedValue.frame.dispatchEvent(new Event('reloadComplete'))
+
+    assert.equal(
+      document.activeElement,
+      deleteButtonOf(host, 1),
+      'undo returns focus to the restored row delete button',
+    )
+  })
+
+  it('cleans up timers on disposal without removing the server-owned notice', async () => {
+    let mountedValue = mount({
+      timeoutMs: 60,
+      rows: [],
+      notice: { id: 1, message: 'Kunde „Row 1“ entfernt.', timeoutMs: 60 },
+    })
+    let host = mountedValue.host
+    mountedValue.stop()
+    mounted = null
+
     await wait(140)
-    assert.equal(commits().length, 0)
+    assert.ok(
+      host.querySelector(NOTICE_SELECTOR)?.isConnected,
+      'disposing the entry must not remove the server-rendered row',
+    )
+    host.remove()
   })
 })

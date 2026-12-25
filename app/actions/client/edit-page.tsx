@@ -9,10 +9,8 @@ import { buildCancelUrl } from '../../ui/mixins/admin-urls.ts'
 import { tryGetCsrfToken } from '../../ui/csrf-token-input.tsx'
 import { ClientEditForm, type ClientEditFormRow } from './public/client-edit-form.tsx'
 
-type Row = Client
-
 interface ClientEditPageProps {
-  row: Row
+  row: Pick<Client, 'id' | 'name' | 'email' | 'role' | 'status' | 'registered'>
   offset: string
   sort: string
   order: string

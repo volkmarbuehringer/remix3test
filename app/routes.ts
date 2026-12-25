@@ -132,6 +132,10 @@ export const routes = route({
       create: post('/'),
       update: put('/:id'),
       destroy: del('/:id'),
+      // Server-confirmed undo: the delete soft-deletes immediately, then the
+      // grid's inline notice posts here to clear the tombstone.
+      restore: post('/:id/restore'),
+      restoreResolve: get('/:id/restore'),
       toggleStatus: post('/:id/toggle-status'),
       // The frame commits the POST toggle action path as its src; a stale
       // reload GETs it. Render the grid so it resolves instead of 405ing.

@@ -1,6 +1,14 @@
 import { createController } from 'remix/router'
 import type { FormSubmission } from 'remix/data-schema/experimental/form'
-import { and, ilike, or, type Database, type SingleTableWhere } from 'remix/data-table'
+import {
+  and,
+  ilike,
+  isNull,
+  notNull,
+  or,
+  type Database,
+  type SingleTableWhere,
+} from 'remix/data-table'
 import { redirect } from 'remix/response/redirect'
 
 import { parseId } from '../../utils/ids.ts'
@@ -44,6 +52,7 @@ import {
 import { clientStatusIsActive } from './client-status.ts'
 import { renderGridFormError, type AdminGridErrorState } from '../../ui/admin-grid-error.tsx'
 import { flashError, flashSuccess } from '../../utils/flash.ts'
+import { CLIENT_UNDO_KEY, parsePendingClientUndo, type PendingClientUndo } from './undo-state.ts'
 
 export { clientErrorMap } from './form.ts'
 
@@ -105,14 +114,15 @@ async function loadGridData(
   },
 ): Promise<{ rows: Row[]; hasMore: boolean; total: number }> {
   let pageNum = Math.floor(opts.offset / opts.pageSize) + 1
-  let where = buildClientsFilterPredicate(opts.filter, opts.status)
+  let filterPredicate = buildClientsFilterPredicate(opts.filter, opts.status)
+  let where = filterPredicate ? and(isNull('deleted_at'), filterPredicate) : isNull('deleted_at')
   let { items: page, hasMore } = await paginate<Row>(db, clients, {
     pageSize: opts.pageSize,
     page: pageNum,
     orderBy: [[opts.column, opts.direction]],
     where,
   })
-  let total = await db.count(clients, where ? { where } : undefined)
+  let total = await db.count(clients, { where })
 
   return { rows: page, hasMore, total }
 }
@@ -204,7 +214,11 @@ type ClientsIndexContext = Pick<AppContext, 'db' | 'render' | 'session' | 'url'>
  */
 async function renderClientsIndex(
   context: ClientsIndexContext,
-  overrides: { editingId?: number | null; creating?: boolean } = {},
+  overrides: {
+    editingId?: number | null
+    creating?: boolean
+    pendingUndo?: PendingClientUndo | undefined
+  } = {},
 ): Promise<Response> {
   let pageKey = PAGE_SIZE_KEYS.adminClients
   let effectivePageSize = getPageSize(context.session, PAGE_SIZE, pageKey)
@@ -234,7 +248,9 @@ async function renderClientsIndex(
       : parseId(context.url.searchParams.get('editing'))
   let editRow: Row | null = null
   if (editingRowId && editingRowId > 0) {
-    editRow = (await context.db.find(clients, { id: editingRowId })) as Row | null
+    editRow = (await context.db.findOne(clients, {
+      where: and({ id: editingRowId }, isNull('deleted_at')),
+    })) as Row | null
   }
 
   let creating =
@@ -259,6 +275,7 @@ async function renderClientsIndex(
       pageSize={effectivePageSize}
       pageKey={pageKey}
       pageSizeOverride={pageSizeOverride}
+      pendingUndo={overrides.pendingUndo}
     />,
     { fullHeight: !(editRow || creating) },
   )
@@ -270,7 +287,8 @@ export default createController(routes.admin.clients, {
   actions: {
     // -- GET /admin/clients -- Render main page --
     async index(context) {
-      return renderClientsIndex(context)
+      let pendingUndo = parsePendingClientUndo(context.flashUntilRead.get(CLIENT_UNDO_KEY))
+      return renderClientsIndex(context, { pendingUndo })
     },
 
     // -- GET /admin/clients/:id -- Resolve the PUT/DELETE form action path --
@@ -322,7 +340,9 @@ export default createController(routes.admin.clients, {
       let parsed = parseClientFormSubmission(formData)
 
       if (!parsed.success) {
-        let existing = (await db.findOne(clients, { where: { id } })) as Row | null
+        let existing = (await db.findOne(clients, {
+          where: and({ id }, isNull('deleted_at')),
+        })) as Row | null
         if (!existing) {
           flashError(context.session, 'Kunde nicht gefunden.')
           return editingRedirect(
@@ -357,7 +377,9 @@ export default createController(routes.admin.clients, {
 
       let authIdentity = getAdminIdentity(context.auth)
       let updated = await db.transaction(async (tx) => {
-        let result = await tx.updateMany(clients, changes, { where: { id } })
+        let result = await tx.updateMany(clients, changes, {
+          where: and({ id }, isNull('deleted_at')),
+        })
         if (result.affectedRows === 0) return false
         if (authIdentity) {
           await logAdminActionStrict(tx, {
@@ -390,7 +412,7 @@ export default createController(routes.admin.clients, {
       )
     },
 
-    // -- DELETE /admin/clients/:id -- Delete a client row --
+    // -- DELETE /admin/clients/:id -- Soft-delete a row (server-confirmed undo) --
     async destroy(context) {
       let db = context.db
       let formData = context.formData
@@ -402,11 +424,25 @@ export default createController(routes.admin.clients, {
         return editingRedirect(routes.admin.clients.index.href(), null, redirectState, 303)
       }
 
+      let existing = (await db.findOne(clients, {
+        where: and({ id }, isNull('deleted_at')),
+      })) as Row | null
+      if (!existing) {
+        flashError(context.session, 'Kunde nicht gefunden.')
+        return editingRedirect(routes.admin.clients.index.href(), null, redirectState, 303)
+      }
+
       let authIdentity = getAdminIdentity(context.auth)
       try {
         let deleted = await db.transaction(async (tx) => {
-          let removed = await tx.delete(clients, { id })
-          if (!removed) return false
+          // The row stays in the table until the undo window expires, so a
+          // retried delete or a later restore can use the same row identity.
+          let removed = await tx.updateMany(
+            clients,
+            { deleted_at: Date.now() },
+            { where: and({ id }, isNull('deleted_at')) },
+          )
+          if (removed.affectedRows === 0) return false
           if (authIdentity) {
             await logAdminActionStrict(tx, {
               admin_user_id: authIdentity.id,
@@ -430,8 +466,70 @@ export default createController(routes.admin.clients, {
         return editingRedirect(routes.admin.clients.index.href(), null, redirectState, 303)
       }
 
+      // One-shot addressed state for the grid render the redirect lands on.
+      context.flashUntilRead.set(CLIENT_UNDO_KEY, {
+        id,
+        name: existing.name,
+      } satisfies PendingClientUndo)
       flashSuccess(context.session, 'Kunde gelöscht.')
       return editingRedirect(routes.admin.clients.index.href(), null, redirectState, 303)
+    },
+
+    // -- POST /admin/clients/:id/restore -- Undo a soft-delete within the window --
+    async restore(context) {
+      let db = context.db
+      let redirectState = gridStateFromFormData(context.formData)
+      let redirectToGrid = (): Response => {
+        let params = gridStateToParams(redirectState)
+        let qs = params.toString()
+        return redirect(routes.admin.clients.index.href() + (qs ? '?' + qs : ''), 303)
+      }
+
+      let id = parseId(context.params.id)
+      if (id === undefined || id < 1) {
+        flashError(context.session, 'Ungültige Kunden-ID.')
+        return redirectToGrid()
+      }
+
+      let existing = (await db.findOne(clients, { where: { id } })) as Row | null
+      if (!existing) {
+        flashError(context.session, 'Kunde nicht gefunden.')
+        return redirectToGrid()
+      }
+
+      // Retrying a restore whose response was lost is a no-op success rather
+      // than an error or a second audit entry.
+      if (existing.deleted_at == null) {
+        flashSuccess(context.session, 'Kunde wiederhergestellt.')
+        return redirectToGrid()
+      }
+
+      let authIdentity = getAdminIdentity(context.auth)
+      await db.transaction(async (tx) => {
+        let restored = await tx.updateMany(
+          clients,
+          { deleted_at: null },
+          { where: and({ id }, notNull('deleted_at')) },
+        )
+        if (restored.affectedRows === 0) return
+        if (authIdentity) {
+          await logAdminActionStrict(tx, {
+            admin_user_id: authIdentity.id,
+            admin_email: authIdentity.email,
+            action_type: 'restore',
+            target_type: 'clients',
+            target_id: id,
+          })
+        }
+      })
+
+      flashSuccess(context.session, 'Kunde wiederhergestellt.')
+      return redirectToGrid()
+    },
+
+    // -- GET /admin/clients/:id/restore -- Resolve the restore action path --
+    async restoreResolve(context) {
+      return renderClientsIndex(context)
     },
 
     // -- POST /admin/clients/:id/toggle-status -- Toggle a client's status --
@@ -458,7 +556,9 @@ export default createController(routes.admin.clients, {
         return fail('Ungültige Kunden-ID.')
       }
 
-      let existing = await db.findOne(clients, { where: { id } })
+      let existing = await db.findOne(clients, {
+        where: and({ id }, isNull('deleted_at')),
+      })
       if (!existing) {
         return fail('Kunde nicht gefunden.')
       }
@@ -470,7 +570,11 @@ export default createController(routes.admin.clients, {
       if (client.status !== newStatus) {
         let authIdentity = getAdminIdentity(context.auth)
         await db.transaction(async (tx) => {
-          await tx.updateMany(clients, { status: newStatus }, { where: { id } })
+          await tx.updateMany(
+            clients,
+            { status: newStatus },
+            { where: and({ id }, isNull('deleted_at')) },
+          )
           if (authIdentity) {
             await logAdminActionStrict(tx, {
               admin_user_id: authIdentity.id,
