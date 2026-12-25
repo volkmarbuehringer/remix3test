@@ -403,6 +403,21 @@ describe('Admin Lists Controller', () => {
       assert.ok(text.includes('aria-expanded="false"'), 'the trigger must start collapsed')
     })
 
+    it('marks row delete forms for server-confirmed inline undo', async () => {
+      await insertList('Undo Markup Row', 'test-admin-undo-markup')
+      let response = await router.fetch(LISTS_URL, { headers: { Cookie: adminCookie } })
+      let text = await response.text()
+      assert.ok(text.includes('data-undo-delete'), 'each delete form should opt into inline undo')
+      assert.ok(
+        !text.includes('data-confirm='),
+        'undoable deletes must not open the confirm dialog',
+      )
+      assert.ok(
+        text.includes('data-undo-focus-region="true"'),
+        'the grid needs a focus target after notice expiry',
+      )
+    })
+
     it('keeps the actions column out of the visible header and reveals it from the kebab', async () => {
       await insertList('Hover Row', 'test-admin-hover-' + Date.now())
       let response = await router.fetch(LISTS_URL, { headers: { Cookie: adminCookie } })
@@ -680,7 +695,7 @@ describe('Admin Lists Controller', () => {
   })
 
   describe('destroy (DELETE /admin/lists/:id)', () => {
-    it('deletes a list and redirects to the grid', async () => {
+    it('soft-deletes a list, redirects to the grid and renders the undo notice', async () => {
       let id = await insertList('Delete Me', 'test-admin-delete')
       let body = gridBody(adminCsrfToken)
       let response = await router.fetch(LISTS_URL + '/' + id, {
@@ -695,9 +710,158 @@ describe('Admin Lists Controller', () => {
       assert.equal(response.status, 303)
       let location = response.headers.get('Location') || ''
       assert.ok(location.startsWith('/admin/lists'), 'delete should redirect to the grid')
-      let row = await pool.query('SELECT id FROM lists WHERE id = $1', [id])
-      assert.equal(row.rows.length, 0, 'list row should be deleted')
+      let row = await pool.query('SELECT deleted_at FROM lists WHERE id = $1', [id])
+      assert.equal(row.rows.length, 1, 'list row stays as a tombstone for undo')
+      assert.ok(row.rows[0]?.deleted_at != null, 'the list row should be soft-deleted immediately')
       assert.equal(await readSuccessFlash(), 'Liste gelöscht.', 'delete should flash success')
+
+      let follow = await router.fetch(BASE + location, { headers: { Cookie: adminCookie } })
+      let html = await follow.text()
+      assert.ok(html.includes('data-undo-notice'), 'the grid redirect renders the undo notice')
+      assert.ok(html.includes('Liste „Delete Me“ entfernt.'), 'the notice names the deleted row')
+      assert.ok(
+        html.includes(`action="/admin/lists/${id}/restore`),
+        'the notice posts to the restore route',
+      )
+      assert.ok(html.includes('Rückgängig'), 'the notice offers an Undo button')
+      assert.ok(!html.includes(`data-row-id="${id}"`), 'the deleted row is omitted from the grid')
+    })
+
+    it('restores a soft-deleted list idempotently and consumes the undo notice once', async () => {
+      let filter = 'test-admin-undo-' + Date.now()
+      let id = await insertList('Undo Controller List', filter)
+      try {
+        let deleted = await router.fetch(`${LISTS_URL}/${id}`, {
+          method: 'DELETE',
+          headers: {
+            Cookie: adminCookie,
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Csrf-Token': adminCsrfToken,
+          },
+          body: gridBody(adminCsrfToken, {
+            _offset: '0',
+            _sort: 'title',
+            _order: 'asc',
+            _filter: filter,
+          }).toString(),
+        })
+        assert.equal(deleted.status, 303)
+        let gridLocation = deleted.headers.get('Location') || ''
+        assert.ok(gridLocation.startsWith('/admin/lists'), 'delete redirects to the grid')
+
+        let state = await pool.query('SELECT deleted_at FROM lists WHERE id = $1', [id])
+        assert.ok(state.rows[0]?.deleted_at != null, 'the row should be soft-deleted immediately')
+
+        let grid = await router.fetch(BASE + gridLocation, { headers: { Cookie: adminCookie } })
+        let gridHtml = await grid.text()
+        assert.ok(
+          gridHtml.includes('data-undo-notice'),
+          'the grid redirect renders the undo notice',
+        )
+        assert.ok(
+          gridHtml.includes('Liste „Undo Controller List“ entfernt.'),
+          'the notice names the deleted row',
+        )
+        assert.ok(
+          gridHtml.includes(`action="/admin/lists/${id}/restore`),
+          'the notice posts to the restore route',
+        )
+        assert.ok(gridHtml.includes('Rückgängig'), 'the notice offers an Undo button')
+        assert.ok(!gridHtml.includes(`data-row-id="${id}"`), 'the deleted row is omitted')
+
+        let secondGrid = await router.fetch(BASE + gridLocation, {
+          headers: { Cookie: adminCookie },
+        })
+        assert.ok(
+          !(await secondGrid.text()).includes('data-undo-notice'),
+          'the undo notice is one-shot and gone on the next grid render',
+        )
+
+        let restored = await router.fetch(`${LISTS_URL}/${id}/restore`, {
+          method: 'POST',
+          headers: {
+            Cookie: adminCookie,
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Csrf-Token': adminCsrfToken,
+          },
+          body: gridBody(adminCsrfToken, {
+            _offset: '0',
+            _sort: 'title',
+            _order: 'asc',
+            _filter: filter,
+          }).toString(),
+        })
+        assert.equal(restored.status, 303)
+        let restoredLocation = restored.headers.get('Location') || ''
+        assert.ok(restoredLocation.startsWith('/admin/lists'), 'restore redirects to the grid')
+        let afterRestore = await router.fetch(BASE + restoredLocation, {
+          headers: { Cookie: adminCookie },
+        })
+        let afterRestoreHtml = await afterRestore.text()
+        assert.ok(
+          afterRestoreHtml.includes('Liste wiederhergestellt.'),
+          'restore surfaces a success flash',
+        )
+        assert.ok(
+          afterRestoreHtml.includes(`data-row-id="${id}"`),
+          'the restored row returns to the grid',
+        )
+        assert.ok(!afterRestoreHtml.includes('data-undo-notice'), 'restore consumes the notice')
+        let restoredState = await pool.query('SELECT deleted_at FROM lists WHERE id = $1', [id])
+        assert.equal(restoredState.rows[0]?.deleted_at, null, 'the tombstone is cleared')
+
+        let audit = await pool.query(
+          `SELECT action_type FROM audit_logs
+            WHERE target_type = 'lists' AND target_id = $1
+            ORDER BY id`,
+          [String(id)],
+        )
+        assert.deepEqual(
+          audit.rows.map((row) => row.action_type),
+          ['destroy', 'restore'],
+          'soft-delete and restore each write one audit entry',
+        )
+
+        // Retrying restore after a lost response is a no-op success, not a
+        // second audit write or a missing-row error.
+        let retried = await router.fetch(`${LISTS_URL}/${id}/restore`, {
+          method: 'POST',
+          headers: {
+            Cookie: adminCookie,
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-Csrf-Token': adminCsrfToken,
+          },
+          body: gridBody(adminCsrfToken, { _filter: filter }).toString(),
+        })
+        assert.equal(retried.status, 303)
+        let retriedFollow = await router.fetch(BASE + (retried.headers.get('Location') || ''), {
+          headers: { Cookie: adminCookie },
+        })
+        assert.ok(
+          (await retriedFollow.text()).includes('Liste wiederhergestellt.'),
+          'a retried restore still reports success',
+        )
+        let retryAudit = await pool.query(
+          `SELECT COUNT(*)::int AS total FROM audit_logs
+            WHERE target_type = 'lists' AND target_id = $1 AND action_type = 'restore'`,
+          [String(id)],
+        )
+        assert.equal(
+          Number(retryAudit.rows[0]?.total),
+          1,
+          'a retried restore must not write a second audit entry',
+        )
+
+        let restoreResolve = await router.fetch(`${LISTS_URL}/${id}/restore`, {
+          headers: { Cookie: adminCookie },
+        })
+        assert.equal(restoreResolve.status, 200, 'GET restore resolves the frame action path')
+      } finally {
+        await pool.query('DELETE FROM lists WHERE id = $1', [id])
+        await pool.query(`DELETE FROM audit_logs WHERE target_type = 'lists' AND target_id = $1`, [
+          String(id),
+        ])
+      }
     })
 
     it('redirects with a flash error for a non-existent list', async () => {

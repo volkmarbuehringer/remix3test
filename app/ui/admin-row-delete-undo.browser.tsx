@@ -71,7 +71,7 @@ function rowIdForDeleteForm(form: HTMLFormElement): string {
   let rowId = form.closest<HTMLElement>('tr[data-row-id]')?.getAttribute('data-row-id')
   if (rowId) return rowId
   let action = form.getAttribute('action') ?? ''
-  let match = /\/admin\/clients\/(\d+)/.exec(action)
+  let match = /\/admin\/(?:clients|lists)\/(\d+)/.exec(action)
   return match?.[1] ?? ''
 }
 

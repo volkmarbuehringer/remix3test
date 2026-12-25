@@ -11,6 +11,7 @@ import { ADMIN_LISTS_TRANSITION_REGION } from '../utils/frame-transition.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { AdminRowActionsOverlay } from './admin-row-actions-overlay.browser.tsx'
+import { AdminRowDeleteUndo } from './admin-row-delete-undo.browser.tsx'
 import { FilterAutoSubmit } from './filter-autosubmit.browser.tsx'
 import { PendingSubmitButton } from './pending-submit.browser.tsx'
 import { table } from './mixins/admin-table.ts'
@@ -34,6 +35,7 @@ import {
 import { dataGridFill, dataGridWrap } from './mixins/data-grid.ts'
 import { formatCompactDateDE } from '../utils/date-utils.ts'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
+import { LISTS_UNDO_WINDOW_MS, type PendingListUndo } from '../utils/admin-lists-undo.ts'
 import { media } from './theme/breakpoints.ts'
 
 const ADMIN_BASE = routes.admin.lists.index.href()
@@ -58,6 +60,7 @@ interface AdminListsPageProps {
   formValues?: Record<string, string> | undefined
   fieldErrors?: Record<string, string> | undefined
   formError?: string | undefined
+  pendingUndo?: PendingListUndo | undefined
 }
 
 // -- Styles --
@@ -67,6 +70,64 @@ const inputErrorStyle = css({
   '&:focus': {
     borderColor: theme.colors.action.danger.border,
   },
+})
+
+const gridRootStyle = css({
+  '&:focus': { outline: 'none' },
+})
+
+// Server-rendered inline undo notice. The client entry only owns its
+// countdown/focus behavior; the restore form is already in the HTML, so undo
+// also works without JavaScript until the next navigation.
+const undoNoticeCellStyle = css({
+  padding: `${theme.space.sm} ${theme.space.md}`,
+  backgroundColor: theme.surface.lvl1,
+  borderBottom: `1px solid ${theme.colors.border.subtle}`,
+  color: theme.colors.text.secondary,
+  fontSize: theme.fontSize.sm,
+  lineHeight: theme.lineHeight.normal,
+  whiteSpace: 'normal',
+  textAlign: 'left',
+})
+
+const undoNoticeContentStyle = css({
+  display: 'flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  gap: theme.space.sm,
+})
+
+const undoNoticeTextStyle = css({
+  color: theme.colors.text.secondary,
+})
+
+const undoNoticeFormStyle = css({
+  display: 'inline-flex',
+  margin: 0,
+  padding: 0,
+})
+
+const undoNoticeButtonStyle = css({
+  font: 'inherit',
+  fontWeight: theme.fontWeight.semibold,
+  color: theme.colors.text.link,
+  background: 'none',
+  border: 'none',
+  padding: `${theme.space.xs} ${theme.space.sm}`,
+  cursor: 'pointer',
+  textDecoration: 'underline',
+  '&:focus-visible': {
+    outline: `2px solid ${theme.colors.focus.ring}`,
+    outlineOffset: '2px',
+  },
+})
+
+const undoProgressStyle = css({
+  display: 'block',
+  height: '2px',
+  marginTop: theme.space.xs,
+  backgroundColor: theme.colors.focus.ring,
+  transformOrigin: 'left center',
 })
 
 const fieldErrorStyle = css({
@@ -530,10 +591,6 @@ function formatClockTime(ts: number | null | undefined): string {
   })
 }
 
-function itemCountLabel(count: number): string {
-  return count === 1 ? '1 Element' : count + ' Elemente'
-}
-
 // Component
 
 export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
@@ -557,8 +614,11 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
       formValues,
       fieldErrors,
       formError,
+      pendingUndo,
     } = handle.props
     let hasFormPanel = Boolean(editRow || creating)
+    let columnCount = hasFormPanel ? 4 : 7
+    let showTable = lists.length > 0 || pendingUndo !== undefined
     let activeItemFilter = isListItemFilter(status) ? status : undefined
     let totalPages = pageSize > 0 ? Math.max(1, Math.ceil(total / pageSize)) : 1
     let currentPage = pageSize > 0 ? Math.floor(offset / pageSize) + 1 : 1
@@ -612,9 +672,33 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
       emptyMessage = 'Noch keine Listen gespeichert.'
     }
 
+    let gridState = {
+      offset: String(offset),
+      sort: sortColumn,
+      order: sortDirection,
+      filter: filter ?? '',
+      status: activeItemFilter ?? '',
+    }
+    // Row action URLs carry the same state as the hidden inputs so a reload of
+    // the frame's committed action path resolves to the same page and sort.
+    let rowActionParams = new URLSearchParams()
+    if (offset > 0) rowActionParams.set('offset', String(offset))
+    rowActionParams.set('sort', sortColumn)
+    rowActionParams.set('order', sortDirection)
+    if (filter) rowActionParams.set('filter', filter)
+    if (activeItemFilter) rowActionParams.set('status', activeItemFilter)
+    let rowActionQuery = rowActionParams.toString()
+    let rowActionSuffix = rowActionQuery ? '?' + rowActionQuery : ''
+
     let gridSection = (
-      <div mix={[table.minWidth0, hasFormPanel ? undefined : dataGridFill]}>
+      <div
+        mix={[table.minWidth0, hasFormPanel ? undefined : dataGridFill, gridRootStyle]}
+        id="admin-lists-grid-content"
+        tabIndex={-1}
+        data-undo-focus-region="true"
+      >
         <AdminRowActionsOverlay />
+        <AdminRowDeleteUndo />
 
         <GridFilterBar
           action={routes.admin.lists.index.href()}
@@ -756,7 +840,7 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
           data-grid-scroll="true"
           data-lists-table="true"
         >
-          {lists.length === 0 ? (
+          {!showTable ? (
             <GridEmptyState message={emptyMessage}>
               {stalePage ? (
                 <a
@@ -936,6 +1020,44 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
                 </>
               }
             >
+              {pendingUndo ? (
+                <tr
+                  key={`undo-${pendingUndo.id}`}
+                  data-undo-notice=""
+                  data-undo-id={String(pendingUndo.id)}
+                  data-undo-timeout={String(LISTS_UNDO_WINDOW_MS)}
+                >
+                  <td colSpan={columnCount} mix={undoNoticeCellStyle}>
+                    <div mix={undoNoticeContentStyle}>
+                      <span role="status" mix={undoNoticeTextStyle}>
+                        Liste „{listDisplayTitle(pendingUndo.title)}“ entfernt.
+                      </span>
+                      <RestfulForm
+                        method="POST"
+                        action={
+                          routes.admin.lists.restore.href({ id: pendingUndo.id }) + rowActionSuffix
+                        }
+                        data-undo-restore={String(pendingUndo.id)}
+                        data-rmx-target={getSelfFrameTarget()}
+                        mix={undoNoticeFormStyle}
+                      >
+                        <GridStateHiddenInputs state={gridState} />
+                        <button type="submit" data-undo-action="" mix={undoNoticeButtonStyle}>
+                          Rückgängig
+                        </button>
+                      </RestfulForm>
+                    </div>
+                    <span aria-hidden="true" data-undo-progress="" mix={undoProgressStyle} />
+                  </td>
+                </tr>
+              ) : null}
+              {lists.length === 0 ? (
+                <tr>
+                  <td colSpan={columnCount}>
+                    <GridEmptyState message={emptyMessage} />
+                  </td>
+                </tr>
+              ) : null}
               {lists.map((row) => {
                 let items = Array.isArray(row.list) ? row.list : []
                 let doneCount = items.filter((item) => item.done).length
@@ -1166,25 +1288,11 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
                           method="DELETE"
                           action={routes.admin.lists.destroy.href({ id: row.id })}
                           data-delete-form={row.id}
-                          data-confirm={
-                            'Liste „' +
-                            displayTitle +
-                            '“ (' +
-                            itemCountLabel(items.length) +
-                            ') löschen?'
-                          }
+                          data-undo-delete
                           data-rmx-target={getSelfFrameTarget()}
                           mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                         >
-                          <GridStateHiddenInputs
-                            state={{
-                              offset: String(offset),
-                              sort: sortColumn,
-                              order: sortDirection,
-                              filter: filter ?? '',
-                              status: activeItemFilter ?? '',
-                            }}
-                          />
+                          <GridStateHiddenInputs state={gridState} />
                           <button
                             type="submit"
                             aria-label={'„' + displayTitle + '“ löschen'}

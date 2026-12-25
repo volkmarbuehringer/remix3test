@@ -1354,4 +1354,45 @@ describe('lists-api lib', () => {
     }
     await db.delete(lists, { id: source.id })
   })
+
+  it('hides soft-deleted lists from /lists reads and mutations', async () => {
+    let created = await createList(
+      db,
+      {
+        title: 'Soft-deleted lib test',
+        description: 'Hidden from /lists',
+        items: [{ id: 'a', label: 'Item' }],
+      },
+      1,
+    )
+    await pool.query('UPDATE lists SET deleted_at = $1 WHERE id = $2', [Date.now(), created.id])
+    try {
+      assert.equal(await getListById(db, created.id), null)
+      assert.equal(await getListById(db, created.id, 1), null)
+      assert.equal(await deleteList(db, created.id, 1), false)
+      assert.equal(await copyList(db, created.id, 1), null)
+      assert.deepEqual(await patchList(db, created.id, { title: 'Nope' }, 1), {
+        ok: false,
+        reason: 'not_found',
+      })
+
+      let summaries = await getListSummaries(db, { limit: 100 }, 1)
+      assert.ok(!summaries.data.some((row) => row.id === created.id))
+      let filteredSummaries = await getListSummaries(
+        db,
+        { limit: 100, filter: 'Soft-deleted lib test' },
+        1,
+      )
+      assert.ok(!filteredSummaries.data.some((row) => row.id === created.id))
+      assert.equal(filteredSummaries.total, 0)
+      assert.deepEqual(await getListSummariesByIds(db, [created.id], 1), [])
+
+      let all = await getAllLists(db, { limit: 100 }, 1)
+      assert.ok(!all.data.some((row) => row.id === created.id))
+      let filtered = await getAllLists(db, { limit: 100, filter: 'Soft-deleted lib test' }, 1)
+      assert.ok(!filtered.data.some((row) => row.id === created.id))
+    } finally {
+      await db.delete(lists, { id: created.id })
+    }
+  })
 })

@@ -193,6 +193,10 @@ export const routes = route({
       create: post('/'),
       update: put('/:id'),
       destroy: del('/:id'),
+      // Server-confirmed undo: the delete soft-deletes immediately, then the
+      // grid's inline notice posts here to clear the tombstone.
+      restore: post('/:id/restore'),
+      restoreResolve: get('/:id/restore'),
     }),
 
     users: route('users', {

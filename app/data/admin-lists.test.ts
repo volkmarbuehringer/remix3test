@@ -261,6 +261,29 @@ describe('admin-lists', () => {
     )
   })
 
+  it('hides soft-deleted rows from the grid and its counts', async () => {
+    let token = 'test-admin-soft-deleted-' + Date.now()
+    let timestamp = Date.now()
+    await pool.query(
+      `INSERT INTO lists (title, description, list, created_at, updated_at, deleted_at)
+       VALUES ('Active', $1, '[]'::jsonb, $2, $2, NULL),
+              ('Deleted', $3, '[]'::jsonb, $2, $2, $2)`,
+      [token + '-active', timestamp, token + '-deleted'],
+    )
+
+    let rows = await searchLists(db, '%' + token + '%', 50, 0)
+    assert.deepEqual(
+      rows.map((row) => row.description),
+      [token + '-active'],
+      'a soft-deleted row must not reach the admin grid',
+    )
+    assert.equal(
+      await countLists(db, listsSearchPattern(token)),
+      1,
+      'the total must exclude soft-deleted rows',
+    )
+  })
+
   it('listsSearchPattern escapes LIKE wildcards and clamps the filter', () => {
     assert.equal(listsSearchPattern('50%_off'), '%50\\%\\_off%')
     assert.equal(listsSearchPattern(''), '%%')

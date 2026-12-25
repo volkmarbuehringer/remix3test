@@ -3,7 +3,7 @@ import { redirect } from 'remix/response/redirect'
 import * as s from 'remix/data-schema'
 import * as f from 'remix/data-schema/form-data'
 import { minLength } from 'remix/data-schema/checks'
-import type { Database, TableRow } from 'remix/data-table'
+import { and, isNull, notNull, type Database, type TableRow } from 'remix/data-table'
 
 import { parseId } from '../../../utils/ids.ts'
 import { parseOffsetParam } from '../../../utils/query-params.ts'
@@ -47,6 +47,11 @@ import { renderGridFormError, type AdminGridErrorState } from '../../../ui/admin
 import { AdminListsPage } from '../../../ui/admin-lists-page.tsx'
 import { flashError, flashSuccess } from '../../../utils/flash.ts'
 import { logEvent } from '../../../utils/log-event.ts'
+import {
+  LISTS_UNDO_KEY,
+  parsePendingListUndo,
+  type PendingListUndo,
+} from '../../../utils/admin-lists-undo.ts'
 
 const LISTS_PAGE_LIMIT = 10
 
@@ -130,6 +135,72 @@ async function loadGridData(
   return { rows, hasMore, total }
 }
 
+type ListsIndexContext = Pick<AppContext, 'db' | 'render' | 'session' | 'url'>
+
+async function renderListsIndex(
+  context: ListsIndexContext,
+  overrides: { pendingUndo?: PendingListUndo | undefined } = {},
+): Promise<Response> {
+  let pageKey = PAGE_SIZE_KEYS.adminLists
+  let effectivePageSize = getPageSize(context.session, LISTS_PAGE_LIMIT, pageKey)
+  let pageSizeOverride = getPageSizeOverride(context.session, pageKey)
+  let offset = parseOffsetParam(context.url.searchParams.get('offset'))
+  let filter = context.url.searchParams.get('filter') || undefined
+  let statusParam = context.url.searchParams.get('status')
+  let status = isListItemFilter(statusParam) ? statusParam : undefined
+
+  // Default to `updated_at DESC`: unlike `created_at` it is a visible
+  // column, so the active-sort arrow on first load matches the row order.
+  let { column, direction } = parseSort(context.url, {
+    allowedColumns: SORTABLE_FIELDS,
+    defaultColumn: 'updated_at',
+    defaultDirection: 'desc',
+  })
+
+  let { rows, hasMore, total } = await loadGridData(context.db, {
+    offset,
+    column,
+    direction,
+    filter,
+    status,
+    pageSize: effectivePageSize,
+  })
+
+  // parseId, not Number: a fractional id like `?editing=1.5` used to pass
+  // Number.isFinite and reach the int4 comparison, 500ing the page.
+  let editingRowId = parseId(context.url.searchParams.get('editing'))
+  let editRow: ListRow | null = null
+  if (editingRowId !== undefined && editingRowId > 0) {
+    editRow = await findListRow(context.db, editingRowId)
+  }
+
+  let creating = context.url.searchParams.get('creating') === 'true'
+
+  return renderAdminPage(
+    context.render,
+    'lists',
+    <AdminListsPage
+      lists={rows}
+      offset={offset}
+      hasMore={hasMore}
+      prevOffset={Math.max(0, offset - effectivePageSize)}
+      nextOffset={offset + effectivePageSize}
+      sortColumn={column}
+      sortDirection={direction}
+      filter={filter}
+      status={status}
+      editRow={editRow}
+      creating={creating}
+      pageSize={effectivePageSize}
+      pageKey={pageKey}
+      pageSizeOverride={pageSizeOverride}
+      total={total}
+      pendingUndo={overrides.pendingUndo}
+    />,
+    { fullHeight: !(editRow || creating) },
+  )
+}
+
 type ListsRenderContext = {
   db: Database
   render: Parameters<typeof renderAdminPage>[0]
@@ -211,63 +282,8 @@ export default createController(routes.admin.lists, {
 
   actions: {
     async index(context) {
-      let pageKey = PAGE_SIZE_KEYS.adminLists
-      let effectivePageSize = getPageSize(context.session, LISTS_PAGE_LIMIT, pageKey)
-      let pageSizeOverride = getPageSizeOverride(context.session, pageKey)
-      let offset = parseOffsetParam(context.url.searchParams.get('offset'))
-      let filter = context.url.searchParams.get('filter') || undefined
-      let statusParam = context.url.searchParams.get('status')
-      let status = isListItemFilter(statusParam) ? statusParam : undefined
-
-      // Default to `updated_at DESC`: unlike `created_at` it is a visible
-      // column, so the active-sort arrow on first load matches the row order.
-      let { column, direction } = parseSort(context.url, {
-        allowedColumns: SORTABLE_FIELDS,
-        defaultColumn: 'updated_at',
-        defaultDirection: 'desc',
-      })
-
-      let { rows, hasMore, total } = await loadGridData(context.db, {
-        offset,
-        column,
-        direction,
-        filter,
-        status,
-        pageSize: effectivePageSize,
-      })
-
-      // parseId, not Number: a fractional id like `?editing=1.5` used to pass
-      // Number.isFinite and reach the int4 comparison, 500ing the page.
-      let editingRowId = parseId(context.url.searchParams.get('editing'))
-      let editRow: ListRow | null = null
-      if (editingRowId !== undefined && editingRowId > 0) {
-        editRow = await findListRow(context.db, editingRowId)
-      }
-
-      let creating = context.url.searchParams.get('creating') === 'true'
-
-      return renderAdminPage(
-        context.render,
-        'lists',
-        <AdminListsPage
-          lists={rows}
-          offset={offset}
-          hasMore={hasMore}
-          prevOffset={Math.max(0, offset - effectivePageSize)}
-          nextOffset={offset + effectivePageSize}
-          sortColumn={column}
-          sortDirection={direction}
-          filter={filter}
-          status={status}
-          editRow={editRow}
-          creating={creating}
-          pageSize={effectivePageSize}
-          pageKey={pageKey}
-          pageSizeOverride={pageSizeOverride}
-          total={total}
-        />,
-        { fullHeight: !(editRow || creating) },
-      )
+      let pendingUndo = parsePendingListUndo(context.flashUntilRead.get(LISTS_UNDO_KEY))
+      return renderListsIndex(context, { pendingUndo })
     },
 
     // The frame commits the PUT/DELETE action path (`/admin/lists/:id`) as its
@@ -275,6 +291,11 @@ export default createController(routes.admin.lists, {
     // row; a deleted row falls back to the plain grid.
     async show(context) {
       return editPanelRedirect(routes.admin.lists.index.href(), context.params.id)
+    },
+
+    // GET twin for the restore frame action path (`/admin/lists/:id/restore`).
+    async restoreResolve(context) {
+      return renderListsIndex(context)
     },
 
     async create(context) {
@@ -384,7 +405,7 @@ export default createController(routes.admin.lists, {
 
       let authIdentity = getAdminIdentity(context.auth)
       await db.transaction(async (tx) => {
-        await tx.updateMany(lists, changes, { where: { id } })
+        await tx.updateMany(lists, changes, { where: and({ id }, isNull('deleted_at')) })
         if (authIdentity) {
           await logAdminActionStrict(tx, {
             admin_user_id: authIdentity.id,
@@ -415,7 +436,7 @@ export default createController(routes.admin.lists, {
         return redirect(listsGridUrl(formData), 303)
       }
 
-      let existing = await db.findOne(lists, { where: { id } })
+      let existing = await db.findOne(lists, { where: and({ id }, isNull('deleted_at')) })
       if (!existing) {
         flashError(context.session, 'Liste nicht gefunden.')
         return redirect(listsGridUrl(formData), 303)
@@ -423,8 +444,15 @@ export default createController(routes.admin.lists, {
 
       let authIdentity = getAdminIdentity(context.auth)
       try {
-        await db.transaction(async (tx) => {
-          await tx.delete(lists, { id })
+        let deleted = await db.transaction(async (tx) => {
+          // The row stays in the table until the undo window expires, so a
+          // retried delete or a later restore can use the same row identity.
+          let removed = await tx.updateMany(
+            lists,
+            { deleted_at: Date.now() },
+            { where: and({ id }, isNull('deleted_at')) },
+          )
+          if (removed.affectedRows === 0) return false
           if (authIdentity) {
             await logAdminActionStrict(tx, {
               admin_user_id: authIdentity.id,
@@ -434,7 +462,12 @@ export default createController(routes.admin.lists, {
               target_id: id,
             })
           }
+          return true
         })
+        if (!deleted) {
+          flashError(context.session, 'Liste nicht gefunden.')
+          return redirect(listsGridUrl(formData), 303)
+        }
       } catch (err) {
         if (process.env.NODE_ENV !== 'test') {
           logEvent(context.logger, 'error', 'admin.list_delete_failed', {
@@ -442,10 +475,15 @@ export default createController(routes.admin.lists, {
             list_id: id,
           })
         }
-        flashError(context.session, 'Liste wird noch verwendet und kann nicht gelöscht werden.')
+        flashError(context.session, 'Löschen fehlgeschlagen. Bitte erneut versuchen.')
         return redirect(listsGridUrl(formData), 303)
       }
 
+      // One-shot addressed state for the grid render the redirect lands on.
+      context.flashUntilRead.set(LISTS_UNDO_KEY, {
+        id,
+        title: existing.title,
+      } satisfies PendingListUndo)
       flashSuccess(context.session, 'Liste gelöscht.')
 
       // If the delete emptied the last page, step back to the new last page so
@@ -463,6 +501,58 @@ export default createController(routes.admin.lists, {
         offset = total > 0 ? Math.floor((total - 1) / pageSize) * pageSize : 0
       }
       return redirect(listsGridUrl(formData, offset), 303)
+    },
+
+    // -- POST /admin/lists/:id/restore -- Undo a soft-delete within the window --
+    async restore(context) {
+      let db = context.db
+      let redirectState = gridStateFromFormData(context.formData)
+      let redirectToGrid = (): Response => {
+        let params = gridStateToParams(redirectState)
+        let qs = params.toString()
+        return redirect(routes.admin.lists.index.href() + (qs ? '?' + qs : ''), 303)
+      }
+
+      let id = parseId(context.params.id)
+      if (id === undefined || id < 1) {
+        flashError(context.session, 'Ungültige Listen-ID.')
+        return redirectToGrid()
+      }
+
+      let existing = await db.findOne(lists, { where: { id } })
+      if (!existing) {
+        flashError(context.session, 'Liste nicht gefunden.')
+        return redirectToGrid()
+      }
+
+      // Retrying a restore whose response was lost is a no-op success rather
+      // than an error or a second audit entry.
+      if (existing.deleted_at == null) {
+        flashSuccess(context.session, 'Liste wiederhergestellt.')
+        return redirectToGrid()
+      }
+
+      let authIdentity = getAdminIdentity(context.auth)
+      await db.transaction(async (tx) => {
+        let restored = await tx.updateMany(
+          lists,
+          { deleted_at: null },
+          { where: and({ id }, notNull('deleted_at')) },
+        )
+        if (restored.affectedRows === 0) return
+        if (authIdentity) {
+          await logAdminActionStrict(tx, {
+            admin_user_id: authIdentity.id,
+            admin_email: authIdentity.email,
+            action_type: 'restore',
+            target_type: 'lists',
+            target_id: id,
+          })
+        }
+      })
+
+      flashSuccess(context.session, 'Liste wiederhergestellt.')
+      return redirectToGrid()
     },
   },
 })

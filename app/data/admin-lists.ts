@@ -125,7 +125,9 @@ function buildListWhere(
   searchPattern: string,
   status?: string,
 ): { where: string; params: unknown[] } {
-  let conditions: string[] = []
+  // Soft-deleted rows stay in the table for their undo window but are hidden
+  // from the grid and its total count.
+  let conditions: string[] = ['lists.deleted_at IS NULL']
   let params: unknown[] = []
 
   if (searchPattern && searchPattern !== '%%') {
@@ -148,7 +150,7 @@ function buildListWhere(
   }
 
   return {
-    where: conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : '',
+    where: 'WHERE ' + conditions.join(' AND '),
     params,
   }
 }
@@ -231,7 +233,7 @@ export async function findListRow(db: Database, id: number): Promise<ListRow | n
     db,
     rawSql(
       `${LIST_ROW_SELECT}
-       WHERE lists.id = $1`,
+       WHERE lists.id = $1 AND lists.deleted_at IS NULL`,
       [id],
     ),
     listWireSchema,

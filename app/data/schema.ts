@@ -281,6 +281,8 @@ export const lists = table({
     description: c.text(),
     created_at: bigint(),
     updated_at: bigint(),
+    /** Soft-delete tombstone; a deleted row can be restored from its undo window. */
+    deleted_at: bigintNullable(),
   },
   beforeWrite({ operation, value }) {
     let next = { ...value }
@@ -298,7 +300,7 @@ export const lists = table({
     return { value: next }
   },
   afterRead({ value }) {
-    let next = decodeInt8Fields(value, 'created_at', 'updated_at', 'user_id')
+    let next = decodeInt8Fields(value, 'created_at', 'updated_at', 'user_id', 'deleted_at')
     // `select(...)` projections may omit `list`; leave them untouched.
     if ('list' in next) {
       // Legacy and hand-serialized rows store the array as JSONB text; a repeated

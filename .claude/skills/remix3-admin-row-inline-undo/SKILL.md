@@ -8,7 +8,7 @@ metadata:
 # Server-Confirmed Inline Undo for Admin Table Row Deletes (Remix 3)
 
 **Extracted:** 2026-12-25
-**Context:** Remix 3 admin grids (`/admin/clients`, UI gallery demo `/ui/demo/undo-row-remove.demo.tsx`). The delete is confirmed by the server immediately as a soft delete; the redirect's grid response renders a one-shot undo notice and restore form; a `clientEntry` only adds countdown and focus behavior.
+**Context:** Remix 3 admin grids (`/admin/clients`, `/admin/lists`, UI gallery demo `/ui/demo/undo-row-remove.demo.tsx`). The delete is confirmed by the server immediately as a soft delete; the redirect's grid response renders a one-shot undo notice and restore form; a `clientEntry` only adds countdown and focus behavior.
 
 ## Problem
 
@@ -152,7 +152,9 @@ The grid response owns the notice, so the menu only initiates the same server-co
 - Starting the countdown before the notice is inserted into the `notices` map makes `startCountdown` bail on its own map check; add the map entry before starting the timer.
 - Reading `flashUntilRead` in a mutation response or stale resolver consumes the notice too early. Read it only in the grid GET; use a frame-specific key if the same row can render in multiple frames.
 - Calling `restore` on an already-active row must be a no-op success for lost-response retries.
-- Soft-deleted rows need a retention/purge policy in production; this app leaves that out for the demo-sized `clients` table.
+- Soft-deleted rows need a retention/purge policy in production; this app leaves that out for the demo-sized `clients` and `lists` tables.
+- When soft-deleting the `lists` table, filter `deleted_at IS NULL` everywhere list rows are read or mutated (`app/data/admin-lists.ts` and the user-facing `/lists` helpers in `app/data/lists.ts`, not just the admin grid) so a tombstone cannot reappear in other screens or API responses.
+- `rowIdForDeleteForm()` falls back to parsing the action path; keep it accepting every grid that mounts `AdminRowDeleteUndo` (`/admin/clients` and `/admin/lists`).
 - If the row has dependent records or cannot be restored safely, do not use inline undo as shown; keep the confirm dialog or a delayed-commit prototype with its navigation caveat.
 
 ## When to Use

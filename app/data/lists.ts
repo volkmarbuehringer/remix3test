@@ -1,4 +1,4 @@
-import { rawSql, type Database } from 'remix/data-table'
+import { and, isNull, rawSql, type Database, type SingleTableWhere } from 'remix/data-table'
 import { z } from 'zod/v4'
 
 import {
@@ -196,6 +196,11 @@ function cloneItemWithFreshId(item: ListItem): ListItem {
 // Guarded reads: see `list-json.ts`. Element drift is narrowed by parseRow.
 const LIST_ITEMS_ARRAY = listItemsArray('list')
 
+/** Soft-deleted rows are hidden from every `/lists` read and write path. */
+function activeListWhere(extra: SingleTableWhere<typeof lists>): SingleTableWhere<typeof lists> {
+  return and(isNull('deleted_at'), extra)
+}
+
 export async function getAllLists(
   db: Database,
   options: { offset?: number; limit?: number; filter?: string | undefined },
@@ -222,7 +227,7 @@ export async function getAllLists(
         rawSql(
           `SELECT id, user_id, ${LIST_ITEMS_ARRAY} AS list, title, description, created_at, updated_at
        FROM lists
-       WHERE (title ILIKE $1
+       WHERE deleted_at IS NULL AND (title ILIKE $1
           OR description ILIKE $1
           OR EXISTS (
             SELECT 1 FROM jsonb_array_elements(${LIST_ITEMS_ARRAY}) item
@@ -245,7 +250,7 @@ export async function getAllLists(
         ['created_at', 'desc'],
         ['id', 'desc'],
       ] as const,
-      ...(userId != null ? { where: { user_id: userId } } : {}),
+      where: userId != null ? activeListWhere({ user_id: userId }) : isNull('deleted_at'),
     })
     rows = raw.map((r: Record<string, unknown>) => parseRow(r))
     hasMore = rows.length > limit
@@ -305,7 +310,7 @@ export async function getListSummaries(
         db,
         rawSql(
           `${summaryColumns}
-       WHERE (title ILIKE $1
+       WHERE deleted_at IS NULL AND (title ILIKE $1
           OR description ILIKE $1
           OR EXISTS (
             SELECT 1 FROM jsonb_array_elements(${LIST_ITEMS_ARRAY}) item
@@ -325,7 +330,7 @@ export async function getListSummaries(
       db,
       rawSql(
         `SELECT COUNT(*) AS total FROM lists
-       WHERE (title ILIKE $1
+       WHERE deleted_at IS NULL AND (title ILIKE $1
           OR description ILIKE $1
           OR EXISTS (
             SELECT 1 FROM jsonb_array_elements(${LIST_ITEMS_ARRAY}) item
@@ -338,14 +343,14 @@ export async function getListSummaries(
     total = countRows[0]?.total ?? 0
   } else {
     let args: unknown[] = [limit + 1, offset]
-    let ownerClause = ''
+    let ownerClause = 'WHERE deleted_at IS NULL'
     let countArgs: unknown[] = []
-    let countOwnerClause = ''
+    let countOwnerClause = 'WHERE deleted_at IS NULL'
     if (userId != null) {
       args.push(userId)
-      ownerClause = 'WHERE user_id = $3'
+      ownerClause = 'WHERE deleted_at IS NULL AND user_id = $3'
       countArgs = [userId]
-      countOwnerClause = 'WHERE user_id = $1'
+      countOwnerClause = 'WHERE deleted_at IS NULL AND user_id = $1'
     }
     rows = (
       await queryRows(
@@ -387,7 +392,7 @@ export async function getListSummariesByIds(
       `SELECT id, title, description, updated_at,
          COALESCE(jsonb_array_length(${LIST_ITEMS_ARRAY}), 0) AS item_count,
          COALESCE((SELECT count(*) FROM jsonb_array_elements(${LIST_ITEMS_ARRAY}) e WHERE e->>'done' = 'true'), 0) AS done_count
-       FROM lists WHERE id = ANY($1::integer[]) ${ownerClause}
+       FROM lists WHERE id = ANY($1::integer[]) AND deleted_at IS NULL ${ownerClause}
        ORDER BY array_position($1::integer[], id)`,
       params,
     ),
@@ -402,7 +407,7 @@ export async function getListById(
   userId?: number,
 ): Promise<ListRow | null> {
   let row = await db.findOne(lists, {
-    where: userId != null ? { id, user_id: userId } : { id },
+    where: activeListWhere(userId != null ? { id, user_id: userId } : { id }),
   })
   if (!row) return null
   return parseRow(row)
@@ -446,15 +451,15 @@ export async function patchList(
   options?: { expectedUpdatedAt?: number | undefined },
 ): Promise<PatchResult> {
   return await db.transaction(async (tx) => {
-    let where = userId != null ? { id, user_id: userId } : { id }
+    let where = activeListWhere(userId != null ? { id, user_id: userId } : { id })
     let args: unknown[] = userId != null ? [id, userId] : [id]
     let locked = await tx.exec(
-      `SELECT id FROM lists WHERE id = $1${userId != null ? ' AND user_id = $2' : ''} FOR UPDATE`,
+      `SELECT id FROM lists WHERE id = $1${userId != null ? ' AND user_id = $2' : ''} AND deleted_at IS NULL FOR UPDATE`,
       args,
     )
     if ((locked.rows ?? []).length === 0) return { ok: false, reason: 'not_found' }
 
-    let updateWhere: Record<string, unknown> = { ...where }
+    let updateWhere = where
     if (options?.expectedUpdatedAt != null) {
       // The precondition needs the current row: it detects a stale If-Match
       // before writing and supplies the `current` payload for a 409.
@@ -465,7 +470,7 @@ export async function patchList(
       if (parsed.updated_at !== options.expectedUpdatedAt) {
         return { ok: false, reason: 'conflict', current: parsed }
       }
-      updateWhere.updated_at = options.expectedUpdatedAt
+      updateWhere = and(updateWhere, { updated_at: options.expectedUpdatedAt })
     }
 
     let updateFields: Record<string, unknown> = { updated_at: Date.now() }
@@ -506,11 +511,11 @@ export async function patchList(
 
 export async function deleteList(db: Database, id: number, userId?: number): Promise<boolean> {
   return await db.transaction(async (tx) => {
-    let where = userId != null ? { id, user_id: userId } : { id }
+    let where = activeListWhere(userId != null ? { id, user_id: userId } : { id })
     let existing = await tx.findOne(lists, { where })
     if (!existing) return false
 
-    await tx.delete(lists, where)
+    await tx.delete(lists, { id: existing.id })
     return true
   })
 }
@@ -523,7 +528,7 @@ export async function deleteList(db: Database, id: number, userId?: number): Pro
  */
 export async function copyList(db: Database, id: number, userId?: number): Promise<ListRow | null> {
   return await db.transaction(async (tx) => {
-    let where = userId != null ? { id, user_id: userId } : { id }
+    let where = activeListWhere(userId != null ? { id, user_id: userId } : { id })
     let existing = await tx.findOne(lists, { where })
     if (!existing) return null
     let parsed = parseRow(existing)
@@ -593,7 +598,7 @@ export async function mergeListIntoList(
           ownerClause = ' AND user_id = $2'
         }
         let locked = await tx.exec(
-          `SELECT id FROM lists WHERE id = $1${ownerClause} FOR UPDATE`,
+          `SELECT id FROM lists WHERE id = $1${ownerClause} AND deleted_at IS NULL FOR UPDATE`,
           args,
         )
         if ((locked.rows ?? []).length === 0) {
@@ -601,8 +606,12 @@ export async function mergeListIntoList(
         }
       }
 
-      let sourceWhere = userId != null ? { id: sourceId, user_id: userId } : { id: sourceId }
-      let targetWhere = userId != null ? { id: targetId, user_id: userId } : { id: targetId }
+      let sourceWhere = activeListWhere(
+        userId != null ? { id: sourceId, user_id: userId } : { id: sourceId },
+      )
+      let targetWhere = activeListWhere(
+        userId != null ? { id: targetId, user_id: userId } : { id: targetId },
+      )
 
       let sourceRow = await tx.findOne(lists, { where: sourceWhere })
       let targetRow = await tx.findOne(lists, { where: targetWhere })
@@ -709,7 +718,7 @@ export async function copyItemsToList(
           ownerClause = ' AND user_id = $2'
         }
         let locked = await tx.exec(
-          `SELECT id FROM lists WHERE id = $1${ownerClause} FOR UPDATE`,
+          `SELECT id FROM lists WHERE id = $1${ownerClause} AND deleted_at IS NULL FOR UPDATE`,
           args,
         )
         if ((locked.rows ?? []).length === 0) {
@@ -717,8 +726,12 @@ export async function copyItemsToList(
         }
       }
 
-      let sourceWhere = userId != null ? { id: sourceId, user_id: userId } : { id: sourceId }
-      let targetWhere = userId != null ? { id: targetId, user_id: userId } : { id: targetId }
+      let sourceWhere = activeListWhere(
+        userId != null ? { id: sourceId, user_id: userId } : { id: sourceId },
+      )
+      let targetWhere = activeListWhere(
+        userId != null ? { id: targetId, user_id: userId } : { id: targetId },
+      )
 
       let sourceRow = await tx.findOne(lists, { where: sourceWhere })
       let targetRow = await tx.findOne(lists, { where: targetWhere })
@@ -826,7 +839,7 @@ export async function insertListIntoList(
           ownerClause = ' AND user_id = $2'
         }
         let locked = await tx.exec(
-          `SELECT id FROM lists WHERE id = $1${ownerClause} FOR UPDATE`,
+          `SELECT id FROM lists WHERE id = $1${ownerClause} AND deleted_at IS NULL FOR UPDATE`,
           args,
         )
         if ((locked.rows ?? []).length === 0) {
@@ -834,8 +847,12 @@ export async function insertListIntoList(
         }
       }
 
-      let targetWhere = userId != null ? { id: targetId, user_id: userId } : { id: targetId }
-      let sourceWhere = userId != null ? { id: sourceId, user_id: userId } : { id: sourceId }
+      let targetWhere = activeListWhere(
+        userId != null ? { id: targetId, user_id: userId } : { id: targetId },
+      )
+      let sourceWhere = activeListWhere(
+        userId != null ? { id: sourceId, user_id: userId } : { id: sourceId },
+      )
 
       let targetRow = await tx.findOne(lists, { where: targetWhere })
       let sourceRow = await tx.findOne(lists, { where: sourceWhere })
@@ -961,7 +978,7 @@ export async function moveItemsBetweenLists(
           ownerClause = ' AND user_id = $2'
         }
         let locked = await tx.exec(
-          `SELECT id FROM lists WHERE id = $1${ownerClause} FOR UPDATE`,
+          `SELECT id FROM lists WHERE id = $1${ownerClause} AND deleted_at IS NULL FOR UPDATE`,
           args,
         )
         if ((locked.rows ?? []).length === 0) {
@@ -969,8 +986,12 @@ export async function moveItemsBetweenLists(
         }
       }
 
-      let sourceWhere = userId != null ? { id: sourceId, user_id: userId } : { id: sourceId }
-      let targetWhere = userId != null ? { id: targetId, user_id: userId } : { id: targetId }
+      let sourceWhere = activeListWhere(
+        userId != null ? { id: sourceId, user_id: userId } : { id: sourceId },
+      )
+      let targetWhere = activeListWhere(
+        userId != null ? { id: targetId, user_id: userId } : { id: targetId },
+      )
 
       let sourceRow = await tx.findOne(lists, { where: sourceWhere })
       let targetRow = await tx.findOne(lists, { where: targetWhere })
@@ -980,12 +1001,12 @@ export async function moveItemsBetweenLists(
       let parsedTarget = parseRow(targetRow)
 
       let expectedUpdatedAt = options?.expectedUpdatedAt
-      let updateSourceWhere = { ...sourceWhere }
+      let updateSourceWhere = sourceWhere
       if (expectedUpdatedAt != null) {
         if (parsedSource.updated_at !== expectedUpdatedAt) {
           throwMoveError('conflict', parsedSource)
         }
-        ;(updateSourceWhere as Record<string, unknown>).updated_at = expectedUpdatedAt
+        updateSourceWhere = and(updateSourceWhere, { updated_at: expectedUpdatedAt })
       }
 
       let selected = parsedSource.list.filter((entry) => wanted.has(entry.id))
@@ -1076,7 +1097,7 @@ export async function moveItemBetweenLists(
           ownerClause = ' AND user_id = $2'
         }
         let locked = await tx.exec(
-          `SELECT id FROM lists WHERE id = $1${ownerClause} FOR UPDATE`,
+          `SELECT id FROM lists WHERE id = $1${ownerClause} AND deleted_at IS NULL FOR UPDATE`,
           args,
         )
         if ((locked.rows ?? []).length === 0) {
@@ -1084,8 +1105,12 @@ export async function moveItemBetweenLists(
         }
       }
 
-      let sourceWhere = userId != null ? { id: sourceId, user_id: userId } : { id: sourceId }
-      let targetWhere = userId != null ? { id: targetId, user_id: userId } : { id: targetId }
+      let sourceWhere = activeListWhere(
+        userId != null ? { id: sourceId, user_id: userId } : { id: sourceId },
+      )
+      let targetWhere = activeListWhere(
+        userId != null ? { id: targetId, user_id: userId } : { id: targetId },
+      )
 
       let sourceRow = await tx.findOne(lists, { where: sourceWhere })
       let targetRow = await tx.findOne(lists, { where: targetWhere })
@@ -1095,12 +1120,12 @@ export async function moveItemBetweenLists(
       let parsedTarget = parseRow(targetRow)
 
       let expectedUpdatedAt = options?.expectedUpdatedAt
-      let updateSourceWhere = { ...sourceWhere }
+      let updateSourceWhere = sourceWhere
       if (expectedUpdatedAt != null) {
         if (parsedSource.updated_at !== expectedUpdatedAt) {
           throwMoveError('conflict', parsedSource)
         }
-        ;(updateSourceWhere as Record<string, unknown>).updated_at = expectedUpdatedAt
+        updateSourceWhere = and(updateSourceWhere, { updated_at: expectedUpdatedAt })
       }
 
       let matchIndex = parsedSource.list.findIndex((entry) => entry.id === itemId)
