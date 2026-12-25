@@ -2,7 +2,7 @@ import * as assert from 'remix/assert'
 import { createSession, type Session, type SessionStorage } from 'remix/session'
 import { describe, it } from 'remix/test'
 
-import { mergeSessionWrites } from './session-storage-merge.ts'
+import { mergeSessionWrites, preserveSessionFlash } from './session-storage-merge.ts'
 import { FLASH_UNTIL_READ_PREFIX } from './flash.ts'
 
 type SessionData = Session['data']
@@ -69,6 +69,49 @@ describe('mergeSessionWrites', () => {
     await merged.save(reader)
 
     assert.deepEqual(files.get(cookie)?.[1], {})
+  })
+
+  it('preserves pending flash when the request marks it for preservation', async () => {
+    let { storage, files } = createFakeStorage()
+    let merged = mergeSessionWrites(storage, { flashKeys })
+    let cookie = await seed(merged, (session) => session.flash('success', 'saved'))
+
+    let prefetch = await merged.read(cookie)
+    preserveSessionFlash(prefetch)
+    await merged.save(prefetch)
+
+    assert.deepEqual(files.get(cookie)?.[1], { success: 'saved' })
+  })
+
+  it('lets a newer concurrent flash win over preserved flash', async () => {
+    let { storage, files } = createFakeStorage()
+    let merged = mergeSessionWrites(storage, { flashKeys })
+    let cookie = await seed(merged, (session) => session.flash('success', 'saved'))
+
+    let prefetch = await merged.read(cookie)
+    let writer = await merged.read(cookie)
+    preserveSessionFlash(prefetch)
+    writer.flash('success', 'newer')
+    await merged.save(writer)
+    await merged.save(prefetch)
+
+    assert.deepEqual(files.get(cookie)?.[1], { success: 'newer' })
+  })
+
+  it('preserves pending flash while keeping a flash the marked request wrote', async () => {
+    let { storage, files } = createFakeStorage()
+    let merged = mergeSessionWrites(storage, { flashKeys })
+    let cookie = await seed(merged, (session) => session.flash('success', 'saved'))
+
+    let prefetch = await merged.read(cookie)
+    preserveSessionFlash(prefetch)
+    prefetch.flash('error', 'handler failure')
+    await merged.save(prefetch)
+
+    assert.deepEqual(files.get(cookie)?.[1], {
+      success: 'saved',
+      error: 'handler failure',
+    })
   })
 
   it('preserves an addressed one-shot value across an unrelated save', async () => {

@@ -27,6 +27,10 @@ type MergeSessionWritesOptions = {
  */
 const DIRTY_MARKER = '__session_merge_dirty__'
 
+// Requests that must leave pending flash in the session instead of consuming it
+// (a speculative prefetch whose response will be discarded by the client).
+const preservedFlash = new WeakSet<Session>()
+
 type Snapshot = {
   id: string
   data: SessionData
@@ -104,6 +108,8 @@ export function mergeSessionWrites(
         return storage.save(session)
       }
 
+      let preserveFlash = preservedFlash.has(session)
+      preservedFlash.delete(session)
       let merged = createSession<Record<string, unknown>, Record<string, unknown>>(session.id, [
         mergeValues(snapshot.data[0], session.data[0], latest.data[0], isConsumedKey),
         {},
@@ -111,7 +117,7 @@ export function mergeSessionWrites(
       // The constructor's second element is the flash this request *consumed*;
       // a session only writes flash data added through flash().
       for (let [key, value] of Object.entries(
-        mergeFlash(snapshot.flash, session.data[1], readFlash(latest), flashKeys),
+        mergeFlash(snapshot.flash, session.data[1], readFlash(latest), flashKeys, preserveFlash),
       )) {
         merged.flash(key, value)
       }
@@ -155,11 +161,23 @@ function mergeValues(
   return values
 }
 
+/**
+ * Keep the flash this request started with instead of consuming it on save.
+ *
+ * Used for speculative prefetch GETs: their response is discarded client-side
+ * when this marker is present, so the real navigation must still find the
+ * pending flash. A flash written by another request meanwhile still wins.
+ */
+export function preserveSessionFlash(session: Session): void {
+  preservedFlash.add(session)
+}
+
 function mergeFlash(
   base: Map<string, unknown>,
   next: Record<string, unknown>,
   latest: Map<string, unknown>,
   flashKeys: readonly string[],
+  preserveBase = false,
 ): Record<string, unknown> {
   let flash: Record<string, unknown> = {}
 
@@ -172,10 +190,17 @@ function mergeFlash(
 
     let baseValue = base.get(key)
     if (baseValue !== undefined) {
+      let latestValue = latest.get(key)
+      let hasNewerLatest = latestValue !== undefined && !isDeepStrictEqual(latestValue, baseValue)
+      if (preserveBase) {
+        // A speculative GET keeps the pending flash for the real navigation,
+        // unless a concurrent request already replaced it with a newer value.
+        flash[key] = hasNewerLatest ? latestValue : baseValue
+        continue
+      }
       // Consumed by this request: clear it, unless a concurrent request wrote a
       // newer value under the same key.
-      let latestValue = latest.get(key)
-      if (latestValue !== undefined && !isDeepStrictEqual(latestValue, baseValue)) {
+      if (hasNewerLatest) {
         flash[key] = latestValue
       }
       continue

@@ -2,6 +2,7 @@ import { describe, it, afterEach } from 'remix/test'
 import * as assert from 'remix/assert'
 
 import { agentPrefillMap } from '../ui/agent-prefill-store.browser.ts'
+import { PREFETCH_FLASH_HEADER } from '../utils/prefetch-flash.ts'
 import {
   claimPrefetchedFrame,
   clearPrefetchedFrames,
@@ -300,6 +301,35 @@ describe('frame prefetch cache', () => {
     assert.equal(rejected.message, 'navigation cancelled')
 
     deferred.resolve(okResponse())
+  })
+
+  it('does not cache a response whose pending flash was preserved', async () => {
+    stubFetchFactory(
+      () =>
+        new Response('<div>flash</div>', {
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            [PREFETCH_FLASH_HEADER]: 'true',
+          },
+        }),
+    )
+    let src = source('preserved-flash')
+    let url = new URL(src, window.location.href)
+
+    prefetchFrame(src, { target: 'admin-content' })
+    await settlePrefetches()
+
+    assert.equal(fetchCalls, 1)
+    assert.equal(
+      takePrefetchedFrame(url, 'admin-content'),
+      undefined,
+      'the real navigation must fetch fresh HTML that renders and consumes the flash',
+    )
+    assert.equal(
+      await claimPrefetchedFrame(url, 'admin-content'),
+      undefined,
+      'a claim must fall through to a normal resolve instead of replaying the warm',
+    )
   })
 
   it('does not cache a response the resolver refused', async () => {

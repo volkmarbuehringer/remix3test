@@ -105,6 +105,30 @@ describe('frameRedirects middleware', () => {
     )
   })
 
+  it('forwards the prefetch marker on the internal follow', async () => {
+    let received: Request | undefined
+    await frameRedirects()(
+      createContext(
+        {
+          'X-Remix-Frame': 'true',
+          'X-Remix-Target': 'admin-content',
+          'X-Remix-Prefetch': 'true',
+        },
+        (request) => {
+          received = request
+          return fragment()
+        },
+      ),
+      async () => redirectTo('/admin/nutzer?editing=5'),
+    )
+
+    assert.equal(
+      received?.headers.get('X-Remix-Prefetch'),
+      'true',
+      'the follow must also preserve pending flash instead of consuming it',
+    )
+  })
+
   it('inherits the enclosing CSP nonce on the in-frame follow', async () => {
     let received: Request | undefined
     let response = await frameRedirects()(

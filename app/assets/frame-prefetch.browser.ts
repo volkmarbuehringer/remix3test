@@ -2,6 +2,7 @@ import { defaultPrefetch } from 'remix/component'
 import type { PrefetchFrameOptions } from 'remix/component'
 
 import { agentPrefillMap } from '../ui/agent-prefill-store.browser.ts'
+import { hasPendingFlashMarker } from '../utils/prefetch-flash.ts'
 import {
   frameFragmentBaseUrl,
   prefetchFrameAssetElements,
@@ -115,9 +116,16 @@ export function prefetchFrame(src: string, options?: PrefetchFrameOptions): void
 
       let response = await fetch(preparedUrl, requestInit)
 
+      // The server preserved pending session flash on this response (the GET was a
+      // prefetch), so it must not enter the cache: the real navigation has to fetch
+      // fresh HTML that renders and consumes the message. A claim falls through to a
+      // normal resolve instead of replaying this fragment; assets stay unhinted too.
+      let deferredFlash = hasPendingFlashMarker(response)
+
       // #12552 target-frame unmount/cancellation and the app's own invalidation
       // both surface as callerSignal.aborted; never store either stale warm.
       if (
+        !deferredFlash &&
         generation === startedIn &&
         !callerSignal?.aborted &&
         classifyFrameResponse(response, { target, mode: 'prefetch' }).kind === 'render'

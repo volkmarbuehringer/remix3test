@@ -72,6 +72,11 @@ export function frameRedirects(): Middleware {
     headers.set('X-Remix-Frame', 'true')
     headers.set('X-Remix-Target', target)
     headers.set('X-Remix-Redirect-Depth', String(depth + 1))
+    // Keep a prefetch internal follow speculative too: the server must preserve
+    // pending flash for the real navigation on this second hop as well.
+    if (context.request.headers.get('X-Remix-Prefetch') === 'true') {
+      headers.set('X-Remix-Prefetch', 'true')
+    }
 
     let cookie = context.request.headers.get('Cookie')
     if (redirectCookies.length > 0) {

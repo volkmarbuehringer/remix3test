@@ -29,6 +29,7 @@
       "app/utils/math.ts",
       "app/utils/message-limits.ts",
       "app/utils/motion.ts",
+      "app/utils/prefetch-flash.ts",
       "app/utils/scroll-lock.ts",
       "app/utils/upload-selection.ts",
       "app/utils/upload-validation.ts"

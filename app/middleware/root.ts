@@ -15,6 +15,7 @@ import type { SessionStorage } from 'remix/session'
 
 import { globalRateLimit } from './global-rate-limit.ts'
 import { flashUntilRead } from './flash-until-read.ts'
+import { preserveFlashOnPrefetch } from './prefetch-flash.ts'
 import { apiJsonErrors } from './api-errors.ts'
 import { requestTimeout } from './request-timeout.ts'
 import { queryAbortScope } from './query-abort.ts'
@@ -232,6 +233,9 @@ export function createNewappMiddleware(cookie: Cookie, storage: SessionStorage) 
     // Must run after session() — stores ordinary values on the session and is
     // skipped for /metrics like session() itself.
     exceptMetrics(flashUntilRead()),
+    // Prefetched GETs are speculative; keep pending one-shot flash for the real
+    // navigation and mark the warmed response so the prefetch cache discards it.
+    exceptMetrics(preserveFlashOnPrefetch()),
     // Mirrors the client's layout breakpoint from the `viewport` cookie into the
     // session, so the page-size resolution can pick a phone-sized default.
     // Must run after session() — it writes to the session.
