@@ -1401,7 +1401,11 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
           mix={[table.pageWide, dataGridFill]}
         >
           <h1 mix={table.title}>Gespeicherte Listen</h1>
-          {formError ? <div mix={table.errorBanner}>{formError}</div> : null}
+          {formError ? (
+            <div role="alert" mix={table.errorBanner}>
+              {formError}
+            </div>
+          ) : null}
           <div mix={table.twoColumn}>
             {gridSection}
             <div
@@ -1548,7 +1552,7 @@ function AdminListsEditPanel(handle: Handle<EditPanelProps>) {
               required
             />
             {fieldErrors?.title ? (
-              <div id="al-title-error" mix={fieldErrorStyle}>
+              <div id="al-title-error" role="alert" mix={fieldErrorStyle}>
                 {fieldErrors.title}
               </div>
             ) : null}
@@ -1572,7 +1576,7 @@ function AdminListsEditPanel(handle: Handle<EditPanelProps>) {
               aria-describedby={fieldErrors?.description ? 'al-description-error' : undefined}
             />
             {fieldErrors?.description ? (
-              <div id="al-description-error" mix={fieldErrorStyle}>
+              <div id="al-description-error" role="alert" mix={fieldErrorStyle}>
                 {fieldErrors.description}
               </div>
             ) : null}
@@ -1663,7 +1667,7 @@ function AdminListsCreatePanel(handle: Handle<CreatePanelProps>) {
               required
             />
             {fieldErrors?.title ? (
-              <div id="al-title-c-error" mix={fieldErrorStyle}>
+              <div id="al-title-c-error" role="alert" mix={fieldErrorStyle}>
                 {fieldErrors.title}
               </div>
             ) : null}
@@ -1687,7 +1691,7 @@ function AdminListsCreatePanel(handle: Handle<CreatePanelProps>) {
               aria-describedby={fieldErrors?.description ? 'al-description-c-error' : undefined}
             />
             {fieldErrors?.description ? (
-              <div id="al-description-c-error" mix={fieldErrorStyle}>
+              <div id="al-description-c-error" role="alert" mix={fieldErrorStyle}>
                 {fieldErrors.description}
               </div>
             ) : null}

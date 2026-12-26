@@ -17,6 +17,7 @@ interface AppointmentTitleAutocompleteProps {
   defaultValue?: string | undefined
   placeholder?: string | undefined
   required?: boolean | undefined
+  maxLength?: number | undefined
   ariaInvalid?: boolean | undefined
   ariaDescribedBy?: string | undefined
   /** Apply the wizard's iOS-safe 16px/44px phone sizing. */
@@ -58,6 +59,7 @@ export const AppointmentTitleAutocomplete = clientEntry(
         defaultValue = '',
         placeholder,
         required,
+        maxLength,
         ariaInvalid,
         ariaDescribedBy,
         touch,
@@ -104,6 +106,7 @@ export const AppointmentTitleAutocomplete = clientEntry(
             name={name}
             placeholder={placeholder}
             required={required}
+            maxLength={maxLength}
             aria-invalid={ariaInvalid ? 'true' : undefined}
             aria-describedby={ariaDescribedBy}
             mix={[

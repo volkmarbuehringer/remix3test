@@ -16,6 +16,7 @@ import type { GridState } from '../utils/grid-state.ts'
 import type { DayWithSlots } from '../data/appointments.ts'
 import { frames, routes } from '../routes.ts'
 import { buildCancelUrl } from './mixins/admin-urls.ts'
+import { APPOINTMENT_TITLE_MAX_LENGTH } from '../utils/input-limits.ts'
 import { AppointmentsNewStep2Live } from './appointments-new-step2.browser.tsx'
 import { AppointmentTitleAutocomplete } from './appointment-title-autocomplete.browser.tsx'
 import { WizardSteps } from './appointments-new-steps.tsx'
@@ -528,6 +529,7 @@ export function Step2(handle: Handle<Step2Props>) {
                   suggestions={titleSuggestions}
                   defaultValue={formValues?.title ?? ''}
                   placeholder="Titel eingeben..."
+                  maxLength={APPOINTMENT_TITLE_MAX_LENGTH}
                   ariaInvalid={Boolean(fieldErrors?.title)}
                   ariaDescribedBy={fieldErrors?.title ? 'wiz-title-error' : undefined}
                   touch

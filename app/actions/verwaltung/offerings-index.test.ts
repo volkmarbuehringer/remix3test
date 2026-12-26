@@ -708,6 +708,7 @@ describe('Admin Offerings Controller', () => {
       assert.equal(response.status, 400, 'config validation failure must re-render at 400')
       let text = await response.text()
       assert.ok(text.includes('Ressource ist erforderlich.'), 'the form error must be visible')
+      assert.ok(text.includes('role="alert"'), 'the page-level form error must be announced')
     })
 
     it('re-renders at 400 instead of throwing a FK 500 when the config resource is missing', async () => {
@@ -737,6 +738,7 @@ describe('Admin Offerings Controller', () => {
       )
       let text = await response.text()
       assert.ok(text.includes('Ressource nicht gefunden'), 'the form error must be visible')
+      assert.ok(text.includes('role="alert"'), 'the page-level form error must be announced')
     })
 
     it('preserves grid state on config-save success', async () => {
@@ -829,6 +831,11 @@ describe('Admin Offerings Controller', () => {
           text.includes('data-form-error') && text.includes('tabindex="-1"'),
           'the form-level error banner is a focusable FormErrorFocus fallback',
         )
+        assert.equal(
+          (text.match(/Ungültige Kalenderwoche\./g) ?? []).length,
+          2,
+          'the form-level error must render only in the open panel, not duplicated above the grid',
+        )
       }
     })
 
@@ -886,6 +893,11 @@ describe('Admin Offerings Controller', () => {
           assert.ok(
             text.includes('data-form-error') && text.includes('tabindex="-1"'),
             'the form-level error banner is a focusable FormErrorFocus fallback',
+          )
+          assert.equal(
+            (text.match(/Ungültige Zeitangabe in der Konfiguration\./g) ?? []).length,
+            1,
+            'the form-level config error must render once, inside the open panel',
           )
 
           let stored = await pool.query(

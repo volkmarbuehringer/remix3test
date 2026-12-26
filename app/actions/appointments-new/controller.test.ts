@@ -349,6 +349,72 @@ describe('Appointments New Controller', () => {
       redirect: 'manual',
     })
     assert.equal(response.status, 400)
+    let html = await response.text()
+    assert.ok(
+      html.includes('Ressource ist erforderlich.'),
+      'a missing resource should surface on the step-1 picker instead of silently dropping the schema issue',
+    )
+    assert.ok(
+      /<p\b[^>]*role="alert"[^>]*data-form-error[^>]*>/.test(html) ||
+        /<p\b[^>]*data-form-error[^>]*role="alert"[^>]*>/.test(html),
+      'the step-1 form error must be announced',
+    )
+  })
+
+  it('POST /appointments/new step 2 maps a start_min schema error to the visible time fieldset', async () => {
+    let response = await router.fetch(APPT_URL, {
+      method: 'POST',
+      headers: {
+        Cookie: userCookie,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'X-Csrf-Token': userCsrfToken,
+      },
+      body: new URLSearchParams({
+        resource_id: String(firstResourceId),
+        day_start: `${futureDateMs}:1395`,
+        week_start: String(futureDateMs),
+        step: '2',
+      }).toString(),
+      redirect: 'manual',
+    })
+    assert.equal(response.status, 400)
+    let html = await response.text()
+    assert.ok(html.includes('Uhrzeit wählen'), 'the step-2 time picker must stay open')
+    assert.ok(
+      html.includes('id="wiz-day-start-error"'),
+      'the split start_min schema issue must surface on the rendered day_start fieldset',
+    )
+    assert.ok(
+      html.includes('aria-describedby="wiz-day-start-error"') &&
+        html.includes('aria-invalid="true"'),
+      'the time fieldset must link its error per guide 11',
+    )
+    assert.ok(html.includes('ist ungültig.'), 'the localized time issue must be visible')
+  })
+
+  it('POST /appointments/new step 2 shows the missing-resource error on the step-1 picker', async () => {
+    let response = await router.fetch(APPT_URL, {
+      method: 'POST',
+      headers: {
+        Cookie: userCookie,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'X-Csrf-Token': userCsrfToken,
+      },
+      body: new URLSearchParams({
+        resource_id: '999999999',
+        day_start: `${futureDateMs}:480`,
+        week_start: String(futureDateMs),
+        step: '2',
+      }).toString(),
+      redirect: 'manual',
+    })
+    assert.equal(response.status, 400)
+    let html = await response.text()
+    assert.ok(html.includes('Ressource nicht gefunden.'), 'the not-found message must survive')
+    assert.ok(
+      html.includes('Ressource auswählen') || html.includes('Ressourcen'),
+      'the resource picker must render when the submitted resource cannot be reopened',
+    )
   })
 
   async function postBook(body: Record<string, string>): Promise<Response> {
@@ -435,6 +501,12 @@ describe('Appointments New Controller', () => {
       day_start: `${futureDateMs}:720`,
     })
     assert.equal(response.status, 400)
+    let html = await response.text()
+    assert.ok(
+      html.includes('Titel darf höchstens 80 Zeichen enthalten.'),
+      'the oversized title should show the localized German issue',
+    )
+    assert.ok(html.includes('id="wiz-title-error"'), 'the title error must be linked')
     let rows = await pool.query('SELECT id FROM appointments WHERE title = $1', [title])
     assert.equal(rows.rows.length, 0)
   })

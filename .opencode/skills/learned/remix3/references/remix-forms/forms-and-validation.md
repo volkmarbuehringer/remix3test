@@ -1,6 +1,7 @@
 # Form Validation and Admin Grid State
 
 **Consolidated:** 2026-12-17 from `validation-and-schema.md`, `admin-grid-state.md`.
+**Revalidated:** 2026-12-26 against preview release `v0.0.20261221-main-9ab112e2` (source `9ab112e2`) and the chapter 11 re-audit.
 
 ## What This Covers
 
@@ -21,6 +22,8 @@ For admin grid state and the 400 grid-error path, see the sections below.
 Use the guide's `parseSafe` re-render pattern (`node_modules/remix/guides/11-forms-and-mutations.md` §"Return validation failures with the form"): resolve the target row first, then parse, and on failure re-render with the raw submitted values plus per-field issues and `{ status: 400 }`. The deltas below are what the guide cannot know.
 
 **Value priority:** on failure, `formValues` (raw submitted strings) > row data (DB) > defaults. Read them in the render function, not the factory closure — a clientEntry keeps setup state across frame reloads (see `remix3 § UI > Frames`).
+
+**Checkboxes restore their submitted state, not error presence (2026-12-26):** the settings delete-account confirmation checkbox was `defaultChecked={deleteError ? true : undefined}`, so a missing-confirmation 400 re-rendered it checked. Pass the submitted state (`context.formData.get('confirmDelete') === 'on'`) through the error renders and use that for `defaultChecked` (`app/actions/settings/controller.tsx`, regressions in `controller.test.ts`).
 
 ### Resolve the target row before parsing
 
@@ -106,6 +109,14 @@ let parsed = s.parseSafe(clientSaveSchema, formData, { errorMap: clientErrorMap 
   already localized at parse time.
 - Reference implementation + regression test: `app/actions/client/controller.tsx:105`
   (`clientErrorMap`), `app/actions/client/controller.test.ts`.
+- **Explicit refine messages stay final (2026-12-26):** the built-in `maxLength()`
+  check takes only a number and emits English. Where a form's message must be
+  German, replace it with `.refine((v) => v.length <= LIMIT, 'Titel darf höchstens
+  80 Zeichen enthalten.')`; `app/utils/appointment-schema.ts` does this for both
+  appointment form schemas (also giving `AppointmentTitleAutocomplete` a native
+  `maxLength` prop) and `appointment-schema.test.ts` pins the exact message.
+  Check a schema's `.pipe(maxLength(...))` calls before assuming an `errorMap`
+  exists — only the client and admin-user form schemas pass one.
 
 ### Schema with coerce.number() + .refine()
 
@@ -371,6 +382,8 @@ Cross-field rules (e.g. `endMin > startMin`) remain manual post-parse checks in 
 
 In a multi-step wizard, POST has no query params, so `context.url.searchParams` is empty on a validation re-render and URL-derived wizard data (offerings, slots) breaks. Extract `resource_id`, `day`, and `step` from `formData` at the top of the action, pass them as loader overrides on every error path, and let the loader fall back to URL params for GET. Reference: `app/actions/appointments-new/controller.tsx:224` (`wizardResourceId`/`wizardDay`).
 
+**Map split schema fields back to rendered controls (2026-12-26):** the appointments-new step-2 form renders `day_start` (`dayMs:minutes`), `title`, `resource_id` and `step`, while `appointmentsNewSaveSchema` validates the derived `start_min`, `date`, and `resource_id`. On schema failure, forward `start_min`/`date` issues onto `fieldErrors.day_start` (the fieldset carries `aria-invalid`, `aria-describedby="wiz-day-start-error"`, and `tabIndex={-1}`) and turn a missing/invalid `resource_id` into `formError` displayed on the step-1 resource picker; otherwise the 400 response silently drops the issue (`app/actions/appointments-new/controller.tsx`, regressions in `controller.test.ts`). Step 1 now renders `formError` with `role="alert"` + `data-form-error` + `FormErrorFocus`, so the deleted-resource branch (`Ressource nicht gefunden.`) is visible too.
+
 ## Testing Form Validation
 
 - Pass `redirect: 'manual'` to `router.fetch`; otherwise the test follows the redirect and cannot assert the 400 response.
@@ -571,7 +584,7 @@ Two banners: page-level solid `table.errorBanner` (`app/ui/mixins/admin-table.ts
 
 #### Avoid Double Error Display
 
-When a form panel is open, render `formError` only inside the form; gate the page-level banner with `!hasFormPanel` so it does not double-display (`app/actions/client/page.tsx:77`). Keep `formError` (form validation) and `error` (destroy flow) strictly separate — never chain them.
+When a form panel is open, render `formError` only inside the form; gate the page-level banner with `!hasFormPanel` so it does not double-display (`app/actions/client/page.tsx:77`). On layouts whose right-hand side can be a non-edit/create panel too (`/verwaltung/offerings` config and add-week), gate with the wider `!hasSidePanel` flag: `!hasFormPanel` rendered the same `formError` above the grid and inside the open config/week panel (fixed 2026-12-26; `offerings-index.test.ts` asserts one occurrence and one `data-form-error`). Give page-level `formError`/`error` banners `role="alert"` as well, and `role="alert"` on error elements that are not wrapped by `FormField`/`form.Context` (the admin lists title/description error divs were missing it, fixed 2026-12-26). Keep `formError` (form validation) and `error` (destroy flow) strictly separate — never chain them.
 
 #### JSX Text Content Warning
 

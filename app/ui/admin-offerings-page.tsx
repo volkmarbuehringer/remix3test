@@ -338,8 +338,16 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
         data-undo-focus-region="true"
         data-undo-restored-row={restoredRowId !== undefined ? String(restoredRowId) : undefined}
       >
-        {!hasFormPanel && formError ? <div mix={table.errorBanner}>{formError}</div> : null}
-        {!hasFormPanel && error ? <div mix={table.errorBanner}>{error}</div> : null}
+        {!hasSidePanel && formError ? (
+          <div role="alert" mix={table.errorBanner}>
+            {formError}
+          </div>
+        ) : null}
+        {!hasFormPanel && error ? (
+          <div role="alert" mix={table.errorBanner}>
+            {error}
+          </div>
+        ) : null}
         {/* Toolbar + Filter combined */}
         <form
           method="GET"

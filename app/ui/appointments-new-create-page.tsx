@@ -8,6 +8,7 @@ import { frames, routes } from '../routes.ts'
 import { ResourceCards } from './appointments-new-resource-cards.tsx'
 import { Step2 } from './appointments-new-step2.tsx'
 import { WizardSteps } from './appointments-new-steps.tsx'
+import { FormErrorFocus } from './form-error-focus.browser.tsx'
 import { table } from './mixins/admin-table.ts'
 import { buildCancelUrl } from './mixins/admin-urls.ts'
 import { media } from './theme/breakpoints.ts'
@@ -129,6 +130,12 @@ export function AppointmentsNewCreatePage(handle: Handle<AppointmentsNewCreatePa
           </a>
         </div>
         <div mix={table.panelBody}>
+          <FormErrorFocus />
+          {formError ? (
+            <p role="alert" tabIndex={-1} data-form-error mix={table.errorBanner}>
+              {formError}
+            </p>
+          ) : null}
           <WizardSteps current={1} />
           <p mix={introStyle}>
             Wählen Sie eine Ressource aus, um verfügbare Tage und Uhrzeiten zu sehen.

@@ -55,6 +55,15 @@ let formValues = readFormFieldValues(FORM_KEYS, formData)
 <input type="password" name="confirmPassword" />
 ```
 
+### Destructive confirmation checkboxes restore submitted state (2026-12-26)
+
+The delete-account checkbox in `app/actions/settings/controller.tsx` used
+`defaultChecked={deleteError ? true : undefined}`, so a rejected
+missing-confirmation POST came back with the destructive box already checked.
+Pass whether `confirmDelete` was actually submitted (`formData.get('confirmDelete') === 'on'`)
+through every error render instead, so a checked box survives a wrong-password /
+rate-limit error and an unchecked box stays unchecked (`controller.test.ts`).
+
 ### Solution 3: Password visibility toggle via `data-toggle-pw`
 
 `PasswordToggle` in `app/ui/password-toggle.browser.tsx` renders a nonce'd `<script>` containing `PASSWORD_TOGGLE_SCRIPT` (`app/ui/password-toggle.script.ts`), so the listener is registered synchronously at parse time (no `import()` gap). See `remix3 § Server > Request-Handling Security` → `references/security-gotchas/security-middleware.md`.

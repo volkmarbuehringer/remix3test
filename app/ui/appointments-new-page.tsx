@@ -201,8 +201,16 @@ export function AppointmentsNewPage(handle: Handle<AppointmentsNewPageProps>) {
     let hasFormPanel = !!(deletingRow || creating)
     let gridSection = (
       <div mix={[table.minWidth0, hasFormPanel ? hideGridWhenPanelOpenOnMobileStyle : undefined]}>
-        {!hasFormPanel && formError ? <div mix={table.errorBanner}>{formError}</div> : null}
-        {!hasFormPanel && error ? <div mix={table.errorBanner}>{error}</div> : null}
+        {!hasFormPanel && formError ? (
+          <div role="alert" mix={table.errorBanner}>
+            {formError}
+          </div>
+        ) : null}
+        {!hasFormPanel && error ? (
+          <div role="alert" mix={table.errorBanner}>
+            {error}
+          </div>
+        ) : null}
 
         <div
           mix={css({

@@ -99,10 +99,14 @@ for (let [name, schema, valid] of [
   })
 
   describe(name + ' shared title bounds', () => {
-    it('rejects a title longer than 80 characters', () => {
+    it('rejects a title longer than 80 characters with a localized message', () => {
       let result = s.parseSafe(schema, form({ ...valid, title: 'T'.repeat(81) }))
 
       assert.equal(result.success, false)
+      if (result.success) return
+      assert.deepEqual(issuesToFieldErrors(result.issues), {
+        title: 'Titel darf höchstens 80 Zeichen enthalten.',
+      })
     })
   })
 }

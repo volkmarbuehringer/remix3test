@@ -87,6 +87,7 @@ export default createController(routes.settings, {
           : undefined
 
       if (_action === 'delete-account') {
+        let confirmDelete = context.formData.get('confirmDelete') === 'on'
         if (user.role === 'admin') {
           return context.render(
             <SettingsView
@@ -95,6 +96,7 @@ export default createController(routes.settings, {
               user={user}
               pageSize={pageSize}
               activeTab="account"
+              confirmDelete={confirmDelete}
               deleteError="Administratoren können ihr Konto nicht selbst löschen."
             />,
             { status: 403 },
@@ -113,6 +115,7 @@ export default createController(routes.settings, {
               user={user}
               pageSize={pageSize}
               activeTab="account"
+              confirmDelete={confirmDelete}
               deleteError="Bitte bestätigen Sie die Löschung des Kontos."
             />,
             { status: 400 },
@@ -127,6 +130,7 @@ export default createController(routes.settings, {
               user={user}
               pageSize={pageSize}
               activeTab="account"
+              confirmDelete={confirmDelete}
               deleteError="Zu viele Versuche. Bitte versuchen Sie es in einer Minute erneut."
             />,
             { status: 429 },
@@ -148,6 +152,7 @@ export default createController(routes.settings, {
               user={user}
               pageSize={pageSize}
               activeTab="account"
+              confirmDelete={confirmDelete}
               deleteError="Aktuelles Passwort ist falsch."
             />,
             { status: 400 },
@@ -182,6 +187,7 @@ export default createController(routes.settings, {
               user={user}
               pageSize={pageSize}
               activeTab="account"
+              confirmDelete={confirmDelete}
               deleteError="Konto konnte nicht gelöscht werden. Bitte versuchen Sie es später erneut."
             />,
             { status: 500 },
@@ -391,6 +397,8 @@ type SettingsPageProps = {
   passwordError?: string
   passwordErrors?: Record<string, string | undefined>
   deleteError?: string
+  /** Whether the destructive confirmation checkbox was submitted checked. */
+  confirmDelete?: boolean | undefined
   /** Section rendered into the frame; defaults to the profile tab. */
   activeTab?: SettingsTab
 }
@@ -451,7 +459,7 @@ function SettingsPage(handle: Handle<SettingsPageProps>) {
 
 function SettingsTabs(handle: Handle<SettingsPageProps>) {
   return () => {
-    let { user, pageSize, passwordError, passwordErrors, deleteError } = handle.props
+    let { user, pageSize, passwordError, passwordErrors, deleteError, confirmDelete } = handle.props
     let activeTab = handle.props.activeTab ?? DEFAULT_SETTINGS_TAB
 
     return (
@@ -668,7 +676,7 @@ function SettingsTabs(handle: Handle<SettingsPageProps>) {
                       type="checkbox"
                       name="confirmDelete"
                       required
-                      defaultChecked={deleteError ? true : undefined}
+                      defaultChecked={confirmDelete ? true : undefined}
                       mix={confirmCheckboxCss}
                     />
                     <span>Ich möchte mein Konto dauerhaft löschen</span>

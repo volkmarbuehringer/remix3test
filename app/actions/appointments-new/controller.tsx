@@ -532,7 +532,22 @@ export default createController(routes.appointmentsNew, {
         let result = s.parseSafe(appointmentsNewSaveSchema, createFormData)
 
         if (!result.success) {
-          let fieldErrors = issuesToFieldErrors(result.issues)
+          // The combined step-2 form exposes `day_start` (date + minutes) and
+          // `title`; schema issues for its split helper fields must map back to
+          // a control that is actually rendered, or the 400 response silently
+          // drops the error (guide 11 §"Return validation failures with the
+          // form"). A missing resource cannot reopen step 2, so show it on the
+          // step-1 resource picker instead.
+          let {
+            resource_id: resourceError,
+            date: dateError,
+            start_min: startError,
+            ...other
+          } = issuesToFieldErrors(result.issues)
+          let fieldErrors: Record<string, string> = { ...other }
+          let timeError = startError ?? dateError
+          if (timeError) fieldErrors.day_start = timeError
+          let formError = resourceError ? 'Ressource ist erforderlich.' : undefined
           let data = await loadAppointmentsNewPageData(context, userId, {
             creating: true,
             step: 2,
@@ -540,6 +555,7 @@ export default createController(routes.appointmentsNew, {
             weekStart,
             formValues,
             fieldErrors,
+            ...(formError !== undefined ? { formError } : {}),
             ...gridStateOverrides(gridValues),
           })
           return renderAppointmentsNewPage(context, data, { status: 400 })

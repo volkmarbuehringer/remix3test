@@ -86,7 +86,7 @@ export const ClientCreateForm = clientEntry(
                 <GridStateHiddenInputs state={{ offset, sort, order, filter, status }} />
 
                 {errors.form ? (
-                  <div role="alert" data-form-error="" mix={table.errorBanner}>
+                  <div role="alert" tabIndex={-1} data-form-error="" mix={table.errorBanner}>
                     {errors.form.join(' ')}
                   </div>
                 ) : null}

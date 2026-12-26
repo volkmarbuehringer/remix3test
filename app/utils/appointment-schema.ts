@@ -1,7 +1,6 @@
 import * as s from 'remix/data-schema'
 import * as f from 'remix/data-schema/form-data'
 import * as coerce from 'remix/data-schema/coerce'
-import { maxLength } from 'remix/data-schema/checks'
 import { parseIsoDateUtc } from './date-utils.ts'
 import { APPOINTMENT_TITLE_MAX_LENGTH } from './input-limits.ts'
 import { gridQueryFields, gridStatusField } from './grid-params.ts'
@@ -36,7 +35,10 @@ export const appointmentSaveSchema = f.object({
     s
       .defaulted(s.string(), '')
       .transform((v) => v.trim())
-      .pipe(maxLength(APPOINTMENT_TITLE_MAX_LENGTH))
+      .refine(
+        (v) => v.length <= APPOINTMENT_TITLE_MAX_LENGTH,
+        `Titel darf höchstens ${APPOINTMENT_TITLE_MAX_LENGTH} Zeichen enthalten.`,
+      )
       .refine((v) => v.length > 0, 'Titel ist erforderlich.'),
   ),
   // Round-trip parse, not a shape-only regex: non-calendar dates would roll
@@ -64,7 +66,10 @@ export const appointmentsNewSaveSchema = f.object({
     s
       .defaulted(s.string(), '')
       .transform((v) => v.trim())
-      .pipe(maxLength(APPOINTMENT_TITLE_MAX_LENGTH)),
+      .refine(
+        (v) => v.length <= APPOINTMENT_TITLE_MAX_LENGTH,
+        `Titel darf höchstens ${APPOINTMENT_TITLE_MAX_LENGTH} Zeichen enthalten.`,
+      ),
   ),
   // Round-trip parse, not a shape-only regex: non-calendar dates would roll
   // over to another day and be saved there.

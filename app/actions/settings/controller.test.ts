@@ -672,6 +672,11 @@ describe('Settings controller', () => {
           html.includes('id="delete-account-error"'),
         'the password input must be linked to the delete error (guide 11)',
       )
+      let missingConfirmInput = html.match(/<input\b[^>]*name="confirmDelete"[^>]*>/)?.[0] ?? ''
+      assert.ok(
+        !/\schecked(?:[=\s>])/.test(missingConfirmInput),
+        'an unsubmitted confirmation checkbox must stay unchecked on re-render',
+      )
       let userResult = await pool.query('SELECT id FROM users WHERE email = $1', [deleteUserEmail])
       assert.equal(userResult.rows.length, 1, 'the account must not be deleted')
     })
@@ -710,6 +715,11 @@ describe('Settings controller', () => {
       assert.ok(html.includes('Aktuelles Passwort ist falsch'), 'should show password error')
       assert.ok(html.includes('id="settings-account"'), 'account panel is rendered')
       assert.ok(!html.includes('id="settings-profile"'), 'other panels are not rendered')
+      let confirmInput = html.match(/<input\b[^>]*name="confirmDelete"[^>]*>/)?.[0] ?? ''
+      assert.ok(
+        /\schecked(?:[=\s>])/.test(confirmInput),
+        'a checked confirmation checkbox must be restored on re-render',
+      )
     })
 
     it('keeps the account and renders a visible error when the delete write no-ops', async (t) => {

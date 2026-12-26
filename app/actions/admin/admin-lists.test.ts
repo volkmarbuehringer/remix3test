@@ -601,6 +601,10 @@ describe('Admin Lists Controller', () => {
       assert.equal(response.status, 400, 'validation failure should re-render at 400')
       let text = await response.text()
       assert.ok(text.includes('Neue Liste'), 'create panel should render on validation error')
+      assert.ok(
+        /<div\b(?=[^>]*id="al-title-c-error")(?=[^>]*role="alert")[^>]*>/.test(text),
+        'the field error must carry role=alert',
+      )
     })
 
     it('creates a list and redirects with grid state and editing', async () => {
@@ -650,6 +654,10 @@ describe('Admin Lists Controller', () => {
       assert.equal(response.status, 400, 'validation failure should re-render at 400')
       let text = await response.text()
       assert.ok(text.includes('Liste bearbeiten'), 'edit panel should render on validation error')
+      assert.ok(
+        /<div\b(?=[^>]*id="al-title-error")(?=[^>]*role="alert")[^>]*>/.test(text),
+        'the edit field error must carry role=alert',
+      )
     })
 
     it('updates only title/description and preserves the items array', async () => {

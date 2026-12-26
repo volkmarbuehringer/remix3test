@@ -14,6 +14,7 @@ import { AppointmentTitleAutocomplete } from './appointment-title-autocomplete.b
 import { routes } from '../routes.ts'
 import { getSelfFrameTarget } from '../utils/frame-target.ts'
 import { buildCancelUrl } from './mixins/admin-urls.ts'
+import { APPOINTMENT_TITLE_MAX_LENGTH } from '../utils/input-limits.ts'
 import { formatMinOption, generateMinOptions } from '../utils/date-utils.ts'
 import type { GridState } from '../utils/grid-state.ts'
 import type {
@@ -267,6 +268,7 @@ export function AdminAppointmentsForm(handle: Handle<AdminAppointmentsFormProps>
                   defaultValue={resolvedTitle}
                   placeholder={titlePlaceholder}
                   required
+                  maxLength={APPOINTMENT_TITLE_MAX_LENGTH}
                   ariaInvalid={Boolean(fieldErrors?.title)}
                   ariaDescribedBy={fieldErrors?.title ? ids.title + '-error' : undefined}
                 />
