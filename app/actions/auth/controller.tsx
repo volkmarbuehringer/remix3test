@@ -615,7 +615,8 @@ async function validateResetToken(
     }
   }
 
-  if (user.password_reset_expires != null && user.password_reset_expires < Date.now()) {
+  // A token without expiration metadata must not turn into an indefinite link.
+  if (user.password_reset_expires == null || user.password_reset_expires < Date.now()) {
     return {
       error: {
         title: 'Link abgelaufen',
@@ -660,7 +661,8 @@ export async function verify(context: AppContext) {
     )
   }
 
-  if (user.verification_expires != null && user.verification_expires < Date.now()) {
+  // A verification token without expiration metadata must fail closed.
+  if (user.verification_expires == null || user.verification_expires < Date.now()) {
     return context.render(
       <VerifyErrorPage
         title="Link abgelaufen"

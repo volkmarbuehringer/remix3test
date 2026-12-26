@@ -45,6 +45,7 @@ import { RequestId, requestId } from './request-id.ts'
 import { isFastResponse } from '../utils/fast-response.ts'
 import { getAuthState } from '../utils/context.ts'
 import { connectionIp, sourceIp } from '../utils/request-ip.ts'
+import { redactSensitivePath } from '../utils/log-redaction.ts'
 import { recordHttpRequest, recordRequestStart } from '../utils/metrics.ts'
 
 import { assetServer } from '../assets.ts'
@@ -59,9 +60,9 @@ function writeLog(payload: Record<string, unknown>): void {
  *
  * One line per document/page request; successful assets are skipped, failing
  * assets are logged. The line carries the request id, method, pathname (never
- * the query string), status, duration, trusted client IP and — once auth has
- * resolved — the user id. The same hook feeds the process-local Prometheus
- * registry.
+ * the query string, and credential-token path segments are redacted), status,
+ * duration, trusted client IP and — once auth has resolved — the user id. The
+ * same hook feeds the process-local Prometheus registry.
  */
 export function requestLogger(): Middleware<{
   key: typeof Logger
@@ -71,8 +72,9 @@ export function requestLogger(): Middleware<{
   return async (context, next) => {
     let started = performance.now()
     let method = context.request.method
-    let path = context.url.pathname
-    let isAsset = path.startsWith('/assets/')
+    let pathname = context.url.pathname
+    let path = redactSensitivePath(pathname)
+    let isAsset = pathname.startsWith('/assets/')
     let currentRequestId = context.get(RequestId)
 
     let log: LoggerFunction = (message) => {

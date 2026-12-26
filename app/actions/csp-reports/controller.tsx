@@ -3,6 +3,7 @@ import { createAction } from 'remix/router'
 import { system } from '../../routes.ts'
 import { createRateLimiter } from '../../utils/rate-limiter.ts'
 import { connectionIp } from '../../utils/request-ip.ts'
+import { redactSensitiveUrl } from '../../utils/log-redaction.ts'
 
 /**
  * Browser CSP reports.
@@ -251,9 +252,9 @@ export default createAction(system.cspReports, {
           mediaType,
           disposition: report.disposition ?? 'enforce',
           directive: report.directive,
-          blocked: report.blocked,
-          document: report.document,
-          source: report.source,
+          blocked: report.blocked === undefined ? undefined : redactSensitiveUrl(report.blocked),
+          document: report.document === undefined ? undefined : redactSensitiveUrl(report.document),
+          source: report.source === undefined ? undefined : redactSensitiveUrl(report.source),
           line: report.line,
           sample: report.sample,
         }),

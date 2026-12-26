@@ -21,7 +21,9 @@ export async function upgradePasswordHash(
     await db.updateMany(
       users,
       { password_hash: await hashPassword(password) },
-      { where: { id: user.id } },
+      // Only upgrade the exact hash we verified. A password reset or admin
+      // password change that raced this sign-in must not be overwritten.
+      { where: { id: user.id, password_hash: user.password_hash } },
     )
   } catch (error) {
     // Logged rather than swallowed: a silent failure would leave the account on

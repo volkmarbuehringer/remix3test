@@ -229,13 +229,13 @@ export function createChannel<EventMap extends Record<string, unknown>>(
       `event: ${String(event)}\ndata: ${JSON.stringify(payload)}\n\n`,
     )
 
-    let target = key === undefined ? null : subscriberGroup(key)
-    let groups: [string | typeof GLOBAL, Set<ReadableStreamDefaultController>][] =
-      target === null
-        ? [...subscribers.entries()]
-        : subscribers.has(target)
-          ? [[target, subscribers.get(target)!]]
-          : []
+    // Broadcast only to the matching group: an unscoped broadcast reaches
+    // unscoped (global) subscribers, never a keyed user's stream.
+    let target = subscriberGroup(key)
+    let groupSubscribers = subscribers.get(target)
+    let groups: [string | typeof GLOBAL, Set<ReadableStreamDefaultController>][] = groupSubscribers
+      ? [[target, groupSubscribers]]
+      : []
 
     // Collect and drop dead subscribers during broadcast to avoid re-entrancy
     for (let [group, set] of groups) {

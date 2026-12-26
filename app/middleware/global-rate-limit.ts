@@ -5,6 +5,7 @@ import { html } from 'remix/html-template'
 
 import { createRateLimiter } from '../utils/rate-limiter.ts'
 import { connectionIp } from '../utils/request-ip.ts'
+import { redactSensitivePath } from '../utils/log-redaction.ts'
 import { isFastResponse } from '../utils/fast-response.ts'
 import { isTest } from '../config.ts'
 
@@ -44,7 +45,7 @@ export function globalRateLimit(options?: {
         JSON.stringify({
           event: 'rate_limit.exceeded',
           ip,
-          path: context.url.pathname,
+          path: redactSensitivePath(context.url.pathname),
           retryAfter: check.retryAfter,
         }),
       )

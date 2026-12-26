@@ -4,7 +4,7 @@ import { SetCookie } from 'remix/headers'
 import type { Database } from 'remix/data-table'
 
 import { router } from '../../test-router.ts'
-import { createAuthCookieWithCsrfForUser } from '../../../test/utils.ts'
+import { createAuthCookieWithCsrfForUser, extractCookie } from '../../../test/utils.ts'
 import { routes } from '../../routes.ts'
 import { db, initializeAppDatabase } from '../../db.ts'
 import { pool } from '../../../test/pool.ts'
@@ -831,6 +831,11 @@ describe('Settings controller', () => {
 
       let userResult = await pool.query('SELECT id FROM users WHERE email = $1', [deleteUserEmail])
       assert.equal(userResult.rows.length, 0, 'user should be deleted from database')
+
+      let rotatedId = await readSessionId(extractCookie(response))
+      assert.ok(rotatedId, 'deletion must rotate the session cookie')
+      let stored = await sessionStorage.read(rotatedId)
+      assert.equal(stored.get('auth'), undefined, 'the rotated session must not retain auth')
     })
 
     it('rate limits excessive delete account attempts', async () => {

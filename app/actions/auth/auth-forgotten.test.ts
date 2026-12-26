@@ -281,6 +281,41 @@ describe('Auth Forgot Password controller', () => {
       assert.ok(html.includes('abgelaufen'), 'should show expired error')
     })
 
+    it('rejects a reset token without expiration metadata', async () => {
+      let email = `${TEST_PREFIX}null-expiry@example.com`
+      let token = 'null-expiry-reset-token-' + Date.now()
+      await pool.query(
+        `INSERT INTO users (email, password_hash, name, role, email_verified, created_at, password_reset_token, password_reset_expires)
+         VALUES ($1, $2, $3, $4, 1, $5, $6, $7)
+         ON CONFLICT (email) DO UPDATE SET password_reset_token = $6, password_reset_expires = $7`,
+        [email, 'old-hash', 'Null Expiry User', 'customer', Date.now(), hashToken(token), null],
+      )
+
+      let page = await router.fetch(`${BASE}${routes.auth.forgottenReset.index.href({ token })}`)
+      assert.equal(page.status, 400)
+      assert.ok((await page.text()).includes('Link abgelaufen'))
+
+      let { cookie, csrfToken } = await createCsrfSession(
+        `${BASE}${routes.auth.login.index.href()}`,
+      )
+      let submitted = await router.fetch(
+        `${BASE}${routes.auth.forgottenReset.action.href({ token })}`,
+        {
+          method: 'POST',
+          headers: { Cookie: cookie },
+          body: new URLSearchParams({
+            password: 'NewSecure1!pass',
+            confirmPassword: 'NewSecure1!pass',
+            _csrf: csrfToken,
+          }),
+          redirect: 'manual',
+        },
+      )
+      assert.equal(submitted.status, 400)
+      let row = await pool.query('SELECT password_hash FROM users WHERE email = $1', [email])
+      assert.equal(row.rows[0]?.password_hash, 'old-hash', 'password must not change')
+    })
+
     it('with unknown token shows error', async () => {
       let response = await router.fetch(
         `${BASE}${routes.auth.forgottenReset.index.href({ token: 'nonexistent-token-xyz' })}`,

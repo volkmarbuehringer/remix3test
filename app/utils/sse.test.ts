@@ -302,6 +302,29 @@ describe('createChannel', () => {
       assert.ok(textA.includes('event: connected'))
     })
 
+    it('an unscoped broadcast does not reach keyed subscribers', async () => {
+      let channel = createChannel<{ invalidate: void }>({ heartbeatMs: null })
+      let acKeyed = new AbortController()
+      let acGlobal = new AbortController()
+      let keyed = channel.subscribe(
+        new Request('http://localhost/keyed', { signal: acKeyed.signal }),
+        'user-5',
+      )
+      let global = channel.subscribe(
+        new Request('http://localhost/global', { signal: acGlobal.signal }),
+      )
+
+      channel.broadcast('invalidate')
+
+      let keyedText = await readAllFromStream(keyed.body!, acKeyed)
+      let globalText = await readAllFromStream(global.body!, acGlobal)
+      assert.ok(
+        !keyedText.includes('event: invalidate'),
+        'a keyed user must not receive a global broadcast',
+      )
+      assert.ok(globalText.includes('event: invalidate'), 'the global subscriber still receives it')
+    })
+
     it('an unscoped broadcast still reaches unscoped (global) subscribers', async () => {
       let channel = createChannel<{ invalidate: void }>({ heartbeatMs: null })
       let acAdmin = new AbortController()

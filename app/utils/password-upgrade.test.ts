@@ -42,6 +42,18 @@ describe('upgradePasswordHash', () => {
     assert.equal(calls, 0, 'a current hash must not be rewritten on every login')
   })
 
+  it('only upgrades the verified hash so a concurrent password change survives', async () => {
+    let where: Record<string, unknown> | undefined
+    let db = fakeDatabase(async (_table, _changes, options) => {
+      where = (options as { where?: Record<string, unknown> } | undefined)?.where
+      return { affectedRows: 0 }
+    })
+
+    await upgradePasswordHash(db, { id: 7, password_hash: LEGACY_PASSWORD_HASH }, LEGACY_PASSWORD)
+
+    assert.deepEqual(where, { id: 7, password_hash: LEGACY_PASSWORD_HASH })
+  })
+
   it('never fails the login when the write throws', async () => {
     let errors: string[] = []
     let original = console.error

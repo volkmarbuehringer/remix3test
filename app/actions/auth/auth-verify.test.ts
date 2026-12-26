@@ -69,6 +69,35 @@ describe('Auth verify controller', () => {
     )
   })
 
+  it('rejects a verification token without expiration metadata', async () => {
+    let email = `${TEST_PREFIX}null-expiry@example.com`
+    let token = 'verify-null-expiry-' + Date.now()
+    await pool.query(
+      `INSERT INTO users (email, password_hash, name, role, email_verified, verification_token, verification_expires, created_at)
+       VALUES ($1, $2, $3, $4, 0, $5, $6, $7)`,
+      [
+        email,
+        'hashed-password-for-testing',
+        'Null Expiry User',
+        'customer',
+        hashToken(token),
+        null,
+        Date.now(),
+      ],
+    )
+
+    let response = await router.fetch(`${BASE}${routes.auth.verify.href({ token })}`)
+    assert.equal(response.status, 400)
+    assert.ok((await response.text()).includes('Link abgelaufen'))
+
+    let row = await pool.query(
+      'SELECT email_verified, verification_token FROM users WHERE email = $1',
+      [email],
+    )
+    assert.equal(row.rows[0]?.email_verified, 0, 'the address must not be verified')
+    assert.ok(row.rows[0]?.verification_token, 'the token row must remain untouched')
+  })
+
   it('rejects an unknown token with a 400 error page', async () => {
     let response = await router.fetch(
       `${BASE}${routes.auth.verify.href({ token: 'unknown-' + Date.now() })}`,

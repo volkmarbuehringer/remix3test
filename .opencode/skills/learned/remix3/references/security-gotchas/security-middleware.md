@@ -6,6 +6,8 @@
 
 **Chapter 12 re-audit (2026-12-19, preview `v0.0.20261218-main-b6da231c` / source `b6da231c`):** #12597 authored the Auth, Sessions, and Security guide; re-checked the app's CSRF origin resolver, `allowMissingOrigin: true`, `skipCsrf()` exemptions, missing COP/CORS, and token-API lane — no drift and no source change at pin time. A same-day follow-up installs early `cop()` and leaves CORS absent.
 
+**Chapter 12 re-audit (2026-12-26, preview `v0.0.20261221-main-9ab112e2` / source `9ab112e2`):** chapter byte-identical across the six retained installs (md5 `e9387d4d402bc6e6321849c26e7343c0`); re-walked auth/session/CSRF/COP/CORS/CSP seams plus post-12-19 flash/session/undo drift. Fixed token-path and CSP-report URL log leaks (`app/utils/log-redaction.ts`), null-expiry reset/verify tokens failing open, `upgradePasswordHash()` clobbering a concurrent password change, delete-account retaining `auth` in the rotated session, and unscoped SSE broadcasts reaching keyed subscribers (`app/utils/sse.ts`). Deliberate deviations unchanged: `SameSite=Strict`, no OAuth/OIDC, no `cors()`, `allowMissingOrigin: true`, and API bearer auth outside `auth({ schemes })`.
+
 **Revalidated:** 2026-11-15 against preview release `v0.20261114.200722-main-3fac48ab` / source `3fac48ab` (chapter 10 re-audit). Token sources, origin-resolver semantics, and the `allowMissingOrigin` default below were re-read from the installed `@remix-run/csrf-middleware` source. Updated 2026-11-28 with the SSR-rendered-token caveat (the `webhook-composer` grid edit form previously emitted an empty `_csrf` because its meta fallback ran during SSR).
 
 Covers `remix/middleware/csrf`, `remix/middleware/cors`, `remix/middleware/cop`, and the Bearer-token JSON API lane that bypasses session/CSRF.
@@ -438,6 +440,16 @@ bytes, not a re-serialization.
 **Re-validated (uploads, 2026-12-15):** against `v0.0.20261215-main-8c0f8106` / source `8c0f8106` — the upload parser's storage handler must be selected only for `POST`; see the request-scoped claim section below.
 **Context:** Four request-boundary checks that are easy to get subtly wrong. For CSRF/authz see § CSRF Protection above; IDOR ownership is §"Ownership-Claim Write Bypass During IDOR Fixes" below.
 
+### Credential-token paths and log redaction (2026-12-26)
+
+Auth links carry raw single-use tokens in the pathname (`/auth/verify/:token`, `/auth/forgotten/:token`); logging the pathname exposes a usable link even though the database stores only the token hash. `app/utils/log-redaction.ts` derives the prefixes from the typed routes and exposes `redactSensitivePath()` / `redactSensitiveUrl()`. `requestLogger()` (`app/middleware/root.ts`), `globalRateLimit()` (`app/middleware/global-rate-limit.ts`), and CSP violation logging (`app/actions/csp-reports/controller.tsx`, which also redacts report `document`/`blocked`/`source` URLs) use it; query strings are never logged. Regressions: `app/utils/log-redaction.test.ts`, `app/middleware/root.test.ts`, `app/actions/csp-reports/controller.test.ts`.
+
+Related chapter-12 fail-closed rules: reset/verify token expiry must be non-null and in the future (null fails as expired, tested in `auth-forgotten.test.ts` / `auth-verify.test.ts`); `upgradePasswordHash()` updates only `{ id, password_hash: verifiedHash }` so it cannot overwrite a concurrent password reset/admin edit (`password-upgrade.test.ts`); account deletion calls `session.unset('auth')` before `regenerateId(true)` (`settings/controller.test.ts`).
+
+### Per-user SSE channels: unscoped broadcasts never reach keyed groups (2026-12-26)
+
+`createChannel()` (`app/utils/sse.ts`) stores keyed subscribers by key (notifications use `String(userId)`) and unscoped subscribers under `GLOBAL`. `broadcast(event)` without a key targets only `GLOBAL`; `broadcast(event, data, key)` targets only that key's group. Regression: `app/utils/sse.test.ts` ("an unscoped broadcast does not reach keyed subscribers").
+
 ### CSP-safe inline scripts
 
 The app delegates policy and nonce ownership to `csp()` from `remix/middleware/csp` (`app/middleware/root.ts`), configured by `contentSecurityPolicy()` in `app/middleware/security-headers.ts`. `getCspNonce()` there is a thin adapter over the vendor `getCspNonce(getContext())`.
@@ -512,7 +524,7 @@ if (url.origin !== baseURL || url.pathname.startsWith('//')) return undefined
 return url.pathname + url.search + url.hash
 ```
 
-`app/utils/redirect.ts` (`getSafeReturnTo`) does this, with a regression test in `app/utils/redirect.test.ts` (`//remix.local//evil.com` → `undefined`). The `startsWith('/')` gate rejects absolute URLs; URL parsing normalizes backslashes (`/\evil.com` resolves off-origin and fails the origin check).
+`app/utils/redirect.ts` (`getSafeReturnTo`) does this, with regression tests in `app/utils/redirect.test.ts` (`//remix.local//evil.com` → `undefined`, plus guide 12's slash-backslash `/\evil.example` → `undefined`). The `startsWith('/')` gate rejects absolute URLs; URL parsing normalizes backslashes (`/\evil.com` resolves off-origin and fails the origin check).
 
 Upstream fixed the same class in `@remix-run/auth`'s `sanitizeReturnTo` (PR #11857) by adding `|| url.pathname.startsWith('//')`.
 

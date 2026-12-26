@@ -109,6 +109,11 @@ describe('getSafeReturnTo', () => {
     assert.equal(result, undefined)
   })
 
+  it('returns undefined for the slash-backslash origin trick from guide 12', () => {
+    // `URL` normalizes the backslash, resolving `/\evil.example` off-origin.
+    assert.equal(getSafeReturnTo('/\\evil.example'), undefined)
+  })
+
   it('returns undefined for a relative path without leading slash', () => {
     // Act
     let result = getSafeReturnTo('dashboard')

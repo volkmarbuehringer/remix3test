@@ -196,6 +196,7 @@ export default createController(routes.settings, {
 
         let session = context.session
         if (session) {
+          session.unset('auth')
           session.regenerateId(true)
         }
 

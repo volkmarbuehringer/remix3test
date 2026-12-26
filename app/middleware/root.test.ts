@@ -99,6 +99,35 @@ describe('requestLogger', () => {
     assert.ok(logs[0]!.includes('404'))
   })
 
+  it('redacts credential tokens from request paths in the access log', async () => {
+    let lines: string[] = []
+    let origLog = console.log
+    console.log = (msg: unknown) => {
+      lines.push(String(msg))
+    }
+
+    try {
+      let mw = requestLogger()
+      await mw(
+        context('https://test/auth/verify/secret-verify-token'),
+        async () => new Response('ok'),
+      )
+      await mw(
+        context('https://test/auth/forgotten/secret-reset-token'),
+        async () => new Response('ok'),
+      )
+    } finally {
+      console.log = origLog
+    }
+
+    assert.equal(lines.length, 2)
+    assert.ok(!lines.join('\n').includes('secret-verify-token'))
+    assert.ok(!lines.join('\n').includes('secret-reset-token'))
+    let entries = lines.map((line) => JSON.parse(line) as Record<string, unknown>)
+    assert.equal(entries[0]?.path, '/auth/verify/:token')
+    assert.equal(entries[1]?.path, '/auth/forgotten/:token')
+  })
+
   it('records a client abort as cancellation, not a 500 error', async () => {
     let lines: string[] = []
     let origLog = console.log

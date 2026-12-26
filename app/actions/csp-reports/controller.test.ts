@@ -284,6 +284,26 @@ describe('CSP report log discipline', () => {
     assert.equal(lines.length, 0)
   })
 
+  it('redacts credential tokens from logged document and source URLs', async (t) => {
+    resetCspReportState()
+    let lines = captureCspLogs(t)
+
+    let response = await postLegacy(
+      legacyReport({
+        'document-uri': 'https://remix.run/auth/forgotten/super-secret-reset-token',
+        'source-file': 'https://remix.run/auth/verify/super-secret-verify-token',
+      }),
+    )
+    assert.equal(response.status, 204)
+    assert.equal(lines.length, 1)
+
+    let logged = lines[0]!
+    assert.ok(!logged.includes('super-secret-reset-token'))
+    assert.ok(!logged.includes('super-secret-verify-token'))
+    assert.ok(logged.includes('"document":"https://remix.run/auth/forgotten/:token"'))
+    assert.ok(logged.includes('"source":"https://remix.run/auth/verify/:token"'))
+  })
+
   it('still logs app-owned Trusted Types sinks', async (t) => {
     resetCspReportState()
     let lines = captureCspLogs(t)
