@@ -19,6 +19,7 @@
       // browser graph and fails on a missing or over-broad util.
       "app/utils/appointment.ts",
       "app/utils/appointtype-drag.ts",
+      "app/utils/client-options.ts",
       "app/utils/date-utils.ts",
       "app/utils/frame-transition.ts",
       "app/utils/frame-utils.ts",

@@ -1093,6 +1093,41 @@ describe('Lists controller', () => {
     )
   })
 
+  it('PATCH /lists/:id rejects malformed If-Match preconditions with 400', async () => {
+    let saveResponse = await router.fetch(LISTS_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Csrf-Token': userCsrfToken,
+        Cookie: userCookie,
+      },
+      body: JSON.stringify({
+        description: 'Malformed If-Match test',
+        items: [{ label: 'Item' }],
+      }),
+    })
+    assert.equal(saveResponse.status, 200)
+    let { id } = await saveResponse.json()
+
+    for (let bad of ['1.5', '1e30', 'not-a-number', '-1']) {
+      let response = await router.fetch(`${LISTS_URL}/${id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Csrf-Token': userCsrfToken,
+          Cookie: userCookie,
+          'If-Match': bad,
+        },
+        body: JSON.stringify({ description: 'Should not apply' }),
+      })
+      assert.equal(response.status, 400, `If-Match ${bad} must be rejected`)
+      assert.match((await response.json()).error, /If-Match/)
+    }
+
+    let unchanged = await db.findOne(lists, { where: { id } })
+    assert.equal(unchanged?.description, 'Malformed If-Match test')
+  })
+
   it('PATCH /lists/:id (partial) force overwrite after conflict', async () => {
     let saveResponse = await router.fetch(LISTS_URL, {
       method: 'POST',

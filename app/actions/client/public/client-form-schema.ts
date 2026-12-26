@@ -3,10 +3,15 @@ import { email, maxLength, minLength } from 'remix/data-schema/checks'
 import * as fd from 'remix/data-schema/experimental/form'
 
 import { parseIsoDateUtc } from '../../../utils/date-utils.ts'
+import {
+  CLIENT_ROLES,
+  CLIENT_STATUSES,
+  type ClientRole,
+  type ClientStatus,
+} from '../../../utils/client-options.ts'
 
-export const CLIENT_ROLES = ['Admin', 'Editor', 'Viewer'] as const
-export const CLIENT_STATUSES = ['Active', 'Inactive'] as const
-export type ClientStatus = (typeof CLIENT_STATUSES)[number]
+export { CLIENT_ROLES, CLIENT_STATUSES }
+export type { ClientRole, ClientStatus }
 
 /**
  * The Client Lab save schema, shared by the server parser and the browser

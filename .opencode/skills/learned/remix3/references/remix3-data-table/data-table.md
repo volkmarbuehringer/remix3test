@@ -114,7 +114,7 @@ When `renderGridFormError` loads rows, let its `loadRows` result carry the optio
 
 ### Pagination bounds: safe integers before `LIMIT`/`OFFSET`
 
-**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106`.
+**Revalidated:** 2026-12-26 against preview release `v0.0.20261221-main-9ab112e2` / source `9ab112e2`.
 
 `paginate()` and every raw-SQL grid pass their offset to PostgreSQL as a bigint.
 `Number('1e30')` is finite and `Math.floor(Number('1e30'))` is still `1e30`, but
@@ -175,7 +175,7 @@ can use the table API's relation loader:
 ## Safe Raw-SQL Sort + Filter
 
 **Extracted:** 2026-09-05  
-**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`compileOrderByDirection` still at `src/lib/sql-helpers.ts:37`) — direction compilation is vendor-covered by `compileOrderByDirection()` (`remix/data-table/sql-helpers`, added upstream in #11838; #12276 added the shared clause compilers `compilePredicate()`/`compileFromClause()`/`compileWhereClause()`/`compileHavingClause()`/`compileGroupByClause()`/`compileOrderByClause()`/`compileLimitOffsetClause()`/`compileReturningClause()` for custom adapters — the app's raw-SQL grids still need only the direction helper).
+**Revalidated:** 2026-12-26 against preview release `v0.0.20261221-main-9ab112e2` / source `9ab112e2` (`compileOrderByDirection` still at `src/lib/sql-helpers.ts:37`) — direction compilation is vendor-covered by `compileOrderByDirection()` (`remix/data-table/sql-helpers`, added upstream in #11838; #12276 added the shared clause compilers `compilePredicate()`/`compileFromClause()`/`compileWhereClause()`/`compileHavingClause()`/`compileGroupByClause()`/`compileOrderByClause()`/`compileLimitOffsetClause()`/`compileReturningClause()` for custom adapters — the app's raw-SQL grids still need only the direction helper).
 
 ### Problem
 A raw-SQL grid (`db.exec` + `queryRows`/`queryRow` + the `sql` tag) has no typed `orderBy`/`where` object, so sort and filter columns come straight from the URL (`?sort=`, `?filter=`). Two hazards:
@@ -260,7 +260,7 @@ let total = await countUploads(db, userId, filter) // uses whereStatement(userId
 ## SQL Array Interpolation and JSON Column Values
 
 **Extracted:** 2026-11-19  
-**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (the same #12332/#12335/#12337 rules shipped in `remix` 3.3.0).
+**Revalidated:** 2026-12-26 against preview release `v0.0.20261221-main-9ab112e2` / source `9ab112e2` (the same #12332/#12335/#12337 rules shipped in `remix` 3.3.0).
 
 **Semver warning:** `@remix-run/data-table` shipped both changes in **1.1.0** — array expansion and `column.json()` encoding as *minor* changes, same-copy fragment tracking as a *patch*. The changelog explicitly warns that composed statements "may now return different results or raise driver errors", so treat a data-table minor/patch bump as potentially breaking and diff the changelog, not just the version.
 
@@ -485,7 +485,7 @@ In `patchList`, `returning: '*'` removes the trailing `findOne`, but the `If-Mat
 ### Partial Writes vs Table Hooks (`beforeWrite` → `validate`)
 
 **Extracted:** 2026-10-31  
-**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`@remix-run/data-table` 1.1.0; `src/lib/database/write-lifecycle.ts:271-340`).  
+**Revalidated:** 2026-12-26 against preview release `v0.0.20261221-main-9ab112e2` / source `9ab112e2` (`@remix-run/data-table` 1.1.0; `src/lib/database/write-lifecycle.ts:271-340`).
 **Context:** A `table()` definition combines a `beforeWrite` normalizer with a `validate` hook, and callers issue partial updates (`db.update`, PATCH/PUT bodies). Extracted while reviewing guide ch. 10 against `app/data/schema.ts` (`appointments`, `appointofferings`).
 
 #### Problem
@@ -525,7 +525,7 @@ If a rule must hold for every write regardless of partiality, put it in SQL (CHE
 ### `afterRead` Hooks Must Guard Projection Rows
 
 **Extracted:** 2026-12-15 (guide ch. 10 re-audit at pin `8c0f8106`)  
-**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (vendor README `node_modules/remix/src/data-table/README.md:319`: "`afterRead` receives the current read shape, which may be partial/projection rows; guard field access accordingly").
+**Revalidated:** 2026-12-26 against preview release `v0.0.20261221-main-9ab112e2` / source `9ab112e2` (vendor README `node_modules/remix/src/data-table/README.md:319`: "`afterRead` receives the current read shape, which may be partial/projection rows; guard field access accordingly").
 
 #### Problem
 
@@ -556,14 +556,21 @@ afterRead({ value }) {
   value is a string and never adds missing keys. `appointments` /
   `appointofferings` `afterRead` only assign `during` when
   `formatDuringRange` returns a defined value, so they are safe too.
+- **Every repo `bigint()`/`bigintNullable()` column must be listed in the hook's
+  `decodeInt8Fields(...)` call — including newly added soft-delete tombstones.**
+  The builder cast types `TableRow` as `number | null`, but pg still returns an
+  int8 string at runtime; a missing column typechecks and leaks a string into
+  typed rows. `clients.deleted_at` was missed after the 2026-12-25 soft-delete
+  migration and fixed in the 2026-12-26 §10 audit.
 - Regression: `app/data/schema.test.ts` §"afterRead leaves projected rows
   without the JSON column untouched" (runs inside a rolled-back transaction and
-  asserts the projected row has only the selected keys).
+  asserts the projected row has only the selected keys) and §"decodes and
+  validates the soft-delete tombstone on clients".
 
 ### Narrow Unknown Columns at One Row Adapter
 
 **Extracted:** 2026-09-04  
-**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`@remix-run/data-table` 1.1.0).
+**Revalidated:** 2026-12-26 against preview release `v0.0.20261221-main-9ab112e2` / source `9ab112e2` (`@remix-run/data-table` 1.1.0).
 
 #### Problem
 

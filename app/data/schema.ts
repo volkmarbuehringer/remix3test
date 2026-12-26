@@ -3,6 +3,12 @@ import type { TableRow } from 'remix/data-table'
 import { decodeInt8Fields } from '../utils/schema-utils.ts'
 import { createLogger } from '../utils/logger.ts'
 import { formatDuringRange, parseDuring } from '../utils/during.ts'
+import {
+  CLIENT_ROLES,
+  CLIENT_STATUSES,
+  type ClientRole,
+  type ClientStatus,
+} from '../utils/client-options.ts'
 import { toListItems } from './list-json.ts'
 
 const log = createLogger('[schema]')
@@ -263,10 +269,18 @@ export const clients = table({
       issues.push({ message: 'Name is required.', path: ['name'] })
     }
 
+    if (value.role !== undefined && !CLIENT_ROLES.includes(value.role as ClientRole)) {
+      issues.push({ message: 'Invalid role.', path: ['role'] })
+    }
+
+    if (value.status !== undefined && !CLIENT_STATUSES.includes(value.status as ClientStatus)) {
+      issues.push({ message: 'Invalid status.', path: ['status'] })
+    }
+
     return issues.length > 0 ? { issues } : { value }
   },
   afterRead({ value }) {
-    return { value: decodeInt8Fields(value, 'registered') }
+    return { value: decodeInt8Fields(value, 'registered', 'deleted_at') }
   },
 })
 

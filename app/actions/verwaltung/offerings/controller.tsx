@@ -685,6 +685,21 @@ export default createController(routes.verwaltung.offerings, {
       }
 
       let resourceId = parseId(result.value.resource_id)!
+      let resource = await context.db.findOne(resources, { where: { id: resourceId } })
+      if (!resource) {
+        // Validate the FK target before the raw-SQL upsert: a missing resource
+        // would otherwise surface as an unhandled FK 500.
+        let data = await loadOfferingPageData(context, {
+          configResourceId: 0,
+          addWeek: false,
+          creating: false,
+          editRow: null,
+          formValues,
+          formError: 'Ressource nicht gefunden.',
+          ...gridStateOverrides(gridValues),
+        })
+        return renderOfferingsPage(context, data, { status: 400 })
+      }
 
       let rules: Record<string, [number, number]> = {}
       let invalidDayKey: string | undefined
@@ -724,16 +739,32 @@ export default createController(routes.verwaltung.offerings, {
         return renderOfferingsPage(context, data, { status: 400 })
       }
 
-      await context.db.transaction(async (tx) => {
-        await upsertConfig(tx, resourceId, rules)
+      try {
+        await context.db.transaction(async (tx) => {
+          await upsertConfig(tx, resourceId, rules)
 
-        await logOfferingAction(tx, context, {
-          action_type: 'config_save',
-          target_type: 'offering_configs',
-          target_id: resourceId,
-          details: { rules },
+          await logOfferingAction(tx, context, {
+            action_type: 'config_save',
+            target_type: 'offering_configs',
+            target_id: resourceId,
+            details: { rules },
+          })
         })
-      })
+      } catch (error) {
+        if (isConstraintViolation(error)) {
+          let data = await loadOfferingPageData(context, {
+            configResourceId: 0,
+            addWeek: false,
+            creating: false,
+            editRow: null,
+            formValues,
+            formError: 'Ressource nicht gefunden.',
+            ...gridStateOverrides(gridValues),
+          })
+          return renderOfferingsPage(context, data, { status: 400 })
+        }
+        throw error
+      }
 
       return redirect(offeringsGridUrl(formData), 303)
     },

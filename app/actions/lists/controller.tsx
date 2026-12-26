@@ -52,6 +52,29 @@ import { listPdfViewLabel, parseListPdfView, selectListPdfItems } from './list-p
 
 const FRAME_DOWNLOAD_PARAM = 'frameDownload'
 
+/**
+ * Read the optimistic-concurrency precondition from the header or the legacy
+ * `_if_match` body field. Values are untrusted strings; parse strictly as a
+ * non-negative safe integer so fractional/out-of-range values fail as 400
+ * instead of becoming a js `NaN`-style conflict predicate.
+ */
+function readIfMatch(headers: Headers, body: unknown): string | null {
+  let ifMatch = headers.get('If-Match')
+  if (ifMatch == null && typeof body === 'object' && body !== null && '_if_match' in body) {
+    let bf = (body as Record<string, unknown>)._if_match
+    ifMatch = bf != null ? String(bf) : null
+  }
+  return ifMatch
+}
+
+function parseIfMatchValue(raw: string | null): number | undefined {
+  if (raw == null) return undefined
+  let trimmed = raw.trim()
+  if (!/^\d+$/.test(trimmed)) return undefined
+  let parsed = Number(trimmed)
+  return Number.isSafeInteger(parsed) ? parsed : undefined
+}
+
 function toSidebarEntry(row: ListSummary): ListSidebarEntry {
   return {
     id: `list:${row.id}` as ListsNavItem,
@@ -411,12 +434,11 @@ export default createController(routes.lists, {
       if (description !== undefined) partial.description = description
       if (items !== undefined) partial.items = items
 
-      let ifMatch = context.request.headers.get('If-Match')
-      if (ifMatch == null && typeof body === 'object' && body !== null && '_if_match' in body) {
-        let bf = (body as Record<string, unknown>)._if_match
-        ifMatch = bf != null ? String(bf) : null
+      let ifMatch = readIfMatch(context.request.headers, body)
+      let expectedUpdatedAt = parseIfMatchValue(ifMatch)
+      if (ifMatch && expectedUpdatedAt === undefined) {
+        return context.json({ error: 'Invalid If-Match precondition' }, { status: 400 })
       }
-      let expectedUpdatedAt = ifMatch ? Number(ifMatch) : undefined
 
       let result = await patchList(context.db, listId, partial, listUserId, { expectedUpdatedAt })
       if (!result.ok && result.reason === 'not_found') {
@@ -471,14 +493,13 @@ export default createController(routes.lists, {
         return context.json({ error: 'Invalid target ID' }, { status: 400 })
       }
 
-      let ifMatch = context.request.headers.get('If-Match')
-      if (ifMatch == null && typeof body === 'object' && body !== null && '_if_match' in body) {
-        let bf = (body as Record<string, unknown>)._if_match
-        ifMatch = bf != null ? String(bf) : null
-      }
-      let expectedUpdatedAt = ifMatch ? Number(ifMatch) : undefined
-      if (expectedUpdatedAt == null || !Number.isFinite(expectedUpdatedAt)) {
+      let ifMatch = readIfMatch(context.request.headers, body)
+      if (!ifMatch) {
         return context.json({ error: 'If-Match precondition is required' }, { status: 400 })
+      }
+      let expectedUpdatedAt = parseIfMatchValue(ifMatch)
+      if (expectedUpdatedAt === undefined) {
+        return context.json({ error: 'Invalid If-Match precondition' }, { status: 400 })
       }
 
       let result = await moveItemBetweenLists(context.db, sourceId, targetId, itemId, listUserId, {
@@ -555,14 +576,13 @@ export default createController(routes.lists, {
         return context.json({ error: 'At least one item is required' }, { status: 400 })
       }
 
-      let ifMatch = context.request.headers.get('If-Match')
-      if (ifMatch == null && typeof body === 'object' && body !== null && '_if_match' in body) {
-        let bf = (body as Record<string, unknown>)._if_match
-        ifMatch = bf != null ? String(bf) : null
-      }
-      let expectedUpdatedAt = ifMatch ? Number(ifMatch) : undefined
-      if (expectedUpdatedAt == null || !Number.isFinite(expectedUpdatedAt)) {
+      let ifMatch = readIfMatch(context.request.headers, body)
+      if (!ifMatch) {
         return context.json({ error: 'If-Match precondition is required' }, { status: 400 })
+      }
+      let expectedUpdatedAt = parseIfMatchValue(ifMatch)
+      if (expectedUpdatedAt === undefined) {
+        return context.json({ error: 'Invalid If-Match precondition' }, { status: 400 })
       }
 
       let result = await moveItemsBetweenLists(
@@ -642,14 +662,13 @@ export default createController(routes.lists, {
         return context.json({ error: 'Invalid target ID' }, { status: 400 })
       }
 
-      let ifMatch = context.request.headers.get('If-Match')
-      if (ifMatch == null && typeof body === 'object' && body !== null && '_if_match' in body) {
-        let bf = (body as Record<string, unknown>)._if_match
-        ifMatch = bf != null ? String(bf) : null
-      }
-      let expectedUpdatedAt = ifMatch ? Number(ifMatch) : undefined
-      if (expectedUpdatedAt == null || !Number.isFinite(expectedUpdatedAt)) {
+      let ifMatch = readIfMatch(context.request.headers, body)
+      if (!ifMatch) {
         return context.json({ error: 'If-Match precondition is required' }, { status: 400 })
+      }
+      let expectedUpdatedAt = parseIfMatchValue(ifMatch)
+      if (expectedUpdatedAt === undefined) {
+        return context.json({ error: 'Invalid If-Match precondition' }, { status: 400 })
       }
 
       let result = await mergeListIntoList(context.db, sourceId, targetId, listUserId, {
@@ -717,14 +736,13 @@ export default createController(routes.lists, {
         return context.json({ error: 'At least one item is required' }, { status: 400 })
       }
 
-      let ifMatch = context.request.headers.get('If-Match')
-      if (ifMatch == null && typeof body === 'object' && body !== null && '_if_match' in body) {
-        let bf = (body as Record<string, unknown>)._if_match
-        ifMatch = bf != null ? String(bf) : null
-      }
-      let expectedUpdatedAt = ifMatch ? Number(ifMatch) : undefined
-      if (expectedUpdatedAt == null || !Number.isFinite(expectedUpdatedAt)) {
+      let ifMatch = readIfMatch(context.request.headers, body)
+      if (!ifMatch) {
         return context.json({ error: 'If-Match precondition is required' }, { status: 400 })
+      }
+      let expectedUpdatedAt = parseIfMatchValue(ifMatch)
+      if (expectedUpdatedAt === undefined) {
+        return context.json({ error: 'Invalid If-Match precondition' }, { status: 400 })
       }
 
       let result = await copyItemsToList(context.db, sourceId, targetId, itemIds, listUserId, {
@@ -789,14 +807,13 @@ export default createController(routes.lists, {
         return context.json({ error: 'Invalid source list ID' }, { status: 400 })
       }
 
-      let ifMatch = context.request.headers.get('If-Match')
-      if (ifMatch == null && typeof body === 'object' && body !== null && '_if_match' in body) {
-        let bf = (body as Record<string, unknown>)._if_match
-        ifMatch = bf != null ? String(bf) : null
-      }
-      let expectedUpdatedAt = ifMatch ? Number(ifMatch) : undefined
-      if (expectedUpdatedAt == null || !Number.isFinite(expectedUpdatedAt)) {
+      let ifMatch = readIfMatch(context.request.headers, body)
+      if (!ifMatch) {
         return context.json({ error: 'If-Match precondition is required' }, { status: 400 })
+      }
+      let expectedUpdatedAt = parseIfMatchValue(ifMatch)
+      if (expectedUpdatedAt === undefined) {
+        return context.json({ error: 'Invalid If-Match precondition' }, { status: 400 })
       }
 
       let result = await insertListIntoList(context.db, targetId, sourceId, listUserId, {

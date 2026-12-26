@@ -286,6 +286,15 @@ interface RulesValidation {
   dayErrors: Record<string, string>
 }
 
+function parseMinuteValue(raw: string | undefined): number | null {
+  // Reject non-digit forms before Number(): Number('  ') is 0 and Number('1e2')
+  // is 100, and fractional minutes would later fail the integer int4range cast
+  // when a week is generated.
+  if (!raw || !/^\d+$/.test(raw)) return null
+  let value = Number(raw)
+  return Number.isSafeInteger(value) && value >= 0 && value <= 1440 ? value : null
+}
+
 /**
  * Turns the submitted day fields into the stored rules map and reports what is
  * wrong with every enabled day.
@@ -308,9 +317,9 @@ function validateRules(parsed: Record<string, string>): RulesValidation {
       dayErrors[day] = `${label}: Bitte Beginn und Ende wählen.`
       continue
     }
-    let start = Number(rawStart)
-    let end = Number(rawEnd)
-    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > 1440) {
+    let start = parseMinuteValue(rawStart)
+    let end = parseMinuteValue(rawEnd)
+    if (start === null || end === null) {
       dayErrors[day] = `${label}: Ungültige Zeit.`
       continue
     }

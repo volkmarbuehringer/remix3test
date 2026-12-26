@@ -92,7 +92,7 @@ function gridOverridesFromForm(formData: FormData): GridOverrides {
   let state = gridStateFromFormData(formData)
   let column = WEBHOOK_REQUESTS_SORTABLE_FIELDS.includes(state.sort) ? state.sort : undefined
   return {
-    offset: Math.max(0, Number(state.offset) || 0),
+    offset: parseOffsetParam(state.offset),
     column,
     direction: gridStateDirection(state),
     filter: state.filter || undefined,

@@ -710,6 +710,35 @@ describe('Admin Offerings Controller', () => {
       assert.ok(text.includes('Ressource ist erforderlich.'), 'the form error must be visible')
     })
 
+    it('re-renders at 400 instead of throwing a FK 500 when the config resource is missing', async () => {
+      let fresh = await createAuthCookieWithCsrfForUser('admin@newapp.com')
+      assert.ok(fresh?.cookie, 'fresh admin session must be created')
+
+      let body = new URLSearchParams({
+        resource_id: '999999999',
+        monday_enabled: '1',
+        monday_start: '480',
+        monday_end: '600',
+        _csrf: fresh.csrfToken,
+        _offset: '',
+        _sort: '',
+        _order: '',
+        _filter: '',
+      })
+      let response = await router.fetch(`${ADMIN_OFFERINGS_URL}/config`, {
+        method: 'POST',
+        headers: { Cookie: fresh.cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+      })
+      assert.equal(
+        response.status,
+        400,
+        'a missing resource must be a validation 400, not an FK 500',
+      )
+      let text = await response.text()
+      assert.ok(text.includes('Ressource nicht gefunden'), 'the form error must be visible')
+    })
+
     it('preserves grid state on config-save success', async () => {
       let fresh = await createAuthCookieWithCsrfForUser('admin@newapp.com')
       assert.ok(fresh?.cookie, 'fresh admin session must be created')

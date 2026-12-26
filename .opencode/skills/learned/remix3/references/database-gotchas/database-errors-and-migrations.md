@@ -159,7 +159,7 @@ if (status === 'pending' || !status) {
 
 **Source:** consolidated from `ddl-migration-dedicated-client` and `data-table-migration-drift-recovery`.
 **Extracted:** 2026-07-17 … 2026-08-18
-**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`@remix-run/data-table` 1.1.0; runner anchors unchanged at `runner.ts:105`/`:110`/`:116-126`, `database.ts:475`).
+**Revalidated:** 2026-12-26 against preview release `v0.0.20261221-main-9ab112e2` / source `9ab112e2` (`@remix-run/data-table` 1.1.0; runner anchors unchanged at `runner.ts:105`/`:110`/`:116-126`, `database.ts:475`).
 **Context:** DDL/migrations in a `remix/data-table` app: the runner's journal/checksums, startup drift/orphan errors, data-repair/backfill migrations and their transactional test, boot and test-time DDL races, and the config-backed pool tradeoff.
 
 ### Current app state (2026-11)

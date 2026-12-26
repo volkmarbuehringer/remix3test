@@ -283,6 +283,54 @@ describe('Admin Offering Configs Controller', () => {
       assert.ok(text.includes('Mindestens ein Tag muss einen Zeitraum haben'))
     })
 
+    it('rejects fractional or junk minute strings without storing a rule', async () => {
+      let now = Date.now()
+      let resResult = await pool.query(
+        'INSERT INTO resources (description, created_at, updated_at) VALUES ($1, $2, $3) RETURNING id',
+        [`Offering Config Strict Minute Res ${now}`, now, now],
+      )
+      let resId = resResult.rows[0].id as number
+      try {
+        for (let [start, end] of [
+          ['600.5', '660'],
+          ['480', '660abc'],
+          ['   ', '660'],
+          ['0x1e0', '660'],
+        ] as const) {
+          let body = new URLSearchParams({
+            resource_id: String(resId),
+            monday_enabled: '1',
+            monday_start: start,
+            monday_end: end,
+            _csrf: adminCsrfToken,
+            _offset: '',
+            _sort: '',
+            _order: '',
+            _filter: '',
+          })
+          let response = await router.fetch(CONFIGS_URL, {
+            method: 'POST',
+            headers: {
+              Cookie: adminCookie,
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: body.toString(),
+          })
+          assert.equal(response.status, 400, `${start}-${end} must be rejected`)
+          let text = await response.text()
+          assert.ok(text.includes('Ungültige Zeit'), `${start}-${end} must show the day error`)
+
+          let stored = await pool.query('SELECT id FROM offering_configs WHERE resource_id = $1', [
+            resId,
+          ])
+          assert.equal(stored.rows.length, 0, 'invalid minutes must not create a config')
+        }
+      } finally {
+        await pool.query('DELETE FROM offering_configs WHERE resource_id = $1', [resId])
+        await pool.query('DELETE FROM resources WHERE id = $1', [resId])
+      }
+    })
+
     it('rejects missing resource_id', async () => {
       let body = new URLSearchParams({
         resource_id: '',

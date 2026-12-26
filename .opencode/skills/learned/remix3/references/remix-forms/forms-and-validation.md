@@ -157,8 +157,22 @@ and `Number.isSafeInteger(v)` for epoch-ms `date` / JSON minute fields.
   fractional values; the schema is the first boundary.
 - A valid integer that references a missing row is still an unhandled FK 500 on
   raw-SQL inserts. Check existence before writing (`/verwaltung/offerings`,
-  `/verwaltung/appointments`, `/appointments/new` step 2) and return a 400
-  `fieldErrors`/`formError` instead.
+  `/verwaltung/appointments`, `/appointments/new` step 2, `/verwaltung/offerings/config`
+  fixed 2026-12-26) and return a 400 `fieldErrors`/`formError`; a race-y constraint
+  failure around the write maps to the same 400.
+- String minute fields need the same strictness before `Number()`: `Number('  ')` is
+  `0`, `Number('600.5')` is fractional, and `Number('0x1e0')` is `480`. `/verwaltung/offering-configs`
+  create/update accepted fractional minutes and stored them (breaking the later integer
+  `int4range` week insert); `parseMinuteValue()` now requires `/^\d+$/` and a safe
+  integer in `0..1440` (fixed 2026-12-26, `offering-configs.test.ts`).
+- For an option set shared by request validation and table writes, put the values in
+  one browser-safe util (`app/utils/client-options.ts`, added to `remix.json`
+  `allowFiles`) and import it in both the `fd` form schema and the table `validate`
+  hook (`clients.role`/`status`) so the two boundaries cannot drift.
+- Optimistic-concurrency headers/body fields (`If-Match`, `_if_match`) are untrusted
+  too: accept only a non-negative safe integer, not `Number(...)` + `Number.isFinite`
+  (fractional/unsafe values became a bogus 409 predicate); return 400 for malformed
+  present values (fixed 2026-12-26 in the `/lists` write controller).
 - Query-string equivalents (`?limit=1.5`, `?ids=1e30`, `?load=1.5`,
   `?week_start=abc`) are covered in `remix3-data-table/data-table.md` §"Pagination
   bounds"; regressions: `app/input-validation.test.ts` (fractional/missing
@@ -367,7 +381,7 @@ In a multi-step wizard, POST has no query params, so `context.url.searchParams` 
 ## `s.defaulted` Returns Its Default Without Running the Wrapped Schema
 
 **Discovered:** 2026-10-17 — agent-events prompt schema (`85a552c` fix for review on `154acc3`)
-**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (`@remix-run/data-schema` 1.0.0; `defaulted` still at `src/lib/schema.ts:666`, default fast path `:671-678`).
+**Revalidated:** 2026-12-26 against preview release `v0.0.20261221-main-9ab112e2` / source `9ab112e2` (`@remix-run/data-schema` 1.0.0; `defaulted` still at `src/lib/schema.ts:666`, default fast path `:671-678`).
 
 ## Vendor fact (version-pinned)
 
