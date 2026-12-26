@@ -95,6 +95,54 @@ describe('admin clients: shared edit/create form hydration', () => {
     assert.deepEqual(pageErrors, [])
   })
 
+  it('resets the edit form when switching to another client with the panel open', async (t) => {
+    let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
+    assert.ok(auth?.cookie, 'admin session must be created')
+
+    let server = await createTestServer((request) => router.fetch(request))
+    let page = await t.serve(server)
+    await page
+      .context()
+      .addCookies([{ name: 'session', value: auth!.cookie.slice(8), url: server.baseUrl }])
+
+    let pageErrors: string[] = []
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+
+    await page.goto(`${routes.admin.clients.index.href()}?editing=1`)
+    await page
+      .locator('[data-client-edit-form-ready]')
+      .waitFor({ state: 'attached', timeout: 15_000 })
+
+    let name = page.locator('input[name="name"]')
+    await name.fill('Unsaved Client Draft')
+
+    let otherRow = page.locator('[data-clients-table] tbody tr[data-row-id]').nth(1)
+    let otherId = await otherRow.getAttribute('data-row-id')
+    assert.ok(otherId, 'a second client row must exist')
+    let expectedName = (await otherRow.locator('td[data-label="Name"]').textContent())?.trim()
+    assert.ok(expectedName, 'the other row must expose its name')
+    await otherRow
+      .locator(`a[href*="editing=${otherId}"]`)
+      .first()
+      .evaluate((link: HTMLAnchorElement) => link.click())
+    await page.waitForURL((url) => url.searchParams.get('editing') === otherId, {
+      timeout: 15_000,
+    })
+    await page.waitForFunction(
+      (expected) =>
+        document.querySelector<HTMLInputElement>('input[name="name"]')?.value === expected,
+      expectedName,
+      { timeout: 15_000 },
+    )
+
+    assert.equal(
+      await name.inputValue(),
+      expectedName,
+      'the opened client must not inherit the previous client draft',
+    )
+    assert.deepEqual(pageErrors, [])
+  })
+
   it('keeps the focused client grid inside its column and stacks the panel first on phones', async (t) => {
     let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
     assert.ok(auth?.cookie, 'admin session must be created')

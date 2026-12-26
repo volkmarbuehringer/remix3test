@@ -634,6 +634,11 @@ describe('admin lists: UX', () => {
     await page
       .locator(`form[action$="/admin/lists/${second}"] [data-dirty-form-guard-ready]`)
       .waitFor({ state: 'attached', timeout: 15_000 })
+    assert.equal(
+      await page.inputValue('#al-title'),
+      'UX ' + token + '-b',
+      'the second record must not inherit the first record draft',
+    )
 
     // Cancel must hold the editor put. Dirty it again, attempt the first row,
     // and dismiss the shared dialog.

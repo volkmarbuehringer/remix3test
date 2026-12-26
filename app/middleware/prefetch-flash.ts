@@ -24,9 +24,9 @@ import { preserveSessionFlash } from '../utils/session-storage-merge.ts'
  *
  * Mirrors the record-store demo's rule to leave Login out of prefetch because
  * rendering it consumes session flash, enforced for every prefetched route.
- * `flashUntilRead` messages are ordinary addressed values and are not cleared
- * by unrelated requests; the consumer frame must still avoid prefetching its
- * own GET render path (that read is the delivery).
+ * Addressed `flashUntilRead` messages are preserved by their own middleware
+ * (which marks the response with the same header when a prefetched consumer
+ * read a waiting message), so a grid can prefetch its own GET path safely.
  */
 export function preserveFlashOnPrefetch(): Middleware {
   return async (context, next) => {

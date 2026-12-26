@@ -2,7 +2,7 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
 import { routes } from '../routes.ts'
-import { getSelfFrameTarget } from '../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../utils/frame-target.ts'
 import type { WebhookRequestRow } from '../data/webhook-requests.ts'
 import { table } from './mixins/admin-table.ts'
 import { Glyph } from './theme/glyph/glyph.tsx'
@@ -390,6 +390,7 @@ export function AdminWebhookRequestsPage(handle: Handle<AdminWebhookRequestsPage
                         action={resendUrl(row.id, curOffset, curSort, curOrder, curFilter)}
                         data-confirm="Resend wirklich ausführen?"
                         data-rmx-target={frameTarget}
+                        {...inPlaceFrameFormAttrs}
                         mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                       >
                         <button
@@ -455,7 +456,7 @@ export function AdminWebhookRequestsPage(handle: Handle<AdminWebhookRequestsPage
     )
 
     let editPanel = editRow ? (
-      <div mix={table.stickyPanel}>
+      <div mix={table.stickyPanel} data-rmx-key={`webhook-edit-${editRow.id}`}>
         <WebhookComposer
           csrfToken={csrfToken}
           initialPayload={p.editingPayload ?? JSON.stringify(editRow.payload)}
@@ -470,7 +471,7 @@ export function AdminWebhookRequestsPage(handle: Handle<AdminWebhookRequestsPage
 
     let viewPanel =
       !editRow && viewRow ? (
-        <div mix={table.stickyPanel}>
+        <div mix={table.stickyPanel} data-rmx-key={`webhook-view-${viewRow.id}`}>
           <div mix={table.panel}>
             <div mix={table.panelHeader}>
               <span mix={table.panelTitle}>Request-Details</span>

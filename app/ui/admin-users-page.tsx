@@ -8,7 +8,7 @@ import { buttonLink } from '../ui/theme/button.ts'
 import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 
 import { routes } from '../routes.ts'
-import { getSelfFrameTarget } from '../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../utils/frame-target.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import {
@@ -734,6 +734,7 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
                           action={routes.admin.users.toggleDisabled.href({ id: row.id })}
                           data-toggle-form={row.id}
                           data-rmx-target={getSelfFrameTarget()}
+                          {...inPlaceFrameFormAttrs}
                           mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                         >
                           <GridStateHiddenInputs
@@ -785,6 +786,7 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
                           data-delete-form={row.id}
                           data-confirm={`Benutzer "${row.name}" wirklich löschen?`}
                           data-rmx-target={getSelfFrameTarget()}
+                          {...inPlaceFrameFormAttrs}
                           mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                         >
                           <GridStateHiddenInputs
@@ -909,7 +911,10 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
           </div>
           <div mix={table.twoColumn}>
             {gridSection}
-            <div mix={[table.stickyPanel, mobilePanelFirstStyle]}>
+            <div
+              mix={[table.stickyPanel, mobilePanelFirstStyle]}
+              data-rmx-key={editRow ? `admin-user-edit-${editRow.id}` : 'admin-user-create'}
+            >
               {editRow ? (
                 <AdminUsersEditPanel
                   row={editRow}

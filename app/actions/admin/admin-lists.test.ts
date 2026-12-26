@@ -127,6 +127,10 @@ describe('Admin Lists Controller', () => {
       let text = await response.text()
       assert.ok(text.includes('Liste bearbeiten'))
       assert.ok(
+        text.includes(`data-rmx-key="admin-list-edit-${id}"`),
+        'the edit panel must reset when another record is opened',
+      )
+      assert.ok(
         text.includes('data-dirty-form-guard'),
         'edit panel should include the unsaved-changes guard',
       )

@@ -27,7 +27,7 @@ import {
 } from './mixins/admin-urls.ts'
 
 import { routes } from '../routes.ts'
-import { getSelfFrameTarget } from '../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../utils/frame-target.ts'
 import type { Resource } from '../data/schema.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
@@ -452,6 +452,7 @@ export function AdminResourcesPage(handle: Handle<AdminResourcesPageProps>) {
                           data-delete-form={row.id}
                           data-confirm={`Ressource "${row.name ?? ''}" wirklich löschen?`}
                           data-rmx-target={getSelfFrameTarget()}
+                          {...inPlaceFrameFormAttrs}
                           mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                         >
                           <GridStateHiddenInputs
@@ -491,6 +492,7 @@ export function AdminResourcesPage(handle: Handle<AdminResourcesPageProps>) {
                   action={routes.verwaltung.resources.destroy.href({ id: row.id })}
                   data-delete-form={row.id}
                   data-rmx-target={getSelfFrameTarget()}
+                  {...inPlaceFrameFormAttrs}
                 >
                   <GridStateHiddenInputs
                     state={{
@@ -567,7 +569,10 @@ export function AdminResourcesPage(handle: Handle<AdminResourcesPageProps>) {
           <div mix={table.pageWide}>
             <div mix={table.twoColumn}>
               {gridSection}
-              <div mix={table.stickyPanel}>
+              <div
+                mix={table.stickyPanel}
+                data-rmx-key={editRow ? `resource-edit-${editRow.id}` : 'resource-create'}
+              >
                 <AdminResourcesPanel
                   row={editRow}
                   offset={String(offset)}

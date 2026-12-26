@@ -16,7 +16,7 @@ import { Glyph } from '../../../ui/theme/glyph/glyph.tsx'
 import { RestfulForm } from '../../../ui/restful-form.tsx'
 import { attachmentDisposition } from '../../../utils/content-disposition.ts'
 import { formatCompactDateDE } from '../../../utils/date-utils.ts'
-import { getSelfFrameTarget } from '../../../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../../../utils/frame-target.ts'
 import { parseId } from '../../../utils/ids.ts'
 import { uploadFiles } from '../../../storage.ts'
 import {
@@ -414,6 +414,7 @@ function UploadNewPage(handle: Handle<UploadNewPageProps>) {
                             data-delete-form={file.id}
                             data-confirm={`Datei "${file.filename}" wirklich löschen?`}
                             data-rmx-target={getSelfFrameTarget()}
+                            {...inPlaceFrameFormAttrs}
                             mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                           >
                             <button

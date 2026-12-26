@@ -9,7 +9,7 @@ import { getContext } from 'remix/middleware/async-context'
 import { getCsrfToken } from 'remix/middleware/csrf'
 
 import { routes } from '../routes.ts'
-import { getSelfFrameTarget } from '../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../utils/frame-target.ts'
 import { table } from './mixins/admin-table.ts'
 import {
   verwaltungGridDensity,
@@ -701,6 +701,7 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
                         data-delete-form={row.id}
                         data-undo-delete
                         data-rmx-target={getSelfFrameTarget()}
+                        {...inPlaceFrameFormAttrs}
                         mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                       >
                         <GridStateHiddenInputs state={gridState} />
@@ -799,7 +800,18 @@ export function AdminOfferingsPage(handle: Handle<AdminOfferingsPageProps>) {
           <div mix={table.pageWide}>
             <div mix={table.twoColumn}>
               {gridSection}
-              <div mix={table.stickyPanel}>
+              <div
+                mix={table.stickyPanel}
+                data-rmx-key={
+                  editRow
+                    ? `offering-edit-${editRow.id}`
+                    : creating
+                      ? 'offering-create'
+                      : configResourceId
+                        ? `offering-config-${configResourceId}`
+                        : 'offering-week'
+                }
+              >
                 {editRow ? (
                   <AdminOfferingsEditPage
                     row={editRow}

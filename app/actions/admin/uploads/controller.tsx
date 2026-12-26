@@ -117,7 +117,7 @@ import { GridPagination } from '../../../ui/grid-pagination.tsx'
 import { table } from '../../../ui/mixins/admin-table.ts'
 import { sortArrow, sortRule } from '../../../ui/mixins/admin-urls.ts'
 import { parseSort } from '../../../utils/sort-params.ts'
-import { getSelfFrameTarget } from '../../../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../../../utils/frame-target.ts'
 import {
   formatCompactDateDE,
   formatIsoDateUtc,
@@ -960,6 +960,7 @@ function UploadsContent(handle: { props: UploadsContentProps }) {
                   method="POST"
                   action={routes.admin.uploads.destroyMany.href()}
                   data-rmx-target={getSelfFrameTarget()}
+                  {...inPlaceFrameFormAttrs}
                   data-bulk-delete-form
                   mix={bulkFormCss}
                 >
@@ -1206,6 +1207,7 @@ function UploadsContent(handle: { props: UploadsContentProps }) {
                             data-delete-form={u.id}
                             data-confirm={`Datei "${u.filename}" wirklich löschen?`}
                             data-rmx-target={getSelfFrameTarget()}
+                            {...inPlaceFrameFormAttrs}
                             mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                           >
                             <UploadsGridStateHiddenInputs

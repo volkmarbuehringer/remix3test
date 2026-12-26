@@ -4,7 +4,7 @@ import { css } from 'remix/component'
 import { theme } from './theme/theme.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
-import { getSelfFrameTarget } from '../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../utils/frame-target.ts'
 import type { GridState } from '../utils/grid-state.ts'
 
 interface AdminRowDeleteUndoNoticeProps {
@@ -37,6 +37,7 @@ export function AdminRowDeleteUndoNotice(handle: Handle<AdminRowDeleteUndoNotice
               action={restoreHref}
               data-undo-restore={String(id)}
               data-rmx-target={getSelfFrameTarget()}
+              {...inPlaceFrameFormAttrs}
               mix={undoNoticeFormStyle}
             >
               <GridStateHiddenInputs state={gridState} />

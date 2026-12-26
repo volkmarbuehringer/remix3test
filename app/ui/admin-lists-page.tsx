@@ -6,7 +6,7 @@ import { Glyph } from '../ui/theme/glyph/glyph.tsx'
 import { input } from './mixins/input.ts'
 
 import { routes } from '../routes.ts'
-import { getSelfFrameTarget } from '../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../utils/frame-target.ts'
 import { ADMIN_LISTS_TRANSITION_REGION } from '../utils/frame-transition.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
@@ -1039,6 +1039,7 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
                         }
                         data-undo-restore={String(pendingUndo.id)}
                         data-rmx-target={getSelfFrameTarget()}
+                        {...inPlaceFrameFormAttrs}
                         mix={undoNoticeFormStyle}
                       >
                         <GridStateHiddenInputs state={gridState} />
@@ -1290,6 +1291,7 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
                           data-delete-form={row.id}
                           data-undo-delete
                           data-rmx-target={getSelfFrameTarget()}
+                          {...inPlaceFrameFormAttrs}
                           mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                         >
                           <GridStateHiddenInputs state={gridState} />
@@ -1401,7 +1403,10 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
           {formError ? <div mix={table.errorBanner}>{formError}</div> : null}
           <div mix={table.twoColumn}>
             {gridSection}
-            <div mix={[table.stickyPanel, panelOrderStyle]}>
+            <div
+              mix={[table.stickyPanel, panelOrderStyle]}
+              data-rmx-key={editRow ? `admin-list-edit-${editRow.id}` : 'admin-list-create'}
+            >
               {editRow ? (
                 <AdminListsEditPanel
                   row={editRow}

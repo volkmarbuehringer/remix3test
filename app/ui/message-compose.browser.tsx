@@ -1,4 +1,4 @@
-import { clientEntry, css, ref, type Handle } from 'remix/component'
+import { clientEntry, css, ref, type Handle, type NavigationEvent } from 'remix/component'
 
 import { input } from './mixins/input.ts'
 import { theme } from './theme/theme.ts'
@@ -104,9 +104,22 @@ function describedBy(contentError?: string, formError?: string): string {
 export const MessageCompose = clientEntry(
   import.meta.url + '#MessageCompose',
   function MessageCompose(handle: Handle<MessageComposeProps>) {
-    // The factory closure survives a frame reload, so the guard is cleared when
-    // the swap finishes instead of staying latched for the rest of the page.
-    let submitting = false
+    // The factory closure survives a frame reload, so the guard must clear when
+    // the submission settles (success or failure) instead of staying latched.
+    let submissionToken: object | undefined
+
+    function startSubmission(): object {
+      submissionToken = {}
+      return submissionToken
+    }
+
+    function currentSubmission(): object {
+      return (submissionToken ??= {})
+    }
+
+    function finishSubmission(token: object): void {
+      if (submissionToken === token) submissionToken = undefined
+    }
 
     // Schedule browser-only setup after the client commit (guide 05
     // §"DOM work with ref and queueTask"): setup also runs during
@@ -116,7 +129,7 @@ export const MessageCompose = clientEntry(
       handle.frame.addEventListener(
         'reloadComplete',
         () => {
-          submitting = false
+          submissionToken = undefined
         },
         { signal: handle.signal },
       )
@@ -178,7 +191,7 @@ export const MessageCompose = clientEntry(
                     // second shortcut would still submit and race the first
                     // POST (duplicate message or a rate-limit error). The form
                     // submit listener below sets the guard synchronously.
-                    if (submitting) return
+                    if (submissionToken !== undefined) return
                     // Pass the submit button: a bare requestSubmit() dispatches
                     // the submit (and `rmx:navigation`) on the form, so the
                     // PendingSubmitButton — which listens on its own button —
@@ -200,10 +213,24 @@ export const MessageCompose = clientEntry(
                   form.addEventListener(
                     'submit',
                     () => {
-                      submitting = true
+                      startSubmission()
                       clearDraft()
                     },
                     { capture: true, signal },
+                  )
+                  // A rejected or superseded navigation never dispatches
+                  // reloadComplete, so clear the guard when `finished` settles
+                  // as well; the token keeps an older settlement from clearing
+                  // a newer submission's guard.
+                  form.addEventListener(
+                    'rmx:navigation',
+                    (event) => {
+                      let navigation = event as NavigationEvent
+                      let token = currentSubmission()
+                      let finish = () => finishSubmission(token)
+                      void navigation.finished.then(finish, finish)
+                    },
+                    { signal },
                   )
                   form.addEventListener(
                     'click',

@@ -89,6 +89,74 @@ describe('admin grid paging scroll reset', () => {
     }
   })
 
+  it('keeps the row region scrolled after an in-place row delete', async (t) => {
+    let prefix = `scroll-preserve-${Date.now()}-`
+    let now = Date.now()
+    let seeded: number[] = []
+    for (let i = 0; i < 12; i++) {
+      let row = await pool.query(
+        `INSERT INTO messages (sender_id, content, created_at) VALUES ($1, $2, $3) RETURNING id`,
+        [null, 'lorem '.repeat(12) + `${prefix}${i}`, now - i * 1000],
+      )
+      seeded.push(row.rows[0].id)
+    }
+
+    try {
+      let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
+      assert.ok(auth?.cookie, 'admin session must be created')
+      let server = await createTestServer((request) => router.fetch(request))
+      let page = await t.serve(server)
+      await page
+        .context()
+        .addCookies([{ name: 'session', value: auth!.cookie.slice(8), url: server.baseUrl }])
+
+      await page.goto(routes.admin.messages.index.href() + '?filter=' + encodeURIComponent(prefix))
+      await page.locator('[data-messages-table]').waitFor({ timeout: 15_000 })
+      await page
+        .locator('[data-row-delete-undo-ready="true"]')
+        .waitFor({ state: 'attached', timeout: 15_000 })
+      await page
+        .locator('html[data-page-scroll-reset-ready="true"]')
+        .waitFor({ state: 'attached', timeout: 15_000 })
+
+      let layout = await page.evaluate(() => {
+        let wrap = document.querySelector('[data-grid-scroll]') as HTMLElement
+        wrap.scrollTop = Math.floor((wrap.scrollHeight - wrap.clientHeight) / 2)
+        return {
+          wrapOverflow: wrap.scrollHeight - wrap.clientHeight,
+          scrollTop: wrap.scrollTop,
+        }
+      })
+      assert.ok(layout.wrapOverflow > 0, 'the seeded rows must overflow the row region')
+      assert.ok(layout.scrollTop > 0, 'the row region must start scrolled')
+
+      await page.evaluate(() => {
+        let form = document.querySelector<HTMLFormElement>(
+          '[data-messages-table] tbody tr form[data-undo-delete]',
+        )
+        let button = form?.querySelector<HTMLButtonElement>('button[type="submit"]')
+        form?.requestSubmit(button ?? undefined)
+      })
+      await page.locator('tr[data-undo-notice]').waitFor({ timeout: 15_000 })
+
+      let afterScroll = await page.evaluate(
+        () => (document.querySelector('[data-grid-scroll]') as HTMLElement).scrollTop,
+      )
+      assert.ok(
+        afterScroll > 0,
+        `an in-place row delete must keep the grid scroll position, got ${afterScroll}`,
+      )
+    } finally {
+      await pool.query(
+        `DELETE FROM audit_logs
+          WHERE target_type = 'messages'
+            AND target_id IN (SELECT id::text FROM messages WHERE content LIKE $1)`,
+        [`${prefix}%`],
+      )
+      await pool.query('DELETE FROM messages WHERE id = ANY($1)', [seeded])
+    }
+  })
+
   it('bounds the clients grid so its pagination stays put', async (t) => {
     let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
     assert.ok(auth?.cookie, 'admin session must be created')

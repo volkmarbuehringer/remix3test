@@ -16,7 +16,7 @@ import { GridPagination } from './grid-pagination.tsx'
 import type { PageSizeKey } from '../utils/get-page-size.ts'
 
 import { frames, routes } from '../routes.ts'
-import { getSelfFrameTarget } from '../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../utils/frame-target.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { AdminChatlogDetail } from './admin-chatlog-detail.browser.tsx'
@@ -365,6 +365,7 @@ export function ChatLogPage(handle: Handle<ChatLogPageProps>) {
                               data-delete-form={conv.id}
                               data-confirm="Diese Konversation wirklich löschen?"
                               data-rmx-target={getSelfFrameTarget()}
+                              {...inPlaceFrameFormAttrs}
                               mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                             >
                               <GridStateHiddenInputs

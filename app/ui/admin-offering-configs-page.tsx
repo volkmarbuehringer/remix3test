@@ -25,7 +25,7 @@ import { GridTable } from './grid/grid-table.tsx'
 import { SortHeader } from './grid/sort-header.tsx'
 
 import { routes } from '../routes.ts'
-import { getSelfFrameTarget } from '../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../utils/frame-target.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import type {
@@ -788,6 +788,7 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
                           data-delete-form={row.id}
                           data-undo-delete
                           data-rmx-target={getSelfFrameTarget()}
+                          {...inPlaceFrameFormAttrs}
                           mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                         >
                           <GridStateHiddenInputs state={gridState} />
@@ -875,7 +876,12 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
           <div mix={table.pageWide}>
             <div mix={table.twoColumn}>
               {gridSection}
-              <div mix={[table.stickyPanel, panelFirstOnMobileStyle]}>
+              <div
+                mix={[table.stickyPanel, panelFirstOnMobileStyle]}
+                data-rmx-key={
+                  editRow ? `offering-config-edit-${editRow.id}` : 'offering-config-create'
+                }
+              >
                 {editRow ? (
                   <OfferingConfigEditPanel
                     row={editRow}

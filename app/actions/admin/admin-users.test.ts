@@ -894,6 +894,10 @@ describe('Admin Users Controller', () => {
       let text = await response.text()
       assert.ok(text.includes('Neues Passwort'), 'edit panel should offer a password field')
       assert.ok(
+        text.includes(`data-rmx-key="admin-user-edit-${id}"`),
+        'the edit panel must reset when another user is opened',
+      )
+      assert.ok(
         text.includes('Unverändert lassen'),
         'edit panel should hint that an empty password keeps the current one',
       )

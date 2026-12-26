@@ -6,7 +6,7 @@ import { Glyph } from '../../ui/theme/glyph/glyph.tsx'
 import type { Client } from '../../data/schema.ts'
 import { FrameRefreshButton } from './public/grid-refresh-button.tsx'
 import { routes } from '../../routes.ts'
-import { getSelfFrameTarget } from '../../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../../utils/frame-target.ts'
 import { RestfulForm } from '../../ui/restful-form.tsx'
 import { GridStateHiddenInputs } from '../../ui/grid-state-hidden.tsx'
 import { table } from '../../ui/mixins/admin-table.ts'
@@ -408,6 +408,7 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                         }
                         data-undo-restore={String(pendingUndo.id)}
                         data-rmx-target={getSelfFrameTarget()}
+                        {...inPlaceFrameFormAttrs}
                         mix={undoNoticeFormStyle}
                       >
                         <GridStateHiddenInputs state={gridState} />
@@ -536,6 +537,7 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                         }
                         data-toggle-form={row.id}
                         data-rmx-target={getSelfFrameTarget()}
+                        {...inPlaceFrameFormAttrs}
                         mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                       >
                         <GridStateHiddenInputs state={gridState} />
@@ -565,6 +567,7 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
                         data-delete-form={row.id}
                         data-undo-delete
                         data-rmx-target={getSelfFrameTarget()}
+                        {...inPlaceFrameFormAttrs}
                         mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                       >
                         <GridStateHiddenInputs state={gridState} />

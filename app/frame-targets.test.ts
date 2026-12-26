@@ -126,6 +126,31 @@ describe('frame targets render fragments, not documents', () => {
         1,
         `${name} (${url}) must surface the one-shot flash exactly once`,
       )
+      assert.ok(
+        html.includes('data-flash-slot') && html.includes('data-rmx-key="flash"'),
+        `${name} (${url}) must keep the flash slot stable across frame renders`,
+      )
     }
+  })
+
+  it('keeps the keyed flash slot in fragments without a pending flash', async () => {
+    let auth = await createAuthCookieWithCsrfForUser('admin@newapp.com')
+    assert.ok(auth?.cookie, 'admin session must be created')
+
+    let response = await router.fetch(
+      new URL(routes.admin.users.index.href(), 'http://localhost'),
+      {
+        headers: {
+          'X-Remix-Frame': 'true',
+          'X-Remix-Target': frames.adminContent,
+          Cookie: auth.cookie,
+        },
+      },
+    )
+    assert.equal(response.status, 200)
+    let html = await response.text()
+    assert.ok(html.includes('data-flash-slot=""'), 'the empty slot must still render')
+    assert.ok(html.includes('data-rmx-key="flash"'), 'the slot must stay keyed')
+    assert.ok(!html.includes('data-flash-banner'), 'no flash means no banner')
   })
 })

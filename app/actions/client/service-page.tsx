@@ -19,7 +19,7 @@ import { table } from '../../ui/mixins/admin-table.ts'
 import { dataGridFill, dataGridWrap } from '../../ui/mixins/data-grid.ts'
 import { RestfulForm } from '../../ui/restful-form.tsx'
 import { GridStateHiddenInputs } from '../../ui/grid-state-hidden.tsx'
-import { getSelfFrameTarget } from '../../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../../utils/frame-target.ts'
 import { routes } from '../../routes.ts'
 import { formatUtcDateDE } from '../../utils/date-utils.ts'
 import { theme } from '../../ui/theme/theme.ts'
@@ -340,6 +340,7 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
                         )}
                         data-toggle-form={row.id}
                         data-rmx-target={getSelfFrameTarget()}
+                        {...inPlaceFrameFormAttrs}
                         mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                       >
                         <GridStateHiddenInputs state={displayState} />
@@ -372,6 +373,7 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
                         data-delete-form={row.id}
                         data-confirm={`Kunde "${row.name}" wirklich löschen?`}
                         data-rmx-target={getSelfFrameTarget()}
+                        {...inPlaceFrameFormAttrs}
                         mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                       >
                         <GridStateHiddenInputs state={displayState} />
@@ -441,7 +443,10 @@ function ServiceClientPage(handle: Handle<ServiceClientPageProps>) {
           ) : null}
           <div mix={table.twoColumn}>
             {gridSection}
-            <div mix={table.stickyPanel}>
+            <div
+              mix={table.stickyPanel}
+              data-rmx-key={editRow ? `service-client-edit-${editRow.id}` : 'service-client-create'}
+            >
               {editRow ? (
                 <ClientEditPage
                   row={editRow}

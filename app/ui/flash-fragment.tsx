@@ -1,7 +1,9 @@
-import type { Handle, RemixNode } from 'remix/component'
+import { css, type Handle, type RemixNode } from 'remix/component'
 import { currentFrameTarget, currentRequestIsInlinedFrame } from '../utils/frame-target.ts'
 
 import { FlashBanner } from './flash-banner.tsx'
+
+const flashSlotStyle = css({ display: 'contents' })
 
 /**
  * The single fragment-side owner of the one-shot PRG flash.
@@ -25,7 +27,13 @@ export function FlashFragment(handle: Handle<{ children?: RemixNode }>) {
     let isFrameResponse = currentFrameTarget() != null && !currentRequestIsInlinedFrame()
     return (
       <>
-        {isFrameResponse ? <FlashBanner compact /> : null}
+        {/* Keep one keyed slot in every fragment render. A frame response that
+            has a flash banner would otherwise insert a new leading sibling and
+            shift the unkeyed DOM match, replacing the page subtree (and its
+            scroll/component state) instead of reconciling it in place. */}
+        <div data-flash-slot="" data-rmx-key="flash" mix={flashSlotStyle}>
+          {isFrameResponse ? <FlashBanner compact /> : null}
+        </div>
         {handle.props.children}
       </>
     )

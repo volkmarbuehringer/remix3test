@@ -8,6 +8,7 @@ import { createMemorySessionStorage } from 'remix/session-storage/memory'
 import { describe, it } from 'remix/test'
 
 import { FLASH_KEYS, FLASH_UNTIL_READ_PREFIX } from '../utils/flash.ts'
+import { PREFETCH_FLASH_HEADER } from '../utils/prefetch-flash.ts'
 import { mergeSessionWrites } from '../utils/session-storage-merge.ts'
 import { flashUntilRead, FlashUntilRead, flashUntilReadContext } from './flash-until-read.ts'
 
@@ -74,6 +75,7 @@ describe('flashUntilRead middleware', () => {
     let values = new Map<object, unknown>([[Session, store]])
     let propertyValue: unknown
     let context = {
+      request: new Request('https://test.local/'),
       get: (key: object) => values.get(key),
       set(key: object, value: unknown, options?: { property?: string }) {
         values.set(key, value)
@@ -163,6 +165,56 @@ describe('flashUntilRead with session merging', () => {
     let stored = await storage.read(rawId)
     assert.equal(stored.get(`${FLASH_UNTIL_READ_PREFIX}target`), undefined)
     assert.equal(stored.get('pageSize'), 50, 'the sibling frame value also survived')
+  })
+
+  it('preserves an addressed message across a speculative prefetch GET and discards that response', async () => {
+    let cookie = createCookie('session', { secrets: [SECRET], path: '/' })
+    let storage = mergeSessionWrites(createMemorySessionStorage(), {
+      flashKeys: FLASH_KEYS,
+      consumePrefixes: [FLASH_UNTIL_READ_PREFIX],
+    })
+    let router = createRouter({ middleware: [session(cookie, storage), flashUntilRead()] })
+
+    router.get('/write', (context) => {
+      context.flashUntilRead.set('undo', { message: 'kaputt' })
+      return new Response('written')
+    })
+    router.get('/grid', (context) => {
+      let value = context.flashUntilRead.get('undo')
+      return Response.json({ value: value ?? null })
+    })
+
+    let writeResponse = await router.fetch('https://test.local/write')
+    let setCookie = writeResponse.headers.get('Set-Cookie')
+    assert.ok(setCookie)
+    let cookieHeader = toRequestCookie(setCookie)
+
+    // A prefetch of the consumer route renders the addressed message but must
+    // not consume it or let the client cache the fragment.
+    let prefetch = await router.fetch('https://test.local/grid', {
+      headers: { Cookie: cookieHeader, 'X-Remix-Prefetch': 'true' },
+    })
+    assert.equal(prefetch.headers.get(PREFETCH_FLASH_HEADER), 'true')
+    assert.deepEqual(await prefetch.json(), { value: { message: 'kaputt' } })
+    let rawId = await cookie.parse(cookieHeader)
+    assert.ok(rawId)
+    let stored = await storage.read(rawId)
+    assert.deepEqual(
+      stored.get(`${FLASH_UNTIL_READ_PREFIX}undo`),
+      { message: 'kaputt' },
+      'the prefetch must leave the addressed message pending for the real navigation',
+    )
+
+    let target = await router.fetch('https://test.local/grid', {
+      headers: { Cookie: cookieHeader },
+    })
+    assert.equal(target.headers.get(PREFETCH_FLASH_HEADER), null)
+    assert.deepEqual(await target.json(), { value: { message: 'kaputt' } })
+
+    let again = await router.fetch('https://test.local/grid', {
+      headers: { Cookie: cookieHeader },
+    })
+    assert.deepEqual(await again.json(), { value: null }, 'the real navigation consumes it once')
   })
 
   it('keeps a newer addressed message when the old one is consumed concurrently', async () => {

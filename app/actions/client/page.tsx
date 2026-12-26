@@ -87,7 +87,10 @@ function ClientPage(handle: Handle<ClientPageProps>) {
           ) : null}
           <div mix={table.twoColumn}>
             {gridSection}
-            <div mix={table.stickyPanel}>
+            <div
+              mix={table.stickyPanel}
+              data-rmx-key={editRow ? `client-edit-${editRow.id}` : 'client-create'}
+            >
               {editRow ? (
                 <ClientEditPage
                   row={editRow}

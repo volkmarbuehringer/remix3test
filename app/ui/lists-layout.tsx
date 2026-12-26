@@ -1,6 +1,6 @@
 import { type RemixNode, type Handle, css } from 'remix/component'
 import { getContext } from 'remix/middleware/async-context'
-import { currentRequestTargetsFrame } from '../utils/frame-target.ts'
+import { currentRequestTargetsFrame, inPlaceFrameFormAttrs } from '../utils/frame-target.ts'
 import { FRAME_PAGE_TRANSITION_CONTENT } from '../utils/frame-transition.ts'
 import { theme } from '../ui/theme/theme.ts'
 
@@ -626,6 +626,7 @@ function ListsLayout(
                     action={withSidebarState(routes.lists.restore.href({ id: pendingUndo.id }))}
                     data-rmx-target={frameTarget}
                     data-undo-restore={String(pendingUndo.id)}
+                    {...inPlaceFrameFormAttrs}
                     mix={sidebarUndoFormStyle}
                   >
                     <CsrfTokenInput />
@@ -773,6 +774,7 @@ function ListsLayout(
                           method="POST"
                           action={withSidebarState(routes.lists.copy.href({ id: listId }))}
                           data-rmx-target={frameTarget}
+                          {...inPlaceFrameFormAttrs}
                           mix={listMenuFormStyle}
                         >
                           <CsrfTokenInput />
@@ -809,6 +811,7 @@ function ListsLayout(
                           action={withSidebarState(routes.lists.destroy.href({ id: listId }))}
                           data-rmx-target={frameTarget}
                           data-undo-delete=""
+                          {...inPlaceFrameFormAttrs}
                           mix={listMenuFormStyle}
                         >
                           <CsrfTokenInput />

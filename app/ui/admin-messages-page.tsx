@@ -12,7 +12,7 @@ import { formatCompactDateDE } from '../utils/date-utils.ts'
 import { messagesGridHref } from '../utils/messages-grid-url.ts'
 
 import { routes } from '../routes.ts'
-import { getSelfFrameTarget } from '../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../utils/frame-target.ts'
 import { CsrfTokenInput } from './csrf-token-input.tsx'
 import { ConnectionIndicator } from '../ui/connection-indicator.browser.tsx'
 import { RestfulForm } from './restful-form.tsx'
@@ -463,6 +463,7 @@ function MessageRowItem(handle: Handle<MessageRowItemProps>) {
               data-delete-form={msg.id}
               data-undo-delete
               data-rmx-target={getSelfFrameTarget()}
+              {...inPlaceFrameFormAttrs}
               mix={deleteFormStyle}
             >
               <GridStateHiddenInputs

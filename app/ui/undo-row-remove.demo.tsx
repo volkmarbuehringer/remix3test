@@ -133,6 +133,8 @@ export const UndoRowDemo = clientEntry(
                     action={routes.ui.demo.href({ filename: 'undo-row-remove.demo.tsx' })}
                     data-undo-delete
                     data-undo-message={`Nachricht von ${row.sender} entfernt.`}
+                    data-rmx-reset-scroll="manual"
+                    data-rmx-reset-focus="manual"
                     mix={deleteFormCss}
                   >
                     <button type="submit" mix={button({ tone: 'danger', size: 'md' })}>

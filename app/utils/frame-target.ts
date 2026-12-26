@@ -87,3 +87,14 @@ export function selfFrameTarget(currentTarget: string | null): string | undefine
 export function getSelfFrameTarget(): string | undefined {
   return selfFrameTarget(currentFrameTarget())
 }
+
+/**
+ * Attributes for in-place frame mutations (row toggles, deletes, undo restores).
+ *
+ * Guide 06 §"Client navigation": an in-place form keeps the visitor's scroll
+ * position and focus instead of resetting both after the response commits.
+ */
+export const inPlaceFrameFormAttrs = {
+  'data-rmx-reset-scroll': 'manual',
+  'data-rmx-reset-focus': 'manual',
+} as const

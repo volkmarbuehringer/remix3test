@@ -25,7 +25,7 @@ import { SortHeader } from './grid/sort-header.tsx'
 import { FilterAutocomplete } from './filter-autocomplete.browser.tsx'
 
 import { routes } from '../routes.ts'
-import { getSelfFrameTarget } from '../utils/frame-target.ts'
+import { getSelfFrameTarget, inPlaceFrameFormAttrs } from '../utils/frame-target.ts'
 import { AdminAppointmentsEditPage } from './admin-appointments-edit-page.tsx'
 import { AdminAppointmentsCreatePage } from './admin-appointments-create-page.tsx'
 import { RestfulForm } from './restful-form.tsx'
@@ -588,6 +588,7 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
                         data-delete-form={row.id}
                         data-undo-delete
                         data-rmx-target={getSelfFrameTarget()}
+                        {...inPlaceFrameFormAttrs}
                         mix={css({ margin: 0, padding: 0, display: 'inline-flex' })}
                       >
                         <GridStateHiddenInputs state={gridState} />
@@ -698,7 +699,12 @@ export function AdminAppointmentsPage(handle: Handle<AdminAppointmentsPageProps>
             {connection}
             <div mix={table.twoColumn}>
               {gridSection}
-              <div mix={table.stickyPanel}>
+              <div
+                mix={table.stickyPanel}
+                data-rmx-key={
+                  editRow ? `admin-appointment-edit-${editRow.id}` : 'admin-appointment-create'
+                }
+              >
                 {editRow ? (
                   <AdminAppointmentsEditPage
                     row={editRow}

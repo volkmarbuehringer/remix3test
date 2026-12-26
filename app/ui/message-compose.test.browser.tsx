@@ -229,6 +229,35 @@ describe('MessageCompose', () => {
     assert.equal(submitCount, 2, 'the shortcut works again once the frame is back')
   })
 
+  it('releases the shortcut guard when the submission navigation fails', async () => {
+    mountForm()
+    await renderEntry()
+    typeBody('send after failure')
+
+    let shortcut = () =>
+      textarea().dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      )
+
+    shortcut()
+    assert.equal(submitCount, 1, 'the first shortcut submits')
+
+    let finished = Promise.reject(new Error('network failed'))
+    fixture!.dispatchEvent(
+      Object.assign(new Event('rmx:navigation', { bubbles: true }), { finished }),
+    )
+    await Promise.resolve()
+    await Promise.resolve()
+
+    shortcut()
+    assert.equal(submitCount, 2, 'a rejected navigation must not latch the shortcut guard')
+  })
+
   it('links the inline error to the textarea for assistive tech', async () => {
     mountForm()
     cleanup = render(
