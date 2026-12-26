@@ -78,6 +78,7 @@ export const routes = route({
     markRead: post('/:id/read'),
     markAllRead: post('/mark-all-read'),
     pageSize: post('/page-size'),
+    pageSizeResolve: get('/page-size'),
   }),
 
   chat: route('chat', {
@@ -107,6 +108,8 @@ export const routes = route({
     index: get('/'),
     create: post('/'),
     destroy: del('/:id'),
+    // GET twin for the frame-committed DELETE action path.
+    destroyResolve: get('/:id'),
     events: get('/events'),
   }),
 
@@ -116,6 +119,7 @@ export const routes = route({
     // mirrors the Verwaltung grid control (the form carries the page key and
     // the grid URL to return to).
     pageSize: post('/page-size'),
+    pageSizeResolve: get('/page-size'),
 
     // PDF output for the admin users grid: every row matching the current
     // search/status filter in the grid's sort order (filter/status/sort/order
@@ -314,6 +318,7 @@ export const routes = route({
     // Shared endpoint behind every Verwaltung grid's "Einträge pro Seite"
     // slider; the form carries the page key and the grid URL to return to.
     pageSize: post('/page-size'),
+    pageSizeResolve: get('/page-size'),
 
     offerings: route('offerings', {
       index: get('/'),

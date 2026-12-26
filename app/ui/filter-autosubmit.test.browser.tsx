@@ -30,7 +30,7 @@ const FIXTURE_HTML = `
 
 interface Mounted {
   result: RenderResult
-  frame: EventTarget
+  frame: EventTarget & { src?: string }
   form: HTMLFormElement
   input: HTMLInputElement
   submits: () => number
@@ -50,7 +50,7 @@ function mount(initialValue = '', options: { deferQueue?: boolean } = {}): Mount
   let input = form.querySelector('input[name="filter"]') as HTMLInputElement
   input.value = initialValue
   let count = 0
-  let frame = new EventTarget()
+  let frame = new EventTarget() as EventTarget & { src?: string }
   form.addEventListener('submit', (event) => {
     event.preventDefault()
     count++
@@ -327,5 +327,26 @@ describe('FilterAutoSubmit', () => {
     assert.equal(mounted!.input.value, '', 'the reset navigation should win')
     timers.advance(SEARCH_DEBOUNCE_MS)
     assert.equal(mounted!.submits(), 0, 'discarded text must not be submitted')
+  })
+
+  it('adopts the destination filter from the frame URL when the reused input keeps a stale value', () => {
+    mount('alpha')
+    mounted!.frame.src = '/admin/messages?filter=beta'
+
+    // The frame diff preserves live input values on reused nodes even though
+    // the server rendered filter=beta; dispatch reloadComplete with the old
+    // live value still in place.
+    mounted!.frame.dispatchEvent(new Event('reloadComplete'))
+
+    assert.equal(mounted!.input.value, 'beta', 'the server/destination filter must win')
+  })
+
+  it('clears a stale reused input after a link navigates to the unfiltered URL', () => {
+    mount('probe-filter')
+    mounted!.frame.src = '/admin/uploads'
+
+    mounted!.frame.dispatchEvent(new Event('reloadComplete'))
+
+    assert.equal(mounted!.input.value, '', 'an unfiltered destination must clear the field')
   })
 })

@@ -644,6 +644,12 @@ export default createController(routes.appointmentsNew, {
       return redirect(routes.appointmentsNew.index.href() + '?creating=true', 303)
     },
 
+    // The frame commits the DELETE action path as its src; a reload must land
+    // back on the grid instead of 404ing (guide 07 §"Navigate a frame with a form").
+    async destroyResolve(_context) {
+      return redirect(routes.appointmentsNew.index.href(), 303)
+    },
+
     async destroy(context) {
       let auth = context.auth
       let userId = auth.identity.id

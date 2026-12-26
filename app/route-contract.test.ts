@@ -99,18 +99,6 @@ const EXEMPT_UNSAFE_ROUTES: Record<string, Exemption> = {
     transport: 'native-form',
     reason: 'Plain `<form method="POST">` rendered by the notifications controller.',
   },
-  'notifications.pageSize': {
-    transport: 'native-form',
-    reason: 'PageSizeControl renders a plain `<form method="POST">` with no data-rmx-target.',
-  },
-  'admin.pageSize': {
-    transport: 'native-form',
-    reason: 'PageSizeControl renders a plain `<form method="POST">` with no data-rmx-target.',
-  },
-  'verwaltung.pageSize': {
-    transport: 'native-form',
-    reason: 'PageSizeControl renders a plain `<form method="POST">` with no data-rmx-target.',
-  },
   'chat.approve': {
     transport: 'native-form',
     reason: 'Plain `<form method="post">` in app/ui/agent-chat/approval-form.tsx (no target).',
@@ -189,11 +177,6 @@ const EXEMPT_UNSAFE_ROUTES: Record<string, Exemption> = {
     transport: 'client-fetch',
     reason:
       'The appointment-type panel DELETEs via fetch; see app/ui/appointtype-panel.browser.tsx.',
-  },
-  'appointmentsNew.destroy': {
-    transport: 'no-submit-site',
-    reason:
-      'No form or fetch site targets this DELETE; kept for route parity. Add a GET twin if one appears.',
   },
   'admin.agentEvents.resume': {
     transport: 'client-fetch',

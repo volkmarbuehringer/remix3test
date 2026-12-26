@@ -126,6 +126,39 @@ describe('admin messages: UX', () => {
     )
   })
 
+  it('clears the reused input when the reset link navigates the frame', async (t) => {
+    let page = await openMessagesPage(t)
+    await page.goto(routes.admin.messages.index.href() + '?filter=test-ux-link-filter')
+    await page
+      .locator('form[data-messages-filter][data-filter-autosubmit-ready="true"]')
+      .waitFor({ timeout: 15_000 })
+
+    let input = page.locator('form[data-messages-filter] input[name="filter"]')
+    assert.equal(
+      await input.inputValue(),
+      'test-ux-link-filter',
+      'the server-rendered filter should seed the field',
+    )
+
+    let loads = 0
+    page.on('load', () => loads++)
+    await page.getByRole('link', { name: 'Zurücksetzen', exact: true }).click()
+    await page.waitForFunction(
+      () => !new URL(location.href).searchParams.get('filter'),
+      undefined,
+      { timeout: 15_000 },
+    )
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLInputElement>('form[data-messages-filter] input[name="filter"]')
+          ?.value === '',
+      undefined,
+      { timeout: 15_000 },
+    )
+    assert.equal(await input.inputValue(), '', 'the link navigation must clear the reused field')
+    assert.equal(loads, 0, 'the reset link must stay inside the admin-content frame')
+  })
+
   it('renders labelled cards and keeps row actions visible on a phone', async (t) => {
     await seed([
       ...Array.from({ length: 12 }, (_, index) => `test-ux-msg-mobile-${index}`),

@@ -552,6 +552,7 @@ export function AdminResourcesPage(handle: Handle<AdminResourcesPageProps>) {
             }}
             pageSizeControl={{
               action: routes.verwaltung.pageSize.href(),
+              frameTarget: getSelfFrameTarget(),
               pageKey,
               pageSize,
               pageSizeOverride,
@@ -662,6 +663,7 @@ function AdminResourcesPanel(handle: Handle<ResourcePanelProps>) {
                 order,
                 filter,
               )}
+              data-rmx-target={getSelfFrameTarget()}
               mix={[
                 table.spacer,
                 table.linkPlain,

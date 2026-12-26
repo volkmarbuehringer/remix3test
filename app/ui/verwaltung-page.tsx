@@ -10,6 +10,8 @@ import { motion } from './theme/motion.ts'
 
 interface VerwaltungDashboardContentProps {
   stats?: DashboardStats
+  /** Frame target of the enclosing fragment; omitted on a full document. */
+  frameTarget?: string | undefined
 }
 
 interface Badge {
@@ -24,6 +26,7 @@ interface NavCardProps {
   title: string
   desc: string
   href: string
+  frameTarget?: string | undefined
   badges?: Badge[]
 }
 
@@ -323,10 +326,10 @@ function formatCount(n: number): string {
 /** A single navigation destination rendered as an interactive card. */
 function NavCard(handle: Handle<NavCardProps>) {
   return () => {
-    let { icon, title, desc, href, badges } = handle.props
+    let { icon, title, desc, href, frameTarget, badges } = handle.props
     return (
       <div mix={cardNavStyle}>
-        <a href={href} aria-label={title} mix={cardOverlayStyle} />
+        <a href={href} data-rmx-target={frameTarget} aria-label={title} mix={cardOverlayStyle} />
         <span mix={titleRowStyle}>
           <Glyph name={icon} width={20} height={20} mix={iconStyle} />
           <h2 mix={cardTitleStyle}>{title}</h2>
@@ -337,7 +340,12 @@ function NavCard(handle: Handle<NavCardProps>) {
             {badges.map((b) => {
               let badgeMix = b.danger ? countExpiredStyle : countBadgeStyle
               return b.href ? (
-                <a key={b.text} href={b.href} mix={[badgeMix, badgeLinkStyle]}>
+                <a
+                  key={b.text}
+                  href={b.href}
+                  data-rmx-target={frameTarget}
+                  mix={[badgeMix, badgeLinkStyle]}
+                >
                   {b.text}
                 </a>
               ) : (
@@ -362,12 +370,13 @@ interface KpiTileProps {
   value: string
   hint?: string
   href?: string
+  frameTarget?: string | undefined
 }
 
 /** A single at-a-glance figure; links to its section when actionable. */
 function KpiTile(handle: Handle<KpiTileProps>) {
   return () => {
-    let { label, value, hint, href } = handle.props
+    let { label, value, hint, href, frameTarget } = handle.props
     let body = (
       <>
         <div mix={kpiLabelStyle}>{label}</div>
@@ -376,7 +385,7 @@ function KpiTile(handle: Handle<KpiTileProps>) {
       </>
     )
     return href ? (
-      <a href={href} mix={kpiTileLinkStyle}>
+      <a href={href} data-rmx-target={frameTarget} mix={kpiTileLinkStyle}>
         {body}
       </a>
     ) : (
@@ -388,6 +397,7 @@ function KpiTile(handle: Handle<KpiTileProps>) {
 export function VerwaltungDashboardContent(handle: Handle<VerwaltungDashboardContentProps>) {
   return () => {
     let stats = handle.props.stats
+    let frameTarget = handle.props.frameTarget
     let pending = formatCount(stats?.appointmentsPending ?? 0)
     let expired = formatCount(stats?.appointmentsExpired ?? 0)
     let offerings = formatCount(stats?.offerings ?? 0)
@@ -409,7 +419,12 @@ export function VerwaltungDashboardContent(handle: Handle<VerwaltungDashboardCon
         description="Überblick über Termine, Angebote und Ressourcen."
       >
         <div mix={toolbarStyle}>
-          <form method="GET" action={appointments} mix={searchFormStyle}>
+          <form
+            method="GET"
+            action={appointments}
+            data-rmx-target={frameTarget}
+            mix={searchFormStyle}
+          >
             <input
               type="search"
               name="filter"
@@ -436,32 +451,47 @@ export function VerwaltungDashboardContent(handle: Handle<VerwaltungDashboardCon
                 ? '1 vergangener Buchungszeitraum kann aufgeräumt werden.'
                 : `${formatCount(pastOfferings)} vergangene Buchungszeiträume können aufgeräumt werden.`}
             </span>
-            <a href={offeringsPastUrl} mix={attentionLinkStyle}>
+            <a href={offeringsPastUrl} data-rmx-target={frameTarget} mix={attentionLinkStyle}>
               Aufräumen
             </a>
           </div>
         ) : null}
 
         <div mix={kpiGridStyle}>
-          <KpiTile label="Kommende Termine" value={pending} hint="ab heute" href={pendingUrl} />
-          <KpiTile label="Abgelaufene Termine" value={expired} hint="vor heute" href={expiredUrl} />
+          <KpiTile
+            label="Kommende Termine"
+            value={pending}
+            hint="ab heute"
+            href={pendingUrl}
+            frameTarget={frameTarget}
+          />
+          <KpiTile
+            label="Abgelaufene Termine"
+            value={expired}
+            hint="vor heute"
+            href={expiredUrl}
+            frameTarget={frameTarget}
+          />
           <KpiTile
             label="Angebote"
             value={offerings}
             hint="Buchungszeiträume"
             href={offeringsUrl}
+            frameTarget={frameTarget}
           />
           <KpiTile
             label="Ressourcen"
             value={resources}
             hint="verfügbare Ressourcen"
             href={resourcesUrl}
+            frameTarget={frameTarget}
           />
           <KpiTile
             label="Konfigurationen"
             value={configs}
             hint="Zeitraster-Regeln"
             href={configsUrl}
+            frameTarget={frameTarget}
           />
         </div>
 
@@ -473,6 +503,7 @@ export function VerwaltungDashboardContent(handle: Handle<VerwaltungDashboardCon
             title="Termine"
             desc="Termine und Buchungen verwalten."
             href={appointments}
+            frameTarget={frameTarget}
             badges={[
               { text: pending + ' kommend', href: pendingUrl },
               { text: expired + ' abgelaufen', danger: true, href: expiredUrl },
@@ -484,6 +515,7 @@ export function VerwaltungDashboardContent(handle: Handle<VerwaltungDashboardCon
             title="Angebote"
             desc="Angebote und Buchungszeiträume verwalten."
             href={offeringsUrl}
+            frameTarget={frameTarget}
             badges={[{ text: offerings + ' Buchungszeiträume', href: offeringsUrl }]}
           />
 
@@ -492,6 +524,7 @@ export function VerwaltungDashboardContent(handle: Handle<VerwaltungDashboardCon
             title="Ressourcen"
             desc="Ressourcen anlegen und verwalten."
             href={resourcesUrl}
+            frameTarget={frameTarget}
             badges={[{ text: resources + ' Ressourcen', href: resourcesUrl }]}
           />
 
@@ -500,6 +533,7 @@ export function VerwaltungDashboardContent(handle: Handle<VerwaltungDashboardCon
             title="Angebotskonfigurationen"
             desc="Zeitraster-Konfigurationen für Ressourcen."
             href={configsUrl}
+            frameTarget={frameTarget}
             badges={[{ text: configs + ' konfiguriert', href: configsUrl }]}
           />
 
@@ -508,6 +542,7 @@ export function VerwaltungDashboardContent(handle: Handle<VerwaltungDashboardCon
             title="Monatsauswertung"
             desc="Termine pro Benutzer nach Monat auswerten."
             href={routes.verwaltung.report1.index.href()}
+            frameTarget={frameTarget}
           />
 
           <div id="exporte" mix={cardStyle}>
@@ -548,7 +583,11 @@ export function VerwaltungDashboardContent(handle: Handle<VerwaltungDashboardCon
                   <div mix={exportLabelStyle}>Benutzer im Zeitraum</div>
                   <div mix={exportDescStyle}>Benutzer mit Terminen in einem Zeitraum als PDF.</div>
                 </div>
-                <a href={routes.verwaltung.usersExport.index.href()} mix={exportLinkStyle}>
+                <a
+                  href={routes.verwaltung.usersExport.index.href()}
+                  data-rmx-target={frameTarget}
+                  mix={exportLinkStyle}
+                >
                   Export
                 </a>
               </div>

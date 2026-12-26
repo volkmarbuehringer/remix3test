@@ -84,6 +84,11 @@ export default createController(routes.notifications, {
       return redirect(routes.notifications.index.href(), 303)
     },
 
+    // GET twin for a frame reload of the POST action path.
+    async pageSizeResolve() {
+      return redirect(routes.notifications.index.href(), 303)
+    },
+
     events(context) {
       let user = getCurrentUser()
       return notificationsChannel.subscribe(context.request, String(user.id))
@@ -236,6 +241,7 @@ function NotificationsPanel(handle: Handle<NotificationsPanelProps>) {
                   )}
                   <PageSizeControl
                     action={routes.notifications.pageSize.href()}
+                    frameTarget={frames.notificationsContent}
                     pageKey={PAGE_SIZE_KEYS.notifications}
                     pageSize={pageSize}
                     pageSizeOverride={pageSizeOverride}

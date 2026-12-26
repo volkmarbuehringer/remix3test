@@ -445,6 +445,7 @@ export function AdminWebhookRequestsPage(handle: Handle<AdminWebhookRequestsPage
             }}
             pageSizeControl={{
               action: routes.admin.pageSize.href(),
+              frameTarget: frameTarget,
               pageKey: p.pageKey,
               pageSize: p.pageSize,
               pageSizeOverride: p.pageSizeOverride,
@@ -459,6 +460,7 @@ export function AdminWebhookRequestsPage(handle: Handle<AdminWebhookRequestsPage
       <div mix={table.stickyPanel} data-rmx-key={`webhook-edit-${editRow.id}`}>
         <WebhookComposer
           csrfToken={csrfToken}
+          frameTarget={frameTarget}
           initialPayload={p.editingPayload ?? JSON.stringify(editRow.payload)}
           editId={editRow.id}
           _offset={p.editingOffset ?? String(curOffset)}

@@ -163,6 +163,14 @@ function Report1FilterBar(state: Report1ViewState, users: Report1UserOption[]): 
       action={BASE}
       data-rmx-target={getSelfFrameTarget()}
       data-report1-filters="true"
+      data-report1-state={JSON.stringify({
+        year: state.year,
+        month: state.month,
+        selectedUserId: state.selectedUserId ?? null,
+        filter: state.filter,
+        sortColumn: state.sortColumn,
+        sortDirection: state.sortDirection,
+      })}
       mix={table.filterBar}
     >
       <Report1FilterAutoSubmit />
@@ -217,7 +225,7 @@ function Report1FilterBar(state: Report1ViewState, users: Report1UserOption[]): 
         state.year !== new Date().getUTCFullYear() ||
         state.month !== new Date().getUTCMonth() + 1 ||
         state.selectedUserId !== undefined) && (
-        <a href={BASE} mix={table.clearLink}>
+        <a href={BASE} data-rmx-target={getSelfFrameTarget()} mix={table.clearLink}>
           Zurücksetzen
         </a>
       )}
@@ -266,6 +274,7 @@ function Report1Table(state: Report1ViewState, rows: Report1Row[]): RemixNode {
                   })}
                   activeField={state.sortColumn}
                   direction={state.sortDirection}
+                  frameTarget={getSelfFrameTarget()}
                 />
               ))}
             </>
@@ -276,6 +285,7 @@ function Report1Table(state: Report1ViewState, rows: Report1Row[]): RemixNode {
               <td mix={table.td} data-label="Name">
                 <a
                   href={buildUserAppointmentsUrl(row.user_email)}
+                  data-rmx-target={getSelfFrameTarget()}
                   mix={userLink}
                   title={`Termine von ${row.user_name} anzeigen`}
                 >
@@ -328,10 +338,19 @@ function Report1Pagination(
           Seite {page} · {visibleRows} Benutzer
         </>
       }
-      prev={{ href: offset > 0 ? listUrl(state, String(prevOffset)) : undefined }}
-      next={{ href: hasMore ? listUrl(state, String(nextOffset)) : undefined }}
+      prev={{
+        href: offset > 0 ? listUrl(state, String(prevOffset)) : undefined,
+        frameTarget: getSelfFrameTarget(),
+        prefetch: 'viewport',
+      }}
+      next={{
+        href: hasMore ? listUrl(state, String(nextOffset)) : undefined,
+        frameTarget: getSelfFrameTarget(),
+        prefetch: 'viewport',
+      }}
       pageSizeControl={{
         action: routes.verwaltung.pageSize.href(),
+        frameTarget: getSelfFrameTarget(),
         pageKey,
         pageSize: Math.max(1, pageSize),
         pageSizeOverride,

@@ -58,6 +58,25 @@ export const FilterAutoSubmit = clientEntry(
       return currentForm()?.querySelector<HTMLInputElement>('input[name="filter"]') ?? null
     }
 
+    /**
+     * The filter the frame URL now renders, or undefined when the source has
+     * not hydrated (unit render) and the live DOM value is the only signal.
+     *
+     * The DOM input is reconciled in place, so its live `.value` can keep the
+     * previous filter even when the server rendered a different `defaultValue`
+     * (frame diff preserves live input values). Read the destination URL
+     * instead, which is the server's source of truth.
+     */
+    function destinationFilter(): string | undefined {
+      let src = (handle.frame as { src?: unknown } | undefined)?.src
+      if (typeof src !== 'string' || src === '') return undefined
+      try {
+        return new URL(src, window.location.href).searchParams.get('filter') ?? ''
+      } catch {
+        return undefined
+      }
+    }
+
     function ownsFilterInput(target: EventTarget | null): target is HTMLInputElement {
       if (!(target instanceof HTMLInputElement)) return false
       return target.name === 'filter' && target.closest(handle.props.formSelector) !== null
@@ -186,21 +205,19 @@ export const FilterAutoSubmit = clientEntry(
       )
 
       // The form is marked data-rmx-reset-focus="manual", so the frame runtime
-      // does not move focus to the document after the reload. The input itself
-      // is still replaced with the freshly rendered one, so put the caret back
-      // when the user was in the field and finish a search that was typed while
-      // the reload was in flight.
+      // does not move focus to the document after the reload. Re-read the
+      // server-rendered filter value after the swap: a reused input keeps its
+      // live value even when the response's defaultValue changed (for example a
+      // "Zurücksetzen" link or Back/Forward), so the destination URL is the
+      // source of truth. If the server filter differs from what we submitted, a
+      // link changed the filter and that navigation wins over text typed after
+      // the last submit. Otherwise any unsent text is restored and submitted.
       handle.frame.addEventListener(
         'reloadComplete',
         () => {
           markReady()
           let input = currentInput()
-          // The frame replaces the input, so its server-rendered value is the
-          // filter the grid now shows. If that differs from what we submitted,
-          // a link changed the filter and that navigation wins over text typed
-          // after the last submit. Otherwise the text is unsent input the swap
-          // just dropped: restore it and let the debounce run again.
-          let serverValue = input?.value ?? lastSubmitted
+          let serverValue = destinationFilter() ?? input?.value ?? lastSubmitted
           let unsent = latestValue.trim() !== lastSubmitted.trim()
           let filterChanged = serverValue.trim() !== lastSubmitted.trim()
 
@@ -213,6 +230,7 @@ export const FilterAutoSubmit = clientEntry(
             return
           }
 
+          if (input && input.value !== serverValue) input.value = serverValue
           lastSubmitted = serverValue
           latestValue = serverValue
           let shouldRestoreFocus = restoreFocus

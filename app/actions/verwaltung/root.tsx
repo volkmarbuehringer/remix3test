@@ -5,6 +5,7 @@ import { requireAuth } from '../../middleware/auth.ts'
 import { requireAdmin } from '../../middleware/admin.ts'
 import { renderVerwaltungPage } from '../../ui/verwaltung-layout.tsx'
 import { VerwaltungDashboardContent } from '../../ui/verwaltung-page.tsx'
+import { getSelfFrameTarget } from '../../utils/frame-target.ts'
 import { countDashboardStats } from '../../data/admin-dashboard.ts'
 import {
   clearPageSize,
@@ -21,9 +22,13 @@ export default createController(routes.verwaltung, {
   actions: {
     async index(context) {
       let stats = await countDashboardStats(context.db)
-      return renderVerwaltungPage(context.render, <VerwaltungDashboardContent stats={stats} />, {
-        title: 'Übersicht – Verwaltung',
-      })
+      return renderVerwaltungPage(
+        context.render,
+        <VerwaltungDashboardContent stats={stats} frameTarget={getSelfFrameTarget()} />,
+        {
+          title: 'Übersicht – Verwaltung',
+        },
+      )
     },
 
     async pageSize(context) {
@@ -51,6 +56,14 @@ export default createController(routes.verwaltung, {
         }
       }
       return redirect(verwaltungReturnTo(context.formData), 303)
+    },
+
+    // GET twin for a frame reload of the POST action path.
+    async pageSizeResolve(context) {
+      let returnTo = context.url.searchParams.get('returnTo')
+      let data = new FormData()
+      if (returnTo) data.set('returnTo', returnTo)
+      return redirect(verwaltungReturnTo(data), 303)
     },
   },
 })

@@ -441,6 +441,7 @@ export function ChatLogPage(handle: Handle<ChatLogPageProps>) {
             unavailable="hide"
             pageSizeControl={{
               action: routes.admin.pageSize.href(),
+              frameTarget: getSelfFrameTarget(),
               pageKey,
               pageSize,
               pageSizeOverride,

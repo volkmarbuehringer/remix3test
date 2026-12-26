@@ -857,6 +857,7 @@ export function AdminOfferingConfigsPage(handle: Handle<AdminOfferingConfigsPage
             }}
             pageSizeControl={{
               action: routes.verwaltung.pageSize.href(),
+              frameTarget: getSelfFrameTarget(),
               pageKey,
               pageSize,
               pageSizeOverride,
@@ -1259,6 +1260,7 @@ function OfferingConfigEditPanel(handle: Handle<EditPanelProps>) {
                     order,
                     filter,
                   )}
+                  data-rmx-target={getSelfFrameTarget()}
                   mix={[
                     table.spacer,
                     table.linkPlain,
@@ -1353,6 +1355,7 @@ function OfferingConfigCreatePanel(handle: Handle<CreatePanelProps>) {
                     order,
                     filter,
                   )}
+                  data-rmx-target={getSelfFrameTarget()}
                   mix={[
                     table.spacer,
                     table.linkPlain,

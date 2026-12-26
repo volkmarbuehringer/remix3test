@@ -1379,6 +1379,7 @@ export function AdminListsPage(handle: Handle<AdminListsPageProps>) {
             navLabel="Seitennavigation"
             pageSizeControl={{
               action: routes.admin.pageSize.href(),
+              frameTarget: getSelfFrameTarget(),
               pageKey,
               pageSize,
               pageSizeOverride,

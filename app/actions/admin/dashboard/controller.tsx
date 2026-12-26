@@ -6,6 +6,7 @@ import { requireAuth } from '../../../middleware/auth.ts'
 import { requireAdmin } from '../../../middleware/admin.ts'
 import { renderAdminPage } from '../../../ui/admin-layout.tsx'
 import { AdminDashboardContent } from '../../../ui/admin-page.tsx'
+import { getSelfFrameTarget } from '../../../utils/frame-target.ts'
 import { countDashboardStats } from '../../../data/admin-dashboard.ts'
 import {
   clearPageSize,
@@ -23,7 +24,11 @@ export default createController(routes.admin, {
   actions: {
     async index(context) {
       let stats = await countDashboardStats(context.db)
-      return renderAdminPage(context.render, 'dashboard', <AdminDashboardContent stats={stats} />)
+      return renderAdminPage(
+        context.render,
+        'dashboard',
+        <AdminDashboardContent stats={stats} frameTarget={getSelfFrameTarget()} />,
+      )
     },
 
     // Shared "Einträge pro Seite" endpoint behind every admin grid, mirroring
@@ -55,6 +60,14 @@ export default createController(routes.admin, {
         }
       }
       return redirect(adminReturnTo(context.formData), 303)
+    },
+
+    // GET twin for a frame reload of the POST action path.
+    async pageSizeResolve(context) {
+      let returnTo = context.url.searchParams.get('returnTo')
+      let data = new FormData()
+      if (returnTo) data.set('returnTo', returnTo)
+      return redirect(adminReturnTo(data), 303)
     },
   },
 })

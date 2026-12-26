@@ -299,6 +299,7 @@ function UploadNewPage(handle: Handle<UploadNewPageProps>) {
             action={routes.admin.uploadnew.action.href()}
             method="POST"
             encType="multipart/form-data"
+            data-rmx-target={getSelfFrameTarget()}
             mix={formCss}
           >
             <CsrfTokenInput />

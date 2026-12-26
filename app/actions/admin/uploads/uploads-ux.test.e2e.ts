@@ -161,6 +161,39 @@ describe('admin uploads: UX', () => {
     assert.equal(await input.inputValue(), '', 'the cleared field should stay empty')
   })
 
+  it('clears the reused input when the reset link navigates the frame', async (t) => {
+    let page = await openUploadsPage(t)
+    await page.goto(routes.admin.uploads.index.href() + '?filter=test-ux-link-filter')
+    await page
+      .locator('form[data-uploads-filter][data-filter-autosubmit-ready="true"]')
+      .waitFor({ timeout: 15_000 })
+
+    let input = page.locator('form[data-uploads-filter] input[name="filter"]')
+    assert.equal(
+      await input.inputValue(),
+      'test-ux-link-filter',
+      'the server-rendered filter should seed the field',
+    )
+
+    let loads = 0
+    page.on('load', () => loads++)
+    await page.getByRole('link', { name: 'Zurücksetzen', exact: true }).click()
+    await page.waitForFunction(
+      () => !new URL(location.href).searchParams.get('filter'),
+      undefined,
+      { timeout: 15_000 },
+    )
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLInputElement>('form[data-uploads-filter] input[name="filter"]')
+          ?.value === '',
+      undefined,
+      { timeout: 15_000 },
+    )
+    assert.equal(await input.inputValue(), '', 'the link navigation must clear the reused field')
+    assert.equal(loads, 0, 'the reset link must stay inside the admin-content frame')
+  })
+
   it('keeps the uploads grid inside phone and tablet viewports without horizontal overflow', async (t) => {
     await seed([['test-ux-overflow.pdf', 'application/pdf']])
     let page = await openUploadsPage(t)

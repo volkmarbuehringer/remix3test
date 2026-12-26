@@ -772,6 +772,7 @@ function UploadsContent(handle: { props: UploadsContentProps }) {
             method="POST"
             encType="multipart/form-data"
             data-upload-form
+            data-rmx-target={getSelfFrameTarget()}
             mix={formCss}
           >
             <CsrfTokenInput />
@@ -1299,6 +1300,7 @@ function UploadsContent(handle: { props: UploadsContentProps }) {
             navLabel="Seitennavigation"
             pageSizeControl={{
               action: routes.admin.pageSize.href(),
+              frameTarget: getSelfFrameTarget(),
               pageKey,
               pageSize,
               pageSizeOverride,

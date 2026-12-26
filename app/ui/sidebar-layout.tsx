@@ -200,7 +200,10 @@ export function createSidebarLayout<ID extends string>(config: SidebarLayoutConf
                 blocking self-relay frame), so `FlashFragment` only renders it
                 for a frame response — see `app/ui/flash-fragment.tsx`. */}
             <FlashFragment>
-              <Breadcrumbs items={getBreadcrumbs(new URL(getContext().request.url).pathname)} />
+              <Breadcrumbs
+                items={getBreadcrumbs(new URL(getContext().request.url).pathname)}
+                frameTarget={currentFrameTarget() ?? undefined}
+              />
               {children}
             </FlashFragment>
           </section>

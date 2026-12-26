@@ -642,6 +642,7 @@ function ClientGridPage(handle: Handle<ClientGridPageProps>) {
             },
             pageSizeControl: {
               action: routes.admin.pageSize.href(),
+              frameTarget: getSelfFrameTarget(),
               pageKey,
               pageSize,
               pageSizeOverride,

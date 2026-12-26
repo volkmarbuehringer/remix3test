@@ -11,6 +11,8 @@ import { adminNavLabel } from './navigation.ts'
 
 interface AdminDashboardContentProps {
   stats?: DashboardStats
+  /** Frame target of the enclosing fragment; omitted on a full document. */
+  frameTarget?: string | undefined
 }
 
 interface NavCardProps {
@@ -18,6 +20,7 @@ interface NavCardProps {
   title: string
   desc: string
   href: string
+  frameTarget?: string | undefined
 }
 
 function formatCount(n: number): string {
@@ -189,9 +192,9 @@ const deferredSlotStyle = css({
 /** A single navigation destination rendered as a fully clickable card. */
 function NavCard(handle: Handle<NavCardProps>) {
   return () => {
-    let { icon, title, desc, href } = handle.props
+    let { icon, title, desc, href, frameTarget } = handle.props
     return (
-      <a href={href} mix={cardLinkStyle}>
+      <a href={href} data-rmx-target={frameTarget} mix={cardLinkStyle}>
         <div mix={titleRowStyle}>
           <Glyph name={icon} width={20} height={20} mix={iconStyle} />
           <h2 mix={navTitleStyle}>{title}</h2>
@@ -233,6 +236,7 @@ function KpiTile(
 export function AdminDashboardContent(handle: Handle<AdminDashboardContentProps>) {
   return () => {
     let stats = handle.props.stats
+    let frameTarget = handle.props.frameTarget
     let pending = formatCount(stats?.appointmentsPending ?? 0)
     let expired = formatCount(stats?.appointmentsExpired ?? 0)
     let offerings = formatCount(stats?.offerings ?? 0)
@@ -286,7 +290,7 @@ export function AdminDashboardContent(handle: Handle<AdminDashboardContentProps>
         <p mix={sectionTitleStyle}>Schnellzugriff</p>
         <div mix={navGridStyle}>
           {navCards.map((card) => (
-            <NavCard key={card.title} {...card} />
+            <NavCard key={card.title} {...card} frameTarget={frameTarget} />
           ))}
         </div>
 

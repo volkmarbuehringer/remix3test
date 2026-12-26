@@ -373,6 +373,7 @@ export function AdminAppointmentsForm(handle: Handle<AdminAppointmentsFormProps>
                     period,
                     status,
                   )}
+                  data-rmx-target={getSelfFrameTarget()}
                   mix={[
                     table.spacer,
                     table.linkPlain,

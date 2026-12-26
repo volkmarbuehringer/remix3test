@@ -14,7 +14,7 @@ Frame layout wiring and how to verify frame-rendered output. Read this when the 
 
 For the navigation/forms contract, see `frame-navigation.md`. For the entry lifecycle, see `cliententry-lifecycle.md`.
 
-**Re-validated:** 2026-12-15 at pin `v0.0.20261215-main-8c0f8106` (chapter 06 byte-identical md5 `c52b8f8b82413e447a0bee62c65286cf` across all retained installs; app drift: `AppointmentTitleAutocomplete` uncontrolled `defaultValue` fixed below).
+**Re-validated:** 2026-12-15 at pin `v0.0.20261215-main-8c0f8106` (chapter 06 byte-identical md5 `c52b8f8b82413e447a0bee62c65286cf` across all retained installs; app drift: `AppointmentTitleAutocomplete` uncontrolled `defaultValue` fixed below). **2026-12-26 §07 re-audit:** `07-streaming-ui-with-frames.md` md5 `4ff1d4a55730911f8d250b104fe33e31` at `9ab112e2`; fixed stale reused `<input>`/`<select>` values on clear-link/reset frame navigation (`FilterAutoSubmit` uses `handle.frame.src`, report1 `data-report1-state`, `PageSizeSelectSync` resets select+cleared custom input) and restored `data-rmx-target` on report1/grid/dashboard/cancel/upload/page-size/breadcrumb controls.
 
 ## Frame Target Registration & Content-Only Panels
 
@@ -203,21 +203,25 @@ For the frame's `handleFrameFormSubmit` GET handler, apply the same pattern afte
 
 `frame.ts` installs frame HTML with `diffNodes` from `@remix-run/component` `src/runtime/diff-dom.ts`, whose `shouldPreserveLiveAttribute`/`shouldPreserveInputValue` keep a text input's live `.value` over the server's `value` attribute. Client-side re-renders go through `src/runtime/vdom.ts` + `src/runtime/vnode.ts` (re-checked at source `9ab112e2`: #12429/#12435 folded `reconcile.ts`/`core/props.ts` into `vdom.ts`; keyed children use `patchKeyedChildren` with an in-order fast path plus single-pass matching, then a host node of the same `kind`/`type` is reused; `patchHostProps` skips unchanged props and only sets the `defaultValue` *property* when it changes). **Net effect:** after a frame navigation that re-renders an uncontrolled `<input defaultValue={...}>` with a different value, the input keeps its old text. Verified empirically (`sameNode === true`, stale `value` attribute).
 
-**Simplest reliable fix — full-page navigation for clear/reset.** Instead of a client-side restore, make "clear"/"reset" a plain `<a href>` with **no `data-rmx-target`** (as `/admin/clients` already does). The browser does a full document load, so every input mounts fresh with the server's new `defaultValue`:
+**Current app rule — keep the link/frame-targeted and re-apply the server value after reload (2026-12-26 §07 re-audit).** The old workaround of dropping `data-rmx-target` on clear/reset links to force a full document load is wrong for this app: every fragment control stays in its frame, and dropping the target tears down the surrounding page/agent panel. Instead, on `reloadComplete` read the server's value from the destination URL/state, not from the reused input's live `.value`:
 
 ```tsx
-{/* Frame SPA nav — input keeps its old text */}
-<a href={base} data-rmx-target={getSelfFrameTarget()}>Zurücksetzen</a>
-
-{/* Full-page nav — input clears */}
-<a href={base}>Zurücksetzen</a>
+// In the clientEntry's reloadComplete handler (or server-state attribute):
+let url = new URL(handle.frame.src, window.location.href)
+let serverFilter = url.searchParams.get('filter') ?? ''
+if (input.value !== serverFilter) input.value = serverFilter
 ```
 
-The `restoreFilterValue` client-side approach still applies when a value must *persist* across navigations; use the full-nav form when it should reset.
+- `app/ui/filter-autosubmit.browser.tsx` now reads the destination URL on `reloadComplete` and clears/re-syncs reused filter inputs for uploads/messages reset links and Back/Forward.
+- `app/ui/report1-filter-autosubmit.browser.tsx` reads `data-report1-state` from the form (server-emitted JSON of year/month/user/filter/sort/order) and applies it to the reused selects/input after reload; clearing still targets the frame.
+- `app/ui/page-size-select-sync.browser.tsx` re-applies `form[data-current-page-size]` after a frame PRG and clears a stale custom `<input>` only when the server size changed (preserving typing across unrelated reloads).
+- `FilterAutocomplete` and `AppointmentTitleAutocomplete` remain controlled via props (above); `data-rmx-key` (guide 06) is the alternative when an entire record-switching panel should be replaced instead of synced.
+
+The server state must outlive the DOM reuse: `data-rmx-target` on a clear/reset link keeps the frame navigation, and the client entry owns the value handoff. Guards: `app/ui/filter-autosubmit.test.browser.tsx`, `app/actions/admin/uploads/uploads-ux.test.e2e.ts`, `app/actions/admin/messages/messages-ux.test.e2e.ts`, `app/actions/verwaltung/report1-filter-sync.test.e2e.ts`, `app/actions/admin/admin-page-size-sync.test.e2e.ts`.
 
 **Related gotcha — filtering must reset pagination.** A GET filter form should **not** carry a hidden `offset` input set to the current page (`value={String(offset)}`) — that keeps the user on page N when they filter. Omit it (or hard-code `value="0"`) so filtering returns to page 1, while keeping hidden `sort`/`order` if you want the active sort preserved.
 
-**Validated:** 2026-08-31 empirically; mechanism re-checked 2026-11-25 against `@remix-run/component` `src/runtime/diff-dom.ts`, `src/runtime/vdom.ts`, and `src/runtime/vnode.ts` at source `24311e52`.
+**Validated:** 2026-08-31 empirically; mechanism re-checked 2026-11-25 against `@remix-run/component` `src/runtime/diff-dom.ts`, `src/runtime/vdom.ts`, and `src/runtime/vnode.ts` at source `24311e52`; app sync rules re-validated 2026-12-26 at `9ab112e2` (all frame-targeted clear/reset links + `reloadComplete` URL/state sync).
 
 Use when server-rendered form inputs with `defaultValue` inside a Frame don't show the expected value after navigation, filter/search inputs are empty after a Frame reload even though the URL has the correct query parameter, or the frame content updates but `<input>` elements keep their old values.
 

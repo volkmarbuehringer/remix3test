@@ -4,6 +4,7 @@ import { theme } from '../ui/theme/theme.ts'
 import { PageSection } from '../ui/page-primitives.tsx'
 import { WebhookComposer } from '../actions/admin/webhook-requests/public/webhook-composer.tsx'
 import { tryGetCsrfToken } from './csrf-token-input.tsx'
+import { getSelfFrameTarget } from '../utils/frame-target.ts'
 
 interface AdminWebhookComposerPageProps {
   formError?: string | undefined
@@ -24,7 +25,11 @@ export function AdminWebhookComposerPage(handle: Handle<AdminWebhookComposerPage
               {formError}
             </p>
           ) : null}
-          <WebhookComposer initialPayload={initialPayload} csrfToken={tryGetCsrfToken() ?? ''} />
+          <WebhookComposer
+            initialPayload={initialPayload}
+            csrfToken={tryGetCsrfToken() ?? ''}
+            frameTarget={getSelfFrameTarget()}
+          />
         </PageSection>
       </div>
     )

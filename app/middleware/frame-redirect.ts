@@ -21,6 +21,7 @@ const IN_FRAME_REDIRECT_TARGETS: ReadonlySet<string> = new Set([
   frames.supportAgentPanel,
   frames.settingsPanel,
   frames.appointmentsNewContent,
+  frames.notificationsContent,
 ])
 
 /**

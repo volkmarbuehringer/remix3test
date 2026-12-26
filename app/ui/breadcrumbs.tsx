@@ -92,11 +92,13 @@ const separator = (
 interface BreadcrumbsProps {
   items: BreadcrumbItem[]
   ariaLabel?: string
+  /** Frame target of the enclosing fragment; omitted on a full document. */
+  frameTarget?: string | undefined
 }
 
 export function Breadcrumbs(handle: Handle<BreadcrumbsProps>): () => RemixNode {
   return () => {
-    let { items, ariaLabel } = handle.props
+    let { items, ariaLabel, frameTarget } = handle.props
     return (
       <nav aria-label={ariaLabel ?? 'Pfadnavigation'} mix={rootCss}>
         <ol mix={listCss}>
@@ -107,7 +109,7 @@ export function Breadcrumbs(handle: Handle<BreadcrumbsProps>): () => RemixNode {
                 {item.label}
               </span>
             ) : item.href ? (
-              <a href={item.href} mix={linkCss}>
+              <a href={item.href} data-rmx-target={frameTarget} mix={linkCss}>
                 {item.label}
               </a>
             ) : (

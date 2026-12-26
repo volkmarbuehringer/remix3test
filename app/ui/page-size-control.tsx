@@ -17,6 +17,8 @@ import type { PageSizeKey } from '../utils/get-page-size.ts'
 export interface PageSizeControlProps {
   /** POST endpoint that persists the override. */
   action: string
+  /** Frame target of the containing fragment; omitted on a full document. */
+  frameTarget?: string | undefined
   /** Page key the override is stored under. */
   pageKey: PageSizeKey
   /** Effective page size currently used to render the grid. */
@@ -40,7 +42,7 @@ export interface PageSizeControlProps {
  */
 export function PageSizeControl(handle: Handle<PageSizeControlProps>) {
   return () => {
-    let { action, pageKey, pageSize, pageSizeOverride, controlId } = handle.props
+    let { action, frameTarget, pageKey, pageSize, pageSizeOverride, controlId } = handle.props
     let customId = `${controlId}-custom`
 
     // Post back to the current grid URL; the server drops `offset` so paging
@@ -54,7 +56,13 @@ export function PageSizeControl(handle: Handle<PageSizeControlProps>) {
     }
 
     return (
-      <form action={action} method="POST" mix={formCss} data-current-page-size={String(pageSize)}>
+      <form
+        action={action}
+        method="POST"
+        data-rmx-target={frameTarget}
+        mix={formCss}
+        data-current-page-size={String(pageSize)}
+      >
         <CsrfTokenInput />
         <input type="hidden" name="pageKey" value={pageKey} />
         <input type="hidden" name="returnTo" value={returnTo} />

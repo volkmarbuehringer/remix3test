@@ -18,6 +18,34 @@ const CUSTOM = 'input[data-page-size-custom]'
 export const PageSizeSelectSync = clientEntry(
   import.meta.url + '#PageSizeSelectSync',
   function PageSizeSelectSyncEntry(handle: Handle) {
+    /** Last server-rendered page size per control form, to detect a PRG reset. */
+    let serverPageSizes = new Map<HTMLFormElement, string | null>()
+
+    function syncFromServer(): void {
+      if (typeof document === 'undefined') return
+      for (let form of Array.from(
+        document.querySelectorAll<HTMLFormElement>('form[data-current-page-size]'),
+      )) {
+        let next = form.getAttribute('data-current-page-size')
+        if (next == null) continue
+        let previous = serverPageSizes.get(form)
+        serverPageSizes.set(form, next)
+
+        let select = form.querySelector<HTMLSelectElement>(SELECT)
+        if (select && select.value !== next) select.value = next
+
+        let custom = form.querySelector<HTMLInputElement>(CUSTOM)
+        // The server renders the custom input empty; clear a stale typed value
+        // when a save/reset changed the server page size (the select now
+        // reflects the saved value, so custom must not override it on the next
+        // submit). An unrelated reload while the user is typing keeps it.
+        if (custom && previous != null && previous !== next && custom.value !== '') {
+          custom.value = ''
+          custom.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+      }
+    }
+
     handle.queueTask(() => {
       if (handle.signal.aborted) return
       document.addEventListener(
@@ -50,6 +78,11 @@ export const PageSizeSelectSync = clientEntry(
         },
         { signal: handle.signal },
       )
+
+      handle.frame?.addEventListener('reloadComplete', syncFromServer, {
+        signal: handle.signal,
+      })
+      syncFromServer()
 
       // Hydration marker for e2e: a select before this listener attaches is a
       // silent no-op, so tests wait for the marker instead of retrying clicks.

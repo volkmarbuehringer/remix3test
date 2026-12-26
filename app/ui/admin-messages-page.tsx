@@ -562,6 +562,7 @@ function MessagesPagination(handle: Handle<MessagesPaginationProps>) {
         navLabel="Seitennavigation"
         pageSizeControl={{
           action: routes.admin.pageSize.href(),
+          frameTarget: getSelfFrameTarget(),
           pageKey,
           pageSize,
           pageSizeOverride,

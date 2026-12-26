@@ -28,6 +28,8 @@ interface WebhookComposerProps {
    * the token.
    */
   csrfToken: string
+  /** Frame target of the surrounding fragment (server-provided; omitted on a full document). */
+  frameTarget?: string | undefined
   _offset?: string
   _sort?: string
   _order?: string
@@ -245,7 +247,7 @@ export const WebhookComposer = clientEntry(
 
       return (
         <div mix={controller}>
-          <form method="POST" action={action} mix={formStyle}>
+          <form method="POST" action={action} data-rmx-target={props.frameTarget} mix={formStyle}>
             <input type="hidden" name="payload" value={jsonStr} />
             <input type="hidden" name="_csrf" value={props.csrfToken} />
             {isEdit && <input type="hidden" name="_method" value="PUT" />}
@@ -341,7 +343,7 @@ export const WebhookComposer = clientEntry(
             </div>
 
             <div mix={actionsStyle}>
-              <a href={cancelUrl} mix={cancelLinkStyle}>
+              <a href={cancelUrl} data-rmx-target={props.frameTarget} mix={cancelLinkStyle}>
                 Abbrechen
               </a>
               <button type="submit" mix={submitBtnStyle}>

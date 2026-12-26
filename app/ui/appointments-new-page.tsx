@@ -18,6 +18,7 @@ import {
 } from './mixins/admin-urls.ts'
 import { formatDateDE } from '../utils/date-utils.ts'
 import { frames, routes } from '../routes.ts'
+import { inPlaceFrameFormAttrs } from '../utils/frame-target.ts'
 import { RestfulForm } from './restful-form.tsx'
 import { GridStateHiddenInputs } from './grid-state-hidden.tsx'
 import { AppointmentsNewCreatePage } from './appointments-new-create-page.tsx'
@@ -600,7 +601,12 @@ export function AppointmentsNewPage(handle: Handle<AppointmentsNewPageProps>) {
                             {formatDuring(deletingRow.during)}
                           </div>
                         </div>
-                        <RestfulForm method="DELETE" action={`${BASE}/${deletingRow.id}`}>
+                        <RestfulForm
+                          method="DELETE"
+                          action={`${BASE}/${deletingRow.id}`}
+                          data-rmx-target={frames.appointmentsNewContent}
+                          {...inPlaceFrameFormAttrs}
+                        >
                           <GridStateHiddenInputs
                             state={{
                               offset: String(offset),

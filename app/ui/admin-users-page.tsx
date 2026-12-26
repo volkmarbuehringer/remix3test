@@ -878,6 +878,7 @@ export function AdminUsersPage(handle: Handle<AdminUsersPageProps>) {
             }}
             pageSizeControl={{
               action: routes.admin.pageSize.href(),
+              frameTarget: getSelfFrameTarget(),
               pageKey,
               pageSize,
               pageSizeOverride,
