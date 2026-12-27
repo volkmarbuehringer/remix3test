@@ -113,7 +113,7 @@ assert.ok(
 
 ### Probe upload endpoints with raw multipart and non-POST methods
 
-**Extended:** 2026-12-15 by the §11 files-and-assets re-audit
+**Extended:** 2026-12-15 by the §11 files-and-assets re-audit; 2026-12-27 by the §13 re-audit
 
 The built-in `FormData`/`File` helpers hide two browser behaviors that upload handlers must handle:
 
@@ -121,6 +121,8 @@ The built-in `FormData`/`File` helpers hide two browser behaviors that upload ha
 - Route/middleware tests that only use `POST` miss root middleware running before route dispatch. When `formData({ uploadHandler })` is selected by pathname, a `PUT`/`PATCH`/`DELETE` to that pathname can run the storage handler before CSRF or route matching responds. Loop the unsafe methods and assert no row/file was written.
 
 Use the real router stack, not a unit call to the handler, so pre-parse auth/origin gates and middleware ordering are exercised too. Keep the probe as a permanent regression when the bug is security- or browser-shape-sensitive.
+
+- A no-row/no-file assertion alone cannot distinguish a pre-parse rejection from a post-parse 403 that stored bytes and then cleaned them up. To prove the parser never ran, spy on the storage seam and assert zero calls: `t.mock.method(db, 'transaction')` for the bytea route (see the invalid-`Referer` case in `app/actions/admin/uploads/controller.test.ts`), or `uploadFiles.set` for the filesystem route. Conversely, for write-then-cleanup bugs, assert the cleanup result (no surviving row/file) after the 403/405 and verify the storage seam *was* reached when that ordering is expected.
 
 App guards: `app/actions/admin/uploads/controller.test.ts` and `app/actions/admin/uploadnew/controller.test.ts` (non-POST method matrix + raw `filename=""` multipart).
 

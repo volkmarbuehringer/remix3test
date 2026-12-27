@@ -176,6 +176,55 @@ describe('Admin UploadNew controller (filesystem bytes + DB metadata)', () => {
     )
   })
 
+  it('discards files written before CSRF validation rejects the request', async () => {
+    let session = await createAuthCookieWithCsrf()
+    if (!session) throw new Error('Could not create an admin session')
+
+    let name = `${TEST_FILE_PREFIX}invalid-csrf.png`
+    let formData = new FormData()
+    formData.set('_csrf', 'not-the-session-token')
+    formData.append('file', new File([PNG_BYTES], name, { type: 'image/png' }))
+
+    let response = await router.fetch(ACTION_URL, {
+      method: 'POST',
+      headers: { Cookie: session.cookie, Origin: BASE },
+      body: formData,
+      redirect: 'manual',
+    })
+
+    assert.equal(response.status, 403, 'an invalid CSRF token must still be rejected')
+    assert.equal(
+      await notFoundOrStored(name),
+      true,
+      'a file stored before the CSRF rejection must be discarded',
+    )
+  })
+
+  it('discards files written when a method override prevents the action', async () => {
+    let session = await createAuthCookieWithCsrf()
+    if (!session) throw new Error('Could not create an admin session')
+
+    let name = `${TEST_FILE_PREFIX}method-override.png`
+    let formData = new FormData()
+    formData.set('_csrf', session.csrfToken)
+    formData.set('_method', 'PATCH')
+    formData.append('file', new File([PNG_BYTES], name, { type: 'image/png' }))
+
+    let response = await router.fetch(ACTION_URL, {
+      method: 'POST',
+      headers: { Cookie: session.cookie, Origin: BASE },
+      body: formData,
+      redirect: 'manual',
+    })
+
+    assert.equal(response.status, 405, 'the overridden method has no route')
+    assert.equal(
+      await notFoundOrStored(name),
+      true,
+      'a file stored before the router rejection must be discarded',
+    )
+  })
+
   it('never selects the filesystem storage handler for non-POST multipart requests', async () => {
     for (let method of ['PUT', 'PATCH', 'DELETE'] as const) {
       let name = `${TEST_FILE_PREFIX}method-${method.toLowerCase()}.png`

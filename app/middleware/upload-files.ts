@@ -86,8 +86,10 @@ export function takeUploadFilesError(): string | null {
 }
 
 /**
- * Remove files indexed and written during a multipart parse that never reached
- * the action (limit or malformed-body errors).
+ * Remove files indexed and written during this upload request that the action
+ * did not claim. Covers parser limit/malformed-body errors and later middleware
+ * short-circuits (CSRF 403, method-override 405) that prevent the action from
+ * running; the action drains the scope on success, making this a no-op.
  */
 export async function discardStoredFilesCreatedByRequest(): Promise<void> {
   let keys = takeStoredFileKeys()

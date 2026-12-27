@@ -487,6 +487,11 @@ export default createController(routes.admin.uploads, {
       if (uploadedIds.length > 0) {
         let claimed = await claimUploads(context.db, uploadedIds, user.id)
         if (!claimed) {
+          // claimUploads() removes still-unclaimed rows on a quota rejection,
+          // but this request's handler already owner-scoped its rows at insert
+          // time. Remove this request's batch explicitly so a refused upload
+          // never lingers as an orphan consuming quota.
+          await deleteUploads(context.db, uploadedIds, user.id)
           uploadError =
             'Upload abgelehnt: Das Speicherkontingent ist erschöpft. Bitte löschen Sie alte Dateien.'
           uploadedIds = []

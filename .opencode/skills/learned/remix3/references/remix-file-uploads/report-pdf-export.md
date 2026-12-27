@@ -5,6 +5,7 @@
 **Extracted:** 2026-09-20
 **Extended:** 2026-11-10
 **Context:** `/verwaltung/report1` (Monatsauswertung) already rendered from `year/month/user_id/filter/sort/order`; a PDF export had to return exactly the view the page shows. Extended 2026-11-10 by the `/lists` view export: the view exists only in client state, and one long item label took pdfmake ~35 s to lay out. Extended 2026-11-10 (second) by `/admin/users` → `/admin/output`: the export is a sibling admin route, so the shared parser/loader moved to a data module and the marker branch reuses the grid's own renderer.
+**Revalidated:** 2026-12-27 against the installed guide 13 re-audit (`9ab112e2`): all referenced app anchors still exist, and the owner-skill cross-reference was corrected to `remix-file-uploads` §6 (downloads) / §7 (bulk ZIP).
 
 ## Problem
 
@@ -179,4 +180,4 @@ through `GET /admin/output` (`app/actions/admin/output/controller.tsx`), which
 - `app/actions/admin/output/controller.tsx`, `app/data/admin-users.ts`, `app/utils/admin-users-pdf.ts` — sibling-route export for the admin users grid (shared parse/loader, marker reuses `renderUsersIndex`)
 - `app/actions/admin/admin-users-pdf.test.e2e.ts` — framed admin-grid download e2e
 - `remix3-frame-cliententry` → `references/remix3-frame-cliententry/frame-navigation.md` — §data-rmx-document, §Guard the controller against frame requests
-- `remix-file-uploads` §5 (download endpoint) and §6 (ZIP attachments)
+- `remix-file-uploads` §6 (downloads) and §7 (bulk ZIP)

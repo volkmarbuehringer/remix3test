@@ -156,9 +156,10 @@ async function uploadHandler(file: FileUpload): Promise<string | void> {
 }
 
 /**
- * Remove rows stored during a multipart parse that never reached the action
- * (limit or malformed-body errors). Without this, already-accepted parts stay
- * as orphaned rows until the retention sweep.
+ * Remove rows stored during this upload request that the action did not claim.
+ * The parse can fail mid-body, or a later middleware can short-circuit before
+ * the action runs (CSRF 403, method-override 405); without this, accepted parts
+ * stay as owner-scoped rows consuming quota until the retention sweep.
  */
 async function discardUploadsCreatedByRequest(): Promise<void> {
   let ids = takeUploadedIds()
@@ -211,11 +212,31 @@ function hasAuthenticatedAdmin(): boolean {
  * victim's session cookie and would otherwise reach `uploadHandler` first.
  */
 function isAllowedUploadOrigin(context: { url: URL; request: Request }): boolean {
+  let fetchSite = context.request.headers.get('Sec-Fetch-Site')?.trim()
+  if (
+    fetchSite != null &&
+    fetchSite !== '' &&
+    fetchSite !== 'same-origin' &&
+    fetchSite !== 'none'
+  ) {
+    return false
+  }
+
   let origin = context.request.headers.get('Origin')
   if (origin != null) return isAllowedCsrfOrigin(origin, context)
 
-  let fetchSite = context.request.headers.get('Sec-Fetch-Site')
-  return fetchSite == null || fetchSite === 'same-origin' || fetchSite === 'none'
+  // Match csrf()'s fallback when browser provenance headers omit Origin: an
+  // invalid Referer is rejected before the multipart parser writes anything.
+  let referer = context.request.headers.get('Referer')
+  if (referer != null && referer.trim() !== '') {
+    try {
+      return isAllowedCsrfOrigin(new URL(referer).origin, context)
+    } catch {
+      return false
+    }
+  }
+
+  return true
 }
 
 /**
@@ -312,17 +333,25 @@ export function uploadFormData(): Middleware<{
       parse = parseUploadForm
     }
 
+    let discardUnclaimedUploads = isUploadRequest
+      ? isUploadNewAction
+        ? discardStoredFilesCreatedByRequest
+        : discardUploadsCreatedByRequest
+      : undefined
+
     try {
-      return await parse(context, next)
+      let response = await parse(context, next)
+      // The action drains the upload scope when it runs. Anything still in the
+      // scope means a later middleware short-circuited before the action (for
+      // example csrf() 403 or methodOverride() 405), so discard what the parser
+      // already stored instead of returning a rejection with orphaned bytes.
+      await discardUnclaimedUploads?.()
+      return response
     } catch (error) {
       let limitCode = uploadLimitErrorCode(error)
-      if (isUploadRequest && (limitCode != null || error instanceof FormDataParseError)) {
-        if (isUploadNewAction) {
-          await discardStoredFilesCreatedByRequest()
-        } else {
-          await discardUploadsCreatedByRequest()
-        }
-      }
+      // Also covers parser errors after earlier files were accepted, plus any
+      // downstream throw before the action could claim the stored entries.
+      await discardUnclaimedUploads?.()
       if (isUploadRequest && limitCode != null) {
         // A file parsed before the offending part was stored, but its row was
         // just discarded above so no unclaimed upload consumes the quota.

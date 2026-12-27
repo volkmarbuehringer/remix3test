@@ -3,6 +3,7 @@ import * as assert from 'remix/assert'
 import { createSession } from 'remix/session'
 import { MaxFileSizeExceededError, MaxHeaderSizeExceededError } from 'remix/form-data-parser'
 import { ContentDisposition, ContentType } from 'remix/headers'
+import type { Database } from 'remix/data-table'
 
 import { db, initializeAppDatabase } from '../../../db.ts'
 import { pool } from '../../../../test/pool.ts'
@@ -64,8 +65,8 @@ describe('Admin Uploads controller', () => {
 
   afterEach(async () => {
     // Remove upload rows created by this suite so runs stay independent. The
-    // upload middleware inserts rows with uploaded_by = NULL; claiming assigns
-    // them to the test user.
+    // upload middleware records the authenticated owner at insert time; the
+    // action re-checks and claims the batch.
     await pool.query("DELETE FROM uploads WHERE filename LIKE 'uplctl-%'")
   })
 
@@ -139,6 +140,125 @@ describe('Admin Uploads controller', () => {
         `${method} must not reach the upload storage handler before CSRF rejects it`,
       )
     }
+  })
+
+  it('rejects an authenticated upload with an invalid Referer before parsing', async (t) => {
+    let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
+    if (!session) throw new Error('Could not create auth session')
+
+    // The parser stores through one transaction; proving zero calls proves the
+    // Referer guard rejected before formData() rather than relying on cleanup.
+    let transactionSpy = t.mock.method(db, 'transaction')
+
+    let name = 'uplctl-evil-referer.txt'
+    let formData = new FormData()
+    formData.append('file', new File([Buffer.from('nope')], name, { type: 'text/plain' }))
+
+    let response = await router.fetch(UPLOADS_URL, {
+      method: 'POST',
+      headers: {
+        Cookie: session.cookie,
+        Referer: 'https://evil.example/form',
+      },
+      body: formData,
+      redirect: 'manual',
+    })
+
+    assert.equal(response.status, 403, 'an invalid Referer must fail before formData()')
+    assert.equal(transactionSpy.mock.callCount(), 0, 'the parser must never reach storage')
+    let result = await pool.query('SELECT COUNT(*) AS c FROM uploads WHERE filename = $1', [name])
+    assert.equal(Number(result.rows[0].c), 0, 'the rejected upload must not reach storage')
+  })
+
+  it('discards parsed rows when CSRF validation rejects the request', async () => {
+    let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
+    if (!session) throw new Error('Could not create auth session')
+
+    let name = 'uplctl-missing-csrf.txt'
+    let formData = new FormData()
+    formData.append('file', new File([Buffer.from('nope')], name, { type: 'text/plain' }))
+
+    let response = await router.fetch(UPLOADS_URL, {
+      method: 'POST',
+      headers: { Cookie: session.cookie, Origin: BASE },
+      body: formData,
+      redirect: 'manual',
+    })
+
+    assert.equal(response.status, 403, 'a missing CSRF token must still be rejected')
+    let result = await pool.query('SELECT COUNT(*) AS c FROM uploads WHERE filename = $1', [name])
+    assert.equal(
+      Number(result.rows[0].c),
+      0,
+      'a row stored before the CSRF rejection must be discarded',
+    )
+  })
+
+  it('deletes owner-scoped rows when the post-parse claim rejects the batch', async (t) => {
+    let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
+    if (!session) throw new Error('Could not create auth session')
+
+    // The upload handler stores in transaction #1; claimUploads() re-checks the
+    // batch in transaction #2. Make that admission reject so the action has to
+    // remove the already owner-scoped rows before its 400 re-render.
+    let realTransaction = db.transaction.bind(db)
+    let transactionCalls = 0
+    t.mock.method(db, 'transaction', (async (callback: (tx: Database) => Promise<unknown>) => {
+      transactionCalls++
+      if (transactionCalls === 2) return false
+      return realTransaction(callback)
+    }) as typeof db.transaction)
+
+    let name = 'uplctl-claim-rejected.txt'
+    let formData = new FormData()
+    formData.set('_csrf', session.csrfToken)
+    formData.append('file', new File([Buffer.from('nope')], name, { type: 'text/plain' }))
+
+    let response = await router.fetch(UPLOADS_URL, {
+      method: 'POST',
+      headers: { Cookie: session.cookie, Origin: BASE },
+      body: formData,
+      redirect: 'manual',
+    })
+
+    assert.equal(response.status, 400, 'a refused claim is a validation failure')
+    assert.ok(
+      (await response.text()).includes('Speicherkontingent'),
+      'the rejection should explain the quota',
+    )
+    assert.equal(transactionCalls, 2, 'the handler stored and the action re-checked')
+    let result = await pool.query('SELECT COUNT(*) AS c FROM uploads WHERE filename = $1', [name])
+    assert.equal(
+      Number(result.rows[0].c),
+      0,
+      'the refused owner-scoped batch must be deleted, not left as an orphan',
+    )
+  })
+
+  it('discards parsed rows when a method override prevents the action', async () => {
+    let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
+    if (!session) throw new Error('Could not create auth session')
+
+    let name = 'uplctl-method-override.txt'
+    let formData = new FormData()
+    formData.set('_csrf', session.csrfToken)
+    formData.set('_method', 'PATCH')
+    formData.append('file', new File([Buffer.from('nope')], name, { type: 'text/plain' }))
+
+    let response = await router.fetch(UPLOADS_URL, {
+      method: 'POST',
+      headers: { Cookie: session.cookie, Origin: BASE },
+      body: formData,
+      redirect: 'manual',
+    })
+
+    assert.equal(response.status, 405, 'the overridden method has no route')
+    let result = await pool.query('SELECT COUNT(*) AS c FROM uploads WHERE filename = $1', [name])
+    assert.equal(
+      Number(result.rows[0].c),
+      0,
+      'a row stored before the router rejection must be discarded',
+    )
   })
 
   it('does not store files from multipart bodies posted to non-upload actions', async () => {
