@@ -151,6 +151,16 @@ class UploadDropzoneController implements Mixable<HTMLElement> {
     // In-flight state is per-init so a frame reload always clears a stuck
     // "Hochladen …" flag from the previous form.
     let uploading = false
+    let submitDisableTimer: ReturnType<typeof setTimeout> | undefined
+    ac.signal.addEventListener(
+      'abort',
+      () => {
+        if (submitDisableTimer === undefined) return
+        clearTimeout(submitDisableTimer)
+        submitDisableTimer = undefined
+      },
+      { once: true },
+    )
 
     function selectedFiles(): File[] {
       return Array.from(input!.files ?? [])
@@ -170,12 +180,20 @@ class UploadDropzoneController implements Mixable<HTMLElement> {
       let busyEl = submit!.querySelector('[data-upload-busy]')
       if (idle) idle.toggleAttribute('hidden', busy)
       if (busyEl) busyEl.toggleAttribute('hidden', !busy)
+      if (submitDisableTimer !== undefined) {
+        clearTimeout(submitDisableTimer)
+        submitDisableTimer = undefined
+      }
       if (busy) {
         // Defer the disable until after the submit event has fully
         // propagated, so the Frame runtime reads the submitter while it is
         // still enabled (independent of listener registration order). The
-        // button stays disabled until the frame re-renders the form.
-        setTimeout(() => {
+        // button stays disabled until the frame re-renders the form. Clear the
+        // timer when this attachment is replaced/disposed (guide 14 §"Cancel
+        // browser work with component signals").
+        submitDisableTimer = setTimeout(() => {
+          submitDisableTimer = undefined
+          if (ac.signal.aborted || !submit!.isConnected) return
           submit!.disabled = true
         }, 0)
       } else {

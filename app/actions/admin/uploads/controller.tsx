@@ -462,6 +462,7 @@ export default createController(routes.admin.uploads, {
         })
         return pdfAttachmentResponse(buffer, `dateien-${formatIsoDateUtc()}.pdf`)
       } catch (error) {
+        if (context.request.signal.aborted) throw error
         logEvent(context.logger, 'error', 'pdf.uploads_generation_failed', {
           error: String(error),
         })

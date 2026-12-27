@@ -208,4 +208,32 @@ describe('ListNameEdit', () => {
     assert.ok(nameSpanOf(host).style.color, 'the conflicted name should be flashed')
     assert.equal(inputOf(host), null)
   })
+
+  it('keeps the conflict flash timer alive until it clears the color', async (t) => {
+    let setSpy = t.mock.method(globalThis, 'setTimeout')
+    let clearSpy = t.mock.method(globalThis, 'clearTimeout')
+    let host = mount()
+    mountEntry()
+    stubFetch(409)
+    clickRename(host)
+
+    let span = nameSpanOf(host)
+    let input = inputOf(host)!
+    input.value = 'Konflikt'
+    press(input, 'Enter')
+    await waitForEditorToClose(t, host)
+
+    let timerCall = setSpy.mock.calls.find((call) => call.arguments[1] === 2000)
+    assert.ok(timerCall, 'the 409 conflict should schedule a two-second flash timer')
+    let timerId = (timerCall as { result?: unknown }).result
+    assert.equal(
+      clearSpy.mock.calls.some((call) => call.arguments[0] === timerId),
+      false,
+      'closing the editor must not cancel the conflict flash early',
+    )
+
+    ;(timerCall.arguments[0] as () => void)()
+    assert.equal(span.style.color, '', 'the color clears when the flash timer elapses')
+    clearTimeout(timerId as ReturnType<typeof setTimeout>)
+  })
 })

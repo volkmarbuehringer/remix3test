@@ -263,6 +263,33 @@ describe('UploadDropzone', () => {
     assert.equal(drop.defaultPrevented, false)
   })
 
+  it('does not disable the submit after the entry is disposed', async () => {
+    let host = mount()
+    mountEntry()
+    dropzoneOf(host).dispatchEvent(
+      dragEvent(
+        'drop',
+        filesTransfer([new File(['hello'], 'dispose.txt', { type: 'text/plain' })]),
+      ),
+    )
+    let form = formOf(host)
+    let submit = submitOf(host)
+    // No frame runtime is mounted in this unit test; keep the synthetic valid
+    // submit from triggering a native navigation in Firefox.
+    form.addEventListener('submit', (event) => event.preventDefault(), { once: true })
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    // A valid submit defers disabling the button to the next tick so the frame
+    // runtime can read the submitter. Disposing the entry first must cancel
+    // that deferred DOM work (guide 14 §"Cancel browser work with component
+    // signals").
+    cleanup?.()
+    cleanup = null
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    assert.equal(submit.disabled, false, 'a disposed dropzone must not disable the submit later')
+  })
+
   it('blocks an empty submit with a validation message', () => {
     let host = mount()
     mountEntry()

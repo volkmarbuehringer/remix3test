@@ -99,22 +99,54 @@ export async function executeUserPreflightWorkflow(input: { targetUserId: number
   }
 }
 
-export async function executeBookingWorkflow(input: {
-  resourceId: number
-  customerId: number
-  title?: string
-  date?: number
-  startMin?: number
-}): Promise<{
+function abortError(signal: AbortSignal): unknown {
+  return signal.reason ?? new DOMException('The operation was aborted.', 'AbortError')
+}
+
+/** Cancel a started workflow run when the caller's tool/run signal aborts. */
+function linkRunCancellation(
+  run: { cancel(): Promise<void> },
+  signal: AbortSignal | undefined,
+): () => void {
+  if (!signal) return () => {}
+  if (signal.aborted) {
+    void run.cancel().catch(() => {})
+    return () => {}
+  }
+  let onAbort = () => {
+    void run.cancel().catch(() => {})
+  }
+  signal.addEventListener('abort', onAbort, { once: true })
+  return () => signal.removeEventListener('abort', onAbort)
+}
+
+export async function executeBookingWorkflow(
+  input: {
+    resourceId: number
+    customerId: number
+    title?: string
+    date?: number
+    startMin?: number
+  },
+  options?: { signal?: AbortSignal | undefined },
+): Promise<{
   workflowRunId: string
   success: boolean
   appointmentId?: number | undefined
   error?: string | undefined
 }> {
   if (!_mastra) throw new Error('Mastra not initialized')
+  let signal = options?.signal
+  if (signal?.aborted) throw abortError(signal)
   let wf = _mastra.getWorkflow('customerBookingWorkflow')
   let run = await wf.createRun({ resourceId: String(input.customerId) })
-  let result = await run.start({ inputData: input })
+  if (signal?.aborted) {
+    await run.cancel().catch(() => {})
+    throw abortError(signal)
+  }
+  let unlink = linkRunCancellation(run, signal)
+  let result = await run.start({ inputData: input }).finally(unlink)
+  if (signal?.aborted) throw abortError(signal)
   let out =
     result.status === 'success' && result.result
       ? (result.result as { success?: boolean; id?: number; error?: string })
@@ -130,14 +162,25 @@ export async function executeBookingWorkflow(input: {
   }
 }
 
-export async function executeCancellationWorkflow(input: {
-  appointmentId: number
-  requestingUserId: number
-}): Promise<{ workflowRunId: string; success: boolean; error?: string | undefined }> {
+export async function executeCancellationWorkflow(
+  input: {
+    appointmentId: number
+    requestingUserId: number
+  },
+  options?: { signal?: AbortSignal | undefined },
+): Promise<{ workflowRunId: string; success: boolean; error?: string | undefined }> {
   if (!_mastra) throw new Error('Mastra not initialized')
+  let signal = options?.signal
+  if (signal?.aborted) throw abortError(signal)
   let wf = _mastra.getWorkflow('bookingCancellationWorkflow')
   let run = await wf.createRun({ resourceId: String(input.requestingUserId) })
-  let result = await run.start({ inputData: input })
+  if (signal?.aborted) {
+    await run.cancel().catch(() => {})
+    throw abortError(signal)
+  }
+  let unlink = linkRunCancellation(run, signal)
+  let result = await run.start({ inputData: input }).finally(unlink)
+  if (signal?.aborted) throw abortError(signal)
   let out =
     result.status === 'success' && result.result
       ? (result.result as { success?: boolean; error?: string })

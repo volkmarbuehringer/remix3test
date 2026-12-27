@@ -370,6 +370,40 @@ describe('SupportAgentStreamController', () => {
     }
   })
 
+  it('startStream ignores a failed response body aborted by the component signal', async () => {
+    let component = new AbortController()
+    let state = make({ signal: component.signal })
+    let bodyStarted = Promise.withResolvers<void>()
+    let originalFetch = globalThis.fetch
+    globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      let body = new ReadableStream({
+        start(controller) {
+          bodyStarted.resolve()
+          init?.signal?.addEventListener('abort', () => controller.error(init.signal?.reason), {
+            once: true,
+          })
+        },
+      })
+      return new Response(body, { status: 500, statusText: 'Internal Server Error' })
+    }) as typeof fetch
+    try {
+      let pending = state.controller.startStream('/admin/support-agent', { method: 'POST' })
+      await bodyStarted.promise
+      let beforeAbort = state.calls.length
+
+      component.abort()
+      await pending
+
+      assert.equal(
+        state.calls.length,
+        beforeAbort,
+        'a failed response body aborted by the component must not touch the UI',
+      )
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  })
+
   it('reconnect ignores a response that settles after the component aborts', async () => {
     let component = new AbortController()
     let state = make({ signal: component.signal })

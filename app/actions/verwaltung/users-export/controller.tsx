@@ -36,7 +36,7 @@ const FRAME_DOWNLOAD_PARAM = 'frameDownload'
  * the GET index download and the POST create action (design D3).
  */
 async function downloadUsersExport(
-  context: Pick<AppContext, 'db' | 'logger' | 'render'>,
+  context: Pick<AppContext, 'db' | 'logger' | 'render' | 'request'>,
   startDate: string,
   endDate: string,
 ): Promise<Response> {
@@ -101,6 +101,7 @@ async function downloadUsersExport(
       `benutzer-export-${result.value.startDate}_${result.value.endDate}.pdf`,
     )
   } catch (error) {
+    if (context.request.signal.aborted) throw error
     logEvent(context.logger, 'error', 'pdf.users_export_generation_failed', {
       error: String(error),
     })

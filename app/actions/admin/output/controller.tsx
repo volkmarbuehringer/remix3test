@@ -63,6 +63,7 @@ export default createController(routes.admin.output, {
 
         return pdfAttachmentResponse(buffer, `benutzer-${formatIsoDateUtc()}.pdf`)
       } catch (error) {
+        if (context.request.signal.aborted) throw error
         logEvent(context.logger, 'error', 'pdf.admin_output_generation_failed', {
           error: String(error),
         })

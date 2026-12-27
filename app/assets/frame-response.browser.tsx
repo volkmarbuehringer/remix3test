@@ -223,6 +223,21 @@ async function fetchFrameResponse(
   return result
 }
 
+function cancelBodyOnAbort(response: Response, signal: AbortSignal | undefined): void {
+  let body = response.body
+  if (!signal || !body) return
+  let cancel = () => {
+    void body.cancel(signal.reason).catch(() => {
+      // The body is already consumed, locked, or cancelled.
+    })
+  }
+  if (signal.aborted) {
+    cancel()
+    return
+  }
+  signal.addEventListener('abort', cancel, { once: true })
+}
+
 /**
  * Releases a response body the resolver is about to discard. Cancellation is
  * best-effort: an already locked/cancelled stream must not turn a frame policy
@@ -294,6 +309,12 @@ export async function attachFrameCommitToCachedResponse(
   url: URL,
   options?: ResolveFrameOptions,
 ): Promise<Response> {
+  // A cached response has no live fetch consumer whose abort tears the body
+  // down. Bind it to the navigation signal explicitly so a superseded or
+  // disposed navigation cannot leave the warmed stream unread (guide 14
+  // §"Handle frame-resolution failures" / §"Cancel browser work").
+  cancelBodyOnAbort(response, options?.signal)
+
   let commit = createFrameCommit(options)
   if (!commit) return response
   return defaultResolveFrame(url.href, options, {

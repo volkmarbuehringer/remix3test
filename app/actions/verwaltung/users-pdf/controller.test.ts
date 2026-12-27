@@ -3,7 +3,7 @@ import * as assert from 'remix/assert'
 import { ContentDisposition, ContentType } from 'remix/headers'
 
 import { router } from '../../../test-router.ts'
-import { initializeAppDatabase } from '../../../db.ts'
+import { db, initializeAppDatabase } from '../../../db.ts'
 import { createAuthCookieWithCsrfForUser } from '../../../../test/utils.ts'
 import { routes } from '../../../routes.ts'
 
@@ -38,6 +38,38 @@ describe('Verwaltung Users PDF', () => {
     assert.ok(buffer.byteLength > 0)
     let header = new Uint8Array(buffer, 0, 4)
     assert.equal(String.fromCharCode(...header), '%PDF')
+  })
+
+  it('does not log a PDF failure when the request aborts during the query', async (t) => {
+    let lines: string[] = []
+    t.mock.method(console, 'log', (...args: unknown[]) => {
+      lines.push(args.map(String).join(' '))
+    })
+    let controller = new AbortController()
+    t.mock.method(db, 'exec', async () => {
+      controller.abort(new DOMException('client disconnected', 'AbortError'))
+      return { rows: [] } as never
+    })
+
+    await assert.rejects(
+      router.fetch(PDF_URL, {
+        headers: { Cookie: adminCookie },
+        signal: controller.signal,
+      }),
+    )
+
+    let events = lines.flatMap((line) => {
+      try {
+        return [JSON.parse(line) as { event?: string }]
+      } catch {
+        return []
+      }
+    })
+    assert.equal(
+      events.some((entry) => entry.event === 'pdf.users_generation_failed'),
+      false,
+      'a cancelled query must not be reported as a PDF generation failure',
+    )
   })
 
   it('GET /verwaltung/users-pdf returns 403 for non-admin', async () => {

@@ -27,6 +27,7 @@ class ListNameEditController implements Mixable<HTMLElement> {
   #currentListId: number | null = null
   #renameController: AbortController | null = null
   #errorTimer: ReturnType<typeof setTimeout> | null = null
+  #flashedSpan: HTMLElement | null = null
 
   constructor(handle: Handle) {
     this.#handle = handle
@@ -55,8 +56,31 @@ class ListNameEditController implements Mixable<HTMLElement> {
     if (entry) this.#startEditing(entry)
   }
 
+  #clearErrorFlash(): void {
+    if (this.#errorTimer !== null) {
+      clearTimeout(this.#errorTimer)
+      this.#errorTimer = null
+    }
+    if (this.#flashedSpan) {
+      this.#flashedSpan.style.color = ''
+      this.#flashedSpan = null
+    }
+  }
+
+  #flashError(span: HTMLElement): void {
+    this.#clearErrorFlash()
+    this.#flashedSpan = span
+    span.style.color = theme.surface.dangerText
+    this.#errorTimer = setTimeout(() => {
+      this.#errorTimer = null
+      if (this.#flashedSpan !== span) return
+      span.style.color = ''
+      this.#flashedSpan = null
+    }, 2000)
+  }
+
   readonly #cleanup = (): void => {
-    if (this.#errorTimer) clearTimeout(this.#errorTimer)
+    this.#clearErrorFlash()
     this.#renameController?.abort()
     // Detach before removing, like cancelEdit(): a removed focused input can
     // fire blur, which must not start another PATCH.
@@ -74,7 +98,6 @@ class ListNameEditController implements Mixable<HTMLElement> {
   }
 
   #cancelEdit(): void {
-    if (this.#errorTimer) clearTimeout(this.#errorTimer)
     // Detach the refs before removing the input: Chromium fires `blur` when a
     // focused element is removed, which would otherwise re-enter finishEdit()
     // and issue a second PATCH for the same rename.
@@ -123,34 +146,29 @@ class ListNameEditController implements Mixable<HTMLElement> {
     })
       .then((response) => {
         if (requestSignal.aborted) return
+        this.#cancelEdit()
         if (response.ok) {
           // Reload the frame so the sidebar and the editor both re-render from
           // the server with the new title. Any pending editor edits are flushed
           // by the list's beforeunload beacon.
           this.#handle.frame.reload().catch(() => {})
         } else if (response.status === 409) {
-          // Conflict — briefly flash red and abort
-          span.style.color = ''
-          span.style.color = theme.surface.dangerText
-          this.#errorTimer = setTimeout(() => {
-            span.style.color = ''
-          }, 2000)
+          // Conflict — briefly flash red; #cancelEdit() already closed the editor.
+          this.#flashError(span)
         }
-        this.#cancelEdit()
       })
       .catch((err) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return
+        if (requestSignal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+          return
+        }
         this.#cancelEdit()
-        span.style.color = ''
-        span.style.color = theme.surface.dangerText
-        this.#errorTimer = setTimeout(() => {
-          span.style.color = ''
-        }, 2000)
+        this.#flashError(span)
       })
   }
 
   #startEditing(entry: HTMLElement): void {
     if (this.#activeInput) return
+    this.#clearErrorFlash()
     let nameSpan = entry.querySelector('[data-list-name]') as HTMLElement | null
     if (!nameSpan) return
     let entryId = entry.getAttribute('data-list-id')

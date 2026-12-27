@@ -42,7 +42,15 @@ export type SseInit = Omit<RequestInit, 'headers' | 'signal'> & {
 
 type SseStreamResult = { ok: true; res: Response } | { ok: false; message: string }
 
-/** POSTs to an SSE endpoint and either the streaming response or a failure message. */
+/**
+ * POSTs to an SSE endpoint and either the streaming response or a failure message.
+ *
+ * A non-2xx response body is drained so its `agent-error` payload can be shown.
+ * If the caller aborts while that drain is pending, the abort is propagated as a
+ * rejection instead of being converted into a network failure — callers already
+ * treat cancellation as "leave the composer to the newer state" (guide 14
+ * §"Cancel browser work with component signals").
+ */
 export async function fetchSseStream(
   url: string,
   init: SseInit,
@@ -54,10 +62,26 @@ export async function fetchSseStream(
     headers: { 'X-Sse-Request': '1', ...(init.headers ?? {}) },
   })
 
+  throwIfAborted(signal)
+
   if (!res.ok) {
-    let text = await res.text().catch(() => '')
+    let text = ''
+    try {
+      text = await res.text()
+    } catch (error) {
+      if (signal.aborted) throw signal.reason ?? error
+      // A body read failure without cancellation keeps the previous behavior:
+      // fall back to the HTTP status text.
+    }
+    throwIfAborted(signal)
     return { ok: false, message: describeSseFailure(text, res.statusText) }
   }
 
   return { ok: true, res }
+}
+
+function throwIfAborted(signal: AbortSignal): void {
+  if (signal.aborted) {
+    throw signal.reason ?? new DOMException('The operation was aborted.', 'AbortError')
+  }
 }

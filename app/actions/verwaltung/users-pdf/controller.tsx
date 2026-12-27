@@ -43,6 +43,7 @@ export default createController(routes.verwaltung.usersPdf, {
         let filename = `benutzeruebersicht-${new Date().toISOString().split('T')[0]}.pdf`
         return pdfAttachmentResponse(buffer, filename)
       } catch (error) {
+        if (context.request.signal.aborted) throw error
         logEvent(context.logger, 'error', 'pdf.users_generation_failed', {
           error: String(error),
         })

@@ -224,7 +224,15 @@ export const DirtyFormGuard = clientEntry(
                 event.preventDefault()
                 event.stopPropagation()
                 void decision.then((accepted) => {
-                  if (accepted) replay(nav)
+                  if (!accepted) return
+                  // The dialog is shell-owned and can outlive this guard/form
+                  // (a frame swap replaces the panel while it is open). Never
+                  // replay a navigation captured from detached DOM after the
+                  // entry's signal aborted (guide 14 §"Cancel browser work
+                  // with component signals").
+                  if (signal.aborted || !el.isConnected || !form.isConnected) return
+                  if (nav.kind === 'link' ? !nav.anchor.isConnected : !nav.form.isConnected) return
+                  replay(nav)
                 })
               },
               { capture: true, signal },

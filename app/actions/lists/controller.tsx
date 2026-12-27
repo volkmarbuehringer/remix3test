@@ -347,6 +347,7 @@ export default createController(routes.lists, {
         response.headers.set('Cache-Control', 'private, no-store, no-transform')
         return response
       } catch (error) {
+        if (context.request.signal.aborted) throw error
         logEvent(context.logger, 'error', 'pdf.list_generation_failed', {
           error: String(error),
           list_id: context.params.id,

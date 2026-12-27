@@ -93,6 +93,8 @@ export const ListsSidebarUndo = clientEntry(
     let scheduledSync = false
     let observer: MutationObserver | undefined
     let undoNavigationTimer: ReturnType<typeof setTimeout> | undefined
+    let focusTimer: ReturnType<typeof setTimeout> | undefined
+    let initialFocusFrame: number | undefined
 
     function markUndoNavigation(): void {
       if (typeof document === 'undefined') return
@@ -332,6 +334,14 @@ export const ListsSidebarUndo = clientEntry(
           clearTimeout(undoNavigationTimer)
           undoNavigationTimer = undefined
         }
+        if (focusTimer !== undefined) {
+          clearTimeout(focusTimer)
+          focusTimer = undefined
+        }
+        if (initialFocusFrame !== undefined) {
+          cancelAnimationFrame(initialFocusFrame)
+          initialFocusFrame = undefined
+        }
         document.documentElement.removeAttribute('data-undo-navigation')
       },
       { once: true },
@@ -361,7 +371,9 @@ export const ListsSidebarUndo = clientEntry(
           // The frame runtime finishes its commit/focus cleanup after
           // dispatching reloadComplete; focus on the next tick so the restored
           // row / undo intent is not overwritten by that cleanup.
-          setTimeout(() => {
+          if (focusTimer !== undefined) clearTimeout(focusTimer)
+          focusTimer = setTimeout(() => {
+            focusTimer = undefined
             if (handle.signal.aborted) return
             let activeElement = document.activeElement
             if (activeElement != null && activeElement !== document.body) return
@@ -413,7 +425,10 @@ export const ListsSidebarUndo = clientEntry(
         signal: handle.signal,
       })
       if (document.readyState === 'complete') {
-        requestAnimationFrame(retryInitialFocus)
+        initialFocusFrame = requestAnimationFrame(() => {
+          initialFocusFrame = undefined
+          retryInitialFocus()
+        })
       }
       ready = true
       void handle.update()

@@ -472,6 +472,7 @@ export function createSupportAgentStreamController(
 
     try {
       let outcome = await fetchSseStream(url, init, requestSignal)
+      if (requestSignal.aborted || signal.aborted) return
       if (!outcome.ok) {
         ui.hideThinking()
         ui.showErrorWithRetry('Fehler: ' + outcome.message, retry)

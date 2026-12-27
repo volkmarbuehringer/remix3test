@@ -105,7 +105,8 @@ export default createController(routes.verwaltung.pdf, {
         pdfHeaders.contentLength = buffer.length
         pdfHeaders.set('X-Content-Type-Options', 'nosniff')
         return new Response(new Uint8Array(buffer), { headers: pdfHeaders })
-      } catch {
+      } catch (error) {
+        if (context.request.signal.aborted) throw error
         return new Response('Fehler beim Erstellen des PDFs.', { status: 500 })
       }
     },

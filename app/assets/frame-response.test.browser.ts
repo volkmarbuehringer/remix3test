@@ -3,6 +3,7 @@ import * as assert from 'remix/assert'
 
 import { agentPrefillMap } from '../ui/agent-prefill-store.browser.ts'
 import {
+  attachFrameCommitToCachedResponse,
   classifyFrameResponse,
   isSameOriginFrameSource,
   resolveFrameResponse,
@@ -297,6 +298,56 @@ describe('resolveFrameResponse redirect handling', () => {
 // headers, and `same-origin`; the app's `fetch` override adds only the one-shot
 // prefill and `no-store`.
 // ---------------------------------------------------------------------------
+
+describe('attachFrameCommitToCachedResponse cancellation', () => {
+  it('cancels the cached body when the navigation aborts before rendering', async () => {
+    let cancelled = false
+    let response = new Response(
+      new ReadableStream({
+        cancel() {
+          cancelled = true
+        },
+      }),
+      { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+    )
+    let controller = new AbortController()
+
+    let attached = attachFrameCommitToCachedResponse(
+      response,
+      new URL('/admin/client', window.location.origin),
+      { target: 'admin-content', signal: controller.signal },
+    )
+    controller.abort(new DOMException('navigation superseded', 'AbortError'))
+    await attached
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    assert.equal(cancelled, true, 'a cached response body must be released on navigation abort')
+  })
+
+  it('cancels the cached body immediately when the signal is already aborted', async () => {
+    let cancelled = false
+    let response = new Response(
+      new ReadableStream({
+        cancel() {
+          cancelled = true
+        },
+      }),
+      { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+    )
+
+    await attachFrameCommitToCachedResponse(
+      response,
+      new URL('/admin/client', window.location.origin),
+      {
+        target: 'admin-content',
+        signal: AbortSignal.abort(new DOMException('gone', 'AbortError')),
+      },
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    assert.equal(cancelled, true, 'an already-aborted signal must not leave the cached body open')
+  })
+})
 
 describe('resolveFrameResponse request coalescing', () => {
   it('shares one fetch between concurrent navigations to the same frame', async () => {

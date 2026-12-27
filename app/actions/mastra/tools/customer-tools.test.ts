@@ -22,10 +22,14 @@ async function execTool(
   tool: object,
   input: Record<string, unknown>,
   actorId?: number,
+  abortSignal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   let execute = (tool as { execute: (input: unknown, context: unknown) => Promise<unknown> })
     .execute
-  let context = actorId === undefined ? {} : { requestContext: createActorRequestContext(actorId) }
+  let context = {
+    ...(actorId === undefined ? {} : { requestContext: createActorRequestContext(actorId) }),
+    ...(abortSignal === undefined ? {} : { abortSignal }),
+  }
   let result = await execute(input, context)
   return result as Record<string, unknown>
 }
@@ -380,6 +384,14 @@ describe('Customer tools — self-service appointments', () => {
     } catch (e) {
       assert.ok(String(e).includes('Not authenticated'))
     }
+  })
+
+  it('cancelAllAppointments stops before querying when the tool signal is aborted', async () => {
+    let reason = new DOMException('request cancelled', 'AbortError')
+    await assert.rejects(
+      execTool(customerTools.cancelAllAppointments, {}, customerId, AbortSignal.abort(reason)),
+      /request cancelled/,
+    )
   })
 
   // MED-5: skipped branch — gracefully handles when appointments vanish between query and workflow call

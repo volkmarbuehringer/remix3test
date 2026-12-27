@@ -447,7 +447,7 @@ export default createController(routes.admin.agentEvents, {
             }
           }
 
-          controller.enqueue(sseEvent('complete', {}))
+          if (!scope.signal.aborted) controller.enqueue(sseEvent('complete', {}))
           safeClose(controller)
         },
         cancel() {

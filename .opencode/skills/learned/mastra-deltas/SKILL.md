@@ -143,6 +143,7 @@ This skill is the **index** for Mastra Workflow deltas. For the streaming transp
 - Do not rely on server-side state that is cleaned up on request abort — pass the `workflowId` through the SSE `start` event and send it back on resume.
 - All `.parallel()` steps must accept the workflow's `inputSchema`; each `.then()` step's input must match the previous step's output. Compose at the executor level when they don't.
 - Cancelling the SSE reader does **not** abort the run: a live `running` snapshot is "still in flight", not stale; source the gate payload from the snapshot when the index payload is `NULL`.
+- That deliberate reconnect behavior does not excuse tool-invoked runs: when a Mastra tool starts a side-effecting workflow, forward the tool's `context.abortSignal` and link it to `run.cancel()` (`app/actions/mastra/workflow-executor.ts`), checking between the lookup queries and the workflow fan-out (`cancelAllAppointments`); otherwise a cancelled agent turn can still create or cancel appointments.
 - `result.error` on a failed run is a plain serialized object, not an `Error` — map it through `runErrorMessage(error)` at one choke point.
 
 ### Related Skills

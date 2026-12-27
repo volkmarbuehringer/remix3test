@@ -3,6 +3,8 @@ import * as assert from 'remix/assert'
 import { Frame } from 'remix/component'
 import { createRouter, type Middleware } from 'remix/router'
 import { render } from 'remix/middleware/render'
+
+import { requestTimeout } from '../middleware/request-timeout.ts'
 import { createMemorySessionStorage } from 'remix/session-storage/memory'
 
 import { createNewappRouter } from '../router.ts'
@@ -104,6 +106,29 @@ describe('Server error page', () => {
       requestId: 'server-error-api-test-1',
     })
     assert.equal(logged.mock.callCount(), 0, 'apiJsonErrors handles and logs the API failure')
+  })
+
+  it('does not report a late failure after requestTimeout answered 504', async (t) => {
+    let logged = t.mock.method(console, 'error')
+    let release = Promise.withResolvers<void>()
+    let timeoutRouter = createRouter({
+      middleware: [requestTimeout({ timeoutMs: 20 }), render()],
+      errorHandler: serverError,
+    })
+    timeoutRouter.get('/__test/late-timeout', async (context) => {
+      await release.promise
+      context.request.signal.throwIfAborted()
+      return new Response('late')
+    })
+
+    let response = await timeoutRouter.fetch(`${BASE}/__test/late-timeout`)
+    assert.equal(response.status, 504)
+
+    // The timed-out action settles after the 504 was already answered. Its
+    // cancellation rejection must not be logged as a 500 application failure.
+    release.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    assert.equal(logged.mock.callCount(), 0, 'the timeout cancellation is not reported as a 500')
   })
 
   it('does not catch errors thrown by router middleware', async (t) => {

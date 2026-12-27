@@ -218,6 +218,16 @@ if (run.status !== 'suspended') { await clear(row); return none } // terminal
 let payload = row.suspendPayload ?? run.suspendPayload  // NULL-payload window
 ```
 
+### Tool-Invoked Runs Must Forward the Caller's Abort Signal
+
+The reconnect behavior above is intentional for long-lived Agent-Events/chat streams that may be re-attached after a reload. It is **not** correct for a Mastra tool that starts a short side-effecting workflow during an agent turn: if the caller cancels the turn, the tool's `context.abortSignal` aborts, but `run.start()` will not observe it unless the app registers cancellation. In this app:
+
+- `app/actions/mastra/tools/customer-tools.ts` forwards `context.abortSignal` to every `queryRows` call and to `executeBookingWorkflow` / `executeCancellationWorkflow`; `cancelAllAppointments` re-checks it between the initial query and the workflow fan-out.
+- `app/actions/mastra/workflow-executor.ts` links the signal to `run.cancel()` (`linkRunCancellation()`) and rethrows the abort reason before/after `run.start()`.
+- The deliberate reader-cancel exception remains: `app/utils/agent-chat.ts` / `agent-chat-durable.ts` abort the agent run signal, while Agent-Events' `_runFactory` workflows are allowed to continue so a reload can recover a suspended snapshot.
+
+Guard: `app/actions/mastra/tools/customer-tools.test.ts` §"cancelAllAppointments stops before querying when the tool signal is aborted".
+
 ### Failed-Run `result.error` Is a Plain Object, Not an Error
 
 When a workflow step throws and the run ends `failed`, `run.start()` resolves with `result.status === 'failed'` and `result.error` — but that error is a **plain serialized object, not an `Error` instance** (verified against `@mastra/core` 1.72.0; the run-result type is `SerializedError` in `node_modules/@mastra/core/dist/workflows/types.d.ts`). The common executor mapping silently destroys it:

@@ -61,9 +61,17 @@ function mount(): void {
   )
 }
 
-function mountGuard(): void {
+function mountGuard(): () => void {
   let mountPoint = document.getElementById('guard-mount') as HTMLElement
-  cleanups.push(render(<DirtyFormGuard />, { container: mountPoint }).cleanup)
+  let { cleanup } = render(<DirtyFormGuard />, { container: mountPoint })
+  let done = false
+  let dispose = () => {
+    if (done) return
+    done = true
+    cleanup()
+  }
+  cleanups.push(dispose)
+  return dispose
 }
 
 function el(id: string): HTMLElement {
@@ -252,6 +260,26 @@ describe('DirtyFormGuard', () => {
       'accept replays the filter submit exactly once',
     )
     assert.deepEqual(confirmMessages, [], 'the native prompt never ran')
+  })
+
+  it('does not replay a styled-dialog accept after the guard is disposed', async () => {
+    mount()
+    let confirm = await mountConfirm()
+    let disposeGuard = mountGuard()
+    stubConfirm(false)
+    typeInto('title', 'Weg damit?')
+
+    let event = cancelableClick(el('filter-submit'))
+    assert.equal(event.defaultPrevented, true, 'the original click waits for the dialog')
+    assert.ok(await waitFor(() => discardDialog() !== null), 'the styled dialog opens')
+
+    // A frame swap can replace the panel while the shell-owned dialog is open.
+    disposeGuard()
+    let accept = discardDialog()!.querySelector<HTMLButtonElement>('[data-confirm-accept]')!
+    await confirm.act(() => accept.click())
+    await new Promise((resolve) => setTimeout(resolve, 150))
+
+    assert.equal(submitCount, 0, 'a disposed guard must not replay the captured navigation')
   })
 
   it('does not replay the navigation when the styled dialog is cancelled', async () => {

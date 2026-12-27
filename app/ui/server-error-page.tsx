@@ -63,6 +63,7 @@ const homeLinkCss = css({
 interface ServerErrorContext {
   headers: Headers
   render: RenderFunction
+  request: Request
   url: URL
 }
 
@@ -73,14 +74,19 @@ interface ServerErrorContext {
  * security headers, and compression.
  *
  * `/api/*` failures are rethrown so `apiJsonErrors()` remains the single owner
- * of their JSON body, request id, and structured log. Router-middleware throws,
- * pre-shell render failures, aborts, and errors thrown here still reach the
- * server boundary (`handleServerError` / Bun's catch).
+ * of their JSON body, request id, and structured log. An aborted request is
+ * rethrown too: the router does not call `errorHandler` for its own abort
+ * signal, but `requestTimeout()` can abort a combined `context.request.signal`
+ * after the 504 has already been answered, and late downstream failures must
+ * not be logged as 500s (guide 14 §"Cancel server work with request.signal").
+ * Router-middleware throws, pre-shell render failures, and errors thrown here
+ * still reach the server boundary (`handleServerError` / Bun's catch).
  */
 export function serverError(
   error: unknown,
-  { headers, render, url }: ServerErrorContext,
+  { headers, render, request, url }: ServerErrorContext,
 ): Response {
+  if (request.signal.aborted) throw error
   if (isApiPath(url.pathname)) throw error
 
   console.error(error)

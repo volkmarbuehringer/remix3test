@@ -178,8 +178,11 @@ export const customerTools = {
         .default('')
         .describe('Vom Gesprächskontext abgeleiteter Titel für den Termin'),
     }),
-    execute: async ({ resourceId, daysAhead, offsetDays, title }) => {
+    execute: async ({ resourceId, daysAhead, offsetDays, title }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let resource = await db.findOne(resources, { where: { id: resourceId } })
+      signal?.throwIfAborted()
       let resourceName = resource?.name ?? 'Unbekannt'
 
       let todayMidnight = getTodayUtcMidnight()
@@ -194,6 +197,7 @@ export const customerTools = {
           AND day >= ${startDate} AND day < ${endDate}
         ORDER BY day ASC, during ASC`,
         z.object({ day: int8, during: z.string() }),
+        { signal },
       )
 
       let dayRanges = new Map<number, { startMin: number; endMin: number }[]>()
@@ -215,6 +219,7 @@ export const customerTools = {
           AND date >= ${startDate} AND date < ${endDate}
         ORDER BY date ASC, start_min ASC`,
         z.object({ date: int8, start_min: z.number(), end_min: z.number() }),
+        { signal },
       )
 
       let bookedByDay = new Map<number, { startMin: number; endMin: number }[]>()
@@ -285,7 +290,9 @@ export const customerTools = {
           'The customer problem description or search terms to match against resource capabilities',
         ),
     }),
-    execute: async ({ query }) => {
+    execute: async ({ query }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let terms = query
         .toLowerCase()
         .split(/\s+/)
@@ -321,6 +328,7 @@ export const customerTools = {
           capabilities: z.string(),
           rank: z.number(),
         }),
+        { signal },
       )
 
       return {
@@ -354,9 +362,12 @@ export const customerTools = {
         .max(1380)
         .describe('Gewünschte Startzeit in Minuten seit Mitternacht'),
     }),
-    execute: async ({ resourceId, title, date, startMin }, { requestContext }) => {
+    execute: async ({ resourceId, title, date, startMin }, { requestContext, abortSignal }) => {
       let customerId = requireActorId(requestContext)
-      return executeBookingWorkflow({ resourceId, customerId, title, date, startMin })
+      return executeBookingWorkflow(
+        { resourceId, customerId, title, date, startMin },
+        { signal: abortSignal },
+      )
     },
   }),
 
@@ -375,9 +386,12 @@ export const customerTools = {
           'PFLICHTFELD: Beschreibe den Termin kurz zur Anzeige im Bestätigungsdialog (z.B. "Massage, 15.07.2026, 14:00–15:00 Uhr")',
         ),
     }),
-    execute: async ({ appointmentId }, { requestContext }) => {
+    execute: async ({ appointmentId }, { requestContext, abortSignal }) => {
       let requestingUserId = requireActorId(requestContext)
-      return executeCancellationWorkflow({ appointmentId, requestingUserId })
+      return executeCancellationWorkflow(
+        { appointmentId, requestingUserId },
+        { signal: abortSignal },
+      )
     },
   }),
 
@@ -386,8 +400,9 @@ export const customerTools = {
     description:
       'Zeigt die eigenen bevorstehenden Termine des Kunden an. Parameter: keine. Gibt eine Liste aller zukünftigen Termine des aktuell eingeloggten Kunden zurück mit ID, Datum, Uhrzeit, Ressourcenname und Titel.',
     inputSchema: z.object({}),
-    execute: async (_input, { requestContext }) => {
+    execute: async (_input, { requestContext, abortSignal }) => {
       let userId = requireActorId(requestContext)
+      abortSignal?.throwIfAborted()
       let todayMidnight = getTodayUtcMidnight()
       let rows = await queryRows(
         db,
@@ -403,6 +418,7 @@ export const customerTools = {
           title: z.string(),
           resource_name: z.string(),
         }),
+        { signal: abortSignal },
       )
       return {
         appointments: rows.map((r) => {
@@ -443,8 +459,9 @@ export const customerTools = {
           'PFLICHTFELD: Liste der Terminbeschreibungen zur Anzeige im Bestätigungsdialog (z.B. ["Massage, 15.07. 14:00", "Physio, 16.07. 10:00"])',
         ),
     }),
-    execute: async (_input, { requestContext }) => {
+    execute: async (_input, { requestContext, abortSignal }) => {
       let userId = requireActorId(requestContext)
+      abortSignal?.throwIfAborted()
       let todayMidnight = getTodayUtcMidnight()
       let rows = await queryRows(
         db,
@@ -460,16 +477,22 @@ export const customerTools = {
           title: z.string(),
           resource_name: z.string(),
         }),
+        { signal: abortSignal },
       )
+      abortSignal?.throwIfAborted()
       let appointmentIds = rows.map((r) => r.id)
       if (appointmentIds.length === 0) {
         return { cancelled: 0, failed: 0, skipped: 0, details: [] }
       }
       let results = await Promise.allSettled(
         appointmentIds.map((id) =>
-          executeCancellationWorkflow({ appointmentId: id, requestingUserId: userId }),
+          executeCancellationWorkflow(
+            { appointmentId: id, requestingUserId: userId },
+            { signal: abortSignal },
+          ),
         ),
       )
+      abortSignal?.throwIfAborted()
       let cancelled = 0
       let failed = 0
       let skipped = 0
