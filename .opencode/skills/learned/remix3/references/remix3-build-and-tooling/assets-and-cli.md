@@ -532,7 +532,7 @@ const server = await serve({
 
 ### `componentHmr` setup-state rewrite order (fixed upstream in #12290)
 
-**Behavior (since preview release `5af14d52`, #12290):** `rewriteReferences` receives the full setup-variable set as `deferredStateNames`; identifiers inside any nested function (function declaration, function expression, or arrow function) are rewritten even when the setup `let`/`const`/function declaration comes later. Code that runs immediately — top-level setup statements and initializers — still only sees already-initialized state, so the declare-before-use rule remains for that code. Do not add forward declarations for HMR. To audit a suspect module, fetch its transformed asset (`/assets/<path>`) and look for bare references in code that runs during setup — every setup-state reference there must be `__s__.name`; nested-function bodies may now reference later declarations.
+**Behavior (since preview release `5af14d52`, #12290):** `rewriteReferences` receives the full setup-variable set as `deferredStateNames`; identifiers inside any nested function (function declaration, function expression, or arrow function) are rewritten even when the setup `let`/`const`/function declaration comes later. Code that runs immediately — top-level setup statements and initializers — still only sees already-initialized state, so the declare-before-use rule remains for that code. Guard: do not add forward declarations for HMR (the old workaround is obsolete). To audit a suspect module, fetch its transformed asset (`/assets/<path>`) and look for bare references in code that runs during setup — every setup-state reference there must be `__s__.name`; nested-function bodies may now reference later declarations.
 
 ### Browser HMR CSP uses same-origin `connect-src 'self'`
 
@@ -577,7 +577,6 @@ The pre-`9514c0df` app-owned `component-hmr-server.ts` no-source-map hook is ret
 
 - Adding or changing the HMR / asset-server / dev-server config in this app, in either `npm run hmr` (Node) or `npm run hmr:bun` (Bun)
 - Debugging HMR symptoms: requests hang (ready-gate), proxy returns 500 (`ECONNREFUSED` path), `EADDRINUSE` on the app port (orphan/`HOST` leak), "Failed running server.ts. Waiting for file changes before restarting..." stalls, or browser HMR fails under a strict CSP
-- A page renders the error card with `assignment to undeclared variable <name>` on a pin older than `5af14d52` (component HMR setup-state rewrite order; fixed by #12290)
 - Writing dev-server smoke tests and wondering why a `touch`-only change doesn't restart the server
 
 ---

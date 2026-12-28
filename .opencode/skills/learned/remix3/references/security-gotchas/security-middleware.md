@@ -1,6 +1,6 @@
 # Security Middleware: CSRF, IP Trust, APIs, and Webhooks
 
-**Consolidated:** 2026-12-17 from `security-middleware.md`, `two-tier-ip-trust-model.md`, `webhook-ingestion.md`; 2026-12-23 absorbed `security-checks.md` (title is the historical original; the file also owns CSP, redirect, path, and IDOR checks).
+**Consolidated:** 2026-12-17 from `security-middleware.md`, `two-tier-ip-trust-model.md`, `webhook-ingestion.md`; 2026-12-23 absorbed `security-checks.md` (title is the historical original; the file also owns CSP, redirect, path, and IDOR checks); 2026-12-27 absorbed `.claude/skills/remix3-credential-token-log-redaction`.
 
 **Source:** `remix-security-middleware`
 
@@ -441,9 +441,9 @@ bytes, not a re-serialization.
 **Re-validated (uploads, 2026-12-15):** against `v0.0.20261215-main-8c0f8106` / source `8c0f8106` — the upload parser's storage handler must be selected only for `POST`; see the request-scoped claim section below.
 **Context:** Four request-boundary checks that are easy to get subtly wrong. For CSRF/authz see § CSRF Protection above; IDOR ownership is §"Ownership-Claim Write Bypass During IDOR Fixes" below.
 
-### Credential-token paths and log redaction (2026-12-26)
+### Credential-token paths and log redaction (2026-12-26; consolidated 2026-12-27)
 
-Auth links carry raw single-use tokens in the pathname (`/auth/verify/:token`, `/auth/forgotten/:token`); logging the pathname exposes a usable link even though the database stores only the token hash. `app/utils/log-redaction.ts` derives the prefixes from the typed routes and exposes `redactSensitivePath()` / `redactSensitiveUrl()`. `requestLogger()` (`app/middleware/root.ts`), `globalRateLimit()` (`app/middleware/global-rate-limit.ts`), and CSP violation logging (`app/actions/csp-reports/controller.tsx`, which also redacts report `document`/`blocked`/`source` URLs) use it; query strings are never logged. Regressions: `app/utils/log-redaction.test.ts`, `app/middleware/root.test.ts`, `app/actions/csp-reports/controller.test.ts`.
+Auth links carry raw single-use tokens in the pathname (`/auth/verify/:token`, `/auth/forgotten/:token`); logging the pathname exposes a usable link even though the database stores only the token hash. `app/utils/log-redaction.ts` derives the prefixes from the typed routes (replace the token with a marker, keep everything before it, sort longest-first) instead of hardcoding `/auth/...` strings, and exposes `redactSensitivePath()` / `redactSensitiveUrl()`. Match only those prefixes so unrelated paths such as `/auth/forgotten-other/secret` stay untouched. Apply the redactor at **every** log sink: `requestLogger()` (`app/middleware/root.ts`, keeping the raw pathname only for asset detection and never logging the query string), `globalRateLimit()` (`app/middleware/global-rate-limit.ts`), and CSP violation logging (`app/actions/csp-reports/controller.tsx`, which redacts report `document`/`blocked`/`source` full URLs and preserves `undefined` fields). Grep for new logging call sites (`context.url.pathname`, `context.url.href`, `console.log`, `context.logger`, `JSON.stringify` event payloads) and route them through the same redactor. Regressions: `app/utils/log-redaction.test.ts` (token paths, prefix-similar paths unchanged, full/relative URLs), `app/middleware/root.test.ts` (actual log output never contains the raw token), `app/actions/csp-reports/controller.test.ts`; add a new typed token route's helper to the prefix list and pin its redaction test. Never include raw URLs in thrown error messages or CSP violation logs.
 
 Related chapter-12 fail-closed rules: reset/verify token expiry must be non-null and in the future (null fails as expired, tested in `auth-forgotten.test.ts` / `auth-verify.test.ts`); `upgradePasswordHash()` updates only `{ id, password_hash: verifiedHash }` so it cannot overwrite a concurrent password reset/admin edit (`password-upgrade.test.ts`); account deletion calls `session.unset('auth')` before `regenerateId(true)` (`settings/controller.test.ts`).
 
@@ -468,9 +468,9 @@ export function PasswordToggle() {
 
 This is the shape used for theme initialization (`app/ui/document.tsx`) and the admin JSON data scripts. A `clientEntry` avoids the nonce (module `import()` is allowed by `'self'`) but adds an async gap — clicks during the import are lost. Prefer `clientEntry` when the handler needs props or re-rendering.
 
-### The old SSR escaping workaround is obsolete
+### Inline script escaping guard
 
-The installed build escapes script text correctly (`escapeScriptTextContent()` only neutralizes `</script`/`<script`; do not reintroduce HTML-escaping workarounds in scripts). The request nonce is the only live constraint.
+The installed build escapes script text correctly (`escapeScriptTextContent()` neutralizes only `</script`/`<script`); do not reintroduce manual HTML-escaping workarounds in scripts. The request nonce is the only live constraint.
 
 ### CSP styles: nonce-gated elements, no inline attributes
 

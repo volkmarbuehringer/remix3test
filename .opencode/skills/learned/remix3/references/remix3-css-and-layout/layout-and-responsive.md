@@ -273,7 +273,7 @@ The app's real scroll container is `main > div` (`pageStyle`, `flex: 1; overflow
 // app/ui/page-scroll-reset.browser.tsx
 window.navigation.addEventListener('navigate', (event) => {
   // push/replace only: traverse (Back/Forward) keeps native restoration
-  // opt out when the source set data-rmx-reset-scroll="manual" ("false" alias)
+  // opt out when the source set data-rmx-reset-scroll="manual"
 })
 window.navigation.addEventListener('navigatesuccess', () => {
   document

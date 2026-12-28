@@ -5,8 +5,8 @@
 **Source:** `remix3-css-override-cascade-layer`
 
 **Extracted:** 2026-09-10
-**Revalidated:** 2026-12-21 against source `de73497a` (`@remix-run/component` 1.5.0). Every `css()` class shares **one** `@layer rmx` block: client `src/style/stylesheet.ts:37` defines `REMIX_UI_STYLE_LAYER = 'rmx'`, `:143-151` inserts a single `@layer rmx {}` grouping rule into the adopted sheet (`insertRule` at `:149`), `:164-199` inserts each class's rules inside it, and SSR `src/server/stream.ts:2072-2090` wraps each collected rule in `@layer rmx { … }`. Pins up to `f2e79b36` instead emitted one `@layer rmx.<class>` sublayer per style; that sublayer contest is why the app carries `!important` boosts, and the boosts remain valid under the shared layer. **Guide 04 matches this mechanism at source `de73497a` (#12535, hover comment refreshed by #12598; `node_modules/remix/guides/04-rendering-ui.md:409-641` and `:642-678`): §"Styling with css and dynamic style values" and §"Cascade layers and app-owned design tokens" describe one shared `rmx` layer, normal specificity/source-order resolution for nested selectors, and the layered-`!important` reversal. The previous pin `7b157437` still carried the stale per-style sublayer text.** The 2026-12-14 §04 re-audit also corrected two stale app comments that still described sibling sub-layers (`app/ui/layout/nav-actions-styles.ts`, `app/ui/mixins/admin-table.ts`); no runtime rules changed.
-**Context:** Joined segmented button groups (period/status switchers on `/verwaltung/appointments`, `/verwaltung/offerings`, `/appointments/new`) rendered with a doubled divider and the vendor button's border colour instead of the theme token. Every segment was wrapped in `css({ '& button': { borderRight: … } })`; the radii and padding from that same block applied, the `border-*` declarations did not (on the old sublayer pin).
+**Revalidated:** 2026-12-21 against source `de73497a` (`@remix-run/component` 1.5.0). Every `css()` class shares **one** `@layer rmx` block: client `src/style/stylesheet.ts:37` defines `REMIX_UI_STYLE_LAYER = 'rmx'`, `:143-151` inserts a single `@layer rmx {}` grouping rule into the adopted sheet (`insertRule` at `:149`), `:164-199` inserts each class's rules inside it, and SSR `src/server/stream.ts:2072-2090` wraps each collected rule in `@layer rmx { … }`. **Guide 04 matches this mechanism at source `de73497a` (#12535, hover comment refreshed by #12598; `node_modules/remix/guides/04-rendering-ui.md:409-641` and `:642-678`): §"Styling with css and dynamic style values" and §"Cascade layers and app-owned design tokens" describe one shared `rmx` layer, normal specificity/source-order resolution for nested selectors, and the layered-`!important` reversal.** The 2026-12-14 §04 re-audit corrected two stale app comments that still described sibling sub-layers (`app/ui/layout/nav-actions-styles.ts`, `app/ui/mixins/admin-table.ts`); no runtime rules changed.
+**Context:** Joined segmented button groups (period/status switchers on `/verwaltung/appointments`, `/verwaltung/offerings`, `/appointments/new`) rendered with a doubled divider and the vendor button's border colour instead of the theme token. Every segment was wrapped in `css({ '& button': { borderRight: … } })`; the radii and padding from that same block applied, the `border-*` declarations did not.
 
 ## Mechanism
 
@@ -25,7 +25,7 @@ The vendor README documents the top-level contract (`node_modules/remix/src/comp
 @layer rmx-reset, rmx;
 ```
 
-Inside that one layer the normal CSS cascade applies: **important declarations beat normal ones; among declarations of the same importance, specificity decides, then source order.** A later-registered class still wins ties (its rules are appended to the shared block), but it no longer beats a *more specific* earlier rule the way a later sublayer did on pins ≤ `f2e79b36`. Consequences:
+Inside that one layer the normal CSS cascade applies: **important declarations beat normal ones; among declarations of the same importance, specificity decides, then source order.** A later-registered class wins ties (its rules are appended to the shared block) but never beats a more specific earlier rule. Consequences:
 
 - A rule nested under a wrapper (`& button`, `& > *`, `& tbody td`) is an ordinary `rmx` rule now. It can win on specificity (`.wrapper button` is 0,1,1 against one class at 0,1,0), and loses only to a more specific or later equal-specificity declaration.
 - Properties the competing mixin never sets apply normally either way.
@@ -33,13 +33,11 @@ Inside that one layer the normal CSS cascade applies: **important declarations b
 
 ### Parent → child rules
 
-A nested selector in a parent's style (`&:hover .title`, `& tbody td`, `& > button`) is compiled into the parent's class rule inside the shared `rmx` layer. Whether it beats the child's own class now depends on the usual cascade — specificity first, then insertion order — not on which sublayer was registered first. The old guarantee ("a parent can only style properties the child's own style leaves unset") is gone: a parent's more specific nested rule can now win contested properties.
-
-Concrete case found in the 2026-11-19 §04 re-audit (on the old sublayer pin): the shared stacked-card layouts (`app/ui/mixins/admin-table.ts` `mobileCards`, copied as `listsCardsStyle` in `app/ui/admin-lists-page.tsx`) are applied to the wrapper and restyle `& tbody td`. Every cell also composes `table.td`, whose later sublayer kept `padding: 8px 12px`, `border-bottom: 1px solid`, `overflow: hidden`, `text-overflow: ellipsis`, and `white-space: nowrap`; the card layout's `4px 0` padding / no divider / wrapping never applied. `table.row`'s zebra background likewise beat the card background on even rows. The 2026-11-19 §04 re-audit found the old sublayer model had silently dropped the card declarations; `mobileCards`/`listsCardsStyle` now keep `!important` only where it is still load-bearing (row background vs `table.row`'s `&:nth-child(even)`, `min-width: 0` vs the page floors). The cell padding/border/ellipsis boosts and the reveal `opacity`/`pointer-events` boosts were retired after the 2026-12-09 `d0a8767a` bump showed the nested selectors out-specify the single-class mixins in the shared `rmx` layer (`app/ui/css-layer-shape.test.browser.tsx` pins that shape).
+A nested selector in a parent's style (`&:hover .title`, `& tbody td`, `& > button`) is compiled into the parent's class rule inside the shared `rmx` layer. Whether it beats the child's own class depends on the usual cascade — specificity first, then insertion order — and a parent's more specific nested rule can win contested properties. The shared stacked-card layouts (`app/ui/mixins/admin-table.ts` `mobileCards`, copied as `listsCardsStyle` in `app/ui/admin-lists-page.tsx`) restyle `& tbody td` over `table.td`; they keep `!important` only where it is still load-bearing (row background vs `table.row`'s `&:nth-child(even)`, `min-width: 0` vs the page floors). The cell padding/border/ellipsis and row-reveal boosts were retired once the nested selectors out-specified the single-class mixins (`app/ui/css-layer-shape.test.browser.tsx` pins that shape).
 
 Two follow-on details:
 
-- `!important` is still the deterministic escape and still wins over the competing normal declarations. The app has since retired the boosts where specificity alone wins (card cell declarations, row reveals) and kept them where they remain load-bearing (segmented borders, card row background vs the `:nth-child(even)` zebra, `min-width` vs page floors). Removing a remaining boost is optional cleanup with no runtime win; keep the layout guards (`test/responsive.ts` `assertMobileCards()`, the `/admin/lists` phone e2e) green either way.
+- `!important` is still the deterministic escape and still wins over the competing normal declarations. The app keeps boosts only where they remain load-bearing (segmented borders, card row background vs the `:nth-child(even)` zebra, `min-width` vs page floors) and relies on nested-selector specificity where it already wins (card cell declarations, row reveals). Removing a remaining boost is optional cleanup with no runtime win; keep the layout guards (`test/responsive.ts` `assertMobileCards()`, the `/admin/lists` phone e2e) green either way.
 - Removing the cell's `overflow: hidden` changes its automatic minimum size: the grid item now contributes its min-content width, so one long unbreakable value widened the card track past the viewport (38px overflow at 390px). Add `min-width: 0` to the cell rule when the card layout switches it to `overflow: visible`.
 
 ## Fix patterns
@@ -86,7 +84,7 @@ const matched = await cdp.send('CSS.getMatchedStylesForNode', { nodeId })
 
 Then confirm with `getComputedStyle` — a declaration that lost the cascade contest is simply absent from the computed value, and longhands expanded from a `var()` shorthand report `<empty>` in `cssProperties` even when the declaration is valid. Check the contested properties individually: a rule whose uncontested properties all apply can still be losing the ones that matter.
 
-> Historical: on pins ≤ `f2e79b36` each class was its own `rmx.<class>` sublayer, so the sublayer's first-seen index (render order) alone predicted the winner and a later sublayer beat any specificity. Those index probes are obsolete; do not carry them into new tests.
+**Guard:** do not reintroduce per-class sublayer index probes or old sublayer assumptions; the shared `rmx` layer uses normal specificity/source order.
 
 ## Related
 
@@ -95,10 +93,9 @@ Then confirm with `getComputedStyle` — a declaration that lost the cascade con
 
 ---
 
-## Fixed in #12598: `var()`-valued shorthand + longhand loss during style adoption
+## Post-hydration style adoption guard (#12598)
 
-**Fixed:** 2026-12-21 at pin `0b14d054` (source `1e4551f6`, #12598).
-**Guard:** `css()` style adoption now preserves `var()`-valued shorthands and their untouched longhand sides. Do not reintroduce explicit physical-longhand workarounds; keep the post-hydration computed-style guards in `app/actions/lists/lists-compact-layout.test.e2e.ts` and `app/ui/app-footer.test.e2e.ts` as regression coverage for future bumps.
+**Guard:** `css()` style adoption preserves `var()`-valued shorthands and their untouched longhand sides since #12598 (`0b14d054` / `1e4551f6`). Do not reintroduce explicit physical-longhand workarounds; keep the post-hydration computed-style guards in `app/actions/lists/lists-compact-layout.test.e2e.ts` and `app/ui/app-footer.test.e2e.ts` as regression coverage for future bumps.
 
 Detect a regression by comparing the SSR `<style>` rule with the constructed rule in `document.adoptedStyleSheets` and reading `getComputedStyle()` after client boot; `document.styleSheets` does not show the generated rules (see § Verifying).
 

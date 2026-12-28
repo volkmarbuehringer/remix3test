@@ -11,8 +11,7 @@ import { clientEntry, type Handle } from 'remix/component'
  *
  * Reset the app scroller after each same-document navigation, matching the
  * framework's after-transition default. A link/form that sets
- * data-rmx-reset-scroll="manual" opts out; the legacy boolean alias "false" is
- * still honored because 3.1 keeps accepting it. SSE frame reloads
+ * data-rmx-reset-scroll="manual" opts out. SSE frame reloads
  * (handle.frame.reload()) are not Navigation API navigations and stay
  * unaffected, so a live grid does not yank the reader to the top.
  */
@@ -27,8 +26,8 @@ type NavigateEventLike = {
  *
  * Mirrors the runtime's attribute lookup: a link carries the attribute itself, while a form
  * submission's source element is the submitter (or the form), so a `data-rmx-reset-scroll`
- * on the `<form>` must still apply. `"manual"` is the current value; `"false"` is the legacy
- * boolean alias. A `"true"`/absent value keeps the default reset.
+ * on the `<form>` must still apply. `"manual"` opts out; any other value (including
+ * `"after-transition"`/absent) keeps the default reset.
  */
 export function isManualScrollReset(source: Element | null | undefined): boolean {
   if (!source) return false
@@ -38,7 +37,7 @@ export function isManualScrollReset(source: Element | null | undefined): boolean
       value = source.form?.getAttribute('data-rmx-reset-scroll') ?? null
     }
   }
-  return value === 'manual' || value === 'false'
+  return value === 'manual'
 }
 
 type NavigationLike = {
@@ -87,9 +86,8 @@ export const PageScrollReset = clientEntry(
               pendingReset = false
               return
             }
-            // "manual" is the 3.1 Navigation API value; "false" is the legacy boolean.
-            // A form submission reports its submitter as the source element, so the
-            // form's own attribute is checked as a fallback.
+            // A form submission reports its submitter as the source element, so
+            // the form's own attribute is checked as a fallback.
             pendingReset = !isManualScrollReset(event.sourceElement)
           },
           { signal: handle.signal },
