@@ -291,32 +291,135 @@ export const listItemDoneStyle = css({
 // ── Nested list snapshots ──────────────────────────────────────────────
 // A copied list appears as one top-level element; its inner text items can
 // toggle their done state, while the element title/container stays read-only.
+//
+// Layout rule: a nested list is a tall row, so its top-level controls
+// (selection checkbox, drag grip, title marker, overflow menu, action overlay)
+// align with the title line instead of floating in the vertical middle of the
+// embedded panel.
+export const nestedListRowStyle = css({
+  alignItems: 'flex-start',
+  '& > input[type="checkbox"]': {
+    marginTop: theme.space.xs,
+  },
+  '& > [data-grip]': {
+    marginTop: theme.space.xs,
+  },
+  [desktopOverlayMedia]: {
+    // The panel starts below the header line, so the hover action cluster only
+    // floats over the (mostly empty) top-right header; the nested list can use
+    // the width that ordinary rows reserve for the cluster's gutter.
+    paddingRight: '3.5rem',
+    '& [data-item-menu-button]': {
+      top: theme.space.sm,
+      transform: 'none',
+    },
+    '& [data-item-actions]': {
+      top: theme.space.sm,
+      transform: 'none',
+    },
+  },
+  [media.hoverNoneOrLower.lg]: {
+    gap: theme.space.sm,
+    '& [data-item-menu-button]': {
+      alignSelf: 'flex-start',
+    },
+  },
+})
+
+// The panel is a flex child after the header controls; a full-width basis wraps
+// it onto its own line under the header so the checklist is not squeezed into
+// the narrow column between the host row's checkbox/marker/kebab.
+export const nestedTopLevelBlockStyle = css({
+  flexBasis: '100%',
+  width: '100%',
+})
+
 export const nestedListMarkerStyle = css({
-  width: '22px',
-  height: '22px',
+  width: '24px',
+  height: '24px',
   flexShrink: 0,
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  color: theme.colors.text.muted,
+  borderRadius: theme.radius.md,
+  border: `1px solid ${theme.colors.border.default}`,
+  backgroundColor: theme.colors.brand.subtle,
+  color: theme.colors.brand.accent,
   fontSize: theme.fontSize.sm,
   lineHeight: theme.lineHeight.none,
   userSelect: 'none',
   '@media (hover: none)': {
-    width: '30px',
-    height: '30px',
+    width: '32px',
+    height: '32px',
+  },
+})
+
+// Deeper containers (a list inside a list) get a quieter marker: the outer
+// brand-tinted badge marks the inserted list, inner ones read as structure.
+export const nestedListGroupMarkerStyle = css({
+  width: '20px',
+  height: '20px',
+  marginTop: '1px',
+  flexShrink: 0,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderRadius: theme.radius.sm,
+  border: `1px solid ${theme.colors.border.subtle}`,
+  backgroundColor: theme.surface.lvl2,
+  color: theme.colors.text.secondary,
+  fontSize: theme.fontSize.xs,
+  lineHeight: theme.lineHeight.none,
+  userSelect: 'none',
+  '@media (hover: none)': {
+    width: '28px',
+    height: '28px',
   },
 })
 
 export const nestedListTitleStyle = css({
   fontWeight: theme.fontWeight.semibold,
+  color: theme.colors.text.primary,
 })
 
 export const nestedListBlockStyle = css({
+  marginTop: theme.space.sm,
+  padding: theme.space.sm,
+  borderRadius: theme.radius.lg,
+  border: `1px solid ${theme.colors.border.default}`,
+  borderLeft: `3px solid ${theme.colors.brand.border}`,
+  backgroundColor: theme.surface.lvl0,
+  boxShadow: theme.shadow.xs,
+  minWidth: 0,
+})
+
+// Sublists sit inside the outer panel: a guide line keeps the depth readable
+// without stacking another card inside a card.
+export const nestedSubListBlockStyle = css({
   marginTop: theme.space.xs,
-  paddingLeft: theme.space.sm,
+  marginLeft: '2px',
+  paddingLeft: theme.space.md,
   borderLeft: `2px solid ${theme.colors.border.default}`,
   minWidth: 0,
+})
+
+export const nestedListMetaBadgeStyle = css({
+  backgroundColor: theme.surface.lvl2,
+  borderColor: theme.colors.border.default,
+  color: theme.colors.text.secondary,
+  fontWeight: theme.fontWeight.medium,
+})
+
+export const nestedListTypeBadgeStyle = css({
+  backgroundColor: theme.colors.brand.subtle,
+  borderColor: theme.colors.border.subtle,
+  color: theme.colors.brand.accent,
+})
+
+export const nestedListDoneBadgeStyle = css({
+  backgroundColor: theme.colors.success.background,
+  borderColor: theme.colors.success.border,
+  color: theme.colors.success.foreground,
 })
 
 export const nestedListItemsStyle = css({
@@ -325,7 +428,7 @@ export const nestedListItemsStyle = css({
   padding: 0,
   display: 'flex',
   flexDirection: 'column',
-  gap: theme.space.xs,
+  gap: '2px',
 })
 
 export const nestedListItemRowStyle = css({
@@ -334,14 +437,32 @@ export const nestedListItemRowStyle = css({
   flexWrap: 'wrap',
   gap: theme.space.xs,
   minWidth: 0,
+  padding: '5px 6px',
+  borderRadius: theme.radius.md,
+  transition: `background-color ${motion.duration.fast} ease`,
+  '&:hover': {
+    backgroundColor: theme.surface.lvl2,
+  },
+  '&:focus-within': {
+    backgroundColor: theme.surface.lvl2,
+  },
+})
+
+export const nestedListGroupRowStyle = css({
+  display: 'flex',
+  alignItems: 'flex-start',
+  flexWrap: 'wrap',
+  gap: theme.space.xs,
+  minWidth: 0,
+  padding: '3px 6px 2px',
 })
 
 export const nestedListItemMenuButtonStyle = css({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  width: '28px',
-  height: '28px',
+  width: '26px',
+  height: '26px',
   padding: 0,
   flexShrink: 0,
   alignSelf: 'flex-start',
@@ -353,8 +474,12 @@ export const nestedListItemMenuButtonStyle = css({
   fontSize: theme.fontSize.md,
   lineHeight: theme.lineHeight.none,
   '&:hover': {
-    background: theme.surface.lvl2,
+    background: theme.surface.lvl3,
     color: theme.colors.text.primary,
+  },
+  '&:focus-visible': {
+    outline: `2px solid ${theme.colors.focus.ring}`,
+    outlineOffset: '1px',
   },
   '&[aria-expanded="true"]': {
     background: theme.surface.lvl3,
@@ -366,25 +491,63 @@ export const nestedListItemMenuButtonStyle = css({
   },
 })
 
+// Mirrors the saved-lists sidebar inline menu: a single-column card of quiet
+// rows with a left-aligned label, hover highlight, and a danger-toned delete.
 export const nestedListItemMenuStyle = css({
   flexBasis: '100%',
   display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
-  gap: theme.space.xs,
-  paddingTop: theme.space.xs,
+  gridTemplateColumns: '1fr',
+  gap: '2px',
+  marginTop: '2px',
+  padding: '2px',
+  border: `1px solid ${theme.colors.border.default}`,
+  borderRadius: theme.radius.md,
+  backgroundColor: theme.surface.lvl1,
+  boxShadow: theme.shadow.xs,
 })
 
 export const nestedListItemMenuItemStyle = css({
-  justifyContent: 'center',
-  minHeight: '36px',
+  display: 'flex',
+  alignItems: 'center',
+  gap: theme.space.sm,
   width: '100%',
-  '@media (hover: none)': {
-    minHeight: '44px',
+  minHeight: '44px',
+  padding: `0 ${theme.space.sm}`,
+  border: 'none',
+  borderRadius: theme.radius.sm,
+  background: 'transparent',
+  color: theme.colors.text.secondary,
+  fontFamily: theme.fontFamily.sans,
+  fontSize: theme.fontSize.sm,
+  textAlign: 'left',
+  cursor: 'pointer',
+  '&:not(:disabled):not([aria-disabled="true"]):hover': {
+    backgroundColor: theme.surface.lvl2,
+    color: theme.colors.text.primary,
+  },
+  '&:focus-visible': {
+    outline: `2px solid ${theme.colors.focus.ring}`,
+    outlineOffset: '-2px',
+  },
+  '&:disabled, &[aria-disabled="true"]': {
+    opacity: 0.45,
+    cursor: 'not-allowed',
   },
 })
 
-export const nestedListItemMenuItemWideStyle = css({
-  gridColumn: '1 / -1',
+export const nestedListItemMenuItemDangerStyle = css({
+  color: theme.surface.dangerText,
+  '&:not(:disabled):not([aria-disabled="true"]):hover': {
+    backgroundColor: theme.colors.action.danger.background,
+    color: theme.colors.action.danger.foreground,
+  },
+})
+
+export const nestedListItemMenuGlyphStyle = css({
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  flexShrink: 0,
 })
 
 export const nestedListItemEditStyle = css({
@@ -395,8 +558,8 @@ export const nestedListItemEditStyle = css({
 })
 
 export const nestedListItemEditTextareaStyle = css({
-  padding: `${theme.space.xs} ${theme.space.sm}`,
-  borderRadius: theme.radius.sm,
+  padding: `6px ${theme.space.sm}`,
+  borderRadius: theme.radius.md,
   border: `1px solid ${theme.colors.border.control}`,
   width: '100%',
   boxSizing: 'border-box',
@@ -404,9 +567,9 @@ export const nestedListItemEditTextareaStyle = css({
   lineHeight: theme.lineHeight.normal,
   fontFamily: theme.fontFamily.sans,
   outline: 'none',
-  minHeight: '38px',
+  minHeight: '40px',
   resize: 'vertical',
-  backgroundColor: theme.surface.lvl0,
+  backgroundColor: theme.surface.lvl1,
   color: theme.colors.text.primary,
   '&:focus': {
     borderColor: theme.colors.focus.ring,
@@ -432,24 +595,34 @@ export const nestedListItemEditButtonStyle = css({
 export const nestedListComposerStyle = css({
   display: 'flex',
   flexWrap: 'wrap',
-  alignItems: 'flex-start',
+  alignItems: 'center',
   gap: theme.space.xs,
+  marginTop: theme.space.sm,
+  paddingTop: theme.space.sm,
+  borderTop: `1px dashed ${theme.colors.border.default}`,
+})
+
+// A sublist composer sits directly under its own rows; the dashed rule belongs
+// to the outer panel footer only, so nested composers stay quiet.
+export const nestedSubListComposerStyle = css({
   marginTop: theme.space.xs,
+  paddingTop: 0,
+  borderTop: 'none',
 })
 
 export const nestedListComposerInputStyle = css({
-  flex: '1 1 160px',
+  flex: '1 1 180px',
   minWidth: 0,
-  padding: `${theme.space.xs} ${theme.space.sm}`,
-  borderRadius: theme.radius.sm,
+  minHeight: '34px',
+  padding: `6px ${theme.space.sm}`,
+  borderRadius: theme.radius.md,
   border: `1px solid ${theme.colors.border.control}`,
   fontSize: theme.fontSize.sm,
   lineHeight: theme.lineHeight.normal,
   fontFamily: theme.fontFamily.sans,
   outline: 'none',
-  minHeight: '32px',
   resize: 'vertical',
-  backgroundColor: theme.surface.lvl0,
+  backgroundColor: theme.surface.lvl1,
   color: theme.colors.text.primary,
   '&::placeholder': {
     color: theme.colors.text.muted,
@@ -465,9 +638,11 @@ export const nestedListComposerInputStyle = css({
 
 export const nestedListComposerButtonStyle = css({
   flexShrink: 0,
-  minHeight: '32px',
+  minHeight: '34px',
   padding: `0 ${theme.space.sm}`,
+  borderRadius: theme.radius.md,
   fontSize: theme.fontSize.xs,
+  fontWeight: theme.fontWeight.semibold,
   whiteSpace: 'nowrap',
   '@media (hover: none)': {
     minHeight: '44px',
@@ -483,20 +658,29 @@ export const nestedListItemMainStyle = css({
 })
 
 export const nestedListItemLabelStyle = css({
-  color: theme.colors.text.secondary,
+  color: theme.colors.text.primary,
   fontSize: theme.fontSize.sm,
-  lineHeight: theme.lineHeight.normal,
+  lineHeight: theme.lineHeight.relaxed,
   wordBreak: 'break-word',
   overflowWrap: 'anywhere',
   whiteSpace: 'pre-wrap',
 })
 
+// Kept after nestedListItemLabelStyle so the done tone wins over its primary
+// text colour when both descriptors are applied.
+export const nestedListItemDoneStyle = css({
+  textDecoration: 'line-through',
+  color: theme.colors.text.muted,
+})
+
 export const nestedListItemCheckboxStyle = css({
-  marginTop: '2px',
+  alignSelf: 'flex-start',
+  marginTop: '0px',
 })
 
 export const nestedListEmptyStyle = css({
   margin: 0,
+  padding: `${theme.space.sm} ${theme.space.xs}`,
   fontSize: theme.fontSize.xs,
   color: theme.colors.text.muted,
   fontStyle: 'italic',

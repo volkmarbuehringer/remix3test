@@ -57,23 +57,34 @@ import {
   listItemRowStyle,
   listItemRowToneStyle,
   listItemDoneStyle,
+  nestedListRowStyle,
   nestedListMarkerStyle,
+  nestedListGroupMarkerStyle,
   nestedListTitleStyle,
   nestedListBlockStyle,
+  nestedTopLevelBlockStyle,
+  nestedSubListBlockStyle,
+  nestedListMetaBadgeStyle,
+  nestedListTypeBadgeStyle,
+  nestedListDoneBadgeStyle,
   nestedListItemsStyle,
   nestedListItemRowStyle,
+  nestedListGroupRowStyle,
   nestedListItemMainStyle,
   nestedListItemLabelStyle,
+  nestedListItemDoneStyle,
   nestedListItemCheckboxStyle,
   nestedListItemMenuButtonStyle,
   nestedListItemMenuStyle,
   nestedListItemMenuItemStyle,
-  nestedListItemMenuItemWideStyle,
+  nestedListItemMenuItemDangerStyle,
+  nestedListItemMenuGlyphStyle,
   nestedListItemEditStyle,
   nestedListItemEditTextareaStyle,
   nestedListItemEditActionsStyle,
   nestedListItemEditButtonStyle,
   nestedListComposerStyle,
+  nestedSubListComposerStyle,
   nestedListComposerInputStyle,
   nestedListComposerButtonStyle,
   nestedListEmptyStyle,
@@ -423,15 +434,10 @@ function renderNestedRowMenu(
           ]}
         >
           {!isNestedListItem(child) && (
-            <button
-              type="button"
-              data-nested-row-action="edit"
-              mix={[
-                button({ tone: 'secondary' }),
-                nestedListItemMenuItemStyle,
-                nestedListItemMenuItemWideStyle,
-              ]}
-            >
+            <button type="button" data-nested-row-action="edit" mix={nestedListItemMenuItemStyle}>
+              <span mix={nestedListItemMenuGlyphStyle} aria-hidden="true">
+                <Glyph name="edit" width={14} height={14} />
+              </span>
               Bearbeiten
             </button>
           )}
@@ -439,33 +445,36 @@ function renderNestedRowMenu(
             type="button"
             data-nested-row-action="up"
             mix={[
-              button({ tone: 'secondary' }),
               nestedListItemMenuItemStyle,
               index === 0 ? rowMoveButtonDisabled : rowMoveButtonEnabled,
             ]}
           >
+            <span mix={nestedListItemMenuGlyphStyle} aria-hidden="true">
+              <Glyph name="chevronUp" width={14} height={14} />
+            </span>
             Nach oben
           </button>
           <button
             type="button"
             data-nested-row-action="down"
             mix={[
-              button({ tone: 'secondary' }),
               nestedListItemMenuItemStyle,
               index === total - 1 ? rowMoveButtonDisabled : rowMoveButtonEnabled,
             ]}
           >
+            <span mix={nestedListItemMenuGlyphStyle} aria-hidden="true">
+              <Glyph name="chevronDown" width={14} height={14} />
+            </span>
             Nach unten
           </button>
           <button
             type="button"
             data-nested-row-action="delete"
-            mix={[
-              button({ tone: 'dangerOutline' }),
-              nestedListItemMenuItemStyle,
-              nestedListItemMenuItemWideStyle,
-            ]}
+            mix={[nestedListItemMenuItemStyle, nestedListItemMenuItemDangerStyle]}
           >
+            <span mix={nestedListItemMenuGlyphStyle} aria-hidden="true">
+              <Glyph name="trash" width={14} height={14} />
+            </span>
             Löschen
           </button>
         </div>
@@ -488,16 +497,20 @@ function renderNestedComposer(
   view: ListsEditorView,
   parentId: string | undefined,
   parentLabel: string | undefined,
+  depth = 0,
 ): RemixNode {
   if (!parentId) return null
   let label = parentLabel?.trim() || UNTITLED_LIST_LABEL
   return (
-    <div mix={nestedListComposerStyle} data-nested-composer={parentId}>
+    <div
+      mix={[nestedListComposerStyle, ...(depth > 0 ? [nestedSubListComposerStyle] : [])]}
+      data-nested-composer={parentId}
+    >
       <textarea
         draggable="false"
         data-nested-new-item-input={parentId}
         aria-label={`Neues Element in ${label}`}
-        placeholder="Neues Element in Unterliste…"
+        placeholder="Neuer Eintrag…"
         rows={1}
         maxLength={ITEM_LABEL_MAX_LENGTH}
         wrap="soft"
@@ -550,18 +563,21 @@ function renderNestedListItems(
   view: ListsEditorView,
   parentId: string | undefined,
   parentLabel: string | undefined,
+  depth = 0,
 ): RemixNode {
-  let composer = renderNestedComposer(view, parentId, parentLabel)
+  let composer = renderNestedComposer(view, parentId, parentLabel, depth)
+  let blockMix =
+    depth === 0 ? [nestedListBlockStyle, nestedTopLevelBlockStyle] : nestedSubListBlockStyle
   if (items.length === 0) {
     return (
-      <div mix={nestedListBlockStyle} data-nested-list="">
+      <div mix={blockMix} data-nested-list="">
         <p mix={nestedListEmptyStyle}>Keine Einträge</p>
         {composer}
       </div>
     )
   }
   return (
-    <div mix={nestedListBlockStyle} data-nested-list="">
+    <div mix={blockMix} data-nested-list="">
       <ul mix={nestedListItemsStyle}>
         {items.map((child, index) => {
           // Key by the stable item id so reordering (move up/down) keeps each
@@ -573,10 +589,10 @@ function renderNestedListItems(
               <li
                 key={key}
                 data-nested-list-item={child.id || undefined}
-                mix={nestedListItemRowStyle}
+                mix={nestedListGroupRowStyle}
               >
-                <span mix={nestedListMarkerStyle} aria-hidden="true">
-                  ☰
+                <span mix={nestedListGroupMarkerStyle} aria-hidden="true">
+                  <Glyph name="menu" width={12} height={12} />
                 </span>
                 <div mix={nestedListItemMainStyle}>
                   <span mix={[nestedListItemLabelStyle, nestedListTitleStyle]}>
@@ -587,6 +603,7 @@ function renderNestedListItems(
                     view,
                     child.id,
                     child.label || UNTITLED_LIST_LABEL,
+                    depth + 1,
                   )}
                 </div>
                 {renderNestedRowMenu(child, index, items.length, menuOpen)}
@@ -666,9 +683,10 @@ function renderNestedListItems(
                 ) : (
                   <>
                     <span
+                      title="Doppelklick zum Bearbeiten"
                       mix={[
                         nestedListItemLabelStyle,
-                        ...(child.done === true ? [listItemDoneStyle] : []),
+                        ...(child.done === true ? [nestedListItemDoneStyle] : []),
                       ]}
                     >
                       {child.label}
@@ -2329,6 +2347,14 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                   editingNestedId !== null &&
                   findNestedItemLabel([item], editingNestedId) !== null
                 let menuOpen = openItemMenuId === item.id
+                let nestedPanel = nestedList
+                  ? renderNestedListItems(
+                      nestedItems,
+                      view,
+                      item.id,
+                      item.label || UNTITLED_LIST_LABEL,
+                    )
+                  : null
                 return (
                   <div
                     key={item.id}
@@ -2338,6 +2364,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                     mix={[
                       listItemRowStyle,
                       listItemRowToneStyle(index, vis.length),
+                      ...(nestedList ? [nestedListRowStyle] : []),
                       ...(view.enteringItemIds.has(item.id)
                         ? [animateEntrance(entrance(rowEntranceConfig))]
                         : []),
@@ -2379,7 +2406,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                     </span>
                     {nestedList ? (
                       <span mix={nestedListMarkerStyle} aria-hidden="true" title="Eingefügte Liste">
-                        ☰
+                        <Glyph name="menu" width={14} height={14} />
                       </span>
                     ) : (
                       <input
@@ -2404,20 +2431,16 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                           {item.label || UNTITLED_LIST_LABEL}
                         </span>
                         <div mix={metaRowStyle} data-nested-list-meta="">
-                          <span mix={metaBadgeStyle}>Liste</span>
-                          <span mix={metaBadgeStyle}>
+                          <span mix={[metaBadgeStyle, nestedListTypeBadgeStyle]}>Liste</span>
+                          <span mix={[metaBadgeStyle, nestedListMetaBadgeStyle]}>
                             {nestedItems.length} {nestedItems.length === 1 ? 'Eintrag' : 'Einträge'}
                           </span>
                           {nestedDoneCount > 0 && (
-                            <span mix={metaBadgeStyle}>{nestedDoneCount} erledigt</span>
+                            <span mix={[metaBadgeStyle, nestedListDoneBadgeStyle]}>
+                              {nestedDoneCount} erledigt
+                            </span>
                           )}
                         </div>
-                        {renderNestedListItems(
-                          nestedItems,
-                          view,
-                          item.id,
-                          item.label || UNTITLED_LIST_LABEL,
-                        )}
                       </div>
                     ) : rowEditing ? (
                       <div mix={[itemMainStyle, itemEditMainStyle]}>
@@ -2827,6 +2850,7 @@ export function renderListsEditor(view: ListsEditorView): RemixNode {
                         </button>
                       </div>
                     )}
+                    {nestedPanel}
                   </div>
                 )
               })}
