@@ -50,6 +50,21 @@ describe('Document shell — head resources', () => {
     )
   })
 
+  it('neutralizes infinite CSS animations under reduced motion', async () => {
+    let response = await router.fetch(`${BASE}${routes.auth.login.index.href()}`)
+    let html = await response.text()
+    let start = html.indexOf('@media (prefers-reduced-motion: reduce)')
+    assert.ok(start >= 0, 'the shell must ship a reduced-motion media guard')
+    let block = html.slice(start)
+    assert.match(block, /transition:\s*none\s*!important/)
+    assert.match(block, /animation-duration:\s*0\.01ms\s*!important/)
+    assert.match(
+      block,
+      /animation-iteration-count:\s*1\s*!important/,
+      'infinite animations must not keep cycling at 0.01ms under reduced motion',
+    )
+  })
+
   it('wraps SSR css() rules in the shared @layer rmx block', async () => {
     let response = await router.fetch(`${BASE}${routes.auth.login.index.href()}`)
     let html = await response.text()

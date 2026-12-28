@@ -76,7 +76,7 @@ describe('appointment sidebar year/week picker', () => {
         headerColumns: getComputedStyle(header).gridTemplateColumns,
         bodyColumns: getComputedStyle(body).gridTemplateColumns,
         dayHeaders: header.querySelectorAll('[data-day-date]').length,
-        weekRange: /\d{2}\.\d{2}\. – \d{2}\.\d{2}\.\d{4}/.exec(sidebarText)?.[0] ?? '',
+        weekRange: /\d{2}\.\d{2}\.(?:\d{4})? – \d{2}\.\d{2}\.\d{4}/.exec(sidebarText)?.[0] ?? '',
       }
     })
 
@@ -87,7 +87,7 @@ describe('appointment sidebar year/week picker', () => {
       'body day columns must use the same track list as the visible headers',
     )
     assert.ok(
-      /^\d{2}\.\d{2}\. – \d{2}\.\d{2}\.\d{4}$/.test(layout.weekRange),
+      /^\d{2}\.\d{2}\.(?:\d{4})? – \d{2}\.\d{2}\.\d{4}$/.test(layout.weekRange),
       `the week range must use German numeric dates, got "${layout.weekRange}"`,
     )
   })

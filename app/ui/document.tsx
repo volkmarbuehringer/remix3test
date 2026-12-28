@@ -188,12 +188,15 @@ export function Document(handle: Handle<DocumentProps>) {
             }
             /* Global reduced-motion guard: component-level CSS transitions
                (hover lifts, nav fades) have no local prefers-reduced-motion
-               rule of their own, so kill movement in the shell. */
+               rule of their own, so kill movement in the shell. The single
+               iteration also stops infinite animations (connection pulse,
+               thinking dots) instead of cycling them every 0.01ms. */
             @media (prefers-reduced-motion: reduce) {
               body { transition: none !important; }
               *, *::before, *::after {
                 transition: none !important;
                 animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
               }
               html[data-frame-transition]::view-transition-old(app-page-content),
               html[data-frame-transition]::view-transition-new(app-page-content) {

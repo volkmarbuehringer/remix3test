@@ -95,6 +95,9 @@ afterEach(() => {
   let form = fixture?.querySelector('[data-upload-form]') as HTMLFormElement | null
   let input = fixture?.querySelector('[data-file-input]') as HTMLInputElement | null
   if (form && input && (input.files?.length ?? 0) > 0) {
+    // The entry's submit handler may already be disposed (disposal test);
+    // prevent the synthetic valid submit from navigating in Firefox.
+    form.addEventListener('submit', (event) => event.preventDefault(), { once: true })
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   }
   cleanup?.()
