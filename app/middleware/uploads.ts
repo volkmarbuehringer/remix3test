@@ -280,19 +280,24 @@ export function uploadFormData(): Middleware<{
   return async (context, next) => {
     let pathname = context.url.pathname
     let isUploadPath = pathname === uploadsActionPath || pathname === uploadNewActionPath
-    // Only a POST to an upload action may select a parser with a storage
-    // `uploadHandler`. The router runs root middleware before dispatch, so a
-    // PUT/PATCH/DELETE to the same pathname would otherwise reach storage
-    // before CSRF/route matching rejects it. Non-POST methods use the
-    // handler-free parser and fall through to the normal 403/405 path.
+    // Only a multipart POST to an upload action may select a parser with a
+    // storage `uploadHandler`. The router runs root middleware before dispatch,
+    // so a PUT/PATCH/DELETE to the same pathname would otherwise reach storage
+    // before CSRF/route matching rejects it. A urlencoded POST to the same
+    // pathname is an ordinary form: it carries no file parts, so it keeps the
+    // small body budget and never gets the upload-path auth/origin shortcut.
+    let isForm = isFormRequest(context.request)
+    let isMultipart = isMultipartForm(context.request)
     let isUploadRequest = context.method === 'POST' && isUploadPath
-    let isUploadAction = isUploadRequest && pathname === uploadsActionPath
-    let isUploadNewAction = isUploadRequest && pathname === uploadNewActionPath
+    let isUploadFileRequest = isUploadRequest && isMultipart
+    let isUploadAction = isUploadFileRequest && pathname === uploadsActionPath
+    let isUploadNewAction = isUploadFileRequest && pathname === uploadNewActionPath
 
     // Fast, pre-allocation rejection for a lying (or merely huge) Content-Length.
     // The parser's maxTotalSize still enforces the real size for chunked bodies.
-    if (isFormRequest(context.request)) {
-      let limit = isUploadRequest ? MAX_UPLOAD_REQUEST_BYTES : MAX_FORM_BODY_BYTES
+    // Only multipart requests on an upload action may use the upload budget.
+    if (isForm) {
+      let limit = isUploadFileRequest ? MAX_UPLOAD_REQUEST_BYTES : MAX_FORM_BODY_BYTES
       let declared = declaredContentLength(context.request)
       if (declared != null && declared > limit) {
         return payloadTooLargeResponse()
@@ -300,16 +305,15 @@ export function uploadFormData(): Middleware<{
     }
 
     // The parser is global because it also feeds `context.formData` to every
-    // urlencoded form. On an upload action, reject an unauthenticated
-    // multipart request before `formData()` reads the body so it cannot fill
-    // storage or make the parser buffer a large request. Auth runs earlier in
-    // the root chain for exactly this guard; route-level requireAuth still
-    // owns the normal login redirect.
-    let isMultipart = isMultipartForm(context.request)
+    // urlencoded form. On an upload action, reject an unauthenticated form
+    // request before `formData()` reads the body so it cannot fill storage or
+    // make the parser buffer a large request. Auth runs earlier in the root
+    // chain for exactly this guard; route-level requireAuth still owns the
+    // normal login redirect.
     if (
-      isMultipart &&
+      isForm &&
       isUploadRequest &&
-      (!hasAuthenticatedUser() || (isUploadNewAction && !hasAuthenticatedAdmin()))
+      (!hasAuthenticatedUser() || (pathname === uploadNewActionPath && !hasAuthenticatedAdmin()))
     ) {
       return new Response('Unauthorized', {
         status: 401,
@@ -317,9 +321,9 @@ export function uploadFormData(): Middleware<{
       })
     }
 
-    // Guard every multipart request to an upload pathname, including non-POST
+    // Guard every form request to an upload pathname, including non-POST
     // methods, so cross-site provenance can never reach any parser.
-    if (isMultipart && isUploadPath && !isAllowedUploadOrigin(context)) {
+    if (isForm && isUploadPath && !isAllowedUploadOrigin(context)) {
       return new Response('Forbidden', {
         status: 403,
         headers: { 'Cache-Control': 'no-store' },
@@ -333,7 +337,7 @@ export function uploadFormData(): Middleware<{
       parse = parseUploadForm
     }
 
-    let discardUnclaimedUploads = isUploadRequest
+    let discardUnclaimedUploads = isUploadFileRequest
       ? isUploadNewAction
         ? discardStoredFilesCreatedByRequest
         : discardUploadsCreatedByRequest
@@ -352,7 +356,7 @@ export function uploadFormData(): Middleware<{
       // Also covers parser errors after earlier files were accepted, plus any
       // downstream throw before the action could claim the stored entries.
       await discardUnclaimedUploads?.()
-      if (isUploadRequest && limitCode != null) {
+      if (isUploadFileRequest && limitCode != null) {
         // A file parsed before the offending part was stored, but its row was
         // just discarded above so no unclaimed upload consumes the quota.
         // Redirect so the banner is rendered on a GET — the same path the

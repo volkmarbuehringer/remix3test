@@ -404,6 +404,24 @@ describe('Admin Uploads controller', () => {
     )
   })
 
+  it('POST /admin/uploads parses an authenticated urlencoded form as an ordinary form', async () => {
+    let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
+    if (!session) throw new Error('Could not create auth session')
+
+    let response = await router.fetch(UPLOADS_URL, {
+      method: 'POST',
+      headers: {
+        Cookie: session.cookie,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({ _csrf: session.csrfToken }),
+    })
+
+    assert.equal(response.status, 400, 'urlencoded upload-action posts still reach the action')
+    let html = await response.text()
+    assert.ok(html.includes('Upload fehlgeschlagen'))
+  })
+
   it('POST /admin/uploads ignores an empty file input part', async () => {
     let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
     if (!session) throw new Error('Could not create auth session')
