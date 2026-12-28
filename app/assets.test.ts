@@ -110,3 +110,55 @@ describe('asset server conditional requests', () => {
     }
   })
 })
+
+describe('asset server production-like serving', () => {
+  it('serves fingerprinted scripts with immutable caching and stable-to-fingerprinted import maps', async () => {
+    let entry = await assetServer.getScriptEntry('app/assets/entry.tsx')
+    assert.match(
+      entry.href,
+      /\/assets\/app\/assets\/entry\.@[^/]+\.tsx$/,
+      'non-development entry is fingerprinted',
+    )
+
+    let response = await router.fetch(`${BASE}${entry.href}`)
+    assert.equal(response.status, 200)
+    assert.equal(
+      response.headers.get('Cache-Control'),
+      'public, max-age=31536000, immutable',
+      'fingerprinted scripts are immutable',
+    )
+    let body = await response.text()
+    assert.ok(!body.includes('sourceMappingURL'), 'source maps are development-only')
+    assert.equal(body.split('\n').length, 1, 'non-development scripts are minified')
+    assert.ok(!body.includes('process.env.NODE_ENV'), 'scripts.define replaces NODE_ENV')
+
+    let head = await router.fetch(`${BASE}${entry.href}`, { method: 'HEAD' })
+    assert.equal(head.status, 200)
+    assert.equal(head.body, null)
+    assert.equal(head.headers.get('Content-Length'), String(Buffer.byteLength(body)))
+
+    let stable = await router.fetch(`${BASE}/assets/app/assets/entry.tsx`)
+    assert.equal(stable.status, 404, 'stable URLs are not served outside development')
+
+    let stableModule = '/assets/app/assets/module-policy.ts'
+    let mapped = entry.importMap.imports[stableModule]
+    assert.ok(mapped, 'the entry import map maps stable module URLs')
+    assert.match(mapped, /\/assets\/app\/assets\/module-policy\.@[^/]+\.ts$/)
+  })
+
+  it('explains asset boundary decisions through getAssetDetails', async () => {
+    let denied = await assetServer.getAssetDetails('app/ui/document-shell.test.ts')
+    assert.equal(denied.status, 'denied')
+    assert.equal((await router.fetch(`${BASE}/assets/app/ui/document-shell.test.ts`)).status, 404)
+
+    let notAllowed = await assetServer.getAssetDetails('app/utils/session-secrets.ts')
+    assert.equal(notAllowed.status, 'not-allowed')
+    let actionsModule = await assetServer.getAssetDetails('app/actions/mastra/shared-agent.ts')
+    assert.equal(actionsModule.status, 'not-allowed')
+
+    let missing = await assetServer.getAssetDetails('/assets/app/does-not-exist.ts')
+    assert.equal(missing.status, 'missing')
+    let unmapped = await assetServer.getAssetDetails('/elsewhere/app/routes.ts')
+    assert.equal(unmapped.status, 'unmapped')
+  })
+})

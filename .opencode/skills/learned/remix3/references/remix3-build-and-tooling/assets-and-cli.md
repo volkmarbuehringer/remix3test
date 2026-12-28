@@ -8,7 +8,7 @@ Consolidated from: `assets-config-inspection.md`, `browser-source-public-colocat
 
 **Source:** `remix3-assets-config-inspection`  
 **Extracted:** 2026-08-27  
-**Context:** Upstream commit `207dcd2` ("Add shared asset config and remix assets inspector") added an `assets` section to `remix.json` plus a `remix assets` / `remix assets inspect` CLI. **Build context:** `9696913` ("Replace assets `fileMap` with `mounts`") removed `fileMap` in favour of directory-based `mounts`; `parseAssetsConfig` now rejects the old key. Revalidated at the current pin `de73497a` (2026-12-21), where the same strict parser and `mounts` contract still apply. Applies when wiring the asset server in this app or adopting the shared-config split.
+**Context:** Upstream commit `207dcd2` ("Add shared asset config and remix assets inspector") added an `assets` section to `remix.json` plus a `remix assets` / `remix assets inspect` CLI. **Build context:** `9696913` ("Replace assets `fileMap` with `mounts`") removed `fileMap` in favour of directory-based `mounts`; `parseAssetsConfig` now rejects the old key. Revalidated at the current pin `v0.0.20261221-main-9ab112e2` / source `9ab112e2` (2026-12-28; previously `de73497a` on 2026-12-21), where the same strict parser and `mounts` contract still apply. Applies when wiring the asset server in this app or adopting the shared-config split.
 
 ### Problem
 
@@ -65,7 +65,9 @@ files (the self-hosted fonts) stay on `staticFiles()`, not the asset server.
 - `node_modules/remix/schema/remix.json` — `assets` JSON schema (`additionalProperties: false`, `mounts`).
 - `node_modules/.pnpm/@remix-run+assets@*/node_modules/@remix-run/assets/src/lib/inspection.ts` — `AssetStatus`, `AssetKind`, `getAssets()`, `getAssetDetails()`.
 - `node_modules/.pnpm/@remix-run+assets@*/node_modules/@remix-run/assets/src/lib/asset-server.ts` — `AssetServerOptions` (accepts `rootDir`, `basePath`, `mounts`, `allowFiles`, `allowPackages`, `denyFiles`, `files`).
-- App wiring: `app/assets.ts`, `remix.json → assets`, covered by `app/assets.test.ts` (revalidated 2026-12-21 against `v0.0.20261221-main-de73497a` / source `de73497a` in the §16 audit: `remix assets` lists 3,021 reachable entries — 253 under `/assets/app/`, including the 15 allowed `app/utils/*` files, and 2,768 under `/assets/npm/`; `remix assets inspect` reports an allowlisted `*.test.*` file as `denied` by `app/**/*.test.*`, `app/actions/mastra/shared-agent.ts` and `app/utils/session-secrets.ts` as `not-allowed`, and a missing path as `missing`; the non-dev config fingerprints/minifies, `assetServer.close()` runs after server close, and the entry's compiled graph ships the node-hmr `server:update` reload helper; no config drift).
+- App wiring: `app/assets.ts`, `remix.json → assets`, covered by `app/assets.test.ts` and `app/asset-boundary.test.ts` (revalidated 2026-12-28 in the §09 audit against `v0.0.20261221-main-9ab112e2` / source `9ab112e2`: `remix assets` lists 3,034 reachable entries — 266 under `/assets/app/`, including the 18 allowed `app/utils/*` files, and 2,768 under `/assets/npm/`; `remix assets inspect` reports an allowlisted test file (`app/ui/document-shell.test.ts`) as `denied` by `app/**/*.test.*` (a non-allowlisted root test like `app/asset-boundary.test.ts` is `not-allowed`), `app/actions/mastra/shared-agent.ts` and `app/utils/session-secrets.ts` as `not-allowed`, `/assets/app/does-not-exist.ts` as `missing`, `/elsewhere/app/routes.ts` as `unmapped`; a real-router probe confirms the fingerprinted entry (`/assets/app/assets/entry.@…tsx`), `public, max-age=31536000, immutable`, minified/no source map, 62 entry preloads and a nonced managed import map with stable→fingerprint entries (63 entry keys, merged to 86 on `/auth/login`), stable-URL 404, HEAD 200 with same Content-Length; all 73 browser entry modules (72 `clientEntry`s + the app entry) compile through `getScriptEntry`; `assetServer.close()` runs after `server.stop()` in both entries; the entry's compiled graph ships the node-hmr `server:update` reload helper; no runtime config drift).
+  - **Accepted broad-`ui` consequence (2026-12-28):** because `allowFiles` keeps `app/ui/**` broad, 59 of the 266 reachable app files are server-rendered pages/components that import non-allowed server modules (e.g. `app/ui/admin-appointments-form.tsx` → `app/utils/frame-target.ts`, `app/ui/document.tsx` → `app/theme.tsx`, `remix/middleware/async-context` → `node:async_hooks`). Requesting one directly fails compilation (the asset server refuses the graph rather than exposing the import), and in fingerprinted environments `getHref()` throws for them. This is not a leak and not a regression: only real client-entry graphs must compile, and `app/asset-boundary.test.ts` compiles every one. Do **not** allowlist server utils to "fix" standalone page requests.
+  - **Deliberate config deltas from §09's production sample:** `app/assets.ts` gates `fingerprint`/`minify` on `!isDevelopment` rather than `isProduction`, so tests already serve fingerprinted, immutable, minified assets (stricter than the guide sample); `onError` is omitted, using the vendor default `console.error` handler plus the app request logger's non-2xx asset line; no `files.extensions`/transforms because fonts stay on `staticFiles()` and styles are `css()` mixins; `target` sets `{ es: '2022', chrome: '126', safari: '18.2' }` (Firefox is covered by the ES2022 floor).
 
 ## Remix 3 Browser Source Colocation into `public/`
 
@@ -104,19 +106,24 @@ allowFiles: [
   'app/ui/**',                 // shared browser components AND their ui/ helpers (broad!)
   'app/assets/**',             // entry + resolver + prefetch cache (denyFiles still hides *.test.*/*.server.*)
   'app/routes.ts',
-  // Browser-shared utils only — never app/utils/**. The current list:
+  // Browser-shared utils only — never app/utils/**. The current 18-file list
+  // (synced with remix.json 2026-12-28; client-options/input-limits/prefetch-flash
+  // were added after the 2026-12-15 audit):
   'app/utils/appointment.ts',
   'app/utils/appointtype-drag.ts',
+  'app/utils/client-options.ts',
   'app/utils/date-utils.ts',
   'app/utils/frame-transition.ts',
   'app/utils/frame-utils.ts',
   'app/utils/grid-state.ts',
   'app/utils/ids.ts',
+  'app/utils/input-limits.ts',
   'app/utils/lists-keyboard.ts',
   'app/utils/markdown.ts',
   'app/utils/math.ts',
   'app/utils/message-limits.ts',
   'app/utils/motion.ts',
+  'app/utils/prefetch-flash.ts',
   'app/utils/scroll-lock.ts',
   'app/utils/upload-selection.ts',
   'app/utils/upload-validation.ts',
@@ -316,7 +323,7 @@ Google-Fonts CDN embedding has been ruled unlawful in Germany.
 **Source:** `remix3-hmr-dev-server`
 
 **Extracted:** 2026-08-10
-**Revalidated:** 2026-12-16 against preview release `v0.0.20261216-main-55862949` / source `55862949` (#12543 adds fetch-mode browser HMR via `runner.fetch(request)` and `publicUrl`; the app serves `/__remix_hmr` same-origin from its proxy and `npm run hmr:bun` adopts `@remix-run/bun-hmr` with `remix/component-hmr/bun-hmr`; #12558 moves the proxy to `serve()` with async shutdown; #12559 makes the node-hmr child exit on graceful shutdown via `process.channel?.unref()` and the signal-listener check; #12472 moves the proxy `listen()` before the child spawn; #12471 adds the 30 s SSE heartbeat; the 2026-11-13 findings below were checked against `v0.20261113.33720-main-5af14d52` / source `5af14d52`: `@remix-run/node-hmr` 1.0.0, `@remix-run/assets` and `@remix-run/component-hmr` from that release; `hmr.ts` delegates to `createHmrReadyFetch()`; #12290 fixes nested-closure forward references).
+**Revalidated:** 2026-12-28 against preview release `v0.0.20261221-main-9ab112e2` / source `9ab112e2` (anchors below re-checked: `browserHmrChannel` at `dist/index.d.ts:11`, `run` fetch overload at `:160-167`, `createHmrReadyFetch` at `:148`, `shouldRetrySafeUnavailableRequest` at `dist/index.js:17`/`:78`, `runner.js:17`/`:1063`, `createBrowserHmrChannel`/`emitServerReady` at `dist/runtime.d.ts:17`/`:25`, the `fingerprint cannot be used with watch mode` guard at `@remix-run/assets/dist/lib/asset-server.js:811` / source `:1342`; 2026-12-16 checked `v0.0.20261216-main-55862949` / source `55862949` (#12543 adds fetch-mode browser HMR via `runner.fetch(request)` and `publicUrl`; the app serves `/__remix_hmr` same-origin from its proxy and `npm run hmr:bun` adopts `@remix-run/bun-hmr` with `remix/component-hmr/bun-hmr`; #12558 moves the proxy to `serve()` with async shutdown; #12559 makes the node-hmr child exit on graceful shutdown via `process.channel?.unref()` and the signal-listener check; #12472 moves the proxy `listen()` before the child spawn; #12471 adds the 30 s SSE heartbeat at `runner.js:816`; the 2026-11-13 findings below were checked against `v0.20261113.33720-main-5af14d52` / source `5af14d52`: `@remix-run/node-hmr` 1.0.0, `@remix-run/assets` and `@remix-run/component-hmr` from that release; `hmr.ts` delegates to `createHmrReadyFetch()`; #12290 fixes nested-closure forward references).
 **Context:** This app adopted the opt-in HMR dev server from `@remix-run/node-hmr` + `@remix-run/component-hmr`, with a Bun twin from `@remix-run/bun-hmr` + `remix/component-hmr/bun-hmr`. `npm run hmr` runs `hmr.ts` (spawns `server.ts`) and `npm run hmr:bun` runs `hmr.bun.ts` (spawns `server.bun.ts`), each behind a readiness-gated loopback proxy on `:44100` with child on `:44101`. Browser HMR is fetch-mode on the proxy itself at `/__remix_hmr`, so there is no separate event port or CORS/CSP exception. These are the app-specific pitfalls hit while wiring and smoke-testing it; re-grep the installed `@remix-run/node-hmr` / `@remix-run/bun-hmr` / `@remix-run/assets` before trusting a line number after a bump.
 
 ### Current API anchors (release `v0.0.20261221-main-9ab112e2`)

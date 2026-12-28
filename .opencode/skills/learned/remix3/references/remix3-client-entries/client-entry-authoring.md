@@ -132,7 +132,8 @@ function may be anonymous — the explicit `#ExportName` is what resolves.
 
 **Factory prerequisites**
 - The shared module must be browser-importable: it must match `remix.json`
-  `assets.allowFiles` (`app/ui/**`, `app/utils/**`, or a route `public/**` here).
+  `assets.allowFiles` (`app/ui/**`, an explicitly allowlisted `app/utils/*`
+  module, or a route `public/**` here — never `app/utils/**` wholesale).
 - Pass options; never read caller state. Keep the per-row capture in the
   controller (`#target`), exposed to `items`/`onSelect` as a typed target.
 
