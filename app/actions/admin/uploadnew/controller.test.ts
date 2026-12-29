@@ -126,6 +126,30 @@ describe('Admin UploadNew controller (filesystem bytes + DB metadata)', () => {
     )
   })
 
+  it('rejects an unauthenticated multipart/mixed upload before parsing it', async () => {
+    let name = `${TEST_FILE_PREFIX}unauth-mixed.png`
+    let body =
+      '--mix\r\n' +
+      `Content-Disposition: form-data; name="file"; filename="${name}"\r\n` +
+      'Content-Type: image/png\r\n' +
+      '\r\n' +
+      'nope\r\n' +
+      '--mix--\r\n'
+
+    let response = await router.fetch(ACTION_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/mixed; boundary=mix' },
+      body,
+    })
+
+    assert.equal(response.status, 401)
+    assert.equal(
+      await notFoundOrStored(name),
+      true,
+      'the rejected multipart/mixed upload must not be indexed or stored',
+    )
+  })
+
   it('rejects a non-admin multipart upload before parsing it', async () => {
     let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
     if (!session) throw new Error('Could not create a non-admin session')

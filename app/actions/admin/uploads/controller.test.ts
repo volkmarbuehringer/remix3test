@@ -170,6 +170,54 @@ describe('Admin Uploads controller', () => {
     assert.equal(Number(result.rows[0].c), 0, 'the rejected upload must not reach storage')
   })
 
+  it('rejects multipart/mixed uploads before the parser reaches storage', async (t) => {
+    let bodyFor = (name: string) =>
+      '--mix\r\n' +
+      `Content-Disposition: form-data; name="file"; filename="${name}"\r\n` +
+      'Content-Type: text/plain\r\n' +
+      '\r\n' +
+      'nope\r\n' +
+      '--mix--\r\n'
+
+    // The parser stores through one transaction; proving zero calls proves the
+    // pre-parse guards rejected before formData() rather than relying on cleanup.
+    let transactionSpy = t.mock.method(db, 'transaction')
+
+    let unauthenticatedName = 'uplctl-mixed-unauth.txt'
+    let unauth = await router.fetch(UPLOADS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/mixed; boundary=mix' },
+      body: bodyFor(unauthenticatedName),
+    })
+    assert.equal(unauth.status, 401, 'an unauthenticated multipart/mixed post must be rejected')
+    assert.equal(transactionSpy.mock.callCount(), 0, 'the parser must not reach storage')
+    let unauthResult = await pool.query('SELECT COUNT(*) AS c FROM uploads WHERE filename = $1', [
+      unauthenticatedName,
+    ])
+    assert.equal(Number(unauthResult.rows[0].c), 0, 'no row may be stored before auth')
+
+    let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
+    if (!session) throw new Error('Could not create auth session')
+
+    let refererName = 'uplctl-mixed-referer.txt'
+    let badReferer = await router.fetch(UPLOADS_URL, {
+      method: 'POST',
+      headers: {
+        Cookie: session.cookie,
+        Referer: 'https://evil.example/form',
+        'Content-Type': 'multipart/mixed; boundary=mix',
+      },
+      body: bodyFor(refererName),
+      redirect: 'manual',
+    })
+    assert.equal(badReferer.status, 403, 'an invalid Referer must fail before parsing')
+    assert.equal(transactionSpy.mock.callCount(), 0, 'the parser must not reach storage')
+    let refererResult = await pool.query('SELECT COUNT(*) AS c FROM uploads WHERE filename = $1', [
+      refererName,
+    ])
+    assert.equal(Number(refererResult.rows[0].c), 0, 'no row may be stored before the origin guard')
+  })
+
   it('discards parsed rows when CSRF validation rejects the request', async () => {
     let session = await createAuthCookieWithCsrfForUser('user@newapp.com')
     if (!session) throw new Error('Could not create auth session')

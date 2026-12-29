@@ -8,6 +8,7 @@ import {
   type FileUpload,
 } from 'remix/form-data-parser/future'
 import { formData } from 'remix/middleware/form-data/future'
+import { ContentType } from 'remix/headers/content-type'
 import type { Middleware } from 'remix/router'
 
 import { db } from '../db.ts'
@@ -105,9 +106,14 @@ export async function discardStoredFilesCreatedByRequest(): Promise<void> {
   }
 }
 
-/** Shared `Content-Type` check used by the upload routes and their controller. */
+/**
+ * Shared `Content-Type` check used by the upload routes and their controller.
+ * Uses the vendor parser's media-type parsing so parameters, casing, and
+ * whitespace match what `formData()` actually accepts.
+ */
 export function isMultipartForm(request: Request): boolean {
-  return request.headers.get('Content-Type')?.toLowerCase().startsWith('multipart/') ?? false
+  let mediaType = ContentType.from(request.headers.get('Content-Type')).mediaType?.toLowerCase()
+  return mediaType?.startsWith('multipart/') ?? false
 }
 
 /**

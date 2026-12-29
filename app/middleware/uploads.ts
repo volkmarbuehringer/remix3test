@@ -1,5 +1,6 @@
 import { formData } from 'remix/middleware/form-data'
 import { FormDataParseError, type FileUpload } from 'remix/form-data-parser'
+import { ContentType } from 'remix/headers/content-type'
 import { redirect } from 'remix/response/redirect'
 import type { Middleware } from 'remix/router'
 
@@ -38,13 +39,22 @@ export { uploadLimitErrorCode }
  */
 export const MAX_FORM_BODY_BYTES = 2 * 1024 * 1024
 
-/** A request body that the global form parser would read (method + media type). */
+/**
+ * A request body that the global form parser would read (method + media type).
+ *
+ * Mirrors the vendor `formData()` dispatch exactly: it parses `multipart/*`
+ * (not only `multipart/form-data`) and urlencoded bodies. Checking the parsed
+ * media type keeps the pre-parse guard/budget predicates in step with the
+ * parser, so a `multipart/mixed` (or other `multipart/*`) POST to an upload
+ * action cannot select the storage parser while skipping the Content-Length
+ * cap, auth check, and origin guard.
+ */
 function isFormRequest(request: Request): boolean {
   if (request.method === 'GET' || request.method === 'HEAD') return false
-  let contentType = request.headers.get('Content-Type')?.toLowerCase() ?? ''
+  let mediaType = ContentType.from(request.headers.get('Content-Type')).mediaType?.toLowerCase()
   return (
-    contentType.startsWith('multipart/form-data') ||
-    contentType.startsWith('application/x-www-form-urlencoded')
+    mediaType?.startsWith('multipart/') === true ||
+    mediaType === 'application/x-www-form-urlencoded'
   )
 }
 

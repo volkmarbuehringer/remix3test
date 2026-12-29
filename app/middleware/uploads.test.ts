@@ -124,6 +124,45 @@ describe('uploadFormData malformed multipart handling', () => {
     assert.equal(await response.text(), 'Anfrage zu groß.')
   })
 
+  it('treats any multipart/* body on an upload action as an upload form', async () => {
+    let body =
+      '--mix\r\n' +
+      'Content-Disposition: form-data; name="file"; filename="mixed.txt"\r\n' +
+      'Content-Type: text/plain\r\n' +
+      '\r\n' +
+      'hello\r\n' +
+      '--mix--\r\n'
+
+    for (let path of [routes.admin.uploads.action.href(), routes.admin.uploadnew.action.href()]) {
+      // The vendor parser accepts every multipart/* media type, so the
+      // pre-parse auth guard and Content-Length cap must cover them too.
+      let unauth = await router.fetch(`${BASE}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'multipart/mixed; boundary=mix' },
+        body,
+      })
+      assert.equal(
+        unauth.status,
+        401,
+        `${path} must reject an unauthenticated multipart/mixed post`,
+      )
+
+      let oversized = await router.fetch(`${BASE}${path}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'multipart/mixed; boundary=mix',
+          'Content-Length': String(MAX_UPLOAD_REQUEST_BYTES + 1),
+        },
+        body,
+      })
+      assert.equal(
+        oversized.status,
+        413,
+        `${path} must apply the upload body budget to multipart/mixed posts`,
+      )
+    }
+  })
+
   it('keeps a multipart framing budget above the bare file bytes', () => {
     // Guide 13 §"Limit upload size": the whole-body default is
     // `maxFiles * maxFileSize` plus 1 MiB for part headers and boundaries.
