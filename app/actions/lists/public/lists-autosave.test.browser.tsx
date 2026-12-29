@@ -223,7 +223,7 @@ describe('ListsClient autosave', () => {
 
   it('clears the pending force-overwrite save timer when the editor unmounts', async (t) => {
     let timers = t.useFakeTimers({ now: new Date('2026-11-11T12:00:00Z') })
-    window.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    t.mock.method(window, 'fetch', (async (url: string | URL | Request, init?: RequestInit) => {
       calls.push({ url: String(url), init: init ?? {} })
       if ((init?.method ?? 'GET') !== 'GET') {
         return new Response(
@@ -238,7 +238,7 @@ describe('ListsClient autosave', () => {
         )
       }
       return responseFor(init)
-    }) as typeof window.fetch
+    }) as typeof window.fetch)
 
     let result = renderEditor({
       id: 7,

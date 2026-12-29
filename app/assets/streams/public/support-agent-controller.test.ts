@@ -345,37 +345,31 @@ describe('SupportAgentStreamController', () => {
     }
   })
 
-  it('startStream leaves the UI untouched when the component aborts', async () => {
+  it('startStream leaves the UI untouched when the component aborts', async (t) => {
     let component = new AbortController()
     let state = make({ signal: component.signal })
     let requests: string[] = []
-    let originalFetch = globalThis.fetch
-    globalThis.fetch = abortableFetch(requests)
-    try {
-      let pending = state.controller.startStream('/admin/support-agent', { method: 'POST' })
-      await new Promise((r) => setTimeout(r, 5))
-      assert.deepEqual(requests, ['/admin/support-agent'])
-      let beforeAbort = state.calls.length
+    t.mock.method(globalThis, 'fetch', abortableFetch(requests))
+    let pending = state.controller.startStream('/admin/support-agent', { method: 'POST' })
+    await new Promise((r) => setTimeout(r, 5))
+    assert.deepEqual(requests, ['/admin/support-agent'])
+    let beforeAbort = state.calls.length
 
-      component.abort()
-      await pending
+    component.abort()
+    await pending
 
-      assert.equal(
-        state.calls.length,
-        beforeAbort,
-        'an aborted stream must not hide thinking, show an error, or touch the composer',
-      )
-    } finally {
-      globalThis.fetch = originalFetch
-    }
+    assert.equal(
+      state.calls.length,
+      beforeAbort,
+      'an aborted stream must not hide thinking, show an error, or touch the composer',
+    )
   })
 
-  it('startStream ignores a failed response body aborted by the component signal', async () => {
+  it('startStream ignores a failed response body aborted by the component signal', async (t) => {
     let component = new AbortController()
     let state = make({ signal: component.signal })
     let bodyStarted = Promise.withResolvers<void>()
-    let originalFetch = globalThis.fetch
-    globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+    t.mock.method(globalThis, 'fetch', (async (_url: RequestInfo | URL, init?: RequestInit) => {
       let body = new ReadableStream({
         start(controller) {
           bodyStarted.resolve()
@@ -385,53 +379,44 @@ describe('SupportAgentStreamController', () => {
         },
       })
       return new Response(body, { status: 500, statusText: 'Internal Server Error' })
-    }) as typeof fetch
-    try {
-      let pending = state.controller.startStream('/admin/support-agent', { method: 'POST' })
-      await bodyStarted.promise
-      let beforeAbort = state.calls.length
+    }) as typeof fetch)
+    let pending = state.controller.startStream('/admin/support-agent', { method: 'POST' })
+    await bodyStarted.promise
+    let beforeAbort = state.calls.length
 
-      component.abort()
-      await pending
+    component.abort()
+    await pending
 
-      assert.equal(
-        state.calls.length,
-        beforeAbort,
-        'a failed response body aborted by the component must not touch the UI',
-      )
-    } finally {
-      globalThis.fetch = originalFetch
-    }
+    assert.equal(
+      state.calls.length,
+      beforeAbort,
+      'a failed response body aborted by the component must not touch the UI',
+    )
   })
 
-  it('reconnect ignores a response that settles after the component aborts', async () => {
+  it('reconnect ignores a response that settles after the component aborts', async (t) => {
     let component = new AbortController()
     let state = make({ signal: component.signal })
-    let originalFetch = globalThis.fetch
     let response = Promise.withResolvers<Response>()
-    globalThis.fetch = (() => response.promise) as typeof fetch
-    try {
-      let pending = state.controller.reconnect()
-      component.abort()
-      response.resolve(
-        new Response(
-          JSON.stringify({
-            status: 'suspended',
-            runId: 'run-late',
-            gateType: 'question',
-            suspendPayload: { question: 'Zu spät?' },
-          }),
-          { status: 200 },
-        ),
-      )
-      await pending
+    t.mock.method(globalThis, 'fetch', (() => response.promise) as typeof fetch)
+    let pending = state.controller.reconnect()
+    component.abort()
+    response.resolve(
+      new Response(
+        JSON.stringify({
+          status: 'suspended',
+          runId: 'run-late',
+          gateType: 'question',
+          suspendPayload: { question: 'Zu spät?' },
+        }),
+        { status: 200 },
+      ),
+    )
+    await pending
 
-      assert.deepEqual(calls(state, 'renderQuestionCard'), [], 'no question gate after abort')
-      assert.deepEqual(calls(state, 'renderApprovalCard'), [], 'no approval gate after abort')
-      assert.deepEqual(calls(state, 'setFormEnabled'), [], 'no composer mutation after abort')
-    } finally {
-      globalThis.fetch = originalFetch
-    }
+    assert.deepEqual(calls(state, 'renderQuestionCard'), [], 'no question gate after abort')
+    assert.deepEqual(calls(state, 'renderApprovalCard'), [], 'no approval gate after abort')
+    assert.deepEqual(calls(state, 'setFormEnabled'), [], 'no composer mutation after abort')
   })
 
   it('reconnect aborts with the component signal and renders no gate', async () => {

@@ -188,14 +188,13 @@ describe('ThemeToggle', () => {
     assert.equal(document.documentElement.getAttribute('data-theme'), 'dark')
   })
 
-  it('leaves the system-theme listener and state untouched when its queued setup runs after disposal', () => {
+  it('leaves the system-theme listener and state untouched when its queued setup runs after disposal', (t) => {
     resetThemeState()
     let controller = new AbortController()
     let queuedTasks: Array<() => void> = []
     let updates = 0
     let mediaListenerAdds = 0
-    let originalMatchMedia = window.matchMedia
-    window.matchMedia = ((query: string) => ({
+    t.mock.method(window, 'matchMedia', ((query: string) => ({
       matches: false,
       media: query,
       onchange: null,
@@ -206,7 +205,7 @@ describe('ThemeToggle', () => {
       },
       removeEventListener: () => {},
       dispatchEvent: () => false,
-    })) as unknown as typeof window.matchMedia
+    })) as unknown as typeof window.matchMedia)
 
     let handle = {
       props: {},
@@ -234,7 +233,6 @@ describe('ThemeToggle', () => {
       assert.equal(mediaListenerAdds, 0, 'a disposed entry must not attach matchMedia listeners')
     } finally {
       result.cleanup()
-      window.matchMedia = originalMatchMedia
     }
   })
 

@@ -1,4 +1,4 @@
-import { describe, it, beforeEach, afterEach } from 'remix/test'
+import { afterEach, describe, it, type TestContext } from 'remix/test'
 import * as assert from 'remix/assert'
 import { render } from 'remix/component/test'
 
@@ -17,7 +17,6 @@ type Call = {
   headers: Record<string, string>
 }
 
-const originalFetch = window.fetch
 let cleanup: (() => void) | null = null
 let calls: Call[] = []
 let currentItems: ListInitialState['items'] = []
@@ -49,8 +48,8 @@ function nestedSnapshot(): ListInitialState['items'][number] {
   }
 }
 
-function stubFetch() {
-  window.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+function stubFetch(t: TestContext) {
+  t.mock.method(window, 'fetch', (async (input: string | URL | Request, init?: RequestInit) => {
     let url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     let method = init?.method ?? 'GET'
     let body =
@@ -98,12 +97,13 @@ function stubFetch() {
     }
 
     return json({ id: 7, title: 'Host', description: '', items: currentItems, updated_at: 111 })
-  }) as typeof window.fetch
+  }) as typeof window.fetch)
 }
 
-function mount(items: ListInitialState['items']) {
+function mount(t: TestContext, items: ListInitialState['items']) {
   currentItems = items.map((item) => ({ ...item }))
   calls = []
+  stubFetch(t)
   let result = render(
     <ListsClient
       initialState={{
@@ -119,13 +119,9 @@ function mount(items: ListInitialState['items']) {
   return result
 }
 
-async function waitFor(predicate: () => boolean, timeout = 3000): Promise<boolean> {
-  let deadline = Date.now() + timeout
-  while (Date.now() < deadline) {
-    if (predicate()) return true
-    await new Promise((resolve) => setTimeout(resolve, 25))
-  }
-  return predicate()
+async function waitFor(t: TestContext, predicate: () => boolean): Promise<true> {
+  await t.waitFor(() => assert.ok(predicate()), { timeout: 3_000 })
+  return true
 }
 
 function rowIds(container: HTMLElement): string[] {
@@ -134,21 +130,16 @@ function rowIds(container: HTMLElement): string[] {
   )
 }
 
-beforeEach(() => {
-  stubFetch()
-})
-
 afterEach(() => {
-  window.fetch = originalFetch
   cleanup?.()
   cleanup = null
 })
 
 describe('nested list snapshots', () => {
-  it('renders a nested list read-only except for marking inner items done', async () => {
-    let result = mount([{ id: 'a', label: 'Alpha' }, nestedSnapshot()])
+  it('renders a nested list read-only except for marking inner items done', async (t) => {
+    let result = mount(t, [{ id: 'a', label: 'Alpha' }, nestedSnapshot()])
     let container = result.container as HTMLElement
-    assert.ok(await waitFor(() => container.querySelector('[data-item-kind="list"]') !== null))
+    assert.ok(await waitFor(t, () => container.querySelector('[data-item-kind="list"]') !== null))
 
     let row = container.querySelector<HTMLElement>('[data-item-id="n1"]')
     assert.ok(row, 'the nested element uses the normal row shell')
@@ -178,7 +169,7 @@ describe('nested list snapshots', () => {
     // Mark Milch as open again; the snapshot and the host list autosave.
     await result.act(() => firstCheckbox!.click())
     assert.ok(
-      await waitFor(() =>
+      await waitFor(t, () =>
         calls.some((call) => {
           if (call.url !== '/lists/7' || call.method !== 'PATCH') return false
           let saved = call.body?.items as
@@ -208,6 +199,7 @@ describe('nested list snapshots', () => {
     await result.act(() => secondCheckbox!.click())
     assert.ok(
       await waitFor(
+        t,
         () =>
           calls.filter((call) => call.url === '/lists/7' && call.method === 'PATCH').length >= 2,
       ),
@@ -220,6 +212,7 @@ describe('nested list snapshots', () => {
     assert.equal(secondSaved[1]!.items![1]!.done, true)
     assert.ok(
       await waitFor(
+        t,
         () =>
           container.querySelector('[data-item-id="n1"]')?.textContent?.includes('1 erledigt') ??
           false,
@@ -288,10 +281,10 @@ describe('nested list snapshots', () => {
     assert.ok(!labels.includes('Bearbeiten'), 'nested list snapshots are not editable')
   })
 
-  it('inserts another list at the end and lets the element move afterwards', async () => {
-    let result = mount([{ id: 'a', label: 'Alpha' }])
+  it('inserts another list at the end and lets the element move afterwards', async (t) => {
+    let result = mount(t, [{ id: 'a', label: 'Alpha' }])
     let container = result.container as HTMLElement
-    assert.ok(await waitFor(() => container.querySelector('[data-item-id="a"]') !== null))
+    assert.ok(await waitFor(t, () => container.querySelector('[data-item-id="a"]') !== null))
 
     let insertButton = container.querySelector<HTMLButtonElement>('[data-insert-list-trigger]')
     assert.ok(insertButton, 'the editor offers "Liste einfügen"')
@@ -299,7 +292,7 @@ describe('nested list snapshots', () => {
     await result.act(() => insertButton!.click())
 
     assert.ok(
-      await waitFor(() => container.querySelector('[data-target-option="8"]') !== null),
+      await waitFor(t, () => container.querySelector('[data-target-option="8"]') !== null),
       'the picker lists other lists',
     )
     let dialog = container.querySelector('[data-target-picker-dialog]')
@@ -310,7 +303,7 @@ describe('nested list snapshots', () => {
 
     await result.act(() => option!.click())
     assert.ok(
-      await waitFor(() => calls.some((call) => call.url === '/lists/7/insert-list')),
+      await waitFor(t, () => calls.some((call) => call.url === '/lists/7/insert-list')),
       'the picker posts to the insert endpoint',
     )
     let insertCall = calls.find((call) => call.url === '/lists/7/insert-list')!
@@ -319,13 +312,13 @@ describe('nested list snapshots', () => {
     assert.equal(insertCall.headers['If-Match'], '111', 'the host version rides in If-Match')
 
     assert.ok(
-      await waitFor(() => container.querySelector('[data-item-kind="list"]') !== null),
+      await waitFor(t, () => container.querySelector('[data-item-kind="list"]') !== null),
       'the inserted list renders as a nested element',
     )
     assert.deepEqual(rowIds(container), ['a', 'n1'], 'the element is appended at the end')
     assert.ok(container.textContent?.includes('Milch'))
     assert.ok(
-      await waitFor(() => container.textContent?.includes('eingefügt') ?? false),
+      await waitFor(t, () => container.textContent?.includes('eingefügt') ?? false),
       'the editor announces the insert',
     )
 
@@ -336,11 +329,13 @@ describe('nested list snapshots', () => {
     assert.ok(moveUp, 'the nested element exposes the row move action')
     await result.act(() => moveUp!.click())
     assert.ok(
-      await waitFor(() => rowIds(container).join(',') === 'n1,a'),
+      await waitFor(t, () => rowIds(container).join(',') === 'n1,a'),
       'the element can be moved after insertion',
     )
     assert.ok(
-      await waitFor(() => calls.some((call) => call.url === '/lists/7' && call.method === 'PATCH')),
+      await waitFor(t, () =>
+        calls.some((call) => call.url === '/lists/7' && call.method === 'PATCH'),
+      ),
       'the moved order autosaves',
     )
     let patchCall = calls.find((call) => call.url === '/lists/7' && call.method === 'PATCH')!
@@ -351,8 +346,8 @@ describe('nested list snapshots', () => {
     )
   })
 
-  it('adds items through each nested list composer and autosaves', async () => {
-    let result = mount([
+  it('adds items through each nested list composer and autosaves', async (t) => {
+    let result = mount(t, [
       { id: 'a', label: 'Alpha' },
       {
         id: 'n1',
@@ -371,7 +366,7 @@ describe('nested list snapshots', () => {
     ])
     let container = result.container as HTMLElement
     assert.ok(
-      await waitFor(() => container.querySelector('[data-nested-new-item-input="n1"]') !== null),
+      await waitFor(t, () => container.querySelector('[data-nested-new-item-input="n1"]') !== null),
     )
 
     let outerInput = container.querySelector<HTMLTextAreaElement>(
@@ -385,6 +380,7 @@ describe('nested list snapshots', () => {
     )
     assert.ok(
       await waitFor(
+        t,
         () =>
           container
             .querySelector('[data-item-id="n1"] [data-nested-list]')
@@ -394,11 +390,11 @@ describe('nested list snapshots', () => {
     )
     assert.equal(outerInput.value, '', 'the composer clears after adding')
     assert.ok(
-      await waitFor(() => document.activeElement === outerInput),
+      await waitFor(t, () => document.activeElement === outerInput),
       'focus stays in the composer for the next entry',
     )
     assert.ok(
-      await waitFor(() =>
+      await waitFor(t, () =>
         calls.some((call) => {
           if (call.url !== '/lists/7' || call.method !== 'PATCH') return false
           let saved = call.body?.items as
@@ -422,6 +418,7 @@ describe('nested list snapshots', () => {
     )
     assert.ok(
       await waitFor(
+        t,
         () =>
           container.querySelector('[data-nested-list-item="n2"]')?.textContent?.includes('Tee') ??
           false,
@@ -430,7 +427,7 @@ describe('nested list snapshots', () => {
     )
     assert.equal(innerInput.value, '', 'the child composer clears after adding')
     assert.ok(
-      await waitFor(() => {
+      await waitFor(t, () => {
         let patches = calls.filter((call) => call.url === '/lists/7' && call.method === 'PATCH')
         let saved = patches.at(-1)?.body?.items as
           | Array<{ items?: Array<{ id: string; items?: Array<{ label: string }> }> }>
@@ -448,6 +445,7 @@ describe('nested list snapshots', () => {
     await result.act(() => outerInput.focus())
     assert.ok(
       await waitFor(
+        t,
         () => container.querySelector('[data-item-id="n1"]')?.getAttribute('draggable') === 'false',
       ),
       'focusing a nested composer releases the draggable host row',
@@ -455,6 +453,7 @@ describe('nested list snapshots', () => {
     await result.act(() => outerInput.blur())
     assert.ok(
       await waitFor(
+        t,
         () => container.querySelector('[data-item-id="n1"]')?.getAttribute('draggable') === 'true',
       ),
       'blurring the nested composer restores the draggable host row',
@@ -462,11 +461,14 @@ describe('nested list snapshots', () => {
     assert.ok(row)
   })
 
-  it('edits nested item names through the menu and double-click, then autosaves', async () => {
-    let result = mount([{ id: 'a', label: 'Alpha' }, nestedSnapshot()])
+  it('edits nested item names through the menu and double-click, then autosaves', async (t) => {
+    let result = mount(t, [{ id: 'a', label: 'Alpha' }, nestedSnapshot()])
     let container = result.container as HTMLElement
     assert.ok(
-      await waitFor(() => container.querySelector('[data-nested-item-menu-button="c1"]') !== null),
+      await waitFor(
+        t,
+        () => container.querySelector('[data-nested-item-menu-button="c1"]') !== null,
+      ),
     )
 
     let c1Kebab = container.querySelector<HTMLButtonElement>('[data-nested-item-menu-button="c1"]')!
@@ -508,6 +510,7 @@ describe('nested list snapshots', () => {
     )
     assert.ok(
       await waitFor(
+        t,
         () =>
           container.querySelector('[data-nested-item="c1"]')?.textContent?.includes('Hafermilch') ??
           false,
@@ -520,7 +523,7 @@ describe('nested list snapshots', () => {
       'the row is draggable again after the nested editor closes',
     )
     assert.ok(
-      await waitFor(() =>
+      await waitFor(t, () =>
         calls.some((call) => {
           if (call.url !== '/lists/7' || call.method !== 'PATCH') return false
           let saved = call.body?.items as
@@ -562,6 +565,7 @@ describe('nested list snapshots', () => {
     )
     assert.ok(
       await waitFor(
+        t,
         () =>
           container.querySelector('[data-nested-item="c2"]')?.textContent?.includes('Roggenbrot') ??
           false,
@@ -569,7 +573,7 @@ describe('nested list snapshots', () => {
       'double-click editing saves the nested label as well',
     )
     assert.ok(
-      await waitFor(() => {
+      await waitFor(t, () => {
         let patches = calls.filter((call) => call.url === '/lists/7' && call.method === 'PATCH')
         let saved = patches.at(-1)?.body?.items as
           | Array<{ items?: Array<{ id: string; label: string }> }>
@@ -580,11 +584,14 @@ describe('nested list snapshots', () => {
     )
   })
 
-  it('dismisses a nested row menu on Escape and outside pointerdown', async () => {
-    let result = mount([{ id: 'a', label: 'Alpha' }, nestedSnapshot()])
+  it('dismisses a nested row menu on Escape and outside pointerdown', async (t) => {
+    let result = mount(t, [{ id: 'a', label: 'Alpha' }, nestedSnapshot()])
     let container = result.container as HTMLElement
     assert.ok(
-      await waitFor(() => container.querySelector('[data-nested-item-menu-button="c1"]') !== null),
+      await waitFor(
+        t,
+        () => container.querySelector('[data-nested-item-menu-button="c1"]') !== null,
+      ),
     )
     let kebab = container.querySelector<HTMLButtonElement>('[data-nested-item-menu-button="c1"]')!
     await result.act(() => kebab.click())
@@ -594,11 +601,12 @@ describe('nested list snapshots', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
     )
     assert.ok(
-      await waitFor(() => container.querySelector('[data-nested-item-menu="c1"]') === null),
+      await waitFor(t, () => container.querySelector('[data-nested-item-menu="c1"]') === null),
       'Escape closes the nested menu',
     )
     assert.ok(
       await waitFor(
+        t,
         () => document.activeElement?.getAttribute('data-nested-item-menu-button') === 'c1',
       ),
       'Escape returns focus to the nested kebab trigger',
@@ -616,11 +624,14 @@ describe('nested list snapshots', () => {
     )
   })
 
-  it('moves and deletes inner items through their ... menu and autosaves', async () => {
-    let result = mount([{ id: 'a', label: 'Alpha' }, nestedSnapshot()])
+  it('moves and deletes inner items through their ... menu and autosaves', async (t) => {
+    let result = mount(t, [{ id: 'a', label: 'Alpha' }, nestedSnapshot()])
     let container = result.container as HTMLElement
     assert.ok(
-      await waitFor(() => container.querySelector('[data-nested-item-menu-button="c1"]') !== null),
+      await waitFor(
+        t,
+        () => container.querySelector('[data-nested-item-menu-button="c1"]') !== null,
+      ),
     )
     let innerLabels = () =>
       [...container.querySelectorAll('[data-nested-item]')].map((row) =>
@@ -653,7 +664,7 @@ describe('nested list snapshots', () => {
       menu!.querySelector<HTMLButtonElement>('[data-nested-row-action="down"]')!.click(),
     )
     assert.ok(
-      await waitFor(() => innerLabels().join(',') === 'Brot,Milch'),
+      await waitFor(t, () => innerLabels().join(',') === 'Brot,Milch'),
       'down swaps the inner rows inside the nested list',
     )
     assert.equal(
@@ -673,12 +684,15 @@ describe('nested list snapshots', () => {
     )
     assert.ok(
       await waitFor(
+        t,
         () => document.activeElement?.getAttribute('data-nested-item-menu-button') === 'c1',
       ),
       'focus follows the moved inner row',
     )
     assert.ok(
-      await waitFor(() => calls.some((call) => call.url === '/lists/7' && call.method === 'PATCH')),
+      await waitFor(t, () =>
+        calls.some((call) => call.url === '/lists/7' && call.method === 'PATCH'),
+      ),
       'the nested reorder autosaves',
     )
     let reorderSave = calls
@@ -701,17 +715,18 @@ describe('nested list snapshots', () => {
     )!
     await result.act(() => deleteButton.click())
     assert.ok(
-      await waitFor(() => innerLabels().join(',') === 'Milch'),
+      await waitFor(t, () => innerLabels().join(',') === 'Milch'),
       'delete removes only the chosen inner row',
     )
     assert.ok(
       await waitFor(
+        t,
         () => document.activeElement?.getAttribute('data-nested-item-menu-button') === 'c1',
       ),
       'focus moves to the surviving sibling',
     )
     assert.ok(
-      await waitFor(() => {
+      await waitFor(t, () => {
         let patches = calls.filter((call) => call.url === '/lists/7' && call.method === 'PATCH')
         let last = patches.at(-1)
         let saved = last?.body?.items as Array<{ items?: Array<{ id: string }> }> | undefined

@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from 'remix/test'
+import { afterEach, describe, it, type TestContext } from 'remix/test'
 import * as assert from 'remix/assert'
 import type { FrameCommitContext, ResolveFrameOptions } from 'remix/component'
 
@@ -21,7 +21,6 @@ type ViewTransitionDocument = Document & {
 }
 
 let restoreViewTransition: (() => void) | null = null
-let restoreMatchMedia: (() => void) | null = null
 
 function installTransition() {
   let doc = document as ViewTransitionDocument
@@ -78,9 +77,8 @@ function installTransition() {
   }
 }
 
-function stubReducedMotion(reduce: boolean): void {
-  let original = window.matchMedia
-  window.matchMedia = ((query: string) => ({
+function stubReducedMotion(t: TestContext, reduce: boolean): void {
+  t.mock.method(window, 'matchMedia', ((query: string) => ({
     matches: reduce && query.includes('prefers-reduced-motion'),
     media: query,
     onchange: null,
@@ -89,10 +87,7 @@ function stubReducedMotion(reduce: boolean): void {
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia
-  restoreMatchMedia = () => {
-    window.matchMedia = original
-  }
+  })) as unknown as typeof window.matchMedia)
 }
 
 function baseUrl(query = ''): string {
@@ -114,8 +109,6 @@ function commitContext(to: string): FrameCommitContext {
 afterEach(() => {
   restoreViewTransition?.()
   restoreViewTransition = null
-  restoreMatchMedia?.()
-  restoreMatchMedia = null
   document.documentElement.removeAttribute('data-frame-transition')
 })
 
@@ -213,9 +206,9 @@ describe('client edit row ⇄ panel transition', () => {
     assert.equal(fake.started, 0)
   })
 
-  it('falls back to a plain commit under reduced motion or without the API', async () => {
+  it('falls back to a plain commit under reduced motion or without the API', async (t) => {
     let commits = 0
-    stubReducedMotion(true)
+    stubReducedMotion(t, true)
     installTransition()
 
     await commitFrameWithTypeTransition(

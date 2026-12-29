@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from 'remix/test'
+import { afterEach, describe, it, type TestContext } from 'remix/test'
 import * as assert from 'remix/assert'
 import { render, type RenderResult } from 'remix/component/test'
 import type { Handle, RemixNode } from 'remix/component'
@@ -133,13 +133,8 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-async function waitFor(predicate: () => boolean, label: string, timeoutMs = 3000): Promise<void> {
-  let started = Date.now()
-  while (Date.now() - started < timeoutMs) {
-    if (predicate()) return
-    await wait(10)
-  }
-  assert.fail(`${label} timed out`)
+async function waitFor(t: TestContext, predicate: () => boolean, label: string): Promise<void> {
+  await t.waitFor(() => assert.ok(predicate(), label), { timeout: 3_000 })
 }
 
 function noticeOf(host: HTMLElement): HTMLElement | null {
@@ -194,7 +189,7 @@ describe('ListsSidebarUndo', () => {
     assert.equal(marker!.getAttribute('data-lists-sidebar-undo-ready'), 'true')
   })
 
-  it('focuses a server-rendered notice on hydration and moves focus to the sidebar on expiry', async () => {
+  it('focuses a server-rendered notice on hydration and moves focus to the sidebar on expiry', async (t) => {
     let mountedValue = mount({
       rows: [{ id: 2 }],
       notice: { id: 1, message: 'Liste „List 1“ entfernt.', timeoutMs: 80 },
@@ -204,7 +199,7 @@ describe('ListsSidebarUndo', () => {
     assert.equal(document.activeElement, undoButtonOf(host), 'focus moves to Undo')
     assert.ok(noticeOf(host), 'the server-rendered notice stays present')
 
-    await waitFor(() => noticeOf(host) === null, 'notice expiry')
+    await waitFor(t, () => noticeOf(host) === null, 'notice expiry')
     assert.equal(
       document.activeElement,
       regionOf(host),
@@ -212,7 +207,7 @@ describe('ListsSidebarUndo', () => {
     )
   })
 
-  it('pauses the countdown while hovered and restarts the full window on leave', async () => {
+  it('pauses the countdown while hovered and restarts the full window on leave', async (t) => {
     let mountedValue = mount({
       rows: [{ id: 2 }],
       notice: { id: 1, message: 'Liste „List 1“ entfernt.', timeoutMs: 80 },
@@ -226,10 +221,10 @@ describe('ListsSidebarUndo', () => {
     assert.ok(noticeOf(host), 'hover pauses the countdown')
 
     notice.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
-    await waitFor(() => noticeOf(host) === null, 'notice expiry after pointer leave')
+    await waitFor(t, () => noticeOf(host) === null, 'notice expiry after pointer leave')
   })
 
-  it('pauses for keyboard focus until focus leaves', async () => {
+  it('pauses for keyboard focus until focus leaves', async (t) => {
     let mountedValue = mount({ rows: [{ id: 1 }] })
     let host = mountedValue.host
 
@@ -239,18 +234,18 @@ describe('ListsSidebarUndo', () => {
       message: 'Liste „List 1“ entfernt.',
       timeoutMs: 80,
     })
-    await waitFor(() => document.activeElement === undoButtonOf(host), 'focus to Undo')
+    await waitFor(t, () => document.activeElement === undoButtonOf(host), 'focus to Undo')
 
     await wait(150)
     assert.ok(notice.isConnected, 'keyboard focus inside the notice pauses the countdown')
 
     let outside = host.querySelector<HTMLButtonElement>('[data-outside]')!
     outside.focus()
-    await waitFor(() => noticeOf(host) === null, 'notice expiry after focus leaves')
+    await waitFor(t, () => noticeOf(host) === null, 'notice expiry after focus leaves')
     assert.equal(document.activeElement, outside, 'unrelated focus is not stolen on expiry')
   })
 
-  it('does not pause on touch hover', async () => {
+  it('does not pause on touch hover', async (t) => {
     let mountedValue = mount({
       rows: [{ id: 2 }],
       notice: { id: 2, message: 'Liste „List 2“ entfernt.', timeoutMs: 80 },
@@ -258,7 +253,7 @@ describe('ListsSidebarUndo', () => {
     mountedValue.host
       .querySelector(NOTICE_SELECTOR)!
       .dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }))
-    await waitFor(() => noticeOf(mountedValue.host) === null, 'notice expiry with touch hover')
+    await waitFor(t, () => noticeOf(mountedValue.host) === null, 'notice expiry with touch hover')
   })
 
   it('focuses Undo once the delete response renders the server notice', () => {

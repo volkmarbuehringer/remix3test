@@ -113,7 +113,7 @@ assert.ok(
 
 ### Probe upload endpoints with raw multipart and non-POST methods
 
-**Extended:** 2026-12-15 by the §11 files-and-assets re-audit; 2026-12-27 by the §13 re-audit
+**Extended:** 2026-12-15 by the §11 files-and-assets re-audit; 2026-12-27 by the §13 re-audit; 2026-12-29 by the §15 testing re-audit
 
 The built-in `FormData`/`File` helpers hide two browser behaviors that upload handlers must handle:
 
@@ -131,6 +131,25 @@ App guards: `app/actions/admin/uploads/controller.test.ts` and `app/actions/admi
 Before spending a fix budget on a flaky e2e, reproduce it at the parent commit in a throwaway worktree: `git worktree add /tmp/opencode/bisect HEAD~2`, copy the project's `.env`, symlink `node_modules`, then run the single failing `*.test.e2e.ts` there 3×. Same failures at the baseline prove the flake predates the session's changes. Measure honestly: 5 repeat runs single-file, plus one batch at the suite's `--concurrency`. One green run under noise is not a fix. Keep the `.env` copy local to the scratch worktree — never quote secrets into skill text, commits, or logs.
 
 E2E typing is not a flake class anymore: since #12294 the runtime keeps text/checkbox/radio edits made before a control hydrates and replays them as synthetic `input`/`change` after handlers bind. Do not add type-settle/retype loops or avoid `fill()` for that reason; if a typed value still fails a DB/derived assertion, re-read the pre-hydration replay path and confirm the entry binds its handler before diagnosing hydration.
+
+### Audit a testing guide chapter against newly added tests
+
+**Extended:** 2026-12-29 by the §15 testing re-audit
+
+A green suite does not prove newly added tests still follow the framework's
+test APIs. When re-auditing chapter 15 after a batch of commits:
+
+- Diff the test files added or changed since the previous audit and grep them
+  for hand-restored global overrides (`window.fetch =`, `globalThis.fetch =`,
+  `window.matchMedia =`, manual `Object.defineProperty` stubs). Prefer
+  `t.mock.method`/`t.mock.getter`/`t.mock.setter`; when a stub is needed in
+  `beforeEach` (hooks receive no test context), use standalone `mock.method(...)`
+  and restore in `afterEach`, or move the stub into the test helper that receives `t`.
+- Replace local `setTimeout` polling helpers with `t.waitFor(() => assert...)`.
+- Verify every new `*.test.e2e.ts` has a row in `docs/e2e-boundary-inventory.md`
+  classifying its real integration boundary.
+- Re-check owner-reference pin/md5/version/count claims (e.g. html-validate
+  version, chapter md5) and update `docs/guide-skill-coverage.md`.
 
 ## E2E boundary audit: keep one e2e per real integration path
 
@@ -219,25 +238,24 @@ Classify every e2e test before changing it:
 - The new coverage added during that cleanup was browser/unit only; no new e2e
   tests were added.
 
-### App evidence (2026-12-15)
+### App evidence (2026-12-29)
 
-`docs/e2e-boundary-inventory.md` records 66 e2e files / 70 suites / 356 tests
-(178 per Playwright project), 88 browser files / 141 suites / 1,382 tests, and
-235 server files / 405 suites / 2,602 tests (2,600 pass, 1 skipped, 1 todo)
-after deleting three stale throwaway probes under `tmp/` that default discovery
-had been running (server 236 files / e2e 68 files before cleanup; guarded by
-`test/utils.test.ts` §"test discovery hygiene"). The 20 e2e files added after the 2026-11-12 audit remain
-one-per-integration-boundary: real prefetch/claim HTTP (`admin-nav-prefetch`,
-`lists-sidebar-prefetch`), real post-hydration frame GETs with an external
-stub (`admin-users-filter-autocomplete`, `client-grid-filter-autocomplete`,
-`lists-sidebar-autocomplete`, `verwaltung/offerings-filter-autocomplete`),
-real SSE/frame refreshes (`notifications-live`, `toast-frame-survival`),
-real SSR/pointer/viewport contracts (`grid-floating-actions`,
-`admin-row-actions-overlay`, `offerings-row-menu`, `resources-ux`,
-`offering-configs-ux`, `header-tooltip`, `icon-affordance-labels`,
-`root-error-handling`), and document-shell structure (`overlay-root`,
-`toast-host`, `settings-flash-announcement`, `lists-malformed-payload`).
-Client-state cases stay in `*.test.browser.tsx`.
+`docs/e2e-boundary-inventory.md` records 82 e2e files / 87 suites / 216 tests
+(216 per Playwright project, 432 across Chromium + Firefox), 99 browser files /
+158 suites / 1,546 tests, and 254 server files / 434 suites / 2,820 tests
+(2,818 pass, 1 skipped, 1 todo). The 2026-12-29 §15 audit inventoried the 14
+e2e files added since 2026-12-15; every one keeps a real integration boundary:
+real frame PRG/hydration and reused-control sync (`admin-page-size-sync`,
+`admin-users-form`, `report1-filter-sync`), real server-confirmed undo rows
+(`admin/lists`, `admin/messages`, `client`, `lists`, and `verwaltung`
+`*-delete-undo`), real DB persistence (`lists-clear-all`, `lists-nested`), a
+real frame 5xx recovery path (`service-unavailable`), and real shell/viewport
+geometry (`appointments-new-table-fit`, `home-layout`, `app-footer`). Earlier
+retained e2e files cover prefetch/claim HTTP, post-hydration frame GETs, SSE
+refreshes, SSR/pointer/viewport contracts, and document-shell structure.
+Client-state cases stay in `*.test.browser.tsx`; `test/utils.test.ts` §"test
+discovery hygiene" still fails the server suite when a leftover
+`*.test*.{ts,tsx}` probe remains under `tmp/`.
 
 ## Architecture fitness tests (invariants the type system can't enforce)
 
@@ -269,7 +287,7 @@ reload of a saved offering 404'd.
 | `app/layering.test.ts` | `app/data` never imports `ui`/`actions`/`middleware`/`router`; `ui` and `assets` reach action code only through `public/`; `utils` ↛ `ui`; middleware ↛ `actions`/`router` | An inverted dependency that only fails at asset-build time (or creates the `AppContext` cycle) |
 | navigation registry (in `route-contract.test.ts`) | Sidebar label == breadcrumb label for the same href; unique nav ids; label keys are real routes or parent paths | A renamed page whose breadcrumb silently keeps the old wording |
 
-The layering scan covers 500 production modules / 2,052 relative imports in ~30 ms; none of
+The layering scan covers 540 production modules / 2,252 relative imports in ~30 ms; none of
 the three needs a database, though the global test setup still runs.
 
 ### The shape that works here
@@ -332,7 +350,7 @@ A resolver that re-implements `index`'s query parsing drifts silently. Two habit
 
 ## Rendered-HTML Content-Model Conformance (html-validate)
 
-**Applies to:** html-validate 11.29.0 (devDependency), Remix 3 server tests.
+**Applies to:** html-validate 11.30.0 (devDependency), Remix 3 server tests.
 See `.htmlvalidate.json`, `app/html-conformance.test.ts`.
 
 ### Why
@@ -507,7 +525,7 @@ The tell is a `setInterval`/`startXxx()` invoked from `initializeAppDatabase()` 
 **Extracted:** 2026-09-26  
 **Context:** Writing a `remix test` server/router test that shares session or database state, or an `*.test.e2e.ts` that drives the app through Playwright.
 
-**Re-validated:** 2026-12-15 (guide chapter 13 re-audit at pin `v0.0.20261215-main-8c0f8106` / source `8c0f8106`; chapter changed at `eaa28493` only for its valid JPEG upload fixture, md5 `8af36435…`; previous audit 2026-11-15 at md5 `50f00986…`). Node adapter boundary harness added 2026-11-28 (`app/utils/server-boundary.test.tsx`).
+**Re-validated:** 2026-12-29 (guide chapter 15 re-audit at pin `v0.0.20261221-main-9ab112e2` / source `9ab112e2`; the chapter was renumbered from `13-testing.md` at #12585 and its introduction tightened at #12597, md5 `f6da726ccd671f57d8b50d60d59f17e8`; previous audit 2026-12-15 at `8c0f8106` md5 `8af36435…`). Node adapter boundary harness added 2026-11-28 (`app/utils/server-boundary.test.tsx`).
 
 #### Problem
 
@@ -520,7 +538,7 @@ Use the guide for the pattern; use these app-owned modules for the implementatio
 **Runner configuration and scripts (the guide's `remix test` section)**
 
 - `package.json` `test` is a three-leg chain (`test:server` → `test:browser` → `test:e2e`) with per-boundary concurrency 6/3/2, not a single `remix test` (commit `58ed1f1`: one `remix test` at concurrency 6 oversubscribes CPU while Chromium+Firefox run and flakes debounce/`waitForFunction`-budgeted browser/e2e tests). `npm test` still covers all three types, but `npm test -- --type …` (or `--watch`) appends the flag to the **last** chained command only (`test:e2e`). Use `npm run test:server`, `test:browser`, `test:e2e` while developing (append `--watch` to one of those, e.g. `npm run test:server -- --watch`); use `npm run test:coverage` when coverage matters (it is the single `remix test` invocation, because the CLI only combines server/browser/e2e coverage maps within one run).
-- Fast local paths: `npm run test:quick` runs typecheck + server + browser and skips e2e; `npm run test:e2e:chromium`/`test:e2e:firefox` run one Playwright project; `npm run test:e2e:parallel` spawns both projects as separate `remix test` processes through `scripts/run-e2e-projects.ts`. Each process creates its own ephemeral Postgres database, so the two projects do not share test rows and their wall times overlap. Keep e2e concurrency at 2 inside each process: a 2026-11-24 probe of 11 `app/actions/lists` e2e files passed Chromium at concurrency 2 (~87 s) but one `lists-sidebar-menu` test timed out at concurrency 4 (~62 s), so the shared database, not CPU, is the limiting resource. The split-project lists run completed both suites in ~101 s; on that same measurement a full `npm run test:e2e:parallel` run passed 62 files / 161 tests per project in ~592 s wall time (Chromium ~490 s, Firefox ~590 s) versus ~1033 s for the serial two-project run (the suite has since grown to 66 e2e files / 72 suites / 360 tests across Chromium + Firefox). Use `npm run test:parallel` for the full suite, `test:quick` for typecheck+server+browser, and per-project scripts plus targeted file paths during iteration.
+- Fast local paths: `npm run test:quick` runs typecheck + server + browser and skips e2e; `npm run test:e2e:chromium`/`test:e2e:firefox` run one Playwright project; `npm run test:e2e:parallel` spawns both projects as separate `remix test` processes through `scripts/run-e2e-projects.ts`. Each process creates its own ephemeral Postgres database, so the two projects do not share test rows and their wall times overlap. Keep e2e concurrency at 2 inside each process: a 2026-11-24 probe of 11 `app/actions/lists` e2e files passed Chromium at concurrency 2 (~87 s) but one `lists-sidebar-menu` test timed out at concurrency 4 (~62 s), so the shared database, not CPU, is the limiting resource. The split-project lists run completed both suites in ~101 s; on that same measurement a full `npm run test:e2e:parallel` run passed 62 files / 161 tests per project in ~592 s wall time (Chromium ~490 s, Firefox ~590 s) versus ~1033 s for the serial two-project run (the suite has since grown to 82 e2e files / 87 suites / 216 tests per project, 432 across Chromium + Firefox). Use `npm run test:parallel` for the full suite, `test:quick` for typecheck+server+browser, and per-project scripts plus targeted file paths during iteration.
 - `remix.json` `test.exclude` is `["node_modules/**"]` (since 2026-11-26, commit `5325227`): Bun's glob follows pnpm's package symlinks, so without it the runner collected dependency tests (`pg-protocol`, `pino`, the remix CLI template). Do **not** add `tmp/**`: the CLI applies `--glob.exclude` to positional globs too, which would break the chapter-audit probe workflow (`remix test tmp/<probe>.test.ts`). Probes are gitignored and must be deleted after use — since `tmp/**` stays discoverable, any leftover probe joins the full suite (`tmp/prefetch-*.test.e2e.ts` and `tmp/debug-lists.test.ts` from 2026-11-22…24 silently inflated the 2026-12-15 run to 236 server / 68 e2e files). `test/utils.test.ts` §"test discovery hygiene" now fails the server suite when a `*.test*.{ts,tsx}` file remains under `tmp/`.
 - `remix.json` `playwright.projects` names `["chromium", "firefox", "webkit"]`; the CLI filters the projects defined by `playwright.config.ts` against that list, so the default run still resolves only Chromium + Firefox (WebKit is defined only under `PLAYWRIGHT_WEBKIT=1`), and `test:webkit` / `test:mobile` pass an explicit `--project` that replaces the config list. An unknown name in the config list is harmless while other projects match; an explicit `--project` with no match exits with “No playwright projects found”.
 - Tests keep **literal request paths** to pin the public URL contract and use `routes.*.href()` for redirect-target assertions; this is the app policy recorded in `remix3 § Server` → `references/remix3-route-wiring/route-wiring.md`, not a guide-13 omission.

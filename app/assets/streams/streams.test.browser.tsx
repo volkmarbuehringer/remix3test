@@ -993,19 +993,19 @@ describe('Customer chat resume + theme + busy state', () => {
     window.fetch = originalFetch
   })
 
-  it('renders streamed assistant markdown as DOM nodes', async () => {
+  it('renders streamed assistant markdown as DOM nodes', async (t) => {
     installSseMock()
     setupChatDom()
     resetCreatedEventSources()
 
-    let originalFetch = window.fetch
-    window.fetch = async () =>
+    t.mock.method(window, 'fetch', async () =>
       sse([
         { type: 'start', data: JSON.stringify({ runId: 'r-markdown' }) },
         { type: 'message', data: JSON.stringify({ text: '**fett' }) },
         { type: 'message', data: JSON.stringify({ text: '** und `code`' }) },
         { type: 'complete', data: JSON.stringify({}) },
-      ])
+      ]),
+    )
 
     let result = render(<CustomerChatStream />)
     cleanup = result.cleanup
@@ -1021,8 +1021,6 @@ describe('Customer chat resume + theme + busy state', () => {
     assert.equal(msgs.querySelector('strong')?.textContent, 'fett', 'bold chunk should render')
     assert.equal(msgs.querySelector('code')?.textContent, 'code', 'code span should render')
     assert.ok(!msgs.textContent?.includes('**'), 'markdown markers must not stay literal')
-
-    window.fetch = originalFetch
   })
 
   it('renders bubbles with theme tokens instead of hardcoded hex', async () => {

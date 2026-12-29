@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from 'remix/test'
+import { afterEach, describe, it, type TestContext } from 'remix/test'
 import * as assert from 'remix/assert'
 import { render, type RenderResult } from 'remix/component/test'
 import type { Handle, RemixNode } from 'remix/component'
@@ -145,13 +145,8 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-async function waitFor(predicate: () => boolean, label: string, timeoutMs = 3000): Promise<void> {
-  let started = Date.now()
-  while (Date.now() - started < timeoutMs) {
-    if (predicate()) return
-    await wait(10)
-  }
-  assert.fail(`${label} timed out`)
+async function waitFor(t: TestContext, predicate: () => boolean, label: string): Promise<void> {
+  await t.waitFor(() => assert.ok(predicate(), label), { timeout: 3_000 })
 }
 
 function noticeOf(host: HTMLElement): HTMLTableRowElement | null {
@@ -209,7 +204,7 @@ describe('AdminRowDeleteUndo', () => {
     assert.equal(marker!.getAttribute('data-row-delete-undo-ready'), 'true')
   })
 
-  it('focuses a server-rendered notice on hydration and moves focus to the grid region on expiry', async () => {
+  it('focuses a server-rendered notice on hydration and moves focus to the grid region on expiry', async (t) => {
     let mountedValue = mount({
       timeoutMs: 80,
       rows: [{ id: 2 }],
@@ -219,7 +214,7 @@ describe('AdminRowDeleteUndo', () => {
     assert.equal(document.activeElement, undoButtonOf(host), 'focus moves to Undo')
     assert.ok(noticeOf(host), 'the server-rendered notice stays present')
 
-    await waitFor(() => noticeOf(host) === null, 'notice expiry')
+    await waitFor(t, () => noticeOf(host) === null, 'notice expiry')
     assert.equal(
       document.activeElement,
       regionOf(host),
@@ -227,7 +222,7 @@ describe('AdminRowDeleteUndo', () => {
     )
   })
 
-  it('pauses the countdown while hovered and restarts the full window on leave', async () => {
+  it('pauses the countdown while hovered and restarts the full window on leave', async (t) => {
     let mountedValue = mount({
       timeoutMs: 80,
       rows: [{ id: 2 }],
@@ -243,10 +238,10 @@ describe('AdminRowDeleteUndo', () => {
     assert.ok(noticeOf(host), 'hover pauses the countdown')
 
     notice.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
-    await waitFor(() => noticeOf(host) === null, 'notice expiry after pointer leave')
+    await waitFor(t, () => noticeOf(host) === null, 'notice expiry after pointer leave')
   })
 
-  it('pauses for keyboard focus and keeps it paused until focus leaves', async () => {
+  it('pauses for keyboard focus and keeps it paused until focus leaves', async (t) => {
     let mountedValue = mount({ timeoutMs: 80, rows: [{ id: 1 }] })
     let host = mountedValue.host
 
@@ -256,7 +251,7 @@ describe('AdminRowDeleteUndo', () => {
       message: 'Kunde „Row 1“ entfernt.',
       timeoutMs: 80,
     })
-    await waitFor(() => document.activeElement === undoButtonOf(host), 'focus to Undo')
+    await waitFor(t, () => document.activeElement === undoButtonOf(host), 'focus to Undo')
     assert.ok(notice.isConnected)
 
     await wait(150)
@@ -264,11 +259,11 @@ describe('AdminRowDeleteUndo', () => {
 
     let outside = host.querySelector<HTMLButtonElement>('[data-outside]')!
     outside.focus()
-    await waitFor(() => noticeOf(host) === null, 'notice expiry after focus leaves')
+    await waitFor(t, () => noticeOf(host) === null, 'notice expiry after focus leaves')
     assert.equal(document.activeElement, outside, 'unrelated focus is not stolen on expiry')
   })
 
-  it('does not pause on touch hover or programmatic pointer focus', async () => {
+  it('does not pause on touch hover or programmatic pointer focus', async (t) => {
     let mountedValue = mount({
       timeoutMs: 80,
       rows: [{ id: 2 }],
@@ -278,7 +273,7 @@ describe('AdminRowDeleteUndo', () => {
     let notice = noticeOf(host)!
     notice.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }))
     assert.equal(document.activeElement, undoButtonOf(host))
-    await waitFor(() => noticeOf(host) === null, 'notice expiry with pointer focus')
+    await waitFor(t, () => noticeOf(host) === null, 'notice expiry with pointer focus')
   })
 
   it('focuses Undo once the delete response renders the server notice', async () => {

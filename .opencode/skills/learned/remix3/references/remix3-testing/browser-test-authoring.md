@@ -8,7 +8,7 @@ Consolidated from: `cliententry-browser-tests.md`, `input-modality-and-hover-tes
 
 **Source:** consolidated from `remix3-cliententry-browser-test-stubs`, the document-scoped full-page pattern (session 2026-10-04), and the frame-event synthetic-handle pattern.  
 **Extracted:** 2026-09-13 … 2026-10-04  
-**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (guide chapter 13 md5 `8af36435…`; app seams and `render`/`act`/`cleanup`/`t.mock` anchors re-checked; previous 2026-11-17 at `a5cc1ea2` with `@remix-run/test` 1.1.0 property/accessor mocks and #12306 navigation events).  
+**Revalidated:** 2026-12-29 against preview release `v0.0.20261221-main-9ab112e2` / source `9ab112e2` (guide chapter 15 md5 `f6da726ccd671f57d8b50d60d59f17e8`, renumbered from `13-testing.md` at #12585 with the introduction tightened at #12597; app seams and `render`/`act`/`cleanup`/`t.mock` anchors re-checked; previous 2026-12-15 at `8c0f8106` chapter 13 md5 `8af36435…`; earlier 2026-11-17 at `a5cc1ea2` with `@remix-run/test` 1.1.0 property/accessor mocks and #12306 navigation events).  
 **Context:** Four shapes of `*.test.browser.tsx` coverage for a `clientEntry`: geometry/media-driven side effects, full-page document-scoped enhancers, frame-event state machines (`reloadStart`/`reloadComplete`), and navigation-event state machines (`rmx:navigation` + `event.finished`). The vendor guide `node_modules/remix/guides/15-testing.md` owns the generic `render`/`act`/`cleanup` API; this reference is the app delta.
 
 ### 1. Geometry and media stubs
@@ -28,7 +28,7 @@ Reference implementation: `app/ui/appointments-new.test.browser.tsx` (`domRect`,
 - a panel whose `getBoundingClientRect().top < 0` (force a `DOMRect` stub),
 - a scroll parent with forced `scrollHeight`/`clientHeight` (`t.mock.getter`),
 - `scrollTo` replaced by a recording stub (`t.mock.method`),
-- `matchMedia` stubbed per test and restored in `afterEach`.
+- `matchMedia` stubbed per test (`t.mock.method` in newer tests; the appointment fixture restores its helper in `afterEach`).
 
 For a delegated listener entry, drive the DOM event and flush with `act`:
 
@@ -427,7 +427,7 @@ assert.deepEqual(unnamed, [])
 **Source:** consolidated from `remix3-playwright-sse-networkidle-hang`, `chromium-window-location-reload-unforgeable`, `select-change-events`, `static-element-waitfor-content-not-existence`, `mock-http-external-service-dynamic-port`, `playwright-capture-swallowed-exception-stack`, `remix-test-coverage-flag-forwarding`, `home-nav-hydration-e2e-flake`
 
 **Extracted:** 2026-06-23 … 2026-12-12
-**Revalidated:** 2026-12-15 against preview release `v0.0.20261215-main-8c0f8106` / source `8c0f8106` (guide chapter 13 md5 `8af36435…`; `t.mock`/`t.waitFor` API re-checked against `node_modules/remix/src/test/README.md`; WebKit workflow is manual-only after the nightly was disabled); previously 2026-11-25 at `24311e52` (unref'd `AbortSignal.timeout()` worker-exit gotcha) and 2026-11-13 at `5af14d52` (`@remix-run/test` 1.1.0 adds `t.waitFor()` and property/accessor mocking; `mockImplementationOnce(impl, onCall?)` still indexes by absolute call number).
+**Revalidated:** 2026-12-29 against preview release `v0.0.20261221-main-9ab112e2` / source `9ab112e2` (guide chapter 15 md5 `f6da726ccd671f57d8b50d60d59f17e8`, renumbered from `13-testing.md` at #12585 with the introduction tightened at #12597; `t.mock`/`t.waitFor` API re-checked against `node_modules/remix/src/test/README.md`; WebKit workflow is manual-only after the nightly was disabled); previously 2026-12-15 at `8c0f8106` chapter 13 md5 `8af36435…`, 2026-11-25 at `24311e52` (unref'd `AbortSignal.timeout()` worker-exit gotcha) and 2026-11-13 at `5af14d52` (`@remix-run/test` 1.1.0 adds `t.waitFor()` and property/accessor mocking; `mockImplementationOnce(impl, onCall?)` still indexes by absolute call number).
 **Context:** Cross-cutting failures in this app's `remix test` browser/e2e suites. For Remix-specific wiring see `testing-methodology.md` and `browser-test-authoring.md`.
 
 ### `networkidle` never settles on SSE pages

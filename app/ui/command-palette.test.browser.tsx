@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from 'remix/test'
+import { afterEach, describe, it, type TestContext } from 'remix/test'
 import * as assert from 'remix/assert'
 import { render } from 'remix/component/test'
 
@@ -24,23 +24,29 @@ function dialog(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[data-command-palette-dialog]')
 }
 
-async function waitFor<T>(read: () => T | null | undefined, label: string): Promise<T> {
-  for (let i = 0; i < 300; i++) {
-    let value = read()
-    if (value) return value
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
-  throw new Error(`${label} did not appear`)
+async function waitForDialog(t: TestContext): Promise<HTMLElement> {
+  return await t.waitFor(
+    () => {
+      let surface = dialog()
+      assert.ok(surface, 'command palette dialog did not appear')
+      return surface
+    },
+    { timeout: 3_000 },
+  )
 }
 
-async function waitForDialogClosed(): Promise<void> {
-  for (let i = 0; i < 300; i++) {
-    let surface = dialog()
-    // Once opened the vendor keeps the closed surface mounted but hidden.
-    if (!surface || getComputedStyle(surface).display === 'none') return
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
-  assert.fail('command palette dialog did not close')
+async function waitForDialogClosed(t: TestContext): Promise<void> {
+  await t.waitFor(
+    () => {
+      let surface = dialog()
+      // Once opened the vendor keeps the closed surface mounted but hidden.
+      assert.ok(
+        !surface || getComputedStyle(surface).display === 'none',
+        'command palette dialog did not close',
+      )
+    },
+    { timeout: 3_000 },
+  )
 }
 
 afterEach(() => {
@@ -51,7 +57,7 @@ afterEach(() => {
 })
 
 describe('CommandPaletteHost', () => {
-  it('opens the lazily loaded palette with Ctrl/Cmd+K and filters items', async () => {
+  it('opens the lazily loaded palette with Ctrl/Cmd+K and filters items', async (t) => {
     mountHost()
     await result!.act(() => undefined)
 
@@ -63,7 +69,7 @@ describe('CommandPaletteHost', () => {
       )
     })
 
-    await waitFor(() => dialog(), 'command palette dialog')
+    await waitForDialog(t)
     let input = dialog()!.querySelector<HTMLInputElement>('input[type="search"]')
     assert.ok(input, 'the palette renders its search input')
     await result!.act(() => undefined)
@@ -80,7 +86,7 @@ describe('CommandPaletteHost', () => {
     assert.ok(options[0]!.textContent?.includes('Dashboard'))
   })
 
-  it('navigates results with arrow keys, closes on Escape, and restores trigger focus', async () => {
+  it('navigates results with arrow keys, closes on Escape, and restores trigger focus', async (t) => {
     mountHost()
     await result!.act(() => undefined)
 
@@ -88,7 +94,7 @@ describe('CommandPaletteHost', () => {
     assert.ok(trigger, 'the shell host renders a trigger button')
     await result!.act(() => trigger!.click())
 
-    await waitFor(() => dialog(), 'command palette dialog')
+    await waitForDialog(t)
     let input = dialog()!.querySelector<HTMLInputElement>('input[type="search"]')!
     await result!.act(() => undefined)
     assert.equal(document.activeElement, input)
@@ -109,12 +115,11 @@ describe('CommandPaletteHost', () => {
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
       )
     })
-    await waitForDialogClosed()
+    await waitForDialogClosed(t)
 
-    for (let i = 0; i < 100; i++) {
-      if ((document.activeElement as Element | null) === trigger) break
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    }
-    assert.equal(document.activeElement, trigger, 'closing restores the trigger focus')
+    await t.waitFor(
+      () => assert.equal(document.activeElement, trigger, 'closing restores the trigger focus'),
+      { timeout: 3_000 },
+    )
   })
 })

@@ -9,7 +9,7 @@ Use this inventory when a test looks like client behavior. A case may move only
 when the browser test fails for the same regression; otherwise keep one e2e case
 per boundary below.
 
-Current shape across the chapter-13 audits (2026-11-12 onward):
+Current shape across the chapter-13/15 audits (2026-11-12 onward):
 
 - e2e: 44 files / 48 suites / 224 tests (224 pass, ~720 s) → 42 / 46 / 220
   (220 pass, ~702 s) → 43 / 47 / 224 (224 pass, ~716 s) after the viewport-pager
@@ -23,6 +23,17 @@ Current shape across the chapter-13 audits (2026-11-12 onward):
 - 2026-12-16 record-store follow-up: +2 e2e files (`client-edit-form` and
   `command-palette`) covering real clientEntry hydration for the shared form schema,
   per-row View Transition types, and lazy dialog module download.
+- 2026-12-29 §15 re-audit: 82 e2e files / 87 suites / 216 tests per project
+  (432 pass across Chromium + Firefox), 99 browser files / 158 suites / 1,546
+  tests, and 254 server files / 434 suites / 2,820 tests (2,818 pass, 1 skipped,
+  1 todo). The 14 e2e files added since 2026-12-15 are inventoried below: real
+  frame PRG/hydration and reused-control sync (`admin-page-size-sync`,
+  `admin-users-form`, `report1-filter-sync`), server-confirmed undo rows
+  (`admin-lists`, `admin-messages`, `client`, `lists`, `verwaltung`), DB
+  persistence (`lists-clear-all`, `lists-nested`), the real frame 5xx recovery
+  path (`service-unavailable`), and shell/viewport geometry
+  (`appointments-new-table-fit`, `home-layout`, `app-footer`). None duplicates
+  a client-only browser case.
 - 2026-12-15 §13 re-audit: 66 e2e files / 70 suites / 356 tests (178 per project) and
   88 browser files / 141 suites / 1,382 tests. The 20 e2e files added since the
   previous audit (prefetch/claim HTTP, post-hydration frame GETs, SSE refreshes,
@@ -62,6 +73,8 @@ Current shape across the chapter-13 audits (2026-11-12 onward):
 | `app/actions/admin/admin-grid-floating-actions.test.e2e.ts`           | SSR grids + real hover + 1200px media query                                 | Uses the production users/chatlog grids and real pointer hover.                                                       |
 | `app/actions/admin/admin-grid-scroll.test.e2e.ts`                     | Frame paging + nested scroll reset                                          | Also keeps the real page-shell bounded-grid geometry.                                                                 |
 | `app/actions/admin/admin-grids-responsive.test.e2e.ts`                | Real routes at 390px and viewport cookie                                    | Browser fixtures cannot resize the suite iframe.                                                                      |
+| `app/actions/admin/admin-page-size-sync.test.e2e.ts`                  | Frame PRG saves/resets page size; reused select/input resync                | Real frame POST/PRG and live-value reconciliation need the runtime.                                                   |
+| `app/actions/admin/admin-users-form.test.e2e.ts`                      | Real clientEntry hydration validation + server 400 re-render                | Shared `form.Context` and frame panel switching need hydration and SSR.                                               |
 | `app/actions/admin/admin-lists-owner.test.e2e.ts`                     | Real DB join/filter into the users grid                                     | Owner drill-down is server data.                                                                                      |
 | `app/actions/admin/admin-lists-prefetch.test.e2e.ts`                  | Real runtime prefetch/claim HTTP                                            | `render()` never boots the prefetch wiring.                                                                           |
 | `app/actions/admin/admin-nav-prefetch.test.e2e.ts`                    | Real admin sidebar prefetch/claim + failed-POST cache clear                 | Only `run({ prefetch })` starts the intent listeners; the mutation probe needs the real resolver.                     |
@@ -74,9 +87,11 @@ Current shape across the chapter-13 audits (2026-11-12 onward):
 | `app/actions/admin/chatlog/chatlog-detail-frame.test.e2e.ts`          | Real nested frame selection + lazy frame load                               | Named-frame handle, nested lazy frame, and list scroll retention need the runtime.                                    |
 | `app/actions/admin/fragments/lazy-frames.test.e2e.ts`                 | Real dashboard fragment + frame route requests                              | Built-in lazy frames are vendor-tested; this proves the shipped fragment wiring and close/reopen retention.           |
 | `app/actions/admin/frame-form-detached-submitter.test.e2e.ts`         | Real navigation listener/frame form path                                    | Only `run()` installs the document submit + Navigation API listeners.                                                 |
+| `app/actions/admin/lists/lists-delete-undo.test.e2e.ts`               | Server-confirmed delete/restore + DB + frame notice                         | Real soft-delete/restore POSTs and frame rendering.                                                                   |
 | `app/actions/admin/lists/lists-frame-history.test.e2e.ts`             | Real history replace contract                                               | Navigation API history entry identity.                                                                                |
 | `app/actions/admin/lists/lists-frame-transition.test.e2e.ts`          | Real frame commit + document View Transition                                | The scoped grid ⇄ editor transition only exists in the runtime commit hook.                                           |
 | `app/actions/admin/lists/lists-ux.test.e2e.ts`                        | Real frame search/focus, phone SSR layout, editor navigation                | Hover/focus and viewport behavior need the real page.                                                                 |
+| `app/actions/admin/messages/messages-delete-undo.test.e2e.ts`         | Server-confirmed delete/restore + audit cleanup + DB                        | Real soft-delete/restore POSTs and frame notice.                                                                      |
 | `app/actions/admin/messages/messages-ux.test.e2e.ts`                  | Real frame search/focus + phone SSR layout                                  | Same boundary as admin lists.                                                                                         |
 | `app/actions/admin/uploads/uploads-bulk-delete.test.e2e.ts`           | Real POST + in-frame banner + DB rows                                       | Mutation and frame reload.                                                                                            |
 | `app/actions/admin/uploads/uploads-bulk-download.test.e2e.ts`         | Real ZIP download                                                           | Binary response.                                                                                                      |
@@ -88,13 +103,20 @@ Current shape across the chapter-13 audits (2026-11-12 onward):
 | `app/actions/appointment/appointment-grid-week-nav.test.e2e.ts`       | Real server-rendered week navigation                                        | Frame/server contract.                                                                                                |
 | `app/actions/appointment/appointment-sidebar-layout.test.e2e.ts`      | Real SSR flex ratio                                                         | Retained: the production sidebar module imports server-only CSRF middleware, so it cannot load in the browser bundle. |
 | `app/actions/appointments-new/appointments-new-frame-nav.test.e2e.ts` | Real frame navigation, wizard, body scroll lock                             | Frame + shell behavior.                                                                                               |
+| `app/actions/appointments-new/appointments-new-table-fit.test.e2e.ts` | 1440px wireframe table/header geometry                                      | Viewport/shell CSS measurement; browser iframe cannot resize.                                                         |
 | `app/actions/auth/auth-responsive.test.e2e.ts`                        | Real public auth routes at 390px                                            | Route/SSR matrix.                                                                                                     |
+| `app/actions/client/client-delete-undo.test.e2e.ts`                   | Server-confirmed delete/restore + DB + frame notice                         | Real soft-delete/restore POSTs and frame rendering.                                                                   |
+| `app/actions/client/service-unavailable.test.e2e.ts`                  | Unavailable service renders inline frame error without reload               | Frame 5xx recovery classification needs the real resolver.                                                            |
+| `app/actions/home/home-layout.test.e2e.ts`                            | Landing sections + compact footer fit inside 1440x900                       | Real viewport/shell geometry.                                                                                         |
 | `app/actions/home/home-nav-responsive.test.e2e.ts`                    | Real document/client navigation + native Escape + drawer geometry           | Needs the page header containing block and native `<dialog>` keyboard path.                                           |
+| `app/actions/lists/lists-clear-all.test.e2e.ts`                       | Confirm dialog + autosave clears JSONB items in DB                          | Real dialog/hydration + PATCH persistence.                                                                            |
 | `app/actions/lists/lists-client-edit.test.e2e.ts`                     | Real autosave/DB writes/draft persistence                                   | Includes the view-only sort no-PATCH negative window.                                                                 |
 | `app/actions/lists/lists-client-importmap.test.e2e.ts`                | Real asset/import-map hydration                                             | The import map is server-shipped.                                                                                     |
 | `app/actions/lists/lists-client-nav.test.e2e.ts`                      | Real frame navigation + pending-edit flush                                  | Navigation/DB ordering.                                                                                               |
 | `app/actions/lists/lists-client-ops.test.e2e.ts`                      | Real drag merge/copy/move DB writes                                         | Mutation endpoints and `If-Match`.                                                                                    |
 | `app/actions/lists/lists-compact-layout.test.e2e.ts`                  | Real page shell at 390/820/1440                                             | Browser iframe cannot resize.                                                                                         |
+| `app/actions/lists/lists-delete-undo.test.e2e.ts`                     | Server-confirmed sidebar undo/restore + focus + DB                          | Real soft-delete/restore POSTs and frame/shell focus behavior.                                                        |
+| `app/actions/lists/lists-nested.test.e2e.ts`                          | Nested snapshot insert/toggle/move/delete persists through DB               | Real DB JSONB round trips + hydration + frame reload.                                                                 |
 | `app/actions/lists/lists-malformed-payload.test.e2e.ts`               | Malformed JSONB rows through summary/editor/admin HTTP paths                | Pins renderer behavior on poisoned DB rows seeded and cleaned by prefix.                                              |
 | `app/actions/lists/lists-pdf-export.test.e2e.ts`                      | Real PDF download                                                           | Binary response.                                                                                                      |
 | `app/actions/lists/lists-row-toolbar.test.e2e.ts`                     | Real pointer hover + focus + view transition                                | Hover hit-testing is not available in `render()`.                                                                     |
@@ -114,12 +136,15 @@ Current shape across the chapter-13 audits (2026-11-12 onward):
 | `app/actions/ui/gallery.test.e2e.ts`                                  | Real asset URL/import map + nested client-entry hydration                   | Gallery ships its own assets.                                                                                         |
 | `app/actions/verwaltung/grid-floating-actions.test.e2e.ts`            | Four Verwaltung grids floating-kebab CSS + hydrated overlay                 | Hover/pointer hit-testing and media query need the real grid shell.                                                   |
 | `app/actions/verwaltung/offering-configs-ux.test.e2e.ts`              | Live-search frame GET, week presets/transfer, error focus                   | Frame reload, focus retention and form-error focus need the real page.                                                |
+| `app/actions/verwaltung/report1-filter-sync.test.e2e.ts`              | Report1 filter controls reset after frame/document navigation               | Reused-control reconciliation after URL-driven frame GET.                                                             |
 | `app/actions/verwaltung/offerings-filter-autocomplete.test.e2e.ts`    | Offerings filter autocomplete frame GET + Escape semantics                  | Preserves status/period/sort in URL and hidden inputs; popup is portaled/animated.                                    |
 | `app/actions/verwaltung/offerings-row-menu.test.e2e.ts`               | Offerings row action menu + navigation                                      | Real pointer kebab and frame navigation.                                                                              |
 | `app/actions/verwaltung/resources-ux.test.e2e.ts`                     | Resource live search, capability search, live-region footer, focus          | Frame swap + focus retention + live-region mirroring need the real shell.                                             |
+| `app/actions/verwaltung/verwaltung-delete-undo.test.e2e.ts`           | Server-confirmed delete/restore for configs/offerings/appointments + DB     | Real soft-delete/restore POSTs, joins, and frame focus.                                                               |
 | `app/assets/root-error-handling.test.e2e.ts`                          | Unhandled rejection → fatal card in the real runtime                        | Only the shipped root entry binds the browser error takeover.                                                         |
 | `app/middleware/security-headers.test.e2e.ts`                         | Real CSP headers/violations/report delivery                                 | Security boundary.                                                                                                    |
 | `app/ui/document-head-resources.test.e2e.ts`                          | Real client-side navigation head persistence                                | Browser document/navigation behavior.                                                                                 |
+| `app/ui/app-footer.test.e2e.ts`                                       | Shared footer on public, legal, and app route surfaces                      | Real SSR route matrix across layout shells.                                                                           |
 | `app/ui/command-palette.test.e2e.ts`                                  | Lazy dialog module download + real role-filtered keyboard open              | The dynamic import boundary and Ctrl/Cmd+K runtime path only exist in the browser entry.                              |
 | `app/ui/header-tooltip.test.e2e.ts`                                   | Portaled header tooltip paint order, theme tokens, focus                    | `elementFromPoint`/computed stacking need the real shell.                                                             |
 | `app/ui/icon-affordance-labels.test.e2e.ts`                           | Accessible names for icon-only controls across rendered pages               | Audits SSR markup after real navigation including client entries.                                                     |
