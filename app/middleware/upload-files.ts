@@ -22,6 +22,7 @@ import {
 } from '../data/upload-files.ts'
 import { uploadFiles } from '../storage.ts'
 import { getCurrentUserSafely } from '../utils/context.ts'
+import { getRequestSignal } from '../utils/request-signal.ts'
 import {
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_FILES,
@@ -192,6 +193,9 @@ async function storeUploadedFile(upload: FileUpload): Promise<string | void> {
     // parser error into the `?uploadError=` redirect.
     await removeStoredFile(key)
     if (uploadLimitErrorCode(error) != null) throw error
+    // A request abort is cancellation; stop the parser instead of turning it
+    // into a storage-failure banner on a request nobody is waiting for.
+    if (getRequestSignal()?.aborted) throw error
     if (process.env.NODE_ENV !== 'test') {
       console.error('Failed to store uploaded file', error)
     }
@@ -234,6 +238,7 @@ async function storeUploadedFile(upload: FileUpload): Promise<string | void> {
     )
   } catch (error) {
     await removeStoredFile(key)
+    if (getRequestSignal()?.aborted) throw error
     if (process.env.NODE_ENV !== 'test') {
       console.error('Failed to index uploaded file', error)
     }
@@ -303,6 +308,7 @@ async function storedBytes(): Promise<number | null> {
   try {
     return await sumUploadFileBytes(db)
   } catch (error) {
+    if (getRequestSignal()?.aborted) throw error
     if (process.env.NODE_ENV !== 'test') {
       console.error('Failed to measure filesystem upload storage', error)
     }
@@ -315,6 +321,7 @@ async function storedBytesForUser(userId: number): Promise<number | null> {
   try {
     return await sumUploadFileBytesForUser(db, userId)
   } catch (error) {
+    if (getRequestSignal()?.aborted) throw error
     if (process.env.NODE_ENV !== 'test') {
       console.error("Failed to measure the uploader's filesystem storage", error)
     }

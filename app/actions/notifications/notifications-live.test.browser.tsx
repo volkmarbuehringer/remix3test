@@ -331,6 +331,45 @@ describe('NotificationsLive', () => {
     await t.waitFor(() => assert.equal(reloads, 2))
   })
 
+  it('does not start a queued live reload after the entry unmounts', async (t) => {
+    let reloads = 0
+    let pending: Array<(signal: AbortSignal) => void> = []
+    let mounted = mount(() => {
+      reloads++
+      return new Promise<AbortSignal>((resolve) => pending.push(resolve))
+    })
+    let source = mounted.source()
+
+    source.emit('new', { id: 1 })
+    await t.waitFor(() => assert.equal(reloads, 1))
+    source.emit('new', { id: 2 })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    dispose!()
+    dispose = null
+    pending[0]!(new AbortController().signal)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    assert.equal(reloads, 1, 'a queued reload must not start after disposal')
+  })
+
+  it('does not start a queued mutation after the entry unmounts', async (t) => {
+    stubFetch()
+    let pending: Array<(signal: AbortSignal) => void> = []
+    let mounted = mount(() => new Promise<AbortSignal>((resolve) => pending.push(resolve)))
+    let source = mounted.source()
+
+    source.emit('new', { id: 1 })
+    await t.waitFor(() => assert.equal(pending.length, 1))
+    submit(appendForm())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    dispose!()
+    dispose = null
+    pending[0]!(new AbortController().signal)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    assert.equal(fetchCalls.length, 0, 'a queued mutation must not fetch after disposal')
+  })
+
   it('detaches the submit listener when the entry unmounts', async () => {
     stubFetch()
     mount(async () => new AbortController().signal)

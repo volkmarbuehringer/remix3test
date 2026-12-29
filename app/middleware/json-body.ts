@@ -82,7 +82,11 @@ export function jsonBody(options?: {
         let body = JSON.parse(text)
         context.set(JsonBody, body, { property: 'jsonBody' })
         context.set(RawBody, text, { property: 'rawBody' })
-      } catch {
+      } catch (error) {
+        // Reading the request body can reject when the caller disconnects (or
+        // an enclosing deadline aborts); that is cancellation, not malformed
+        // JSON (guide 14 §"Cancel server work with request.signal").
+        if (context.request.signal.aborted) throw error
         return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
       }
     }

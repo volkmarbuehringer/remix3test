@@ -223,6 +223,7 @@ let payload = row.suspendPayload ?? run.suspendPayload  // NULL-payload window
 The reconnect behavior above is intentional for long-lived Agent-Events/chat streams that may be re-attached after a reload. It is **not** correct for a Mastra tool that starts a short side-effecting workflow during an agent turn: if the caller cancels the turn, the tool's `context.abortSignal` aborts, but `run.start()` will not observe it unless the app registers cancellation. In this app:
 
 - `app/actions/mastra/tools/customer-tools.ts` forwards `context.abortSignal` to every `queryRows` call and to `executeBookingWorkflow` / `executeCancellationWorkflow`; `cancelAllAppointments` re-checks it between the initial query and the workflow fan-out.
+- `app/actions/mastra/tools/support-tools.ts` forwards `context.abortSignal` to every `queryRow`/`queryRows` call and checks it before/after direct `db.*` reads and between multi-step reads (`getAdminStats`, `generatePdfReport`) (2026-12-29 §14 re-audit).
 - `app/actions/mastra/workflow-executor.ts` links the signal to `run.cancel()` (`linkRunCancellation()`) and rethrows the abort reason before/after `run.start()`.
 - The deliberate reader-cancel exception remains: `app/utils/agent-chat.ts` / `agent-chat-durable.ts` abort the agent run signal, while Agent-Events' `_runFactory` workflows are allowed to continue so a reload can recover a suspended snapshot.
 

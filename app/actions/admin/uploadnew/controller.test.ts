@@ -8,6 +8,8 @@ import {
   sumUploadFileBytesForUser,
 } from '../../../data/upload-files.ts'
 import { routes } from '../../../routes.ts'
+import { loadUploadQuota } from './controller.tsx'
+import { runWithRequestSignal } from '../../../utils/request-signal.ts'
 import { uploadFiles } from '../../../storage.ts'
 import { router } from '../../../test-router.ts'
 import { pool } from '../../../../test/pool.ts'
@@ -109,6 +111,20 @@ describe('Admin UploadNew controller (filesystem bytes + DB metadata)', () => {
       'the policy hint should name the configurable per-user limit',
     )
     assert.ok(html.includes('data-uploadnew-quota'), 'the page should show the uploader’s usage')
+  })
+
+  it('rethrows a request abort while measuring the page quota instead of hiding it', async (t) => {
+    let controller = new AbortController()
+    let reason = new DOMException('client disconnected', 'AbortError')
+    t.mock.method(db, 'exec', async () => {
+      controller.abort(reason)
+      return { rows: [{ total: '0' }] } as never
+    })
+
+    await assert.rejects(
+      runWithRequestSignal(controller.signal, () => loadUploadQuota(db, 1, controller.signal)),
+      /client disconnected/,
+    )
   })
 
   it('rejects an unauthenticated multipart upload before parsing it', async () => {

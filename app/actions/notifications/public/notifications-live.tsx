@@ -76,12 +76,21 @@ class NotificationsLiveController implements Mixable<HTMLElement> {
   }
 
   #enqueue(task: () => Promise<void>): void {
-    this.#queue = this.#queue.then(task).catch((error: unknown) => {
-      console.error('[notifications] mutation task failed', error)
-    })
+    this.#queue = this.#queue
+      .then(async () => {
+        // A queued task must not start after the entry was disposed; only an
+        // already-running fetch/reload needs its own post-await guard.
+        if (this.#handle.signal.aborted) return
+        await task()
+      })
+      .catch((error: unknown) => {
+        if (this.#handle.signal.aborted) return
+        console.error('[notifications] mutation task failed', error)
+      })
   }
 
   async #reloadPanel(): Promise<void> {
+    if (this.#handle.signal.aborted) return
     this.#setStatus('refreshing')
     try {
       await this.#handle.frame.reload()
@@ -104,6 +113,7 @@ class NotificationsLiveController implements Mixable<HTMLElement> {
   }
 
   async #submitMutation(form: HTMLFormElement, submitter: HTMLElement | null): Promise<void> {
+    if (this.#handle.signal.aborted) return
     this.#setStatus('saving')
     try {
       let response = await fetch(form.action, {

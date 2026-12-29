@@ -7,6 +7,7 @@ import type { Middleware } from 'remix/router'
 import { db } from '../db.ts'
 import { deleteUploads, insertUploadWithinTotalQuota } from '../data/uploads.ts'
 import { getCurrentUserSafely } from '../utils/context.ts'
+import { getRequestSignal } from '../utils/request-signal.ts'
 import { addUploadedId, setUploadError, takeUploadedIds } from './upload-claim.ts'
 import {
   createUploadFilesParser,
@@ -151,6 +152,9 @@ async function uploadHandler(file: FileUpload): Promise<string | void> {
       now: Date.now(),
     })
   } catch (error) {
+    // A request abort is cancellation, not a storage failure; let the parser
+    // stop and the router settle the aborted request.
+    if (getRequestSignal()?.aborted) throw error
     if (process.env.NODE_ENV !== 'test') {
       console.error('Failed to store uploaded file', error)
     }

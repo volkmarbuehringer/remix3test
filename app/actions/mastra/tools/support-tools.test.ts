@@ -1,7 +1,7 @@
 import { describe, it, before } from 'remix/test'
 import * as assert from 'remix/assert'
 
-import { initializeAppDatabase } from '../../../db.ts'
+import { db, initializeAppDatabase } from '../../../db.ts'
 import { pool } from '../../../../test/pool.ts'
 import { supportTools } from './support-tools.ts'
 // Side-effect: registers the Mastra instance so tools can execute
@@ -11,10 +11,14 @@ import '../index.ts'
 async function execTool(
   tool: object,
   input: Record<string, unknown>,
+  abortSignal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   let execute = (tool as { execute: (input: unknown, context: unknown) => Promise<unknown> })
     .execute
-  return (await execute(input, {})) as Record<string, unknown>
+  return (await execute(input, abortSignal === undefined ? {} : { abortSignal })) as Record<
+    string,
+    unknown
+  >
 }
 
 describe('getOfferingsForDate', () => {
@@ -59,6 +63,40 @@ describe('getOfferingsForDate', () => {
     let byTimestamp = await execTool(supportTools.getOfferingsForDate, { date: timestamp })
     assert.equal(byTimestamp.error, undefined)
     assert.equal(typeof byTimestamp.count, 'number')
+  })
+
+  it('stops at Mastra per-tool abort signal before querying support data', async () => {
+    let reason = new DOMException('support tool cancelled', 'AbortError')
+    let aborted = AbortSignal.abort(reason)
+
+    for (let [name, input] of [
+      ['lookupUser', { query: 'admin@newapp.com' }],
+      ['getAdminStats', {}],
+      ['getAppointTypes', {}],
+    ] as const) {
+      await assert.rejects(
+        execTool(supportTools[name], input, aborted),
+        /support tool cancelled/,
+        `${name} must reject an aborted tool signal`,
+      )
+    }
+  })
+
+  it('stops between support-tool query steps when the signal aborts in flight', async (t) => {
+    let reason = new DOMException('support tool request aborted', 'AbortError')
+    let controller = new AbortController()
+    let calls = 0
+    t.mock.method(db, 'exec', async () => {
+      calls++
+      controller.abort(reason)
+      return { rows: [{ role: 'admin', count: 1 }] } as never
+    })
+
+    await assert.rejects(
+      execTool(supportTools.getAdminStats, {}, controller.signal),
+      /support tool request aborted/,
+    )
+    assert.equal(calls, 1, 'the follow-up count queries must not start after the abort')
   })
 
   it('excludes soft-deleted messages from searchMessages results', async () => {

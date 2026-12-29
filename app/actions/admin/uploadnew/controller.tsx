@@ -67,7 +67,7 @@ type UploadQuota = {
  * the same page (including the `uploadError` banner) as a fresh GET.
  */
 async function renderUploadNewIndex(
-  context: Pick<AppContext, 'render' | 'db' | 'url'>,
+  context: Pick<AppContext, 'render' | 'db' | 'url' | 'request'>,
 ): Promise<Response> {
   return renderUploadNewPage(context, {
     error: uploadErrorFromParam(context.url.searchParams.get('uploadError')),
@@ -185,14 +185,14 @@ export default createController(routes.admin.uploadnew, {
  * index (queryable, paginatable); the bytes stay in filesystem storage.
  */
 async function renderUploadNewPage(
-  context: Pick<AppContext, 'render' | 'db' | 'url'>,
+  context: Pick<AppContext, 'render' | 'db' | 'url' | 'request'>,
   options: UploadNewPageOptions = {},
   init: ResponseInit = {},
 ): Promise<Response> {
   let [files, total, quota] = await Promise.all([
     listUploadFiles(context.db, { limit: LIST_LIMIT }),
     countUploadFiles(context.db),
-    loadUploadQuota(context.db),
+    loadUploadQuota(context.db, getCurrentUserSafely()?.id ?? null, context.request.signal),
   ])
 
   return renderAdminPage(
@@ -225,8 +225,11 @@ function uploadedCountFromUrl(url: URL): number {
  * requireAuth) or the aggregate is unreadable — the list must still render, and
  * the streaming handler's admission check stays authoritative either way.
  */
-async function loadUploadQuota(db: AppContext['db']): Promise<UploadQuota | null> {
-  let userId = getCurrentUserSafely()?.id
+export async function loadUploadQuota(
+  db: AppContext['db'],
+  userId: number | null,
+  signal?: AbortSignal,
+): Promise<UploadQuota | null> {
   if (userId == null) return null
 
   try {
@@ -235,6 +238,9 @@ async function loadUploadQuota(db: AppContext['db']): Promise<UploadQuota | null
       limitBytes: uploadFilesPerUserQuotaBytes(),
     }
   } catch (error) {
+    // A caller disconnect/deadline abort is cancellation, not a quota-read
+    // failure; let the router settle it (guide 14 §"Cancel server work").
+    if (signal?.aborted) throw error
     if (process.env.NODE_ENV !== 'test') {
       console.error('Failed to measure the upload quota for the page', error)
     }

@@ -128,7 +128,9 @@ export const supportTools = {
           .describe('The matched user'),
       })
       .describe('Lookup user result'),
-    execute: async ({ query }) => {
+    execute: async ({ query }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let targetId = /^\d+$/.test(query) ? parseId(query) : undefined
       let user = await queryRow(
         db,
@@ -136,6 +138,7 @@ export const supportTools = {
           ? sql`SELECT id, email, name, role, email_verified, disabled_at, created_at FROM users WHERE id = ${targetId} OR email = ${query} LIMIT 1`
           : sql`SELECT id, email, name, role, email_verified, disabled_at, created_at FROM users WHERE email = ${query} LIMIT 1`,
         userWire,
+        { signal },
       )
       if (!user) return { found: false, message: 'No user found matching that query' }
       return {
@@ -180,7 +183,9 @@ export const supportTools = {
         }),
       ),
     }),
-    execute: async ({ limit, userId }) => {
+    execute: async ({ limit, userId }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let rows = await queryRows(
         db,
         sql`SELECT a.id, a.title, a.date, a.during::text AS during, a.user_id, u.name as user_name
@@ -189,6 +194,7 @@ export const supportTools = {
           ${userId !== undefined ? sql`AND a.user_id = ${userId}` : sql``}
           ORDER BY a.created_at DESC LIMIT ${limit}`,
         appointmentWithUserWire,
+        { signal },
       )
       return {
         count: rows.length,
@@ -214,13 +220,16 @@ export const supportTools = {
       total: z.number().int().describe('Total users matching the filter'),
       byRole: z.record(z.string(), z.number()).describe('User counts grouped by role'),
     }),
-    execute: async ({ role }) => {
+    execute: async ({ role }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let roleCounts = await queryRows(
         db,
         role
           ? sql`SELECT role, count(*)::int as count FROM users WHERE role = ${role} GROUP BY role ORDER BY role`
           : sql`SELECT role, count(*)::int as count FROM users GROUP BY role ORDER BY role`,
         roleCountWire,
+        { signal },
       )
       let byRole: Record<string, number> = {}
       for (let r of roleCounts) {
@@ -365,7 +374,9 @@ export const supportTools = {
           .describe('The matched resource'),
       })
       .describe('Look up resource result'),
-    execute: async ({ query }) => {
+    execute: async ({ query }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let targetId = /^\d+$/.test(query) ? parseId(query) : undefined
       let r = await queryRow(
         db,
@@ -373,6 +384,7 @@ export const supportTools = {
           ? sql`SELECT id, name, description, created_at, updated_at FROM resources WHERE id = ${targetId} OR name = ${query} LIMIT 1`
           : sql`SELECT id, name, description, created_at, updated_at FROM resources WHERE name = ${query} LIMIT 1`,
         resourceWire,
+        { signal },
       )
       if (!r) return { found: false, message: 'No resource found matching that query' }
       return {
@@ -414,7 +426,9 @@ export const supportTools = {
       }),
       z.object({ error: z.string().describe('Why the query failed') }),
     ]),
-    execute: async ({ date }) => {
+    execute: async ({ date }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       // Round-trip check: a shape-only regex would let non-calendar dates roll
       // over to another day and return that day's offerings under this label.
       let timestamp = parseIsoDateUtc(date) ?? Number(date)
@@ -429,6 +443,7 @@ export const supportTools = {
         WHERE ao.day = ${timestamp} AND ao.deleted_at IS NULL
         ORDER BY ao.during ASC`,
         offeringWire,
+        { signal },
       )
       return {
         date,
@@ -469,7 +484,9 @@ export const supportTools = {
       }),
       z.object({ error: z.string().describe('Why the query failed') }),
     ]),
-    execute: async ({ startDate, endDate }) => {
+    execute: async ({ startDate, endDate }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let startTs = parseIsoDateUtc(startDate)
       let endDayMs = parseIsoDateUtc(endDate)
       if (startTs === null || endDayMs === null) {
@@ -491,6 +508,7 @@ export const supportTools = {
         ORDER BY a.date ASC
         LIMIT 50`,
         appointmentWithUserAndResourceWire,
+        { signal },
       )
       return {
         count: rows.length,
@@ -527,7 +545,9 @@ export const supportTools = {
         }),
       ),
     }),
-    execute: async ({ userId }) => {
+    execute: async ({ userId }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let rows = await queryRows(
         db,
         sql`SELECT a.id, a.title, a.date, a.during::text AS during, r.name AS resource_name
@@ -537,6 +557,7 @@ export const supportTools = {
         ORDER BY a.date DESC
         LIMIT 50`,
         appointmentWithResourceWire,
+        { signal },
       )
       return {
         count: rows.length,
@@ -578,7 +599,9 @@ export const supportTools = {
           .describe('The matched appointment'),
       })
       .describe('Get appointment details result'),
-    execute: async ({ id }) => {
+    execute: async ({ id }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let r = await queryRow(
         db,
         sql`SELECT a.id, a.title, a.date, a.during::text AS during, a.created_at, a.updated_at,
@@ -590,6 +613,7 @@ export const supportTools = {
         WHERE a.id = ${id} AND a.deleted_at IS NULL
         LIMIT 1`,
         appointmentDetailWire,
+        { signal },
       )
       if (!r) return { found: false, message: 'No appointment found with that ID' }
       return {
@@ -632,10 +656,13 @@ export const supportTools = {
           .describe('The matched config'),
       })
       .describe('Get offering config result'),
-    execute: async ({ resourceId }) => {
+    execute: async ({ resourceId }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let r = await db.findOne(offeringConfigs, {
         where: and({ resource_id: resourceId }, isNull('deleted_at')),
       })
+      signal?.throwIfAborted()
       if (!r) return { found: false, message: 'No offering config found for that resource' }
       return {
         found: true,
@@ -663,8 +690,11 @@ export const supportTools = {
         }),
       ),
     }),
-    execute: async () => {
+    execute: async (_input, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let types = await db.findMany(appointtypes, { orderBy: [['title', 'asc']] })
+      signal?.throwIfAborted()
       return {
         count: types.length,
         types: types.map((r) => ({
@@ -695,7 +725,9 @@ export const supportTools = {
         }),
       ),
     }),
-    execute: async ({ query, senderId }) => {
+    execute: async ({ query, senderId }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let pattern = likePattern(query) ?? '%%'
       let rows = await queryRows(
         db,
@@ -709,6 +741,7 @@ export const supportTools = {
                WHERE m.deleted_at IS NULL AND m.content ILIKE ${pattern}
                ORDER BY m.created_at DESC LIMIT 50`,
         messageWire,
+        { signal },
       )
       return {
         count: rows.length,
@@ -749,11 +782,14 @@ export const supportTools = {
       }),
       z.object({ error: z.string().describe('Why the stats request failed') }),
     ]),
-    execute: async ({ startDate, endDate }) => {
+    execute: async ({ startDate, endDate }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       let roleCounts = await queryRows(
         db,
         sql`SELECT role, count(*)::int AS count FROM users GROUP BY role ORDER BY role`,
         roleCountWire,
+        { signal },
       )
       let byRole: Record<string, number> = {}
       for (let r of roleCounts) {
@@ -766,6 +802,7 @@ export const supportTools = {
       if (hasStart !== hasEnd) {
         return { error: 'Both startDate and endDate are required to filter appointments' }
       }
+      signal?.throwIfAborted()
       let apptCount: number
       if (startDate !== undefined && endDate !== undefined) {
         let startTs = parseIsoDateUtc(startDate)
@@ -779,14 +816,18 @@ export const supportTools = {
           sql`SELECT count(*)::int AS count FROM appointments
               WHERE deleted_at IS NULL AND date >= ${startTs} AND date <= ${endTs}`,
           countWire,
+          { signal },
         )
         apptCount = apptResult?.count ?? 0
       } else {
         apptCount = await db.count(appointments, { where: isNull('deleted_at') })
       }
 
+      signal?.throwIfAborted()
       let resourceCount = await db.count(resources)
+      signal?.throwIfAborted()
       let messageCount = await db.count(messages, { where: isNull('deleted_at') })
+      signal?.throwIfAborted()
 
       return {
         users: { total: totalUsers, byRole },
@@ -839,7 +880,9 @@ export const supportTools = {
         error: z.string().optional().describe('Why the report generation failed'),
       })
       .describe('Generate PDF report result'),
-    execute: async ({ reportType, startDate, endDate }) => {
+    execute: async ({ reportType, startDate, endDate }, context) => {
+      let signal = context?.abortSignal
+      signal?.throwIfAborted()
       if (reportType === 'appointment-list') {
         if (!startDate || !endDate) {
           return { error: 'startDate and endDate are required for appointment-list reports' }
@@ -863,7 +906,9 @@ export const supportTools = {
           ORDER BY a.date ASC
           LIMIT 500`,
           reportAppointmentWire,
+          { signal },
         )
+        signal?.throwIfAborted()
         let docDef: TDocumentDefinitions = {
           content: [
             { text: `Appointment Report: ${startDate} to ${endDate}`, style: 'header' },
@@ -892,6 +937,7 @@ export const supportTools = {
           },
         }
         let buf = await generatePdfBuffer(docDef)
+        signal?.throwIfAborted()
         return {
           filename: `appointments-${startDate}-to-${endDate}.pdf`,
           data: buf.toString('base64'),
@@ -901,7 +947,9 @@ export const supportTools = {
       }
 
       if (reportType === 'user-list') {
+        signal?.throwIfAborted()
         let users_list = await db.findMany(users, { orderBy: [['name', 'asc']], limit: 500 })
+        signal?.throwIfAborted()
         let docDef: TDocumentDefinitions = {
           content: [
             { text: 'User Report', style: 'header' },
@@ -930,6 +978,7 @@ export const supportTools = {
           },
         }
         let buf = await generatePdfBuffer(docDef)
+        signal?.throwIfAborted()
         return {
           filename: `users-${new Date().toISOString().slice(0, 10)}.pdf`,
           data: buf.toString('base64'),
