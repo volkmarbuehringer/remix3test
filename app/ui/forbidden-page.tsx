@@ -1,6 +1,7 @@
 import type { Handle, RemixNode } from 'remix/component'
 import { css } from 'remix/component'
 import { theme } from '../ui/theme/theme.ts'
+import { routes } from '../routes.ts'
 
 import { Layout } from './layout.tsx'
 
@@ -24,7 +25,7 @@ function ForbiddenPanel(handle: Handle<{ message: string }>) {
       <div mix={cardCss}>
         <h1 mix={titleCss}>403</h1>
         <p mix={messageCss}>{handle.props.message}</p>
-        <a href="/" mix={linkCss}>
+        <a href={routes.home.href()} mix={linkCss}>
           Zur Startseite
         </a>
       </div>

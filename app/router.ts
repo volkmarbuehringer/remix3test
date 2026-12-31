@@ -116,9 +116,10 @@ export function createNewappRouter(options?: NewappRouterOptions) {
   // Filesystem streaming upload (guide chapter 13 future `formData()`)
   router.map(routes.admin.uploadnew, admin.adminUploadNew)
 
-  // Webhook-requests viewer (admin-only). Start with the static child routes so
-  // the SSE (events) and composer (create) paths are matched before the parent
-  // group's dynamic GET /:id resolver.
+  // Webhook-requests viewer (admin-only). The static child maps (SSE events,
+  // composer create) are registered alongside the parent; route matching sorts
+  // by specificity, so they win over the parent's dynamic GET /:id resolver
+  // regardless of registration order.
   router.map(routes.admin.webhookRequests.events, admin.adminWebhookRequestsEvents)
   router.map(routes.admin.webhookRequests.create, admin.adminWebhookRequestsCreate)
   router.map(routes.admin.webhookRequests, admin.adminWebhookRequests)

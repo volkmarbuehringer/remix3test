@@ -1,6 +1,7 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
+import { routes } from '../../routes.ts'
 import button, { buttonLink } from './button.ts'
 import { theme } from './theme.ts'
 
@@ -65,7 +66,7 @@ export default function ButtonDemo(_handle: Handle) {
         <button type="button" aria-pressed="true" mix={button({ tone: 'secondary' })}>
           Gedrückt
         </button>
-        <a href="/ui" mix={buttonLink({ tone: 'secondary' })}>
+        <a href={routes.ui.index.href()} mix={buttonLink({ tone: 'secondary' })}>
           Link-Button
         </a>
       </div>
