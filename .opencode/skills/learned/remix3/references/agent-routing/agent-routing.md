@@ -450,5 +450,5 @@ strands a pending `ask_user` gate on every create submission.
 
 - `agent-routing.md` — the X-Agent-Thread JSON branch and the
   intercept this decision constrains
-- `remix3-frame-cliententry/references/remix3-frame-cliententry/frame-navigation.md` — vendor frame
+- `remix3-frame-cliententry/references/remix3-frame-cliententry/frame-cliententry.md` — vendor frame
   interception background; this build intercepts at the Navigation API level, not pointer level

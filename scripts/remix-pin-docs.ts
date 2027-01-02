@@ -287,7 +287,7 @@ const ANALYSIS_DOC = path.join(
   'remix3',
   'references',
   'remix3-build-and-tooling',
-  'upstream-dependency-analysis.md',
+  'build-and-tooling.md',
 )
 
 const LOCK_RELEASE_REF_RE = /github\.com\/remix-run\/previews\/releases\/download\/[^/]+\//g

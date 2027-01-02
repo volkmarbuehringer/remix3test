@@ -489,7 +489,7 @@ async function main(): Promise<void> {
       'Remix pin check failed: the analysis reference or AGENTS.md is not on the current install.',
     )
     console.error(
-      'Update .opencode/skills/learned/remix3/references/remix3-build-and-tooling/upstream-dependency-analysis.md',
+      'Update .opencode/skills/learned/remix3/references/remix3-build-and-tooling/build-and-tooling.md',
     )
     console.error('and AGENTS.md (current pin, current lock-ref count, and Current bump endpoint).')
     process.exitCode = 1

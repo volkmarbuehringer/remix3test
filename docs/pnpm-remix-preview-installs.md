@@ -20,7 +20,8 @@ the lock has one release tag, runs a frozen-install check, repoints the vendor
 skill links, refreshes the current-pin strings in `AGENTS.md` and the learned
 skills (historical `Since preview build …` lines are left alone), refreshes the
 mechanical `Current pin` line and the `Current range summary:` commit count in
-`upstream-dependency-analysis.md` (the summary prose stays editorial), then
+the "Upstream Dependency Change Impact Analysis" section of `build-and-tooling.md`
+(the summary prose stays editorial), then
 typecheck/lint/format/tests, writes the pin-history entry + newest-first table
 row (editorial bullets are TODOs), and prints the residual editorial list. A
 failed step prints its last output lines before the resume command. Use `--dry-run`, `--no-tests`,
@@ -82,8 +83,8 @@ fails the job before anyone's install does.
 Run `npm run remix:pin:check` to verify the pin: it checks that every
 `@remix-run/*` ref in `pnpm-lock.yaml` uses the same release tag as
 `package.json` (mixed tags, retained-tarball refs, and leftover codeload refs
-fail), verifies that `upstream-dependency-analysis.md`'s "Current install"
-versions and "Current pin" endpoint match the pin (the pin line is refreshed
+fail), verifies that the "Upstream Dependency Change Impact Analysis" section of
+`build-and-tooling.md`'s "Current install" versions and "Current pin" endpoint match the pin (the pin line is refreshed
 automatically; the `Current range summary:` below it is editorial), then HEADs both tarball
 URLs and reads the latest main preview release to warn when the pin is not the
 newest or is older than five days. The check is

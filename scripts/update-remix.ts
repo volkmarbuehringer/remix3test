@@ -195,7 +195,7 @@ remain TODO); an aborted run prints the scaffold instead.
 A preflight runs typecheck/lint/format on the unmodified tree first, so a
 pre-existing failure aborts before package.json or the lockfile is rewritten.
 The analysis-doc drift gate runs before --verify's checks and again after the
-pin-string refresh, so a stale upstream-dependency-analysis.md fails in seconds
+pin-string refresh, so a stale build-and-tooling.md analysis section fails in seconds
 instead of in the server suite. A failed check prints its last output lines.
 
 Options:
@@ -437,7 +437,7 @@ function printEditorialTodos(): void {
   console.log('  - AGENTS.md: add the "This bump" paragraph and demote the previous one')
   console.log('  - docs/guide-skill-coverage.md: add the bump sentence if the guides moved')
   console.log(
-    '  - upstream-dependency-analysis.md: add the new range summary (the "Current pin" line is refreshed automatically)',
+    '  - build-and-tooling.md (§ Upstream Dependency Change Impact Analysis): add the new range summary (the "Current pin" line is refreshed automatically)',
   )
 }
 
@@ -529,7 +529,7 @@ function assertAnalysisDocCurrent(): void {
   if (issues.length === 0) return
 
   throw new StepFailure(
-    'analysis doc check (upstream-dependency-analysis.md)',
+    'analysis doc check (build-and-tooling.md)',
     null,
     issues.join('\n'),
     'Update the "Current install"/"Current pin" lines (and the range summary), then re-run.',

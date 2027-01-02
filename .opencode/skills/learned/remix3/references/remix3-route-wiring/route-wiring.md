@@ -48,7 +48,7 @@ Run: `grep -r "old/path" app/` — update every occurrence:
 - [ ] **Relative import depth:** `git mv` one directory deeper adds a `../` to every relative
       import (`app/actions/foo/create/` → `app/actions/admin/foo/create/` changes `../../../` to
       `../../../../`). Typecheck reports these as `TS2307`. For `public/` client entries see
-      `remix3-build-and-tooling` → `references/remix3-build-and-tooling/assets-and-cli.md`.
+      `remix3-build-and-tooling` → `references/remix3-build-and-tooling/build-and-tooling.md`.
 
 ### 5. Frame Removal (if leaving frame layout)
 
@@ -64,7 +64,7 @@ When moving from admin frame sidebar to full-page `Layout`:
 
 When upgrading form validation from URL-redirect to `parseSafe` + `context.render()`, see the full detailed pattern in:
 
-> **`remix-forms/forms-and-validation.md`** — covers `parseSafe` schemas, `issuesToFieldErrors`, error styling, checkbox preservation, DB constraint re-rendering, `coerce.number()` pitfalls, grid state preservation, wizard POST state, and testing.
+> **`remix-forms/forms.md`** — covers `parseSafe` schemas, `issuesToFieldErrors`, error styling, checkbox preservation, DB constraint re-rendering, `coerce.number()` pitfalls, grid state preservation, wizard POST state, and testing.
 
 The relocation-specific checklist below covers what to verify after the validation upgrade.
 
@@ -107,7 +107,7 @@ Additionally, SSE endpoints linked from admin pages need authentication, but `Ev
 
 #### 1. Register standalone routes outside the route tree
 
-Direct registration via `router.get()`/`router.post()` and `router.map()` composition of multiple named route-tree exports is covered by the vendor `remix` skill and guide chapter 02 ("Mapping controllers"). See also the CLI route-tree discovery note in `remix3-build-and-tooling` (`references/remix3-build-and-tooling/assets-and-cli.md`).
+Direct registration via `router.get()`/`router.post()` and `router.map()` composition of multiple named route-tree exports is covered by the vendor `remix` skill and guide chapter 02 ("Mapping controllers"). See also the CLI route-tree discovery note in `remix3-build-and-tooling` (`references/remix3-build-and-tooling/build-and-tooling.md`).
 
 ```tsx
 // app/routes.ts — export standalone routes separately
@@ -238,7 +238,7 @@ Convert each match to the typed tree:
 **Why tests keep literal URLs** (do not "fix" them into `routes.*.href()`):
 
 - A literal request path pins the public URL contract. Building the request from `routes.*.href()` moves the test with a rename and stays green, so it can never catch a changed bookmark/API/legacy URL; a literal fails until the rename is deliberate. Use `routes.*.href()` for redirect-target assertions where the intent is "the handler chose the right route", and literals for URLs a browser or external client sends.
-- Rendered-HTML assertions check serialized markup, not URL construction; deriving the expected `href` from `routes` makes the assertion tautological. Mind the escaping rule (`&` → `&amp;`): `remix3 § Tooling > Testing`→ `references/remix3-testing/testing-methodology.md`.
+- Rendered-HTML assertions check serialized markup, not URL construction; deriving the expected `href` from `routes` makes the assertion tautological. Mind the escaping rule (`&` → `&amp;`): `remix3 § Tooling > Testing`→ `references/remix3-testing/testing.md`.
 - Client-entry fixtures are arbitrary HTML with no backing route (`url="/test/subscribe"`, `/lists?load=1`), so there is nothing to type.
 - A literal is an offender only when production code builds a URL the user will navigate to. Diagnostic probes (`controllers-and-context.md` § Probe) are the opposite case: they build the path through the route tree so a rename cannot turn the probe into a 404 false negative.
 
@@ -255,7 +255,7 @@ Verify: `npm run typecheck` then run the touched files' tests (`npx remix test <
 ### Related
 
 - `remix` vendor skill → `node_modules/remix/guides/02-routing-and-controllers.md` "URL generation with `.href()`" (authoritative; this delta is the audit workflow, not the API)
-- `remix3-frame-cliententry` (`references/remix3-frame-cliententry/frame-navigation.md`) — form action paths must also resolve as GETs
+- `remix3-frame-cliententry` (`references/remix3-frame-cliententry/frame-cliententry.md`) — form action paths must also resolve as GETs
 
 ---
 
@@ -300,7 +300,7 @@ Then:
 - Add the edit-parent breadcrumb label for the new route.
 - Keep the original DB route and controller untouched.
 
-The same-path GET routes for `update`, `destroy` and `toggleStatus` are required because the frame runtime commits the form action URL as its address. See `references/remix3-frame-cliententry/frame-navigation.md` and `app/route-contract.test.ts`.
+The same-path GET routes for `update`, `destroy` and `toggleStatus` are required because the frame runtime commits the form action URL as its address. See `references/remix3-frame-cliententry/frame-cliententry.md` and `app/route-contract.test.ts`.
 
 #### 2. Isolate the HTTP adapter from the DB layer
 
@@ -424,7 +424,7 @@ Use a stateful in-process HTTP stub on port 0, set `CLIENT_SERVICE_URL` at reque
 - Assert aborting the router request aborts the upstream stub request (and rejects with the abort reason instead of returning a 502 page).
 - Delete the env var or point it at a dead port and assert a 502 page, proving there is no DB fallback.
 
-See `references/remix3-testing/browser-test-authoring.md` § "Mock an external HTTP service on port 0" for the dynamic-port setup.
+See `references/remix3-testing/testing.md` § "Mock an external HTTP service on port 0" for the dynamic-port setup.
 
 ### When to Use
 
@@ -435,7 +435,7 @@ See `references/remix3-testing/browser-test-authoring.md` § "Mock an external H
 
 ### Related
 
-- `references/remix3-frame-cliententry/frame-navigation.md`
+- `references/remix3-frame-cliententry/frame-cliententry.md`
 - `references/remix-controllers/controllers-and-context.md`
 - `references/remix3-route-wiring/route-wiring.md`
-- `references/remix3-testing/browser-test-authoring.md`
+- `references/remix3-testing/testing.md`

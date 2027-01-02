@@ -150,4 +150,4 @@ Two failure modes that leave a file which parses, formats, and type-checks: a `t
 ### Related
 
 - `dev-gotchas § Format Triage` — the adjacent tool-induced corruption: a repo-wide formatter rewrote files outside the session's edit set.
-- `remix3 § Tooling > Testing` → `remix3/references/remix3-testing/testing-methodology.md` — `/tmp` is private to one command execution; scratch artifacts belong under the repo's gitignored `tmp/`.
+- `remix3 § Tooling > Testing` → `remix3/references/remix3-testing/testing.md` — `/tmp` is private to one command execution; scratch artifacts belong under the repo's gitignored `tmp/`.

@@ -416,7 +416,7 @@ describe('AGENTS.md pin drift', () => {
 
   it('reports a stale AGENTS current-bump commit count', () => {
     let analysis =
-      '.opencode/skills/learned/remix3/references/remix3-build-and-tooling/upstream-dependency-analysis.md'
+      '.opencode/skills/learned/remix3/references/remix3-build-and-tooling/build-and-tooling.md'
     let root = fixture({
       'AGENTS.md': agentsDoc({ bumpCommits: 2 }),
       [analysis]: analysisDoc(),

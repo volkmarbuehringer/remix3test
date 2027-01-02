@@ -57,7 +57,7 @@ return pdfAttachmentResponse(buffer, `monatsauswertung-${year}-${String(month).p
 <a href={pdfUrl(state)} data-rmx-document>PDF exportieren</a>
 ```
 
-Frame/download semantics are already documented — do not restate them: `remix3-frame-cliententry` → `references/remix3-frame-cliententry/frame-navigation.md` §"data-rmx-document: Binary Downloads & Cross-Section Links".
+Frame/download semantics are already documented — do not restate them: `remix3-frame-cliententry` → `references/remix3-frame-cliententry/frame-cliententry.md` §"data-rmx-document: Binary Downloads & Cross-Section Links".
 
 ### 5. ⚠️ Do NOT bare-redirect a framed export
 
@@ -111,7 +111,7 @@ Report pages keep their view in the URL, so the export re-parses it (§2). The `
 3. **Self-describing file** — `createListPdfDocument(list, { viewLabel, totalCount })` renders `Ansicht: Status Offen · A–Z · umgekehrt · Suche „alpha“` and `1 von 3 Einträgen` (`app/utils/list-pdf.ts`).
 4. **Live href** — the anchor is `data-rmx-document` and the href is rebuilt from the view props on every `handle.update()`; the browser test asserts the exact href after each control change.
 
-The `data-rmx-document` requirement is the frame rule from `remix3-frame-cliententry` → `frame-navigation.md`. `app/actions/lists/lists-pdf-export.test.e2e.ts` clicks the link inside the frame and asserts a real download (`page.waitForEvent('download')`, filename, `%PDF`); if the frame swallowed it, no download event would fire. The transient `shuffleOrder` ("mischen") is deliberately not encoded — no reproducible order exists, so the export uses the selected sort/manual order.
+The `data-rmx-document` requirement is the frame rule from `remix3-frame-cliententry` → `frame-cliententry.md`. `app/actions/lists/lists-pdf-export.test.e2e.ts` clicks the link inside the frame and asserts a real download (`page.waitForEvent('download')`, filename, `%PDF`); if the frame swallowed it, no download event would fire. The transient `shuffleOrder` ("mischen") is deliberately not encoded — no reproducible order exists, so the export uses the selected sort/manual order.
 
 ### 8. Export a URL-held grid from a separate route
 
@@ -156,7 +156,7 @@ through `GET /admin/output` (`app/actions/admin/output/controller.tsx`), which
   (`[data-row-id] a`, `[data-list-id] a`) ambiguous in Playwright strict mode;
   scope existing e2e locators to the row's navigation href when the export link
   lands (see `app/actions/lists/lists-client-edit.test.e2e.ts`).
-- Browser/client behaviors are a separate skill: `remix3-testing` (`references/remix3-testing/browser-test-authoring.md`, `references/remix3-testing/testing-methodology.md`).
+- Browser/client behaviors are a separate skill: `remix3-testing` (`references/remix3-testing/testing.md`, `references/remix3-testing/testing.md`).
 
 ## When to Use
 
@@ -179,5 +179,5 @@ through `GET /admin/output` (`app/actions/admin/output/controller.tsx`), which
 - `app/actions/lists/lists-pdf-export.test.e2e.ts` — framed download e2e
 - `app/actions/admin/output/controller.tsx`, `app/data/admin-users.ts`, `app/utils/admin-users-pdf.ts` — sibling-route export for the admin users grid (shared parse/loader, marker reuses `renderUsersIndex`)
 - `app/actions/admin/admin-users-pdf.test.e2e.ts` — framed admin-grid download e2e
-- `remix3-frame-cliententry` → `references/remix3-frame-cliententry/frame-navigation.md` — §data-rmx-document, §Guard the controller against frame requests
+- `remix3-frame-cliententry` → `references/remix3-frame-cliententry/frame-cliententry.md` — §data-rmx-document, §Guard the controller against frame requests
 - `remix-file-uploads` §6 (downloads) and §7 (bulk ZIP)
